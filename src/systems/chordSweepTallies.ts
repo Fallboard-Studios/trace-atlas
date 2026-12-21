@@ -5,7 +5,8 @@
 import { SWEEP_BPM, type SweepSection, type SweepSong, type SweepWorld } from './chordSweep';
 import { CHECKS, chordBeforeIn, heldOver, sweepChecks, type SweepCheck } from './chordSweepChecks';
 import { pitchClass } from '../engine/harmonySystem';
-import { holdFor } from '../engine/songForm';
+import { holdFor, sectionBars } from '../engine/songForm';
+import { holdsIn } from '../engine/tuneBars';
 import { roleOf, type DialBand, type Quality } from '../data/chordRoles';
 import { OPENER, SHAPES } from '../data/songTables';
 import type { SectionType } from '../types/song';
@@ -251,7 +252,7 @@ export function sweepTallies(worlds: readonly SweepWorld[], bpm: number = SWEEP_
   const hold = holdFor(bpm);
   const byShape = new Map<string, number[]>();
   for (const song of songs) {
-    const bars = song.sections.reduce((n, s) => n + s.written.roles.length * s.passes * hold, 0);
+    const bars = song.sections.reduce((n, s) => n + sectionBars(holdsIn(s), hold, s.passes), 0);
     byShape.set(song.shapeId, [...(byShape.get(song.shapeId) ?? []), bars]);
   }
 

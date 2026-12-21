@@ -689,44 +689,74 @@ bar.
 A tune is written chord by chord, **sixteen slots a chord** (`TUNE_SLOTS_PER_CHORD`), whatever the tempo. A slot is
 `hold` sixteenths ([SONG_SYSTEM.md](SONG_SYSTEM.md#a-sections-length-the-hold-and-the-passes)): one under 80 BPM, two
 from 80, four from 160. So the same chorus laid at 79 BPM and at 80 sings the same notes at the same speed in seconds,
-over twice the bars. A written note starts on an even slot, is 2, 4, 6 or 8 slots long, and never crosses its chord's
-middle (slot 8).
+over twice the bars. A written note starts on an even slot and is 2, 4, 6 or 8 slots long.
+
+A cell (`TUNE_CELLS`, below) is written as **groups** of whole beats, four slots a beat (`TUNE_SLOTS_PER_BEAT`, the
+chord's slots shared over `BEATS_PER_MEASURE`), and its groups are the measure's: `meterGroups(4)` is two groups of two
+beats. A note may run across a beat inside its group, never out of it, so a note starts on each **strong beat**, the
+first beat of a group (`strongBeats(4)` is `[0, 2]`: slots 0 and 8), and none crosses one. Every reader of a cell's
+notes reads them through `cellNotes(name)`, each note's first slot and length, so the groups' shape is known only in
+`src/data/tuneCells.ts` (the three helpers, pure), `src/data/tuneTables.ts` and its test (roadmap 105,
+[the groundwork spec](specs/AUDIO_OVERHAUL_GROUNDWORK.md) §1.4). `meterGroups` answers four beats only: any other count
+throws, for the meter work to decide.
+
+### The style and the character
+
+The numbers a tune is written by, and the cells and families it may draw, are a **style** (`TuneStyle` in
+[`src/data/tuneStyles.ts`](../src/data/tuneStyles.ts)), not constants (roadmap 105, the groundwork spec's §1.2, §1.3).
+There is one, **Hymn** (`TUNE_STYLES.hymn`), holding the numbers the tune was written by before, unchanged; the sheet
+lists its fields ([the numbers](reference/TUNE_SHEET.md#the-numbers)). Its `cells` and `families` are lists of names,
+and `tuneCells` picks by place in them, so their order is part of the record: Hymn's are every row of `TUNE_CELLS` and
+`TUNE_FORMS` in their key order. The tune maker's functions that read a number (`tuneCells`, `writeBody`, `ideaBody`,
+`landingsOf`, `writeIdea`, `writeTune`, `tuneWindow`) take the style as an argument, with no default. A tune names the
+style that wrote it (`Tune.style`, the style's id), so a reader of a written tune (`tuneWindowOf`, `relanded`, the tune
+sweep's checks and report) finds it with `styleOf` and needs none handed in. `counterOf` reads none.
+
+A song's **character** picks the style (`SongCharacter`, `'hymn'` only, and `styleOf(character)`). A `Song` has one,
+set to `'hymn'` by `songFrom`; a `SongSection` may have its own, and absent it is the song's (`sectionCharacter`).
+`songStyles(song)` gives each tune type its style: the character of the type's first section that is no connector (as
+its tune is written from that section), else the song's. `songFrom` hands its sections' plans to it before it writes
+the tunes, and `songTunes` hands the finished song, so both key the tunes memo alike: `tunesOf` keys it on each type's
+written progression and its style's id. Nothing draws a character yet, and nothing sets a section's: no theme key, no
+stream, no pin part, no `?debug` line. A song is live state, not in a save or a link, so neither carries one.
 
 ### An idea
 
 `src/engine/tuneMaker.ts`, pure: no store, no clock, no Tone, no GSAP. An **idea** (`Idea`) is one line over a
-section type's written progression, a chord at a time, in two **cells**, a chord's rhythm in slots (`TUNE_CELLS` in
-[`src/data/tuneTables.ts`](../src/data/tuneTables.ts), ten rows): the one with more notes is its **busy cell** and
-plays the first phrase, the other its **plain cell** and plays the second. It walks on each chord's **step scale**
-(`stepScale(role, key)`: the chord's passing scale less the notes its quality takes out, seven notes on every chord but
-a sus, six on a sus; on a chord the key owns it is the key's major scale, on a borrowed chord the chord's own), never on
-slot numbers: a chord's slot order is drawn per voicing, so slots would make a different tune in each section. A note
-on paper (`TuneNote`) is a chord, a slot, a length and a **degree** of its chord's step scale (0 the root, up to 6)
+section type's written progression, a chord at a time, in two **cells**, a chord's rhythm in slots, two groups of two
+beats (`TUNE_CELLS` in [`src/data/tuneTables.ts`](../src/data/tuneTables.ts), ten rows): the one with more notes is
+its **busy cell** and plays the first phrase, the other its **plain cell** and plays the second. It walks on each
+chord's **step scale** (`stepScale(role, key)`: the chord's passing scale less the notes its quality takes out, seven
+notes on every chord but a sus, six on a sus; on a chord the key owns it is the key's major scale, on a borrowed chord
+the chord's own), never on slot numbers: a chord's slot order is drawn per voicing, so slots would make a different
+tune in each section. A note on paper (`TuneNote`) is a chord, a slot, a length and a **degree** of its chord's step
+scale (0 the root, up to 6)
 with an octave, the note name's own, C to B (`heightOf` gives its pitch, `toneAt` the degree of a height). A move is
 counted in **steps**, along the step scale laid octave on octave by pitch (`stepDegrees`, `nearestStep`,
 `stepsBetween`). The chord's four **core tones** (`coreTones`: the first four of `chordTones`, its root, fifth, third
 or fourth, and first colour) are in every step scale, and a first note, an `again` start and a landing are drawn from
 them.
 
-`writeBody`, `landingsOf` and `writeIdea` write it by ten rules, in order (the sheet lists them): the two cells; the
-first note; the **kind**, one draw (moved up, moved down, again or inverted: `TUNE_KIND_ODDS`), which says which way
-the idea goes; the one **window** of nineteen semitones (`TUNE_WINDOW`) the whole tune keeps inside; the **figure** on
-the first chord, in the busy cell, a step or two at a time with a skip always paid back by a step the other way
-(`TUNE_MOVE_ODDS`) and drawn inside the window less the room the kind's second half needs; the figure again on the
+`writeBody`, `landingsOf` and `writeIdea` write it by ten rules, in order (the sheet lists them), each number the
+style's: the two cells; the first note; the **kind**, one draw (moved up, moved down, again or inverted: `kindOdds`),
+which says which way the idea goes; the one **window** of nineteen semitones (`window`) the whole tune keeps inside; the
+**figure** on the first chord, in the busy cell, a step or two at a time with a skip always paid back by a step the
+other way (`moveOdds`) and drawn inside the window less the room the kind's second half needs; the figure again on the
 first phrase's other chords, the same steps from the nearest note of each chord's own scale, then the half close; the
-**second half by its kind** in the plain cell (moved by a shift of three steps or four, `TUNE_LEAP_STEPS`; again from
+**second half by its kind** in the plain cell (moved by a shift of three steps or four, `leapSteps`; again from
 the same or a nearby note; or inverted); the **variation**, one note of the last statement moved one step; two
 landings, **home** and **in the air**, each half a chord with half a chord of rest after it (the breath); and a flat
 idea drawn again, up to `TUNE_REDRAWS_MAX` times, then kept and marked `flat`. No statement makes a leap: the one the
-ear hears is the shift into the second half. `writeTune(written, stream, taken)` gives a `Tune`: its family and two
-ideas, **A** and **B**. B is drawn on one draw of its own, `TUNE_B_SWAP_ODDS` (0.4): over it B is **the swap**, A with
-its cells traded (A's figure played in A's plain cell first, then in A's busy cell, its own variation); under it B is
-**its own figure**, a second idea by the same rules on B's own stream with cells of its own, starting a step over A's
-first note (where A falls, over the low end A came down to), and it **holds the tune's high point by redraw**: where its peak is not over A's, B is drawn again, up to
-`TUNE_REDRAWS_MAX` times, the last kept and marked `low`. A keeps `TUNE_A_HEADROOM` (2) semitones under the window's
-top where B is its own figure. The tune spans nineteen semitones at most, so it always fits `TUNE_OCTAVES`.
-`tuneCells` draws the family, A's two cells and B's two cells first, five draws on the tune's stream whatever is
-used. `tuneNeeds(tune, written, colours, letters)` says what each chord of a progression must play of the tune, which
+ear hears is the shift into the second half. `writeTune(written, style, stream, taken)` gives a `Tune`: the style's
+id, its family and two ideas, **A** and **B**. B is drawn on one draw of its own, `bSwapOdds` (0.4): under it B is
+**the swap**, A with its cells traded (A's figure played in A's plain cell first, then in A's busy cell, its own
+variation); over it B is **its own figure**, a second idea by the same rules on B's own stream with cells of its own,
+starting a step over A's first note (where A falls, over the low end A came down to), and it **holds the tune's high
+point by redraw**: where its peak is not over A's, B is drawn again, up to `TUNE_REDRAWS_MAX` times, the last kept and
+marked `low`. A keeps the style's `aHeadroom` (2) semitones under the window's top where B is its own figure. The tune
+spans nineteen semitones at most, so it always fits `TUNE_OCTAVES`. `tuneCells` draws the family, A's two cells and
+B's two cells first, from the style's lists, five draws on the tune's stream whatever is used.
+`tuneNeeds(tune, written, colours, letters)` says what each chord of a progression must play of the tune, which
 [a chord's reserve](HARMONY_SYSTEM.md#the-back-slots) lays in its back slots before the chords are voiced. Roadmap 104
 (the pitch walk, [spec](specs/THE_PITCH_WALK.md)) wrote this part of the tune maker; the cells, the forms, the
 landings, the half close and the breath are roadmap 103's and did not move.
@@ -742,14 +772,15 @@ capital.
 ### Which tune a section sings
 
 `src/engine/songSingers.ts`, pure. `songTunes(worldKey, place, song)` writes the song's verse, chorus and bridge tunes,
-each from its type's first section that is no connector, on the stream `<world>:song:<placeName(place)>:tune:<type>`,
-each A cell different from the others'. So a song sings the same tunes each time it comes round, every section of a
-type sings its type's tune, and a tune is written from the written progression (its key and roles), never a
-section's built chords. `sectionTune(worldKey, place, song, index)` says what section `index` sings (`SectionTune`:
-the type, the tune and its form): its own type's tune; a doubled chorus the form for half its passes, twice; an intro
-that plays the chorus's chords the chorus's A in the `answer` family's form; an outro that plays the section before
-the last letter of that section's form, once, its landings worked out again on the outro's own last chord
-(`relanded`); nothing for an intro or outro on a walk of its own or a connector. The sheet tables each case.
+each from its type's first section that is no connector, in the style that section's character picks (`songStyles`),
+on the stream `<world>:song:<placeName(place)>:tune:<type>`, each A cell different from the others'. So a song sings
+the same tunes each time it comes round, every section of a type sings its type's tune, and a tune is written from
+the written progression (its key and roles), never a section's built chords. `sectionTune(worldKey, place, song,
+index)` says what section `index` sings (`SectionTune`: the type, the tune and its form): its own type's tune; a
+doubled chorus the form for half its passes, twice; an intro that plays the chorus's chords the chorus's A in the
+`answer` family's form; an outro that plays the section before the last letter of that section's form, once, its
+landings worked out again on the outro's own last chord (`relanded`); nothing for an intro or outro on a walk of its
+own or a connector. The sheet tables each case.
 
 ### Read on a section's chords, in bars, in an octave
 
@@ -776,7 +807,7 @@ the last letter of that section's form, once, its landings worked out again on t
   falling idea's window reaches 15 semitones under it and can set it an octave higher). With no singer the tune keeps its own octaves (the
   sweep reads it so).
 - **On a measure.** `tuneBarOn(sung, section, laid, measure, singer?)` finds the pass, its letter, the chord and the bar
-  inside it from the laid section's first bar and hold, as `chordPlaceIn` counts them, and calls `tuneBar`. It is
+  inside it from the laid section's first bar and hold, as `placeIn` counts them, and calls `tuneBar`. It is
   empty before the section and past its form, and where the tune rests.
 
 ### Developed
@@ -908,11 +939,11 @@ sings the chorus singer's tune alongside it. Nothing new is written: it is the s
 
 - **A fuller pass** (`isFullerPass(song, laid, measure)`, `songSingers.ts`): a pass of a chorus (the ending chorus too)
   whose **first bar rates `FULLER_FROM_RATING` (67) or over** (`ratingAt`; 67 is the bracket in which a fourth group
-  may be out). The pass is counted as `tuneBarOn` counts it (`passIndexOn`: `chords × hold` bars), and it is fuller on
-  every one of its bars or on none, whatever its later bars rate, so a part added to it comes in on a bar line and goes
-  on the next one. A chorus that fills as it goes has its later passes fuller; an ending that thins loses them. False
-  in any section that is no chorus (a verse, a bridge, an intro, an outro, a connector), in the gap and outside the
-  section's bars.
+  may be out). The pass is counted as `tuneBarOn` counts it (`passIndexOn`: the holds in a pass × the hold bars,
+  `holdsIn`), and it is fuller on every one of its bars or on none, whatever its later bars rate, so a part added to it
+  comes in on a bar line and goes on the next one. A chorus that fills as it goes has its later passes fuller; an
+  ending that thins loses them. False in any section that is no chorus (a verse, a bridge, an intro, an outro, a
+  connector), in the gap and outside the section's bars.
 - **Who, and when.** `singerPartOn` answers `harmony` for the **main singer** on a bar where another singer sings the
   tune, the bar is in a fuller pass and the song's added part is a harmony: the singer's `adds`, which `laySingers` lays
   from the casting, what it drew (`join`) or what the pin forces ([`join:`](#under-the-switch)). A song cast `one` has
@@ -1046,12 +1077,13 @@ chairs, as any lead's bar is; a Click Track robot plays the click. A sung entry 
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
   played the middle (a hollow note cloud), one that started in the middle never jumped, and a two-octave range never jumped.
 - The tune (`src/constants/index.ts`; roadmap 103, first cuts for Gate T): `TUNE_SLOTS_PER_CHORD = 16`,
-  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW = { behind: 4, ahead: 15 }` and `TUNE_OCTAVES = [3, 6]` (his), `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
-  `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; and, from roadmap 104 (the pitch walk), `TUNE_KIND_ODDS`
-  (0.35, 0.15, 0.25, 0.25; his), `TUNE_LEAP_STEPS = { fourth: 3, fifth: 4 }`, `TUNE_LEAP_ODDS.fourth = 0.8`,
-  `TUNE_AGAIN_SAME_ODDS = 0.5`, `TUNE_VARY_ODDS.last = 0.5`, `TUNE_A_HEADROOM = 2` and `TUNE_B_SWAP_ODDS = 0.4` (his;
-  `TUNE_WINDOW` above is his too, the rest first cuts); each, with the cells and forms, on
-  [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
+  `TUNE_OCTAVES = [3, 6]` (his) and `TUNE_REDRAWS_MAX = 20`; `TUNE_SLOTS_PER_BEAT = 4` is worked out from the first in
+  `src/data/tuneCells.ts`. The numbers a tune is written by are its style's, Hymn's record `TUNE_STYLES.hymn` in
+  `src/data/tuneStyles.ts` (roadmap 105 moved them there as they stood): from roadmap 103, `startOdds`, `moveOdds`,
+  `window = { behind: 4, ahead: 15 }` (his), `halfCloseSlots = 4`, `landingSlots = 8` and `spanMin = 5`; and, from
+  roadmap 104 (the pitch walk), `kindOdds` (0.35, 0.15, 0.25, 0.25; his), `leapSteps = { fourth: 3, fifth: 4 }`,
+  `leapOdds.fourth = 0.8`, `againSameOdds = 0.5`, `varyOdds.last = 0.5`, `aHeadroom = 2` and `bSwapOdds = 0.4` (his;
+  the rest first cuts); each, with the cells and forms, on [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
 - The singers (`src/constants/index.ts`; roadmap 103, first cuts for Gate S): `SINGERS_MAX = 3`, the singers a song
   casts and the freelancers made able to sing; `SINGER_CASTING_ODDS = [0.25, 0.4, 0.35]`, a song's draw of one, two or
   three voices; `SINGER_JOIN_ODDS = [0.35, 0.4, 0.25]`, its draw of the added part (none, harmony, counter);
@@ -1130,7 +1162,8 @@ The current tests cover:
   - `companySeats.test.ts`: `seatsAt` with `onOwn` (no seat for a robot in it, the rest of its company seated among themselves, no set or an empty one as before)
   - Max Intensity's seeding (`robotFieldDerivation.test.ts`, `spawnSystem.test.ts`, `aspectDeal.widened.test.ts`), the store's normalisation (`localeStore.test.ts`), the control and the broadcast (`CompositionSections.test.tsx`, `RobotScreen.test.tsx`, `useCompanyOptions.test.ts`) and the save and the link, with Journey's `journey` and `jy` ignored (`sessionDiff.test.ts`, `worldDiffCodec.test.ts`)
 - The tune (roadmap 103, the `tune` slice; each rule mutation-checked, the runs in [docs/tasks/THE_SINGER.md](tasks/THE_SINGER.md)'s Results)
-  - `tuneTables.test.ts`: the tables' own rules (ten cells of 2, 4, 6 or 8 slots adding up to sixteen, one starting on slot 8; four families, each a form for two, three and four passes ending on one capital); the odds adding up to 1
+  - `tuneTables.test.ts`: the tables' own rules (ten cells of 2, 4, 6 or 8 slots, each cell's groups in beats the measure's, two of two, so it fills sixteen and a note starts on each strong beat; four families, each a form for two, three and four passes ending on one capital)
+  - `tuneStyles.test.ts` (roadmap 105): every style names only real cells and families, its cells of two note counts or more, its odds adding up to 1, filed under its own id and read-only; `styleOf`; Hymn's lists the whole of the tables in their key order, Hymn's numbers pinned; `tuneCells.test.ts`: `cellNotes` for each cell (its starts and lengths written out by hand), `meterGroups` and `strongBeats` at four beats, `meterGroups` throwing at three, five and six
   - `tuneMaker.test.ts`: the core tones, the step scale and the steps on it, the five draws, each of the ten rules (the kinds, the window, the figure and the figure again, the variation), B (its own figure and its high point by redraw, the swap), `tuneNeeds`, `relanded`, `formFor`; an idea read on chords, `tuneBar` at a hold of 1, 2 and 4 (every note a slot 0 to 7 inside its bar), the octave shift, the calm and busy changes and the floor; sweeps over hundreds of seeds (`relanded`'s cases are here too)
   - `songSingers.test.ts`: `songTunes` (the streams, the cells chained), `sectionTune` for every case on the sheet, `tuneBarOn`, `sungBarsOn` under the pin and with none; the 121-world grid read at each hold
   - `melodyRegistry.test.ts`, the sung bar: played first, a chair following it, a Click Track robot playing the click, an empty bar playing nothing; `AudioEngine.test.ts`, "a sung bar under the pin": the measure's read carries it and a sung note is pitched on its own measure's chord

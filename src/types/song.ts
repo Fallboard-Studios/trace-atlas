@@ -31,6 +31,9 @@ export type SongCharacter = 'hymn';
 export interface Written {
   key: KeyName;
   roles: readonly string[];
+  /** How long each role's chord is, in holds, one a role (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.6): absent, each
+   *  is one. Nothing writes one yet, and it is in no memo key, pin form or label. */
+  lengths?: readonly number[];
 }
 
 /** One chord of a section, worked out from its role, its key and the chord before (docs/specs/CHORD_GRAMMAR.md §1.9).

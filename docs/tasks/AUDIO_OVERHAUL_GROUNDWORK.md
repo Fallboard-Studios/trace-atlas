@@ -6,11 +6,13 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 17 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 24 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
 b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
-done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B's checks passed;
-next is his review and PR of Slice B.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B passed and Slice B
+merged (PR #712); Tasks 18 to 21 done on `feature/audio-groundwork-lengths`, their review acted on; the checkpoint
+"the lengths" passed at 3655b52e; Tasks 22 to 24 done and reviewed; Checkpoint C's checks passed at dea9f45e and he
+approved it; the Melody Logic sentence is extended; his review passed; next is his PR and merge.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1045,7 +1047,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [x] All four sweeps against the baseline: no difference, shown to him.
 - [x] Look: `npm run dev`, Kryndara's link; the world starts on its opener as before.
-- [ ] His review, his PR, his merge. Slice C starts from `main` after it.
+- [x] His review, his PR, his merge. Slice C starts from `main` after it.
 
 **Done (2026-12-21), at fdabeb49:**
 - `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
@@ -1066,7 +1068,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
 ### Phase 6: A length on every chord (Slice C, `feature/audio-groundwork-lengths`)
 
-- [ ] **Task 18: `tuneBars.ts` — `Written.lengths`, and where a measure falls**
+- [x] **Task 18: `tuneBars.ts` — `Written.lengths`, and where a measure falls**
 
   **Description:** `Written` (`src/types/song.ts`) gains an optional `lengths`: one whole number a role, in holds.
   In `src/engine/tuneBars.ts`: `chordLengths(section)` (the section's `written.lengths`, else a 1 a chord),
@@ -1082,10 +1084,10 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   first chord for two holds.
 
   **Acceptance criteria:**
-  - [ ] `placeIn` and `holdsIn` read the lengths; absent, each is 1 (§1.6, §5.1 rows 12 and 13).
-  - [ ] `chordPlaceIn`'s existing callers (`hudLines.ts`, `songForm.ts`, `songSingers.ts`, `tuneSweep.ts`) are
+  - [x] `placeIn` and `holdsIn` read the lengths; absent, each is 1 (§1.6, §5.1 rows 12 and 13).
+  - [x] `chordPlaceIn`'s existing callers (`hudLines.ts`, `songForm.ts`, `songSingers.ts`, `tuneSweep.ts`) are
         untouched and its existing tests pass unmodified.
-  - [ ] No memo key, pin form or label of a `Written` changes (§1.6).
+  - [x] No memo key, pin form or label of a `Written` changes (§1.6).
 
   **Mutants:** `placeIn` divides by the hold and ignores lengths (fails); the bar inside a chord taken as
   `(measure − start) mod hold` (fails on the long chord's second hold); `holdsIn` gives `chords.length` (fails).
@@ -1099,7 +1101,26 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** M
 
-- [ ] **Task 19: `songForm.ts`, `songListing.ts`, `chordSweepTallies.ts` — a section's bars from its holds**
+  **Done (2026-12-21):** `Written` has an optional `lengths`, and nothing writes one. `tuneBars.ts` has
+  `chordLengths` (a 1 for each chord with no length written, a short list included), `holdsIn` (their sum) and
+  `placeIn`. `placeIn` wraps a pass at `holdsIn × hold` and walks each chord's `length × hold` bars, so the bar is
+  counted from the chord's first bar. `chordPlaceIn` is now `placeIn(...).chord`, and its section is a
+  `PlaceSection` (`{ chords, written?: { lengths? } }`). RED first: `placeIn`, `holdsIn` and `chordLengths` did not
+  exist, and `chordInSection` ignored a length. Tests: `tuneBars.test.ts` (new, 12 tests) checks `[2, 1, 1]` and
+  `[4, 1]` at holds 1, 2 and 4 against an oracle that lays out every bar, over two passes, plus the worked
+  `[2, 1, 1]` at hold 2. With no lengths, the answer equals `[1, 1, 1, 1]`'s, on the progression or with none.
+  Before the first bar it gives chord 0, bar 0. `songForm.test.ts` gives `chordInSection` a hand-made section of
+  three distinct chords from Kryndara's opener, with lengths `[2, 1, 1]`: the first chord plays for two holds at
+  each hold. Mutants: dividing by the hold and ignoring the lengths failed 8 tests; the bar inside as
+  `(measure − start) mod hold` failed 7; `holdsIn` as `chords.length` failed 8. All were put back. The verification
+  command passes 669 tests; `build:types` is clean and `lint` has 0 errors (the same 4 warnings). Reviewed once,
+  APPROVE, three nits. Left for Task 19: `chordInSection`'s comment in `songForm.ts`, outside this task's Files,
+  still gives the old floor formula. No code to change: the criterion names `tuneSweep.ts` as a `chordPlaceIn`
+  caller, but it is not one; the callers are `hudLines.ts`, `songForm.ts` and `songSingers.ts`. Not acted on:
+  the "chordPlaceIn is its chord" test holds the identity by construction, and the `chordInSection` test catches
+  a slide back to the old formula. Checkpoint B's last box ticked (PR #712).
+
+- [x] **Task 19: `songForm.ts`, `songListing.ts`, `chordSweepTallies.ts` — a section's bars from its holds**
 
   **Description:** The three places that turn a chord count into bars read `holdsIn(section)` as `sectionBars`'s
   first argument: `barsOf` (`songForm.ts` line 641), the printed bars in `src/systems/songListing.ts` (line 35), and
@@ -1112,9 +1133,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   carry no length: its line is proved by a read and by `songForm.test.ts` passing unmodified.
 
   **Acceptance criteria:**
-  - [ ] The listing and the tally count a long chord's holds (§1.6's table, rows 1, 5 and 6).
-  - [ ] `barsOf` reads `holdsIn` (read).
-  - [ ] Existing tests of the three files pass unmodified. If a `chordSweep.test.ts` fixture has a `written` and no
+  - [x] The listing and the tally count a long chord's holds (§1.6's table, rows 1, 5 and 6).
+  - [x] `barsOf` reads `holdsIn` (read).
+  - [x] Existing tests of the three files pass unmodified. If a `chordSweep.test.ts` fixture has a `written` and no
         `chords`, that is a finding to stop on, not a fixture to rewrite.
 
   **Mutants:** the listing reads `chords.length` (fails); the tally reads `roles.length` (fails). `barsOf` on
@@ -1129,7 +1150,24 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** M
 
-- [ ] **Task 20: `songSingers.ts` — the singers' pass and bar read the lengths**
+  **Done (2026-12-21):** `barsOf` (`songForm.ts`), the listing's bars (`songListing.ts`) and a song's bars in the
+  sweep's tallies (`chordSweepTallies.ts`, which read `written.roles.length` and now calls `sectionBars`) all pass
+  `holdsIn(section)` as `sectionBars`'s first argument. `sectionBars` keeps its three arguments; its first is renamed
+  `holds` and its comment says so. `chordInSection`'s comment, left over from Task 18, now names `chordPlaceIn` and
+  the lengths in place of the old floor formula. `songListing.ts` exports `sectionLine` for its test alone, as its
+  comment says: `songOf` writes no length, so the listing's section is hand-made. RED first: the listing printed
+  6 bars for 8, and the tally gave 12 for 16. Tests: `songListing.test.ts` gives a section of Kryndara's opener, cut
+  to three chords with lengths `[2, 1, 1]` and played twice, 8, 16 and 32 bars at holds 1, 2 and 4. With no length
+  written, it gives the chord count. `chordSweep.test.ts` makes the same section into a song, which tallies 16 bars
+  at the sweep's tempo (hold 2) and 32 at 200 BPM. No existing fixture has a `written` without `chords` (every one
+  builds its chords from its roles). Mutants: the listing on `chords.length` and the tally on `roles.length` each
+  failed their test, and both were put back. `barsOf` was checked by a read. The verification command passes 518
+  tests; `build:types` is clean and `lint` has 0 errors (the same 4 warnings). Reviewed twice, APPROVE both times.
+  The first review's nits on `sectionBars`'s name and the export's note were acted on. Not acted on: a duplicate
+  no-length test (harmless), and the test file's own `sectionLine` copy, which still counts `chords.length`. That
+  copy is right for every section `songOf` builds, and the criterion keeps the existing tests unmodified.
+
+- [x] **Task 20: `songSingers.ts` — the singers' pass and bar read the lengths**
 
   **Description:** `passIndexOn` and `isFullerPass` (lines 301 and 333) count a pass as `holdsIn(section) × hold`;
   `tuneBarOn` and `counterBarOn` (lines 274 and 294) take the chord and the bar inside it from `placeIn`.
@@ -1142,10 +1180,10 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   what it plays on a chord of one hold.
 
   **Acceptance criteria:**
-  - [ ] The pass and the bar inside a chord follow the lengths (§1.6's table, rows 3 and 4, and the three
+  - [x] The pass and the bar inside a chord follow the lengths (§1.6's table, rows 3 and 4, and the three
         bar-inside-a-chord reads).
-  - [ ] With no lengths every existing test passes unmodified.
-  - [ ] `tuneBar`, `counterBar` and `cutInBars` are untouched: the tune reads no length.
+  - [x] With no lengths every existing test passes unmodified.
+  - [x] `tuneBar`, `counterBar` and `cutInBars` are untouched: the tune reads no length.
 
   **Mutants:** `passIndexOn` on `chords.length × hold` (fails); `tuneBarOn`'s bar as `(measure − start) mod hold`
   (the second hold replays the first: fails); `isFullerPass`'s `passBars` on `chords.length` (fails).
@@ -1158,7 +1196,26 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
-- [ ] **Task 21: `tuneSweep.ts` — the sweep's own recount reads the lengths**
+  **Done (2026-12-21):** `passIndexOn` and `isFullerPass`'s `passBars` count a pass as `holdsIn(section) × hold`.
+  `tuneBarOn` and `counterBarOn` take the chord and the bar inside it from `placeIn`, so a chord two holds long
+  sings its sixteen slots in its first hold and is silent in its second. `isSungBar` and `sungBarsOn` read the bars
+  through `tuneBarOn`, so they follow too. `passIndexOn` and `passLetterOn` take a `PlaceSection`. The harmony's chord
+  still reads `chordPlaceIn`, which already follows the lengths. `tuneBars.ts` is not touched. RED first: a pass
+  turned on bar `3 × hold`, the fuller pass read the wrong first bar, and the long chord's second hold replayed its
+  first. Tests: `songSingers.test.ts` (7 new) uses a hand-made chorus `IV V vi7` in F with lengths `[2, 1, 1]`. At
+  holds 1, 2 and 4, `passIndexOn` turns on bar `4 × hold`; with no lengths it turns on `3 × hold`. `isFullerPass` is
+  checked bar by bar over three passes and four maps against the rating of its pass's first bar (both answers
+  occur). `tuneBarOn` and `counterBarOn` are checked over two passes against the same section with no lengths: the
+  long chord's first hold plays what a chord of one hold plays, its second plays nothing, and the first hold has
+  notes. Mutants: `passIndexOn` on `chords.length` failed 4 tests; the bar inside as `(measure − start) mod hold`
+  failed 1 in `tuneBarOn` and 1 in `counterBarOn` (the last not named in the plan); `passBars` on `chords.length`
+  failed 1. All were put back. The verification command passes 178 tests; `build:types` is clean and `lint` has
+  0 errors (the same 4 warnings). Reviewed twice, APPROVE both times. Acted on: a double-quoted test title, a guard
+  test's title and comment, and the layout helper now reads `LONG.lengths`. Not acted on: the harmony on a long
+  chord's silent second hold (`chairEvents` maps the tune's events, so an empty bar gives an empty harmony), and the
+  guard test, which catches no mutant and says so. Both files failed `prettier --check` before this task too.
+
+- [x] **Task 21: `tuneSweep.ts` — the sweep's own recount reads the lengths**
 
   **Description:** `sectionRead` (lines 365 to 371) counts a pass's bars as `holdsIn(section) × hold` and takes each
   bar's chord and bar-inside from `placeIn`, where it works `chords.length × hold`, `floor(bar ÷ hold) mod chords`
@@ -1171,9 +1228,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   the sweep's tests passing unmodified.
 
   **Acceptance criteria:**
-  - [ ] The recount's bars and chords are `placeIn`'s (§1.6's table, rows 7 and 8).
-  - [ ] `fullerRow` reads `holdsIn` (read).
-  - [ ] The sweep's existing tests pass unmodified.
+  - [x] The recount's bars and chords are `placeIn`'s (§1.6's table, rows 7 and 8).
+  - [x] `fullerRow` reads `holdsIn` (read).
+  - [x] The sweep's existing tests pass unmodified.
 
   **Mutants:** `perPass` on `chords.length` (the bar count fails); the bar's chord as `floor(bar ÷ hold)` (its
   events are filed under the wrong chord: fails). `fullerRow` on `chords.length` survives and is caught by the read.
@@ -1186,16 +1243,47 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
+  **Done (2026-12-21):** `sectionRead` counts a pass's bars as `holdsIn(section) × hold` and takes each bar's chord
+  and the bar inside it from `placeIn` (laid at bar 0, at the hold read), where it worked `chords.length × hold`,
+  `floor(bar ÷ hold) mod chords` and `bar mod hold` out for itself. Its cache key, letter, chord and bar inside, is
+  unchanged. `fullerRow` counts a pass's bars as `holdsIn × hold`. `writtenOf`'s `16 * inChord` is not touched
+  (§7.4). RED first: the recount gave 9 bars at hold 1 where a pass of `[2, 1, 1]` sung `aaB` has 12. Tests:
+  `tuneSweep.test.ts` (1 new) reads `IV V vi7` in F with lengths `[2, 1, 1]`, its tune `writeTune` on the same
+  progression with no lengths, sung `aaB`. At holds 1, 2 and 4 it has `3 × 4 × hold` bars. Each bar's pass, letter
+  and chord match a layout made by hand, and its events are those `tuneBarOn` plays on that measure. Each event is
+  heard on its own chord's notes and stands beside a written note. The long chord's first bar sings at every hold.
+  Mutants: `perPass` on `chords.length` failed the bar count; the chord as `floor(bar ÷ hold) mod chords` failed on
+  hold 1, bar 1; the bar inside as `bar mod hold` (not named in the plan) failed the events on the long chord's
+  silent second hold. All were put back. `fullerRow` on `chords.length` survives, as the plan says, and was checked
+  by a read. The verification command passes 139 tests; `build:types` is clean and `lint` has 0 errors (the same 4
+  warnings). Reviewed twice, APPROVE both times. Acted on: the first review's nit, which pins that the long chord's
+  first bar sings, so the `bar mod hold` catch does not rest on the fixture by chance. Not acted on: the second
+  review's nit that the heard-on-its-chord check mostly repeats `sectionRead`'s own spelling (it costs nothing).
+
 ### Checkpoint: the lengths
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] All four sweeps against the baseline: no difference.
-- [ ] A read of the 48 chord counts the spec leaves alone (§1.6): none was changed.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] All four sweeps against the baseline: no difference.
+- [x] A read of the 48 chord counts the spec leaves alone (§1.6): none was changed.
+
+**Done (2026-12-21), at 3655b52e:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`: 400 files, 17,350 tests pass and 1 is skipped, with no failed test. The run exits 1 on two unhandled
+  errors, both the known `onTaskUpdate` worker timeout (backlog 66); the type-check and lint ran beside it.
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` each against
+  `scripts/sketch/out/baseline/`: `git diff --no-index` exits 0 and `cmp` finds them the same, byte for byte.
+- The read: in the phase's source diff since 96d9e421 (tests left out), nine lines that read `chords.length` or
+  `roles.length` are removed and none is added. The nine are §1.6's: `barsOf`, `chordPlaceIn`, `passIndexOn`,
+  `isFullerPass`, `songListing.ts`'s bars, `chordSweepTallies.ts`'s bars, and `tuneSweep.ts`'s `perPass`, its bar's
+  chord and `fullerRow`. The counts left by file are §1.6's 48: `hudLines.ts` 2, `chordWalk.ts` 3, `songForm.ts` 6,
+  `songSingers.ts` 9, `songWalks.ts` 14, `tuneMaker.ts` 4, `chordSweepChecks.ts` 6, `chordSweepReport.ts` 1,
+  `tuneSweep.ts` 3; `tuneBars.ts`, `songListing.ts` and `chordSweepTallies.ts` now have none.
 
 ---
 
 ### Phase 7: Docs (`docs`)
 
-- [ ] **Task 22: `THEME_AND_ASPECT_SHEETS.md` — the table the later phases fill**
+- [x] **Task 22: `THEME_AND_ASPECT_SHEETS.md` — the table the later phases fill**
 
   **Description:** After "The song bands (roadmap 100)" in `docs/reference/THEME_AND_ASPECT_SHEETS.md`, one new
   section: a table, a row a theme, the same fourteen rows in the same order, with four empty columns (character
@@ -1205,7 +1293,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Proof:** Read — his review. No test file; nothing in `src/` reads it.
 
   **Acceptance criteria:**
-  - [ ] Fourteen rows, in the song bands table's order; four empty columns; the line over it (§1.8).
+  - [x] Fourteen rows, in the song bands table's order; four empty columns; the line over it (§1.8).
 
   **Mutants:** None (no test).
 
@@ -1217,7 +1305,14 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
-- [ ] **Task 23: `TUNE_SHEET.md`, `MELODY_SYSTEM.md` — the style, the cells, the numbers' new home**
+  **Done (2026-12-21):** "The audio overhaul's columns (roadmap 105)" follows the song bands table: fourteen rows,
+  Classic to Polar Low in that table's order (read name by name), and four empty columns, character weights, the bass
+  rule, the mood and the swell bands. The paragraph over it gives each column's phase from the intent's phase table
+  (3, tune styles; 4, the band; 5, harmony and mood; 6, the song level), links each phase's idea file, and says a
+  value is written here before it is written in `src/data/bands/themes.ts`. No test (docs only). `build:types` is
+  clean and `lint` has 0 errors (the same 4 warnings). Reviewed once, APPROVE, no findings.
+
+- [x] **Task 23: `TUNE_SHEET.md`, `MELODY_SYSTEM.md` — the style, the cells, the numbers' new home**
 
   **Description:** `docs/reference/TUNE_SHEET.md`: each of the thirteen numbers is named as a field of
   `TUNE_STYLES.hymn` in `src/data/tuneStyles.ts`; the cells are shown as groups; the strong-beat rule replaces "a
@@ -1228,8 +1323,8 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Proof:** Read — his review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No doc names one of the thirteen deleted constants as a constant.
-  - [ ] Every function, type and file named exists in `src/` as written.
+  - [x] No doc names one of the thirteen deleted constants as a constant.
+  - [x] Every function, type and file named exists in `src/` as written.
 
   **Mutants:** None (no test).
 
@@ -1241,19 +1336,36 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
-- [ ] **Task 24: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, the roadmap — the character, the place, the length**
+  **Done (2026-12-21):** The tune sheet names the thirteen numbers as fields of `TUNE_STYLES.hymn` (`startOdds` to
+  `bSwapOdds`, with `cells` and `families`) in a table of their own, the four that stay constants (and
+  `TUNE_SLOTS_PER_BEAT`) in another; its words gain a beat, a group, a strong beat, a style and a character; the cells
+  table shows each cell's groups; "one note starts on slot 8" is now "a note starts on each strong beat", and the
+  sweep's `grid` check reads "across a strong beat"; the rules, the tallies and the striking table name the style's
+  fields; the tables' rules paragraph splits between `tuneTables.test.ts` and `tuneStyles.test.ts`. `MELODY_SYSTEM.md`:
+  "The grid" gains the groups and `cellNotes`, `meterGroups` and `strongBeats`; a new part, "The style and the
+  character" (`TuneStyle`, `styleOf`, `Tune.style`, `SongCharacter`, `sectionCharacter`, `songStyles`, the memo key);
+  `writeTune`'s signature, the constants list and the tests list follow the source. It also corrects B's draw, which
+  the doc had the wrong way round: B is the swap under `bSwapOdds` (`tuneMaker.ts`). Every name was searched in `src/`
+  (`songFrom` and `figureWindow` are module-private, as the docs leave them). No test (docs only). `build:types` is
+  clean and `lint` has 0 errors (the same 4 warnings). Reviewed twice: the first APPROVE, its two nits fixed (the
+  striking intro's wording, two long lines); the second's must fix, `docs/todo/roadmap.md`'s `TUNE_KIND_ODDS` in
+  roadmap 104's Open list, is outside this task's Files and goes to Task 24 on his word; its idea-file nit is history
+  (`docs/ideas/audio-overhaul/01-groundwork.md` describes the code before 105) and its long line fixed.
+
+- [x] **Task 24: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, the roadmap — the character, the place, the length**
 
   **Description:** `docs/SONG_SYSTEM.md`: `Song.character` and a section's own; `laySongAt` and
   `generateSongStartAt` beside `openSong` and the start; `Written.lengths`, the holds in a pass, `placeIn`, and what
   is left counting chords for phase 5 (spec §1.6). `docs/HARMONY_SYSTEM.md`: `chordAt`'s chord of a measure reads the
-  lengths. Roadmap 105's entry says what shipped. CLAUDE.md's reference lines for these docs change only if a new
-  term needs naming there, and then as a proposal put to him, not an edit (spec §3).
+  lengths. Roadmap 105's entry says what shipped. The roadmap's one deleted tune constant (`TUNE_KIND_ODDS`, in
+  roadmap 104's Open list) becomes Hymn's `kindOdds` (Task 23's review, on his word). CLAUDE.md's reference lines for
+  these docs change only if a new term needs naming there, and then as a proposal put to him, not an edit (spec §3).
 
   **Proof:** Read — his review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, type and file named exists in `src/` as written.
-  - [ ] The docs say no length is drawn or sung yet, and name phase 5 for it.
+  - [x] Every function, type and file named exists in `src/` as written.
+  - [x] The docs say no length is drawn or sung yet, and name phase 5 for it.
 
   **Mutants:** None (no test).
 
@@ -1265,14 +1377,51 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
+  **Done (2026-12-21):** `SONG_SYSTEM.md`: the file table names `SongCharacter`, `Written`'s `lengths`, `laySongAt`,
+  `generateSongStartAt`, `sectionCharacter`, `songStyles`, the bar arithmetic (`PlaceSection`, `chordLengths`,
+  `holdsIn`, `placeIn`, `SectionPlace`) and rows for `tuneCells.ts` and `tuneStyles.ts`; it also corrects
+  `chordPlaceIn`, listed under `songForm.ts` but exported from `tuneBars.ts` since before 105. The words gain a song's
+  character and a written progression's length; a section's bars read the holds in a pass; a new part, "A length on
+  every chord (roadmap 105)", gives the arithmetic, the counts that read holds, the ones left counting chords for
+  phase 5 (`passChoices`, `endingPasses`, the section maps, `endingGroups` and `leaveBy`) and that the tune reads no
+  length; the step names `laySongAt` under `openSong`, the chord reads `chordPlaceIn`'s place, and the start gains "A
+  start at any place". `HARMONY_SYSTEM.md`: "Chords by section"'s snippet is `placeIn`'s loop, and a chord lasts its
+  length in holds, none drawn or sung before phase 5. The roadmap: 105's entry says what shipped (PRs #711, #712, this
+  branch waiting on Checkpoint C), and 104's Open line names Hymn's `kindOdds` for `TUNE_KIND_ODDS`. Every name was
+  searched in `src/`. No CLAUDE.md change proposed in the edit (spec §3). No test (docs only). `build:types` is clean
+  and `lint` has 0 errors (the same 4 warnings). Reviewed twice, both APPROVE: the first's two nits fixed
+  (`songSingers.ts`'s style import in the purity paragraph; the shapes' length counted in holds), the second's two
+  fixed (that line's "a chord" made "a hold", two long lines wrapped).
+
 ### Checkpoint C: Complete — STOP, his sentence, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] All four sweeps against the baseline: no difference, shown to him.
-- [ ] Look: `npm run dev`, Kryndara's link; the world starts and sings.
-- [ ] **His:** the Melody Logic sentence in CLAUDE.md ("a progression is a key and roles") extended in his words, on
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] All four sweeps against the baseline: no difference, shown to him.
+- [x] Look: `npm run dev`, Kryndara's link; the world starts and sings.
+- [x] **His:** the Melody Logic sentence in CLAUDE.md ("a progression is a key and roles") extended in his words, on
       this branch, before the merge (ruling 1). Nobody else edits it.
-- [ ] Every acceptance criterion across the 24 tasks met; any look not done this session flagged here.
+- [x] Every acceptance criterion across the 24 tasks met; any look not done this session flagged here.
 - [ ] His review, his PR, his merge. Then roadmap 105 to the archive, on his word.
+
+**Checks done (2026-12-21), at dea9f45e:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`, run twice: 400 files, 17,350 tests pass and 1 is skipped, with no failed test either time. Each run
+  exits 1 on the known `onTaskUpdate` worker timeout (backlog 66), shown twice in the default reporter's run; the JSON
+  report says `success: true`.
+- `npm run build` is clean (the usual chunk-size and dynamic-import warnings).
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` were written fresh, and each
+  against `scripts/sketch/out/baseline/`: `git diff --no-index` exits 0 and `cmp` finds them the same, byte for byte.
+- The look (headless Chrome on the dev server, `?debug`, 90 s, muted): 12 of 12 probes are active. The world opens on
+  song 0, intro 1/7, and the sings line reads `rest`. From the chorus (52.9 s) it reads `sings Solar Tide chorus a
+  1/3`, and on the fuller pass `chorus A 2/3 · Azure Seeker harmony`, as at Checkpoints A and B. No console error.
+- Every acceptance criterion box of Tasks 1 to 24 is ticked; no task's look was left undone.
+- He approved the checkpoint on 2026-12-21.
+- The Melody Logic sentence (2026-12-21): Claude suggested the wording and he chose it, to be put in as written. It
+  now reads "A progression is a key, roles (roman numerals relative to that key) and how many holds each role's chord
+  lasts (one when none is written); a section stores its progression, never a letter;". The rest of the guardrail is
+  unchanged.
+- His review passed on 2026-12-21. The PR and the merge were left for later (he could not merge from where he was),
+  so the last box stays open; the branch is unpushed.
 
 ## Risks and Mitigations
 

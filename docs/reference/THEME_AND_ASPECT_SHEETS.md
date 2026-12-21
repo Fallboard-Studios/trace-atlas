@@ -1741,6 +1741,34 @@ importance test) without a line in every sheet's "Keys owned".
 theme's resolved table against its own row of the spec's §7.3 table. `npm run sketch:busy` measures what each row
 makes of a song (the plan's Results, "Gate A").
 
+## The audio overhaul's columns (roadmap 105)
+
+Roadmap 105, the overhaul's groundwork ([spec](../specs/AUDIO_OVERHAUL_GROUNDWORK.md) §1.8;
+[the intent](../intent/audio-overhaul.md)), leaves one table for the phases after it, a row a theme in the song bands
+table's order. Each column is empty until its phase fills it: **character weights**, the odds each song character is
+drawn by the theme, in phase 3 ([tune styles](../ideas/audio-overhaul/03-tune-styles.md)); **the bass rule**, in
+phase 4 ([the band](../ideas/audio-overhaul/04-band.md)); **the mood**, in phase 5
+([harmony and mood](../ideas/audio-overhaul/05-harmony-and-mood.md)); **the swell bands**, in phase 6
+([the song level](../ideas/audio-overhaul/06-song-level.md)). A value is written here before it is written in
+`src/data/bands/themes.ts`.
+
+| Theme | Character weights | The bass rule | The mood | The swell bands |
+|---|---|---|---|---|
+| Classic | | | | |
+| Float | | | | |
+| Anchor | | | | |
+| Shatter | | | | |
+| Undertow | | | | |
+| Trench | | | | |
+| Tidepool | | | | |
+| Floe | | | | |
+| Thicket | | | | |
+| Wreck | | | | |
+| Open Water | | | | |
+| Vent Field | | | | |
+| Beacon | | | | |
+| Polar Low | | | | |
+
 ## Survivor table
 
 Every key any survivor column names (plan T4; spec §1.5 "what a widened key costs"), the robot field or global row it

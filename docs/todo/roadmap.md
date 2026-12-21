@@ -719,7 +719,8 @@ Gate W passed at his listen and his rulings on 2026-12-20, nothing struck. Moved
 
 - **Left as they are,** each his to raise again ([the plan's Results, Gate W](../tasks/THE_PITCH_WALK.md#results)): the
   1,862 faults the tune sweep's `## Checks` lists (five classes, accepted), a `low` B not exempted from `peak`, and
-  kinds up 10.8 and `again` 9.0 points from `TUNE_KIND_ODDS`.
+  kinds up 10.8 and `again` 9.0 points from Hymn's `kindOdds` (`TUNE_STYLES.hymn` in `src/data/tuneStyles.ts`, the
+  `TUNE_KIND_ODDS` constant until roadmap 105).
 - **What he hears, for a new stage and not this one:** after many listens the tunes are repetitive, lots of walks up and
   down a line, less random but not deliberate. He wants a mix of jumps and walks, more interesting rhythms with some
   syncopation, and options for how a melody is made (this walk, a short motif developed through the tune, leapier
@@ -732,9 +733,27 @@ Gate W passed at his listen and his rulings on 2026-12-20, nothing struck. Moved
 [docs/intent/audio-overhaul-groundwork.md](../intent/audio-overhaul-groundwork.md). Spec written the same day
 ([docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md](../specs/AUDIO_OVERHAUL_GROUNDWORK.md)) and its nine questions ruled, each
 as recommended; plan approved the same day ([docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md),
-24 tasks). Building since 2026-12-21: the baseline is kept (Tasks 2 to 4, on `feature/audio-groundwork-style`); the
-style record is next.** Phase 1 of [the audio overhaul](../intent/audio-overhaul.md), Stage 8 of
-[plan.md](plan.md) (Crawford, 2026-12-20).
+24 tasks). Built 2026-12-21: `baseline`, `style`, `character` and `cells` merged via PR #711
+(`feature/audio-groundwork-style`), `start` via PR #712 (`feature/audio-groundwork-start`); `lengths` and `docs`
+built on `feature/audio-groundwork-lengths`, waiting on Checkpoint C (his Melody Logic sentence, his PR).** Phase 1
+of [the audio overhaul](../intent/audio-overhaul.md), Stage 8 of [plan.md](plan.md) (Crawford, 2026-12-20).
+
+**What shipped.** The sweeps report the same music as before, slice by slice (the checkpoints' comparisons):
+
+- **The style record.** `TuneStyle` and `TUNE_STYLES.hymn` (`src/data/tuneStyles.ts`) hold the tune's thirteen
+  numbers that were constants; the tune maker takes a style, and a tune names its own (`Tune.style`).
+- **The character.** `Song.character` (a `SongCharacter`, only `hymn`) picks its tunes' style (`styleOf`); a section
+  may carry its own (`SongSection.character`, read through `sectionCharacter`, `songStyles`). Nothing draws one.
+- **Cells in beats.** A cell is groups of beats (`TuneGroup`); `src/data/tuneCells.ts` holds `meterGroups`,
+  `strongBeats` and `cellNotes`, which every reader of a cell goes through. "A note starts on each strong beat"
+  replaced "one note starts on slot 8".
+- **A song started at any place.** `laySongAt` (`songForm.ts`) and `generateSongStartAt` (`spawnSystem.ts`) lay any
+  section and each robot's start there; `openSong` and `generateSongStart` are them at `openingPlace`.
+- **A length on every chord.** `Written.lengths` (absent, every chord one hold), read by the bar arithmetic in
+  `tuneBars.ts` (`chordLengths`, `holdsIn`, `placeIn`). No length is drawn or sung yet: that, and what still counts
+  chords (`passChoices`, `endingPasses`, the section maps, `endingGroups` and `leaveBy`), is phase 5's.
+- **The docs.** The theme sheet's empty table for phases 3 to 6, the spec's map of 4s and 16s, and the tune sheet,
+  `MELODY_SYSTEM.md`, `SONG_SYSTEM.md` and `HARMONY_SYSTEM.md` brought up to date.
 
 **What it is.** A reshaping, with no change in sound: the tune maker, the rhythm cells, the song start and the chord
 arithmetic made ready so the listening board, the tune styles, the song character and chords of different lengths plug

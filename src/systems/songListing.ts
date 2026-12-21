@@ -7,6 +7,7 @@
 // readout, not user-facing copy: spawnInitialRoster prints it on the dev server alone.
 import { holdFor, openingPlace, sectionBars, setlistSize, songOf, type SongEnv } from '../engine/songForm';
 import { labelOf } from '../engine/chordWalk';
+import { holdsIn } from '../engine/tuneBars';
 import type { Song, SongSection } from '../types/song';
 
 /** What a section's line ends with: its connector's reason (`needed`, `breath`, `lifted`, `borrowed`, `pinned`), its
@@ -24,15 +25,16 @@ function marksOf(section: SongSection): string[] {
 }
 
 /** Section `k` (from 1, as the `?debug` song line counts) at `hold`: `  3. chorus in G · I V vi7 IV · mid 52 · 2
- *  colours · x3 · 24 bars · Gadd9 D Em7 C`, then its marks. */
-function sectionLine(section: SongSection, k: number, hold: number): string {
+ *  colours · x3 · 24 bars · Gadd9 D Em7 C`, then its marks. Exported for its test alone: songOf writes no length,
+ *  so a section with one is hand-made there (groundwork Task 19). */
+export function sectionLine(section: SongSection, k: number, hold: number): string {
   const colours = section.colours === 1 ? '1 colour' : `${section.colours} colours`;
   return [
     `  ${k}. ${labelOf(section.type, section.written, section.switched)}`,
     `${section.band} ${section.dial}`,
     colours,
     `x${section.passes}`,
-    `${sectionBars(section.chords.length, hold, section.passes)} bars`,
+    `${sectionBars(holdsIn(section), hold, section.passes)} bars`,
     section.chords.map((chord) => chord.name).join(' '),
     ...marksOf(section),
   ].join(' · ');

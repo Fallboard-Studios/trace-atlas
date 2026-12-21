@@ -20,7 +20,7 @@ import {
 } from '../engine/songSingers';
 import type { Casting, SectionTune, TuneType } from '../engine/songSingers';
 import { SWEEP_BPM } from './chordSweep';
-import { ideaOnChords, paperOf, pcOfHeight } from '../engine/tuneBars';
+import { holdsIn, ideaOnChords, paperOf, pcOfHeight, placeIn } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
 import {
   coreTones,
@@ -371,13 +371,13 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
   };
 
   const holds = HOLDS.map((hold): TuneSweepRead => {
-    const perPass = chords.length * hold;
+    // A pass is its holds (each chord its length, groundwork §1.6), and a bar's chord and the bar inside it placeIn's.
+    const perPass = holdsIn(section) * hold;
     const byBar = new Map<string, TuneSweepEvent[]>();
     const bars = Array.from({ length: form.length * perPass }, (_, bar): TuneSweepBar => {
       const pass = Math.floor(bar / perPass);
       const letter = form[pass];
-      const chord = Math.floor(bar / hold) % chords.length;
-      const inChord = bar % hold;
+      const { chord, bar: inChord } = placeIn(section, { start: 0, hold }, bar);
       const key = `${letter}|${chord}|${inChord}`;
       let events = byBar.get(key);
       if (!events) {
@@ -472,7 +472,7 @@ function laidSongs(
 /** A chorus's fuller passes (§1.17): the passes of `laid` whose first bar rates FULLER_FROM_RATING or over, and what
  *  its song adds on them. */
 function fullerRow(song: Song, laid: LaidSection, casting: Casting): TuneSweepFuller {
-  const passBars = song.sections[laid.index].chords.length * laid.hold;
+  const passBars = holdsIn(song.sections[laid.index]) * laid.hold;
   const of = Math.round(laid.bars / passBars);
   return {
     of,

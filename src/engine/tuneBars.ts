@@ -220,23 +220,72 @@ function inRange(
 // IN BARS (spec §1.3, §1.6)
 // ========================================
 
+/** A section as the bar arithmetic reads it (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.6): its chords, and the
+ *  lengths written on its progression, if any. */
+export interface PlaceSection {
+  chords: readonly unknown[];
+  written?: Pick<Written, 'lengths'>;
+}
+
+/** How long each of `section`'s chords is, in holds (groundwork §1.6): its progression's `lengths`, one where none is
+ *  written. */
+export function chordLengths(section: PlaceSection): number[] {
+  return section.chords.map((_, c) => section.written?.lengths?.[c] ?? 1);
+}
+
+/** The holds in a pass of `section` (groundwork §1.6): its chords' lengths added up; its chord count where none is
+ *  written. */
+export function holdsIn(section: PlaceSection): number {
+  return chordLengths(section).reduce((sum, length) => sum + length, 0);
+}
+
+/** Where a measure falls in a laid section (groundwork §1.6): the place of its chord in the section's chords, and the
+ *  bar inside that chord, counted from the chord's first bar. */
+export interface SectionPlace {
+  chord: number;
+  bar: number;
+}
+
 /**
- * The place in `section`'s chords of the chord `measure` plays (0 its first): chord floor((measure − the section's first
- * bar) ÷ its hold) of its chords, round and round, so every section starts on its first chord and a pass starts it
- * again; before its first bar, its first chord. The hold is the one the section was laid at. The one count chordAt, the
- * HUD's chord line, the tune's bar and the harmony's bar all take their chord from (songForm.ts's chordInSection reads
- * it; it lives here so songSingers.ts, which songForm.ts imports, can too).
+ * Where `measure` falls in `section`, laid at `laid` (groundwork §1.6): a pass is holdsIn(section) × the hold bars,
+ * round and round from the section's first bar, and each chord takes its length × the hold of them in turn, so every
+ * section starts on its first chord and a pass starts it again. The bar is counted inside the chord, from its first:
+ * a chord two holds long at a hold of 2 runs bars 0 to 3. Before the section's first bar, its first chord, bar 0. The
+ * hold is the one the section was laid at.
+ */
+export function placeIn(
+  section: PlaceSection,
+  laid: Pick<LaidSection, 'start' | 'hold'>,
+  measure: number
+): SectionPlace {
+  // Before the section's first bar, its first chord.
+  let bar = Math.max(0, measure - laid.start) % (holdsIn(section) * laid.hold);
+  const lengths = chordLengths(section);
+  let chord = 0;
+  while (bar >= lengths[chord] * laid.hold) {
+    bar -= lengths[chord] * laid.hold;
+    chord += 1;
+  }
+  return { chord, bar };
+}
+
+/**
+ * The place in `section`'s chords of the chord `measure` plays (0 its first): placeIn's chord, so each chord for its
+ * length in holds (one where none is written), round and round; before its first bar, its first chord. The one count
+ * chordAt, the HUD's chord line, the tune's bar and the harmony's bar all take their chord from (songForm.ts's
+ * chordInSection reads it; it lives here so songSingers.ts, which songForm.ts imports, can too).
  */
 export function chordPlaceIn(
-  section: Pick<SongSection, 'chords'>,
+  section: PlaceSection,
   laid: Pick<LaidSection, 'start' | 'hold'>,
   measure: number
 ): number {
-  // Before the section's first bar, its first chord.
-  return Math.floor(Math.max(0, measure - laid.start) / laid.hold) % section.chords.length;
+  return placeIn(section, laid, measure).chord;
 }
 
-/** Where a bar sits in its section: chord `chord`'s bar `bar` (0 to hold − 1), at the section's hold. */
+/** Where a bar sits in its section: chord `chord`'s bar `bar`, counted from the chord's first bar (placeIn's), at the
+ *  section's hold. The bar runs 0 to length × hold − 1 (groundwork §1.6); the tune fills only the first hold of a long
+ *  chord (bars 0 to hold − 1), so a bar at or past the hold is silent in cutInBars. */
 export interface TuneAt {
   chord: number;
   bar: number;
