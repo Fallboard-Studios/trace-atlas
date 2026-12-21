@@ -8,7 +8,8 @@ Task 1).
 
 **Status (2026-12-21): Tasks 1 to 15 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
-b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); next is Checkpoint A.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A's checks passed at e424f401; next is his review, push
+and PR of Slice A.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -917,12 +918,31 @@ back to "crosses the middle" failed the `across` case. Both put back. No expecta
 focused files (531 less the ten "whole beats" cases); `build:types` clean, `lint` 0 errors (the same 4 warnings).
 
 ### Checkpoint A: Slice A complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] All four sweeps run; the six files against the baseline (`git diff --no-index`): no difference (spec §5.2). The
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] All four sweeps run; the six files against the baseline (`git diff --no-index`): no difference (spec §5.2). The
       comparison's output shown to him. A difference is a fault fixed before the PR.
-- [ ] Look: `npm run dev`, Kryndara's link (`?seed=kr1nd4ra&x=12&y=68`); the world starts and a singer sings.
-- [ ] No literal 4 or 16 for a beat or a bar was added (a read of the slice's diff, §1.7).
+- [x] Look: `npm run dev`, Kryndara's link (`?seed=kr1nd4ra&x=12&y=68`); the world starts and a singer sings.
+- [x] No literal 4 or 16 for a beat or a bar was added (a read of the slice's diff, §1.7).
 - [ ] His review, his push, his PR, his merge. Slice B starts from `main` after it.
+
+**Review of Tasks 13 to 15, a second time (2026-12-21, a fresh session):** APPROVE, nothing required. Its three nits
+were acted on in e424f401: `tuneTables.test.ts`'s even-slot case reads the starts from `cellNotes`, `tuneCells.test.ts`
+drops the `dotted` case that its `it.each` row already holds, and the Status line was brought up to date.
+
+**Done (2026-12-21), at e424f401:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`: 399 files, 17,318 tests pass and 1 is skipped, with no failed test. The run exits 1 on one unhandled
+  error, the known `onTaskUpdate` worker timeout (backlog 66), which was there before.
+- `npm run build` is clean (the usual chunk-size and dynamic-import warnings).
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` each against
+  `scripts/sketch/out/baseline/`: `git diff --no-index` prints nothing and exits 0.
+- The look (headless Chrome on the dev server, `?debug`, 90 s): the world powers on with 12 of 12 out; in the intro
+  the sings line reads `rest`; from bar 1 of the chorus (56 s) it reads `sings Solar Tide chorus a 1/3`, and on the
+  fuller pass `chorus A 2/3 · Azure Seeker harmony`. No console error. The HUD showed underruns and a clock at x0.82,
+  as the four sweeps were running on every core at the time; not a finding.
+- No literal 4 or 16 for a beat or a bar: the slice's added `src/` and `scripts/` lines read; every 4 and 16 is a cell,
+  a Hymn value moved to the record, or a test's.
 
 ---
 
