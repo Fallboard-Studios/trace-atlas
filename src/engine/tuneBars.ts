@@ -283,7 +283,9 @@ export function chordPlaceIn(
   return placeIn(section, laid, measure).chord;
 }
 
-/** Where a bar sits in its section: chord `chord`'s bar `bar` (0 to hold − 1), at the section's hold. */
+/** Where a bar sits in its section: chord `chord`'s bar `bar`, counted from the chord's first bar (placeIn's), at the
+ *  section's hold. The bar runs 0 to length × hold − 1 (groundwork §1.6); the tune fills only the first hold of a long
+ *  chord (bars 0 to hold − 1), so a bar at or past the hold is silent in cutInBars. */
 export interface TuneAt {
   chord: number;
   bar: number;
