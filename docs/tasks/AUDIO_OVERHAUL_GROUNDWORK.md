@@ -987,7 +987,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   in the walk); the second's two nits not: `laySongAt` does not check its place, as `layOut` never did and the spec
   asks no check, and the break laid on 40 is a start the break does not read.
 
-- [ ] **Task 17: `spawnSystem.ts` — `generateSongStartAt`, each robot's start at a place**
+- [x] **Task 17: `spawnSystem.ts` — `generateSongStartAt`, each robot's start at a place**
 
   **Description:** `generateSongStartAt(noiseMap, env, place)` in `src/systems/spawnSystem.ts` takes the env
   `generateSongStart` takes (tempo, world key, start measure, bands, a pin where there is one) and a place, lays it
@@ -1001,9 +1001,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   last section nobody is Active.
 
   **Acceptance criteria:**
-  - [ ] A place in the middle of a song gives each robot's start by the step's own rule (§1.5, §5.1 row 10).
-  - [ ] The break gives twelve Docked robots.
-  - [ ] `generateSongStart`'s existing tests, the pinned song 2 section 3 start among them, pass unmodified.
+  - [x] A place in the middle of a song gives each robot's start by the step's own rule (§1.5, §5.1 row 10).
+  - [x] The break gives twelve Docked robots.
+  - [x] `generateSongStart`'s existing tests, the pinned song 2 section 3 start among them, pass unmodified.
 
   **Mutants:** `generateSongStartAt` lays `openingPlace(env)` whatever the place (the chorus test fails); reads
   `outOn` on bar 0, not the start bar (fails with a non-zero start measure, which the test uses); gives an out robot
@@ -1016,6 +1016,21 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Files:** `src/systems/spawnSystem.ts`, `src/systems/spawnSystem.songStart.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `generateSongStartAt(noiseMap, env, place)` in `spawnSystem.ts` lays the place with
+  `laySongAt`, the pin and bands riding in the env, and gives the entries, the section by roster index and the song's
+  number; `generateSongStart` is it at `openingPlace(env)`. The env and the result are named (`SongStartEnv`,
+  `SongStart`), the same shapes as before. It works things out only. RED first: `generateSongStartAt` did not exist.
+  Three new tests: at `openingPlace(env)` it equals `generateSongStart`, plain, in Trench's bands and under two pins;
+  at the first chorus of songs 0 and 1, on start bar 37 at 60 and 120 BPM in 30 worlds, the section is `laySongAt`'s
+  and each robot `outOn` gives is Active at 100 with `runEnd`'s exit, the rest Docked at the seeded level with
+  `entranceOf`'s entrance; one past the last section of songs 0 and 1 gives no groups, no singers, twelve Docked and
+  the next song's entrances. Mutants: laying `openingPlace` whatever the place failed the chorus and break tests;
+  `outOn` on bar 0 failed the chorus test; no exit for an out robot failed it. All put back. 339 tests in the two
+  files pass, no existing test changed beyond its imports; `build:types` clean, `lint` 0 errors (the same 4 warnings).
+  Reviewed twice, APPROVE. Acted on: `StartSection`'s comment no longer calls it the opener's first; a tally that
+  always equalled another left the chorus test. Not acted on: the identity test passes by construction (§5.1 asks for
+  it, and it holds the two together); no start on a borrower place (`laySongAt`'s, Task 16, and no criterion asks).
 
 ### Checkpoint B: Slice B complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

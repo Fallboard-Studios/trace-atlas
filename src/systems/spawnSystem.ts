@@ -26,7 +26,7 @@ import {
   DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
-import { entranceOf, forecast, openSong, pinFaults, runEnd } from '../engine/songForm';
+import { entranceOf, forecast, laySongAt, openingPlace, pinFaults, runEnd, type SongEnv } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
 import type { LaidGroup, LaidSection, LaidSinger, SongPin, SongState } from '../types/song';
 import { getSongPin, isDebugEnabled } from '../utils/debugParams';
@@ -861,40 +861,68 @@ export interface SongStartEntry {
 /** A laid group as the start lays it out, its robots as roster indices (docs/specs/HOW_BUSY.md §1.5). */
 export type StartGroup = Omit<LaidGroup, 'ids'> & { ids: number[] };
 
-/** The opener's first section as the start lays it out, each group's robots as roster indices: the start runs before
- *  the robots exist, so each caller names the indices by its own robots' ids (songStartState). */
+/** The section a start lays out (the opener's first, a section at any place, or a break), each group's robots as
+ *  roster indices: the start runs before the robots exist, so each caller names the indices by its own robots' ids
+ *  (songStartState). */
 export type StartSection = Omit<LaidSection, 'groups' | 'singers'> & { groups: StartGroup[]; singers: StartSinger[] };
 
 /** A laid singer as the start lays it out, its robot as a roster index (THE_SINGER Task 34). */
 export type StartSinger = Omit<LaidSinger, 'id'> & { id: number };
 
+/** What a start is worked out from: the tempo, the world's key, the measure it starts on, the theme's song bands and
+ *  the developer's pin where there is one. */
+export interface SongStartEnv {
+  bpm: number;
+  worldKey: string;
+  startMeasure: number;
+  bands?: SongBands;
+  pin?: SongPin | null;
+}
+
+/** A start: each roster index's entry, the section laid with its robots as roster indices, and the song's number. */
+export interface SongStart {
+  entries: SongStartEntry[];
+  section: StartSection;
+  songIndex: number;
+}
+
 /**
- * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
- * first section is laid out on `startMeasure` at `bpm` in `bands` (openSong; Classic's with none, HOW_BUSY §1.3), or
- * under a `pin` the section openSong opens a pinned world on (docs/specs/THE_CATALOGUE.md §1.6); the
- * robots its groups have out on that bar (outOn, HOW_BUSY §1.11) start Active at 100, everyone else Docked at its own
- * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes, by the step's own rule (runEnd,
- * entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first bar of its first
- * spell to come, later in the opener's first section before any after it. The section comes back with its groups'
- * robots as roster indices, and the song's number beside it: 0, or under a pin's song the song it opens
+ * The start of a world on its opener, per roster index (spec §1.11): generateSongStartAt at openingPlace, the opener's
+ * first section in `bands` (Classic's with none, HOW_BUSY §1.3), or under a `pin` the section a pinned world opens on
+ * (docs/specs/THE_CATALOGUE.md §1.6), the song's number 0 or under a pin's song the song it opens
  * (docs/tasks/CHORD_GRAMMAR.md Task 40a).
  */
-export function generateSongStart(
+export function generateSongStart(noiseMap: NoiseFunction2D, env: SongStartEnv): SongStart {
+  return generateSongStartAt(noiseMap, env, openingPlace(songEnvOf(env)));
+}
+
+/** The song form's env of a start's: everything but the start measure, with no absent band or pin written in. */
+function songEnvOf({ bpm, worldKey, bands, pin }: SongStartEnv): SongEnv {
+  return { bpm, worldKey, ...(bands ? { bands } : {}), ...(pin ? { pin } : {}) };
+}
+
+/**
+ * The start of a world at `place`, per roster index (AUDIO_OVERHAUL_GROUNDWORK §1.5). Pure, from the noise map alone:
+ * no store write, no engine call. Section `place.index` of song `place.songIndex` is laid out on `startMeasure` at `bpm`
+ * in `bands` (laySongAt; the pin rides in the env and still changes what the song is), any section, a borrower beside
+ * its neighbour, one past a song's last its break. The robots it has out on that bar (outOn, HOW_BUSY §1.11) start
+ * Active at 100, everyone else Docked at its own 'roster.dockedBattery' draw. Each robot carries the moves the song
+ * step writes, by the step's own rule (runEnd, entranceOf): an out robot's exit on the last bar of its run, a home
+ * robot's entrance on the first bar of its first spell to come, later in the section laid before any after it. The
+ * section comes back with its groups' robots as roster indices, and the song's number beside it.
+ */
+export function generateSongStartAt(
   noiseMap: NoiseFunction2D,
-  {
-    bpm,
-    worldKey,
-    startMeasure,
-    bands,
-    pin,
-  }: { bpm: number; worldKey: string; startMeasure: number; bands?: SongBands; pin?: SongPin | null },
-): { entries: SongStartEntry[]; section: StartSection; songIndex: number } {
+  start: SongStartEnv,
+  place: { songIndex: number; index: number },
+): SongStart {
+  const { startMeasure } = start;
   const companyOf = companyIdsByIndex(noiseMap);
   // Ids of the start's own, read back to indices through `indexOf` and never seen outside it.
   const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `start-${i}`, companyId: companyOf.get(i) }));
   const indexOf = new Map(roster.map(({ id }, i) => [id, i]));
-  const env = { bpm, worldKey, ...(bands ? { bands } : {}), ...(pin ? { pin } : {}) };
-  const song = openSong(startMeasure, env, roster);
+  const env = songEnvOf(start);
+  const song = laySongAt(place, startMeasure, env, roster);
   const sections = [song.section, ...forecast(song, env, roster)];
   const out = new Set(outOn(song.section, startMeasure));
 
