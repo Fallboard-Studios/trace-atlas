@@ -12,7 +12,7 @@ b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice
 done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B passed and Slice B
 merged (PR #712); Tasks 18 to 21 done on `feature/audio-groundwork-lengths`, their review acted on; the checkpoint
 "the lengths" passed at 3655b52e; Tasks 22 to 24 done and reviewed; Checkpoint C's checks passed at dea9f45e and he
-approved it; the Melody Logic sentence is extended; next is his PR.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+approved it; the Melody Logic sentence is extended; his review passed; next is his PR and merge.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1420,7 +1420,8 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   now reads "A progression is a key, roles (roman numerals relative to that key) and how many holds each role's chord
   lasts (one when none is written); a section stores its progression, never a letter;". The rest of the guardrail is
   unchanged.
-- Open, his: his PR.
+- His review passed on 2026-12-21. The PR and the merge were left for later (he could not merge from where he was),
+  so the last box stays open; the branch is unpushed.
 
 ## Risks and Mitigations
 
