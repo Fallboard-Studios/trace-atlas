@@ -893,7 +893,8 @@ export interface SongStart {
  * (docs/tasks/CHORD_GRAMMAR.md Task 40a).
  */
 export function generateSongStart(noiseMap: NoiseFunction2D, env: SongStartEnv): SongStart {
-  return generateSongStartAt(noiseMap, env, openingPlace(songEnvOf(env)));
+  // openingPlace reads the world's key, the bands and the pin, which a start's env holds as the form's does.
+  return generateSongStartAt(noiseMap, env, openingPlace(env));
 }
 
 /** The song form's env of a start's: everything but the start measure, with no absent band or pin written in. */
@@ -913,17 +914,17 @@ function songEnvOf({ bpm, worldKey, bands, pin }: SongStartEnv): SongEnv {
  */
 export function generateSongStartAt(
   noiseMap: NoiseFunction2D,
-  start: SongStartEnv,
+  env: SongStartEnv,
   place: { songIndex: number; index: number },
 ): SongStart {
-  const { startMeasure } = start;
+  const { startMeasure } = env;
   const companyOf = companyIdsByIndex(noiseMap);
   // Ids of the start's own, read back to indices through `indexOf` and never seen outside it.
   const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `start-${i}`, companyId: companyOf.get(i) }));
   const indexOf = new Map(roster.map(({ id }, i) => [id, i]));
-  const env = songEnvOf(start);
-  const song = laySongAt(place, startMeasure, env, roster);
-  const sections = [song.section, ...forecast(song, env, roster)];
+  const songEnv = songEnvOf(env);
+  const song = laySongAt(place, startMeasure, songEnv, roster);
+  const sections = [song.section, ...forecast(song, songEnv, roster)];
   const out = new Set(outOn(song.section, startMeasure));
 
   const entries = roster.map(({ id, companyId }, i): SongStartEntry => {

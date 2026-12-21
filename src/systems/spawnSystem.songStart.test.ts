@@ -336,6 +336,36 @@ describe('generateSongStartAt (AUDIO_OVERHAUL_GROUNDWORK Task 17, spec §1.5)', 
     // Not vacuous: the next song's first section calls robots out.
     expect(entrances).toBeGreaterThan(60);
   });
+
+  it('stepping a start at a chorus or at the break once with stepSongLifecycle changes no moves: the start wrote the ones the step writes', () => {
+    // Read against the step itself, not its helpers (spec §1.5: "by the rules the step uses").
+    let exits = 0;
+    let entrances = 0;
+    for (const c of SIM_SEED_COORDS.slice(0, 30)) {
+      for (const songIndex of [0, 1]) {
+        for (const bpm of [20, 60, 200]) {
+          const startMeasure = 37;
+          const env = { bpm, worldKey: keyOf(c) };
+          const places = [chorusOf(c, songIndex), { songIndex, index: songOf(keyOf(c), songIndex).sections.length }];
+          for (const place of places) {
+            const { entries, section, songIndex: laidSong } = generateSongStartAt(simNoiseMap(c.x, c.y), { ...env, startMeasure }, place);
+            const song = songStartState(section, IDS, laidSong);
+            const before = snapshotsOf(entries);
+            const after = stepSongLifecycle(before, song, startMeasure + 1, env);
+            const moves = (r: SongLifecycleSnapshot) => ({ entersAtMeasure: r.entersAtMeasure, exitsAtMeasure: r.exitsAtMeasure });
+            const where = `${keyOf(c)} song ${songIndex} section ${place.index} @${bpm}`;
+            expect(after.roster.map(moves), where).toEqual(before.map(moves));
+            expect(after.song, where).toEqual(song);
+            exits += before.filter((r) => r.exitsAtMeasure !== undefined).length;
+            entrances += before.filter((r) => r.entersAtMeasure !== undefined).length;
+          }
+        }
+      }
+    }
+    // Not vacuous: the starts write both moves, and many of them.
+    expect(exits).toBeGreaterThan(120);
+    expect(entrances).toBeGreaterThan(120);
+  });
 });
 
 describe('songStartState (spec §1.11)', () => {

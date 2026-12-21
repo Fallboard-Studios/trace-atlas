@@ -6,10 +6,10 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 16 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 17 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
-b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Task 16 done on
-`feature/audio-groundwork-start`; next is Task 17.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
+done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; next is Checkpoint B.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1031,6 +1031,14 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   Reviewed twice, APPROVE. Acted on: `StartSection`'s comment no longer calls it the opener's first; a tally that
   always equalled another left the chorus test. Not acted on: the identity test passes by construction (§5.1 asks for
   it, and it holds the two together); no start on a borrower place (`laySongAt`'s, Task 16, and no criterion asks).
+
+  **Checkpoint review of Tasks 16 and 17 (2026-12-21, APPROVE), acted on:** the chorus and break tests read the start
+  against the step's helpers, so a case now steps a start at a chorus and at the break once with `stepSongLifecycle`
+  (30 worlds, songs 0 and 1, 20, 60 and 200 BPM) and finds no move changed and the song the same: the start checked
+  against the step itself. It kills three mutants (no exit, `outOn` on bar 0, no forecast); laying `openingPlace`
+  whatever the place lives under it, as the chorus test kills that. `generateSongStartAt`'s env is `env`, the form's
+  `songEnv` (it was `start`, a measure's name next door); `generateSongStart` hands `openingPlace` its env as it is,
+  so `songEnvOf` runs once.
 
 ### Checkpoint B: Slice B complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
