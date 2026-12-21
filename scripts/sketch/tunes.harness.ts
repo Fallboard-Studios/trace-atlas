@@ -79,6 +79,7 @@ import { tuneSweepWorlds } from '@/systems/tuneSweep';
 import { formatTuneSweep } from '@/systems/tuneSweepReport';
 import { DockingState, type Robot } from '@/types/Robot';
 import type { Song, SongPin, SongState } from '@/types/song';
+import { themeName } from '@/utils/loadingNames';
 import { worldKeyOf } from '@/utils/worldKey';
 
 // ========================================
@@ -98,10 +99,10 @@ const GRID_WORLDS = 100;
 /** Where the sweep is written. */
 const OUTPUT = resolve('scripts/sketch/out/tune-sweep.md');
 
-/** The two themes the sweep is run again under (spec ruling 5), each with the name its heading gives and its file. */
-const THEMES: readonly { theme: ThemeId; name: string; output: string }[] = [
-  { theme: 'trench', name: 'Trench', output: resolve('scripts/sketch/out/tune-sweep-trench.md') },
-  { theme: 'polarLow', name: 'Polar Low', output: resolve('scripts/sketch/out/tune-sweep-polar-low.md') },
+/** The two themes the sweep is run again under (spec ruling 5), each with its file. */
+const THEMES: readonly { theme: ThemeId; output: string }[] = [
+  { theme: 'trench', output: resolve('scripts/sketch/out/tune-sweep-trench.md') },
+  { theme: 'polarLow', output: resolve('scripts/sketch/out/tune-sweep-polar-low.md') },
 ];
 
 /** The longest attack a robot Gate T sings on may have, in seconds: two of the tune's slots at the fastest they come
@@ -233,17 +234,23 @@ function sweptRoster(key: string): CastRobot[] {
   return rosterAt(x, y);
 }
 
+/** A sweep file's heading: `title`, then what was swept, in `theme`'s bands, with `note` before the closing sentence. */
+function sweepHeading(title: string, theme: ThemeId, worldCount: number, note = ''): string[] {
+  return [
+    title,
+    '',
+    `${worldCount} worlds: the presets (${PRESETS.map((p) => `${p.name} ${worldKeyOf(p)}`).join(', ')}) and the first ` +
+      `${GRID_WORLDS} of the ${SIM_SEED_COORDS.length}-world grid, each its opener and one whole setlist. ` +
+      `${themeName(theme)}'s bands, each on its sim roster. Sections and chords are counted from 0. ${note}` +
+      `Written by \`npm run sketch:tunes\`.`,
+    '',
+  ];
+}
+
 it('the tune sweep (spec §1.14)', () => {
   const started = Date.now();
   const worlds = tuneSweepWorlds(SWEPT_KEYS, undefined, sweptRoster);
-  const heading = [
-    '# The tune sweep',
-    '',
-    `${worlds.length} worlds: the presets (${PRESETS.map((p) => `${p.name} ${worldKeyOf(p)}`).join(', ')}) and the first ` +
-      `${GRID_WORLDS} of the ${SIM_SEED_COORDS.length}-world grid, each its opener and one whole setlist. Classic's ` +
-      `bands, each on its sim roster. Sections and chords are counted from 0. Written by \`npm run sketch:tunes\`.`,
-    '',
-  ];
+  const heading = sweepHeading('# The tune sweep', 'classic', worlds.length);
   const text = formatTuneSweep(worlds);
   const links = ["## Gate T's links", '', ...PRESETS.flatMap(gateTLines)];
   mkdirSync(dirname(OUTPUT), { recursive: true });
@@ -264,17 +271,14 @@ it('the tune sweep (spec §1.14)', () => {
 });
 
 it("the tune sweep under Trench's and Polar Low's bands (AUDIO_OVERHAUL_GROUNDWORK ruling 5)", () => {
-  for (const { theme, name, output } of THEMES) {
+  for (const { theme, output } of THEMES) {
     const worlds = tuneSweepWorlds(SWEPT_KEYS, songBandsOf(resolveBands(theme, {})), sweptRoster);
-    const heading = [
-      `# The tune sweep: ${name}`,
-      '',
-      `${worlds.length} worlds: the presets (${PRESETS.map((p) => `${p.name} ${worldKeyOf(p)}`).join(', ')}) and the first ` +
-        `${GRID_WORLDS} of the ${SIM_SEED_COORDS.length}-world grid, each its opener and one whole setlist. ${name}'s ` +
-        `bands, each on its sim roster. Sections and chords are counted from 0. Gate T's links are in tune-sweep.md, ` +
-        `Classic's. Written by \`npm run sketch:tunes\`.`,
-      '',
-    ];
+    const heading = sweepHeading(
+      `# The tune sweep: ${themeName(theme)}`,
+      theme,
+      worlds.length,
+      `Gate T's links are in tune-sweep.md, ${themeName('classic')}'s. `
+    );
     mkdirSync(dirname(output), { recursive: true });
     writeFileSync(output, `${heading.join('\n')}\n${formatTuneSweep(worlds)}\n`);
     console.log(`Wrote ${output}`);

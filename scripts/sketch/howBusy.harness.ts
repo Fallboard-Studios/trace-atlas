@@ -15,9 +15,10 @@
 // - the cost (Task 40, A20): entriesForStep a step with Kryndara's twelve robots registered, on a rating that moves
 //   every bar, beside the same read with every robot held at as written. In µs a step and as a share of a step at
 //   200 BPM. No bar is set.
-// It writes Classic's report with its criteria and each theme's two tables, less the seconds line, to
-// scripts/sketch/out/busy-run.md (the folder is ignored by git) after the last theme, so a run can be compared with an
-// earlier one (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §5.2). The cost stays on the console: its times move run to run.
+// It writes Classic's report with its criteria and each theme's two tables (headed by the theme's name), less the
+// seconds line, to scripts/sketch/out/busy-run.md (the folder is ignored by git) after the last theme, so a run can be
+// compared with an earlier one (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §5.2). A run missing a theme (-t, or a case that
+// threw) writes nothing and says so. The cost stays on the console: its times move run to run.
 
 // ========================================
 // IMPORTS
@@ -37,6 +38,7 @@ import { voiceChord } from '@/engine/harmonySystem';
 import { composeRobotMelody } from '@/engine/regenerateMelody';
 import type { Part } from '@/engine/sectionGroups';
 import { generateCompanyMembership, generateCompositionSeed, generateRobotRosterBaseline } from '@/systems/spawnSystem';
+import { themeName } from '@/utils/loadingNames';
 import { worldKeyOf } from '@/utils/worldKey';
 import { DockingState, type Robot } from '@/types/Robot';
 
@@ -120,10 +122,16 @@ function criteriaOf(r: BusyRunRow): string[] {
 // calling onTaskUpdate"). A harness's wait, not musical timing.
 describe('the busy run (spec §5.3)', () => {
   const playersOf = rememberedPlayers();
-  // Each case's part as the file holds it, in the cases' order: written once, after the last theme.
+  // Each case's part as the file holds it, in the cases' order: written once, after the last theme, and only when every
+  // theme's part is in. A run filtered with -t, or one whose case threw, would write a short file that reads as a
+  // change in the music beside the baseline, so it leaves the last whole run's file as it was.
   const parts: string[] = [];
   afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   afterAll(() => {
+    if (parts.length !== THEME_IDS.length) {
+      console.log(`Not written: ${parts.length} of ${THEME_IDS.length} themes ran, so ${OUTPUT} is left as it was.`);
+      return;
+    }
     mkdirSync(dirname(OUTPUT), { recursive: true });
     writeFileSync(OUTPUT, `${parts.join('\n')}\n`);
   });
@@ -149,7 +157,7 @@ describe('the busy run (spec §5.3)', () => {
 
   it.each(THEME_IDS.filter((theme) => theme !== 'classic'))('under %s: the song maps and how thin it is', (theme) => {
     const report = formatBusyReport(busyRun(theme, playersOf));
-    const part = ['', `### ${theme}`, '', tableOf(report, 'maps'), '', tableOf(report, 'thin')].join('\n');
+    const part = ['', `### ${themeName(theme)}`, '', tableOf(report, 'maps'), '', tableOf(report, 'thin')].join('\n');
     parts.push(part);
     console.log(part);
   });
