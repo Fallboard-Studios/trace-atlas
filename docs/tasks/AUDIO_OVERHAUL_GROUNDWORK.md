@@ -9,7 +9,8 @@ Task 1).
 **Status (2026-12-21): Tasks 1 to 17 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
 b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
-done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; next is Checkpoint B.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B's checks passed;
+next is his review and PR of Slice B.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1041,10 +1042,25 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   so `songEnvOf` runs once.
 
 ### Checkpoint B: Slice B complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] All four sweeps against the baseline: no difference, shown to him.
-- [ ] Look: `npm run dev`, Kryndara's link; the world starts on its opener as before.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] All four sweeps against the baseline: no difference, shown to him.
+- [x] Look: `npm run dev`, Kryndara's link; the world starts on its opener as before.
 - [ ] His review, his PR, his merge. Slice C starts from `main` after it.
+
+**Done (2026-12-21), at fdabeb49:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`: 399 files, 17,325 tests pass and 1 is skipped. One test failed on time alone: `songMap.test.ts`'s
+  "has two, three or four points … under every theme and at every place" ran past its 5 s limit in the full run. Alone,
+  the file passes 66 of 66, that test in 3.0 s. The slice does not touch `songMap.ts` or its test. The run also
+  shows the known `onTaskUpdate` worker timeout (backlog 66), twice.
+- `npm run build` is clean (the usual chunk-size and dynamic-import warnings).
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` were written fresh. Each was
+  checked against `scripts/sketch/out/baseline/`: `git diff --no-index` prints nothing and exits 0, and `cmp` finds them
+  identical.
+- The look (headless Chrome on the dev server, `?debug`, 90 s): 12 of 12 probes are active. The world opens on song 0,
+  intro 1/7, and the sings line reads `rest`. From the chorus (53 s) it reads `sings Solar Tide chorus a 1/3`, and on
+  the fuller pass `chorus A 2/3 · Azure Seeker harmony`, as at Checkpoint A. No console error.
 
 ---
 
