@@ -1282,7 +1282,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
 ### Phase 7: Docs (`docs`)
 
-- [ ] **Task 22: `THEME_AND_ASPECT_SHEETS.md` — the table the later phases fill**
+- [x] **Task 22: `THEME_AND_ASPECT_SHEETS.md` — the table the later phases fill**
 
   **Description:** After "The song bands (roadmap 100)" in `docs/reference/THEME_AND_ASPECT_SHEETS.md`, one new
   section: a table, a row a theme, the same fourteen rows in the same order, with four empty columns (character
@@ -1292,7 +1292,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Proof:** Read — his review. No test file; nothing in `src/` reads it.
 
   **Acceptance criteria:**
-  - [ ] Fourteen rows, in the song bands table's order; four empty columns; the line over it (§1.8).
+  - [x] Fourteen rows, in the song bands table's order; four empty columns; the line over it (§1.8).
 
   **Mutants:** None (no test).
 
@@ -1303,6 +1303,13 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Files:** `docs/reference/THEME_AND_ASPECT_SHEETS.md`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** "The audio overhaul's columns (roadmap 105)" follows the song bands table: fourteen rows,
+  Classic to Polar Low in that table's order (read name by name), and four empty columns, character weights, the bass
+  rule, the mood and the swell bands. The paragraph over it gives each column's phase from the intent's phase table
+  (3, tune styles; 4, the band; 5, harmony and mood; 6, the song level), links each phase's idea file, and says a
+  value is written here before it is written in `src/data/bands/themes.ts`. No test (docs only). `build:types` is
+  clean and `lint` has 0 errors (the same 4 warnings). Reviewed once, APPROVE, no findings.
 
 - [ ] **Task 23: `TUNE_SHEET.md`, `MELODY_SYSTEM.md` — the style, the cells, the numbers' new home**
 
