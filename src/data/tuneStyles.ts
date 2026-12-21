@@ -7,15 +7,39 @@
 import type { TuneCellName, TuneFamily } from './tuneTables';
 import type { SongCharacter } from '../types/song';
 
-/** A kind of tune (spec §1.2): the cells and form families it may draw. `tuneCells` picks by place in each list, so
- *  the order is part of the record. Its cells hold two note counts or more, as an idea's two cells must differ. */
+/** A kind of tune (spec §1.2): the cells and form families it may draw, and the numbers an idea's body is written by
+ *  (docs/specs/THE_PITCH_WALK.md §1.4's rules; docs/reference/TUNE_SHEET.md#how-an-idea-is-written). `tuneCells` picks
+ *  by place in each list, so the order is part of the record. Its cells hold two note counts or more, as an idea's two
+ *  cells must differ. A draw laid end to end (`oddsIndex`) adds to 1. */
 export interface TuneStyle {
   id: SongCharacter;
   cells: readonly TuneCellName[];
   families: readonly TuneFamily[];
+  /** An idea's first note (rule 2), one draw laid end to end: the first chord's third (or fourth), its fifth, its root. */
+  startOdds: readonly [number, number, number];
+  /** A move in the figure (rule 5), one draw laid end to end, in the order one step down, the same note, one step up,
+   *  a skip down, a skip up, on the chord's step scale. */
+  moveOdds: readonly [number, number, number, number, number];
+  /** An idea's kind (rule 3), one draw laid end to end, in the order moved up, moved down, again, inverted. */
+  kindOdds: readonly [number, number, number, number];
+  /** The shift of a moved idea (rule 7), in steps on the chord's step scale: a fourth or a fifth. The fifth's is also
+   *  the room a moved figure keeps from its window's end. */
+  leapSteps: { readonly fourth: number; readonly fifth: number };
+  /** The draw over `leapSteps` (rule 7): a moved idea shifts a fourth this often, else a fifth. */
+  leapOdds: { readonly fourth: number };
+  /** An idea that plays again starts its second half on the same note this often, else on the chord's core tone
+   *  nearest the figure's first note (rule 7). */
+  againSameOdds: number;
+  /** The variation (rule 8): this often the last statement's last note, else one between its first and its last. */
+  varyOdds: { readonly last: number };
+  /** The half close (rule 6): the first phrase's last chord is quiet for its last this many slots. */
+  halfCloseSlots: number;
+  /** A flat idea (rule 10): one whose body and home landing span under this many semitones is drawn again. */
+  spanMin: number;
 }
 
-/** The styles by character. Hymn's lists are the whole of tuneTables.ts's two tables, in their key order. */
+/** The styles by character. Hymn's lists are the whole of tuneTables.ts's two tables, in their key order; its numbers
+ *  are the TUNE_ constants' of the same names, copied as they stand. */
 export const TUNE_STYLES: Record<SongCharacter, TuneStyle> = {
   hymn: {
     id: 'hymn',
@@ -32,6 +56,15 @@ export const TUNE_STYLES: Record<SongCharacter, TuneStyle> = {
       'lilt',
     ],
     families: ['sentence', 'answer', 'middle', 'halves'],
+    startOdds: [0.5, 0.35, 0.15],
+    moveOdds: [0.35, 0.1, 0.35, 0.1, 0.1],
+    kindOdds: [0.35, 0.15, 0.25, 0.25],
+    leapSteps: { fourth: 3, fifth: 4 },
+    leapOdds: { fourth: 0.8 },
+    againSameOdds: 0.5,
+    varyOdds: { last: 0.5 },
+    halfCloseSlots: 4,
+    spanMin: 5,
   },
 };
 

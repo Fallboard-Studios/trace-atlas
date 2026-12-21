@@ -19,6 +19,18 @@ describe('Task 5: TUNE_STYLES', () => {
     expect(counts.size).toBeGreaterThanOrEqual(2);
   });
 
+  // Task 6 (§5.1 row 4): a draw laid end to end covers every place, and a two-way draw's one odds leaves the other.
+  it.each(Object.values(TUNE_STYLES))('$id: its odds add to 1', (style) => {
+    const sum = (odds: readonly number[]) => odds.reduce((a, b) => a + b, 0);
+    expect(sum(style.startOdds)).toBeCloseTo(1, 10);
+    expect(sum(style.moveOdds)).toBeCloseTo(1, 10);
+    expect(sum(style.kindOdds)).toBeCloseTo(1, 10);
+    for (const odds of [style.leapOdds.fourth, style.againSameOdds, style.varyOdds.last]) {
+      expect(odds).toBeGreaterThanOrEqual(0);
+      expect(odds).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('each record is filed under its own id', () => {
     for (const [key, style] of Object.entries(TUNE_STYLES)) expect(style.id).toBe(key);
   });

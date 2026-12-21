@@ -325,7 +325,7 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   nothing reads the id, though Task 8's test of `Tune.style` will need an id of its own (a cast, as `SongCharacter`
   has one member).
 
-- [ ] **Task 6: `tuneMaker.ts` — the body's numbers come from the style**
+- [x] **Task 6: `tuneMaker.ts` — the body's numbers come from the style**
 
   **Description:** `TuneStyle` gains `startOdds`, `moveOdds`, `kindOdds`, `leapSteps`, `leapOdds`, `againSameOdds`,
   `varyOdds`, `halfCloseSlots` and `spanMin`, Hymn's each copied as it stands in `src/constants/index.ts`. `startOf`,
@@ -338,9 +338,9 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   8 slots of the half-close chord empty). The implementer picks cases that today's code visibly fails.
 
   **Acceptance criteria:**
-  - [ ] Each exported function above writes by the style handed in, not by a constant (§1.2).
-  - [ ] `tuneStyles.test.ts`: each record's odds add to 1 (§5.1 row 4).
-  - [ ] Existing tests gain the argument and pass with their expectations untouched.
+  - [x] Each exported function above writes by the style handed in, not by a constant (§1.2).
+  - [x] `tuneStyles.test.ts`: each record's odds add to 1 (§5.1 row 4).
+  - [x] Existing tests gain the argument and pass with their expectations untouched.
 
   **Mutants:** one function still reads its constant (its made-up-style case fails), tried for `TUNE_START_ODDS`,
   `TUNE_KIND_ODDS` and `TUNE_HALF_CLOSE_SLOTS`; a Hymn value mistyped (an existing test fails).
@@ -353,6 +353,24 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `TuneStyle` gains the nine fields, the three draws laid end to end typed as tuples of their
+  places (3, 5 and 4); Hymn's are written out as the constants hold them. `startOf`, `writeBody`, `ideaBody`,
+  `writeIdea`, `plannedIdea` and `tryIdea` take the style second, required (after `written`, as `tuneCells` takes it
+  after `stream`); `writeTune` hands Hymn down from one local until Task 8. The figure window's room under its top
+  (`leapSteps.fifth + 1`) reads the style too. RED: nine made-up-style cases, one a field, each on draws Hymn reads
+  another way (start odds of `[0, 0, 1]`, kind odds all inverted, moves all a step up, leap steps of 1 and 2, the
+  figure's room with a fifth of 0, no fourth, again-same of 1, no last variation, a half close of 8 through `ideaBody`,
+  a span min of 2 through `writeIdea`), and the odds test, all failing before the change. Mutants, each failing and
+  put back: each of the nine reads on its constant (the three named, and six of Claude's, one of which, the figure
+  window's, first survived and got its own case); Hymn's kind odds mistyped as `[0.3, 0.2, 0.25, 0.25]` (the existing
+  "Pitch walk Task 23" kind test and the "Task 68: counterBar" sweep fail). 265 tests pass; `npm run build:types`
+  clean; `npm run lint` 0 errors (the same 4 warnings). `tuneMaker.ts` and its test were already unformatted by
+  Prettier at HEAD, so neither was reformatted. task-reviewer twice: APPROVE both times, no must fix. Acted on: a
+  rewrapped doc comment over the line width. Not acted on: the old kind test still pins `TUNE_KIND_ODDS` (a changed
+  expectation; it moves in Task 10); the Done line (written here); two made-up styles change both halves of
+  `leapSteps` (one field, and each case reads one half); the record's comments cite THE_PITCH_WALK's rule numbers,
+  which `writeBody`'s list numbers differently (a mismatch already there in the constants' comments).
 
 - [ ] **Task 7: `tuneMaker.ts` — the window and the landing come from the style**
 

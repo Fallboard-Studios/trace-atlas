@@ -12,20 +12,11 @@ import { concrete, pick } from './chordWalk';
 import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
   TUNE_A_HEADROOM,
-  TUNE_AGAIN_SAME_ODDS,
   TUNE_B_SWAP_ODDS,
   TUNE_COUNTER_UNDER_MIN,
-  TUNE_HALF_CLOSE_SLOTS,
-  TUNE_KIND_ODDS,
   TUNE_LANDING_SLOTS,
-  TUNE_LEAP_ODDS,
-  TUNE_LEAP_STEPS,
-  TUNE_MOVE_ODDS,
   TUNE_REDRAWS_MAX,
   TUNE_SLOTS_PER_CHORD,
-  TUNE_SPAN_MIN,
-  TUNE_START_ODDS,
-  TUNE_VARY_ODDS,
   TUNE_WINDOW,
 } from '../constants';
 import { roleOf } from '../data/chordRoles';
@@ -232,21 +223,22 @@ export function toneAt(scale: readonly number[], height: number): NonNullable<Tu
   return { degree, octave };
 }
 
-/** The places TUNE_START_ODDS reads, in its order: the third (or fourth), the fifth, the root. */
+/** The places a style's `startOdds` reads, in its order: the third (or fourth), the fifth, the root. */
 const START_PLACES = [2, 1, 0] as const;
 
-/** The moves TUNE_MOVE_ODDS reads, in its order, in steps: one down, the same note, one up, a skip down, a skip up. */
+/** The moves a style's `moveOdds` reads, in its order, in steps: one down, the same note, one up, a skip down, a skip
+ *  up. */
 const MOVES = [-1, 0, 1, -2, 2] as const;
 
-/** An idea's kind (spec §1.4, rule 3), in the order TUNE_KIND_ODDS reads: moved up, moved down, again, inverted. */
+/** An idea's kind (spec §1.4, rule 3), in the order a style's `kindOdds` reads: moved up, moved down, again, inverted. */
 export type TuneKind = 'up' | 'down' | 'again' | 'inverted';
 const KINDS: readonly TuneKind[] = ['up', 'down', 'again', 'inverted'];
 
-/** An idea's first note when none is handed in: the first chord's third (or fourth), fifth or root on TUNE_START_ODDS
- *  (one draw), a core tone as a pitch class in the tune's octave 0. */
-function startOf(written: Written, rand: () => number): number {
+/** An idea's first note when none is handed in: the first chord's third (or fourth), fifth or root on `style`'s
+ *  `startOdds` (one draw), a core tone as a pitch class in the tune's octave 0. */
+function startOf(written: Written, style: TuneStyle, rand: () => number): number {
   const core = coreTones(written.roles[0], written.key);
-  return core[START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]];
+  return core[START_PLACES[oddsIndex(style.startOdds, rand())]];
 }
 
 /** The place a draw falls in `odds` laid end to end. */
@@ -344,24 +336,24 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  *
  * Every move is counted in steps on the chord's step scale (`framesOf`), never on its core tones (spec §1.3). The draws
  * fall on `rand` in the order the rules are written: the first note, the kind, the figure's moves, the shift or the
- * again start, the variation.
+ * again start, the variation. Every number the rules name is `style`'s (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2).
  *
- * 1. The first note is `from`, else the first chord's third (or fourth), fifth or root on TUNE_START_ODDS (one draw).
- * 2. The kind, one draw on TUNE_KIND_ODDS: moved up, moved down, again or inverted. Moved down goes down, the others
+ * 1. The first note is `from`, else the first chord's third (or fourth), fifth or root on `startOdds` (one draw).
+ * 2. The kind, one draw on `kindOdds`: moved up, moved down, again or inverted. Moved down goes down, the others
  *    up: the direction sets the window's sides, the figure's first move and the chain.
  * 3. The window is `window`, the tune's one window (B's, handed in), or where none is handed in (A's) the window round
  *    the first note less TUNE_A_HEADROOM at its top (headroomWindow), by the direction.
  * 4. The figure: the first chord plays the busy cell. Its first move is a step against the direction, with no draw;
- *    each move after is a move from the note before on TUNE_MOVE_ODDS. It is drawn inside the window less the chain's
+ *    each move after is a move from the note before on `moveOdds`. It is drawn inside the window less the chain's
  *    reach for its kind (`figureWindow`), so no statement turns.
  * 5. Every other chord of the first phrase starts on the note of its own step scale nearest the figure's first note (a
  *    tie to the lower) and makes the figure's moves again (no draw): on a chord the key owns the same notes, on a
  *    borrowed one the same steps. In a falling idea each starts a step lower than the chord before.
- * 6. The first phrase's last chord is quiet for its last TUNE_HALF_CLOSE_SLOTS: a note that would start there is
+ * 6. The first phrase's last chord is quiet for its last `halfCloseSlots`: a note that would start there is
  *    dropped and one that would run in is cut short. Its draws are taken all the same.
  * 7. The second phrase's chords play the plain cell with the figure's moves, from the start the kind gives. Moved: the
- *    figure's first note shifted TUNE_LEAP_STEPS steps the direction's way (one draw on TUNE_LEAP_ODDS), a second chord
- *    a step further. Again: the same note (its nearest on the chord's scale) under TUNE_AGAIN_SAME_ODDS, else the
+ *    figure's first note shifted `leapSteps` steps the direction's way (one draw on `leapOdds`), a second chord
+ *    a step further. Again: the same note (its nearest on the chord's scale) under `againSameOdds`, else the
  *    chord's core tone nearest the figure's first note, a tie to the lower (one draw); a second chord repeats it.
  *    Inverted: from the figure's first note, every move the other way. No draw is taken without a second phrase.
  *
@@ -383,6 +375,7 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  */
 export function writeBody(
   written: Written,
+  style: TuneStyle,
   cells: IdeaCells,
   rand: () => number,
   from?: number,
@@ -400,8 +393,8 @@ export function writeBody(
   const firstRow = swapOf ? plain : busy;
   const secondRow = swapOf ? busy : plain;
 
-  const first = swapOf?.first ?? from ?? startOf(written, rand);
-  const kind = swapOf?.kind ?? KINDS[oddsIndex(TUNE_KIND_ODDS, rand())];
+  const first = swapOf?.first ?? from ?? startOf(written, style, rand);
+  const kind = swapOf?.kind ?? KINDS[oddsIndex(style.kindOdds, rand())];
   if (bodyChords < 1) {
     return { notes: [], kind, first, plan: { first, kind, figure: [], shift: 0, sameNote: false } };
   }
@@ -418,7 +411,7 @@ export function writeBody(
     // steps in from an end is a note whose `n` steps back out are still inside the window.
     const top = stepDegrees(scale, whole.high + 1, -1);
     const bottom = stepDegrees(scale, whole.low - 1, 1);
-    const moved = TUNE_LEAP_STEPS.fifth + 1;
+    const moved = style.leapSteps.fifth + 1;
     let narrowed: TuneWindow;
     if (kind === 'up') narrowed = { low: whole.low, high: stepDegrees(scale, top, -moved) };
     else if (kind === 'down') narrowed = { low: stepDegrees(scale, bottom, moved), high: whole.high };
@@ -514,7 +507,7 @@ export function writeBody(
     const inFigure = figureWindow();
     place(0, 0, first, true);
     for (let i = 1; i < busy.lengths.length; i++) {
-      const chosen = i === 1 ? () => -dir : drawn(TUNE_MOVE_ODDS);
+      const chosen = i === 1 ? () => -dir : drawn(style.moveOdds);
       place(0, i, moveFrom(frames[0], nextMove(chosen), inFigure), false);
     }
     figure = placed.slice(1).map((p) => p.move!);
@@ -534,7 +527,7 @@ export function writeBody(
   }
 
   // Rule 6, the half close.
-  const quiet = TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS;
+  const quiet = TUNE_SLOTS_PER_CHORD - style.halfCloseSlots;
   for (let k = placed.length - 1; k >= 0 && placed[k].chord === firstPhrase - 1; k--) {
     const p = placed[k];
     if (p.slot >= quiet) placed.splice(k, 1);
@@ -548,11 +541,11 @@ export function writeBody(
     if (!swapOf) {
       shift =
         kind === 'up' || kind === 'down'
-          ? rand() < TUNE_LEAP_ODDS.fourth
-            ? TUNE_LEAP_STEPS.fourth
-            : TUNE_LEAP_STEPS.fifth
+          ? rand() < style.leapOdds.fourth
+            ? style.leapSteps.fourth
+            : style.leapSteps.fifth
           : 0;
-      sameNote = kind === 'again' ? rand() < TUNE_AGAIN_SAME_ODDS : false;
+      sameNote = kind === 'again' ? rand() < style.againSameOdds : false;
     }
     const moves = kind === 'inverted' ? figure.map((m) => (m === 0 ? 0 : -m)) : figure;
     for (let chord = firstPhrase; chord < bodyChords; chord++) {
@@ -569,7 +562,7 @@ export function writeBody(
   }
 
   // Rule 8, the variation: one note of the last statement moves one step. Under `again` its highest (the first of two
-  // that tie) goes up, with no draw. Otherwise two draws: under TUNE_VARY_ODDS.last the last note, the way the figure's
+  // that tie) goes up, with no draw. Otherwise two draws: under `varyOdds.last` the last note, the way the figure's
   // own last move went (the direction's way where it was none); else one note between the first and the last, picked
   // evenly, the direction's way (the last, where there is none between). A step that would leave the window, or sound a
   // note a third time running, goes the other way.
@@ -582,7 +575,7 @@ export function writeBody(
       target = at.reduce((top, i) => (placed[i].height > placed[top].height ? i : top), at[0]);
       way = 1;
     } else {
-      const onLast = rand() < TUNE_VARY_ODDS.last;
+      const onLast = rand() < style.varyOdds.last;
       const pick = rand();
       const inner = at.slice(1, -1);
       if (onLast) way = Math.sign(figure.at(-1) ?? 0) || dir;
@@ -615,12 +608,13 @@ export function writeBody(
 /** An idea's notes before its landing (writeBody's), without its kind. */
 export function ideaBody(
   written: Written,
+  style: TuneStyle,
   cells: IdeaCells,
   rand: () => number,
   from?: number,
   window?: WindowSpec
 ): TuneNote[] {
-  return writeBody(written, cells, rand, from, window).notes;
+  return writeBody(written, style, cells, rand, from, window).notes;
 }
 
 // ========================================
@@ -705,6 +699,7 @@ export interface Idea {
  *  here, and the idea is its landings. `swapOf` is writeBody's: the try plays A's plan again. */
 function tryIdea(
   written: Written,
+  style: TuneStyle,
   cells: IdeaCells,
   rand: () => number,
   from: number | undefined,
@@ -712,7 +707,7 @@ function tryIdea(
   swapOf?: BodyPlan
 ): { idea: Idea; plan: BodyPlan } {
   const frames = framesOf(written);
-  const { notes, kind, first, plan } = writeBody(written, cells, rand, from, window, swapOf);
+  const { notes, kind, first, plan } = writeBody(written, style, cells, rand, from, window, swapOf);
   const before = notes.length > 0 ? heightOf(notes.at(-1)!, frames[notes.at(-1)!.chord]) : first;
   const landing = landingsOf(written, before, first, windowFor(window, first, kind));
   return { idea: { cells, kind, notes, landing }, plan };
@@ -728,9 +723,9 @@ function spanOf(idea: Idea, written: Written): number {
 }
 
 /**
- * An idea whole (spec §1.4): its body (ideaBody), then its landings (rule 8). Rule 9: an
- * idea whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again, on down the same `rand`, up to
- * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note;
+ * An idea whole (spec §1.4): its body (ideaBody), then its landings (rule 8). Rule 9: an idea whose body and home
+ * landing span under `style`'s `spanMin` semitones is drawn again, on down the same `rand`, up to TUNE_REDRAWS_MAX
+ * times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note;
  * `window` is writeBody's.
  *
  * `over`, where handed in (B's own figure, the peak of A), is the high point B must hold (spec §1.5): an idea whose peak
@@ -739,18 +734,20 @@ function spanOf(idea: Idea, written: Written): number {
  */
 export function writeIdea(
   written: Written,
+  style: TuneStyle,
   cells: IdeaCells,
   rand: () => number,
   from?: number,
   window?: WindowSpec,
   over?: number
 ): Idea {
-  return plannedIdea(written, cells, rand, from, window, over).idea;
+  return plannedIdea(written, style, cells, rand, from, window, over).idea;
 }
 
 /** writeIdea with the plan of its kept try, which a swapped B plays again. */
 function plannedIdea(
   written: Written,
+  style: TuneStyle,
   cells: IdeaCells,
   rand: () => number,
   from?: number,
@@ -759,8 +756,8 @@ function plannedIdea(
 ): { idea: Idea; plan: BodyPlan } {
   const frames = framesOf(written);
   for (let tries = 0; ; tries++) {
-    const { idea, plan } = tryIdea(written, cells, rand, from, window);
-    const flat = spanOf(idea, written) < TUNE_SPAN_MIN;
+    const { idea, plan } = tryIdea(written, style, cells, rand, from, window);
+    const flat = spanOf(idea, written) < style.spanMin;
     const low = over !== undefined && peakOf(idea, frames) <= over;
     if (!flat && !low) return { idea: tries > 0 ? { ...idea, redraws: tries } : idea, plan };
     if (tries === TUNE_REDRAWS_MAX) {
@@ -812,11 +809,13 @@ export function writeTune(
   taken: readonly TuneCellName[] = []
 ): Tune {
   const frames = framesOf(written);
-  const cells = tuneCells(stream, TUNE_STYLES.hymn, taken);
+  const style = TUNE_STYLES.hymn;
+  const cells = tuneCells(stream, style, taken);
   const randB = alea(`${stream}:B`);
   const swap = randB() < TUNE_B_SWAP_ODDS;
   const { idea: A, plan } = plannedIdea(
     written,
+    style,
     cells.A,
     alea(`${stream}:A`),
     undefined,
@@ -826,7 +825,7 @@ export function writeTune(
   const aFirstHeight = heightOf(aFirst, frames[aFirst.chord]);
   const window = tuneWindow(aFirstHeight, directionOf(A.kind));
   if (swap) {
-    const { idea } = tryIdea(written, A.cells, randB, undefined, window, plan);
+    const { idea } = tryIdea(written, style, A.cells, randB, undefined, window, plan);
     return { family: cells.family, A, B: { ...idea, swap: true } };
   }
   // Where A falls, B starts over the low end A came down to: the first note of A's last first-phrase statement.
@@ -836,7 +835,7 @@ export function writeTune(
       : undefined;
   const base = lowEnd ? heightOf(lowEnd, frames[lowEnd.chord]) : aFirstHeight;
   const bFirst = stepDegrees(frames[0], base, 1);
-  const B = writeIdea(written, cells.B, randB, bFirst, window, peakOf(A, frames));
+  const B = writeIdea(written, style, cells.B, randB, bFirst, window, peakOf(A, frames));
   return { family: cells.family, A, B };
 }
 
