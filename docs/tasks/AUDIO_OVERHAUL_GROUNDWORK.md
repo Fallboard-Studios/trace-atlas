@@ -6,12 +6,13 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 21 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 24 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
 b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
 done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B passed and Slice B
 merged (PR #712); Tasks 18 to 21 done on `feature/audio-groundwork-lengths`, their review acted on; the checkpoint
-"the lengths" passed at 3655b52e; next is Task 22.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+"the lengths" passed at 3655b52e; Tasks 22 to 24 done and reviewed; Checkpoint C's checks passed at dea9f45e; next
+is his Melody Logic sentence, then his review and PR.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1393,13 +1394,29 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   fixed (that line's "a chord" made "a hold", two long lines wrapped).
 
 ### Checkpoint C: Complete — STOP, his sentence, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] All four sweeps against the baseline: no difference, shown to him.
-- [ ] Look: `npm run dev`, Kryndara's link; the world starts and sings.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] All four sweeps against the baseline: no difference, shown to him.
+- [x] Look: `npm run dev`, Kryndara's link; the world starts and sings.
 - [ ] **His:** the Melody Logic sentence in CLAUDE.md ("a progression is a key and roles") extended in his words, on
       this branch, before the merge (ruling 1). Nobody else edits it.
-- [ ] Every acceptance criterion across the 24 tasks met; any look not done this session flagged here.
+- [x] Every acceptance criterion across the 24 tasks met; any look not done this session flagged here.
 - [ ] His review, his PR, his merge. Then roadmap 105 to the archive, on his word.
+
+**Checks done (2026-12-21), at dea9f45e:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`, run twice: 400 files, 17,350 tests pass and 1 is skipped, with no failed test either time. Each run
+  exits 1 on the known `onTaskUpdate` worker timeout (backlog 66), shown twice in the default reporter's run; the JSON
+  report says `success: true`.
+- `npm run build` is clean (the usual chunk-size and dynamic-import warnings).
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` were written fresh, and each
+  against `scripts/sketch/out/baseline/`: `git diff --no-index` exits 0 and `cmp` finds them the same, byte for byte.
+- The look (headless Chrome on the dev server, `?debug`, 90 s, muted): 12 of 12 probes are active. The world opens on
+  song 0, intro 1/7, and the sings line reads `rest`. From the chorus (52.9 s) it reads `sings Solar Tide chorus a
+  1/3`, and on the fuller pass `chorus A 2/3 · Azure Seeker harmony`, as at Checkpoints A and B. No console error.
+- Every acceptance criterion box of Tasks 1 to 24 is ticked; no task's look was left undone.
+- Open, his: the Melody Logic sentence (CLAUDE.md still reads "A progression is a key and roles"), then his review and
+  PR.
 
 ## Risks and Mitigations
 
