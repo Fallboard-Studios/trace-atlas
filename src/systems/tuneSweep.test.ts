@@ -13,7 +13,8 @@ import type { TuneFault, TunePosition, TuneSweepIdea, TuneSweepSong } from './tu
 import type { TuneSweepSection, TuneSweepWorld } from './tuneSweep';
 import { formatTuneSweep, tuneTallies } from './tuneSweepReport';
 import { SIM_SEED_COORDS } from './lifecycleSim';
-import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
+import { cellNotes } from '../data/tuneCells';
+import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName } from '../data/tuneTables';
 import type { KeyName } from '../data/chordRoles';
 import { castingOf, sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
@@ -105,7 +106,7 @@ const statementOf = (
   tones: Tones,
   halfClose: boolean
 ): TuneNote[] => {
-  const lengths: readonly number[] = TUNE_CELLS[cell];
+  const lengths = cellNotes(cell).map((note) => note.slots);
   const quiet = TUNE_SLOTS_PER_CHORD - TUNE_STYLES.hymn.halfCloseSlots;
   const notes: TuneNote[] = [];
   let slot = 0;

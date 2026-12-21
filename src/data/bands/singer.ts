@@ -2,7 +2,9 @@
 // IMPORTS
 // ========================================
 import { BEATS_PER_MEASURE, HOLD_FAST_FROM_BPM, HOLD_SLOW_BELOW_BPM, TUNE_SLOTS_PER_CHORD } from '../../constants';
+import { cellNotes } from '../tuneCells';
 import { TUNE_CELLS } from '../tuneTables';
+import type { TuneCellName } from '../tuneTables';
 import type { BandTable, PickBand, RangeBand, SendBand } from './bandKeys';
 import type { OctaveRegisterId } from '../octaveRegisters';
 
@@ -26,8 +28,11 @@ const HOLDS = [
   { from: HOLD_FAST_FROM_BPM, to: Infinity, hold: 4 },
 ] as const;
 
-/** The tune's shortest note in slots (spec §1.9), read off its cells: the longest attack that still reaches its peak. */
-const SHORTEST_NOTE_SLOTS = Math.min(...Object.values(TUNE_CELLS).flat());
+/** The tune's shortest note in slots (spec §1.9), read off every cell of the table, whatever style may draw it: the
+ *  longest attack that still reaches its peak. */
+const SHORTEST_NOTE_SLOTS = Math.min(
+  ...(Object.keys(TUNE_CELLS) as TuneCellName[]).flatMap((cell) => cellNotes(cell).map((note) => note.slots))
+);
 
 /** Seconds a slot lasts at `bpm` over a hold of `hold` bars: a chord is `hold` measures and a slot a sixteenth of it
  *  (15 × hold ÷ bpm, §1.3). */

@@ -504,8 +504,10 @@ test; its **Proof** line names the read. Nothing here is copied from a spec writ
 | An absent length is 1 | The same readers on a `Written` with no `lengths` give what `[1, 1, …]` gives |
 
 Existing tests keep their expectations. Their call sites gain a style argument where a signature gains one (Q2);
-`tuneTables.test.ts` is rewritten for the new shape; imports move with the thirteen constants. Nothing else in a test
-changes, and a test that needs more than that is a finding to stop on.
+`tuneTables.test.ts` is rewritten for the new shape; imports move with the thirteen constants; a test that reads a
+cell's notes reads them through `cellNotes` (Crawford's ruling at Task 13, 2026-12-21, so the cells' new shape leaves
+those tests as they are). Nothing else in a test changes, and a test that needs more than that is a finding to stop
+on.
 
 ### 5.2 The sweeps (a manual gate)
 

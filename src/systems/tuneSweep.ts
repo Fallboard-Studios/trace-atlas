@@ -36,7 +36,8 @@ import {
 import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
 import { DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
 import type { SongBands } from '../data/bands/bandKeys';
-import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
+import { cellNotes } from '../data/tuneCells';
+import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import { styleOf } from '../data/tuneStyles';
 import type {
@@ -1175,7 +1176,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       const { figure } = figureOf(walk, a);
       const swapped = walk.idea.swap === true && a !== undefined;
       return walk.statements.flatMap((statement, j) => {
-        const counts = TUNE_CELLS[cellOf(walk, statement.chord)].length;
+        const counts = cellNotes(cellOf(walk, statement.chord)).length;
         const half = statement.chord === walk.firstPhrase - 1;
         const wrongCount = half
           ? statement.notes.length > counts

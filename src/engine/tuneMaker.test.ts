@@ -34,6 +34,7 @@ import { TUNE_OCTAVES, TUNE_REDRAWS_MAX, TUNE_SLOTS_PER_CHORD } from '../constan
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
+import { cellNotes } from '../data/tuneCells';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import { TUNE_STYLES } from '../data/tuneStyles';
@@ -484,7 +485,7 @@ describe('Groundwork Task 5: tuneCells draws from the style', () => {
 // Decisions). The busier of a pair plays the first phrase, the other the second.
 describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
   const CELLS = Object.keys(TUNE_CELLS) as TuneCellName[];
-  const countOf = (cell: TuneCellName) => TUNE_CELLS[cell].length;
+  const countOf = (cell: TuneCellName) => cellNotes(cell).length;
   const streams = Array.from({ length: 500 }, (_, i) => `w${i}:song:opener:tune:verse`);
   const TAKEN: readonly (readonly TuneCellName[])[] = [
     [],
@@ -565,9 +566,7 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
       const notes = ideaBody(w, HYMN, { busy, plain: 'long-short-short' }, alea(`n:${busy}`));
       const statement = notes.filter((note) => note.chord === 0);
       expect(statement).toHaveLength(countOf(busy));
-      expect(statement.map((note) => note.slot)).toEqual(
-        TUNE_CELLS[busy].map((_, i) => TUNE_CELLS[busy].slice(0, i).reduce((a, b) => a + b, 0))
-      );
+      expect(statement.map((note) => note.slot)).toEqual(cellNotes(busy).map((note) => note.slot));
     }
   });
 
@@ -576,8 +575,12 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
     for (const plain of ['long-short-short', 'dotted-long'] as const) {
       const notes = ideaBody(w, HYMN, { busy: 'walk', plain }, alea('plain'));
       // Chord 2 is the second phrase's.
-      expect(notes.filter((note) => note.chord === 2).map((note) => note.slots)).toEqual(TUNE_CELLS[plain]);
-      expect(notes.filter((note) => note.chord === 0).map((note) => note.slots)).toEqual(TUNE_CELLS.walk);
+      expect(notes.filter((note) => note.chord === 2).map((note) => note.slots)).toEqual(
+        cellNotes(plain).map((note) => note.slots)
+      );
+      expect(notes.filter((note) => note.chord === 0).map((note) => note.slots)).toEqual(
+        cellNotes('walk').map((note) => note.slots)
+      );
     }
   });
 });
@@ -3328,7 +3331,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
     const figure = movesOn(W5, notes, 0);
     const statement = notes.filter((n) => n.chord === 2);
     expect(statement.map((n) => [n.slot, n.slots])).toEqual(
-      TUNE_CELLS['long-short-short'].map((slots, i, cell) => [cell.slice(0, i).reduce((a, b) => a + b, 0), slots])
+      cellNotes('long-short-short').map((note) => [note.slot, note.slots])
     );
     expect(movesOn(W5, notes, 2)).toEqual(figure.slice(0, 2));
     expect(movesOn(W5, notes, 2)[0]).toBe(-1);
@@ -3400,9 +3403,10 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
     const cells = pair('skip', 'dotted-long');
     const notes = ideaBody(W5, HYMN, cells, draws(0.1, UP, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5));
     const slotsOf = (chord: number) => notes.filter((n) => n.chord === chord).map((n) => n.slots);
-    expect(slotsOf(0)).toEqual(TUNE_CELLS.skip);
-    expect(slotsOf(2)).toEqual(TUNE_CELLS['dotted-long']);
-    expect(slotsOf(3)).toEqual(TUNE_CELLS['dotted-long']);
+    const lengthsOf = (cell: TuneCellName) => cellNotes(cell).map((note) => note.slots);
+    expect(slotsOf(0)).toEqual(lengthsOf('skip'));
+    expect(slotsOf(2)).toEqual(lengthsOf('dotted-long'));
+    expect(slotsOf(3)).toEqual(lengthsOf('dotted-long'));
   });
 
   describe('over 500 seeds and three progressions', () => {
@@ -3515,7 +3519,7 @@ describe('Pitch walk Task 26: B the swap', () => {
     idea.notes.filter((n) => n.chord === chord).map((n) => heightIn(n, c.frames));
   const slotsOn = (idea: Idea, chord: number) =>
     idea.notes.filter((n) => n.chord === chord).map((n) => n.slots);
-  const cellLengths = (cell: TuneCellName): number[] => [...TUNE_CELLS[cell]];
+  const cellLengths = (cell: TuneCellName): number[] => cellNotes(cell).map((note) => note.slots);
   /** An idea's moves on one chord, in steps on the chord's scale. */
   const movesOn = (c: Case, idea: Idea, chord: number) => {
     const h = on(c, idea, chord);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { cellNotes } from './tuneCells';
 import { TUNE_CELLS, TUNE_FORMS } from './tuneTables';
 import { styleOf, TUNE_STYLES } from './tuneStyles';
 import type { TuneStyle } from './tuneStyles';
@@ -17,7 +18,7 @@ describe('Task 5: TUNE_STYLES', () => {
   });
 
   it.each(Object.values(TUNE_STYLES))('$id: its cells hold two note counts or more', (style) => {
-    const counts = new Set(style.cells.map((cell) => TUNE_CELLS[cell].length));
+    const counts = new Set(style.cells.map((cell) => cellNotes(cell).length));
     expect(counts.size).toBeGreaterThanOrEqual(2);
   });
 

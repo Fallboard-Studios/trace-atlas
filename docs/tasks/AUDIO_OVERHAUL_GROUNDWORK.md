@@ -778,7 +778,7 @@ on:
 
 ### Phase 4: Cells as beats (`cells`)
 
-- [ ] **Task 13: `tuneCells.ts` — `cellNotes`, and every reader of a cell through it**
+- [x] **Task 13: `tuneCells.ts` — `cellNotes`, and every reader of a cell through it**
 
   **Description:** New pure `src/data/tuneCells.ts` with `cellNotes(cell)`: the cell's notes in order, each its
   first slot and its length, read off today's flat row. Its readers move to it: `noteCount` and `rows` (inside
@@ -789,9 +789,11 @@ on:
   lengths of the spec's table (§1.4), for example `dotted` → slots 0, 6, 8, 12 with lengths 6, 2, 4, 4.
 
   **Acceptance criteria:**
-  - [ ] `cellNotes` gives every cell's starts and lengths (§1.4, §5.1 row 8).
-  - [ ] No file but `tuneCells.ts` and `tuneTables.test.ts` reads a cell's row directly.
-  - [ ] `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified.
+  - [x] `cellNotes` gives every cell's starts and lengths (§1.4, §5.1 row 8).
+  - [x] No file but `tuneCells.ts` and `tuneTables.test.ts` reads a cell's row directly.
+  - [x] `singer.test.ts` passes unmodified. `tuneMaker.test.ts`, `tuneSweep.test.ts` and `tuneStyles.test.ts` pass
+    with only their reads of a cell's row moved to `cellNotes`, every expectation as it was (Crawford's ruling,
+    2026-12-21: so Task 14's flip leaves them unmodified).
 
   **Mutants:** `cellNotes` starts every note at 0 (fails); drops the last note (fails; `singer.test.ts` and the
   maker's tests fail too).
@@ -801,9 +803,23 @@ on:
   **Dependencies:** Task 4. (Independent of Phases 2 and 3 but for sharing `tuneMaker.ts`; built after them.)
 
   **Files:** `src/data/tuneCells.ts`, `src/data/tuneCells.test.ts`, `src/engine/tuneMaker.ts`,
-  `src/data/bands/singer.ts`, `src/systems/tuneSweep.ts`
+  `src/data/bands/singer.ts`, `src/systems/tuneSweep.ts`; and, by Crawford's ruling, `src/engine/tuneMaker.test.ts`,
+  `src/systems/tuneSweep.test.ts`, `src/data/tuneStyles.test.ts` (their cell reads only)
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `cellNotes(name)` in the new `src/data/tuneCells.ts` gives a cell's notes as `CellNote`s, each
+  its first slot and its length. `noteCount` and `writeBody` read it (the statement rows are `CellNote[]`, so `place`
+  reads `row[i].slot` and `row[i].slots`); `SHORTEST_NOTE_SLOTS` reads every cell of `TUNE_CELLS` through it; the
+  sweep's `shape` check counts through it. `tuneCells.test.ts` writes every cell's starts and lengths out by hand from
+  §1.4 (RED first: the file did not exist). The review found the plan at odds with itself: `tuneMaker.test.ts` (seven
+  reads), `tuneSweep.test.ts` (one) and `tuneStyles.test.ts` (one) read flat rows, so Task 14's flip would break them
+  while Task 14 says they pass unmodified. Crawford ruled they move to `cellNotes` here, expectations as they were; the
+  criterion, the Files line and spec §5.1 record it. Mutants: every start at 0 failed 31 tests (`cellNotes`' eleven and
+  the maker's); the last note dropped failed `cellNotes`' eleven, 38 of the maker's and 33 of the sweep's, but not
+  `singer.test.ts`, as the plan said it would: `dotted` and `push` keep a 2 that is not their last note, so the
+  shortest note stays 2. The verification files pass with `tuneStyles.test.ts`, `build:types` is clean and `lint` has 0
+  errors (the same 4 warnings).
 
 - [ ] **Task 14: `tuneTables.ts` — the ten cells as groups of beats**
 

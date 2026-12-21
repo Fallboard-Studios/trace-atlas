@@ -13,7 +13,9 @@ import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from
 import { TUNE_COUNTER_UNDER_MIN, TUNE_REDRAWS_MAX, TUNE_SLOTS_PER_CHORD } from '../constants';
 import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
-import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
+import { cellNotes } from '../data/tuneCells';
+import type { CellNote } from '../data/tuneCells';
+import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import { styleOf } from '../data/tuneStyles';
 import type { TuneStyle } from '../data/tuneStyles';
@@ -148,7 +150,7 @@ export interface IdeaCells {
   plain: TuneCellName;
 }
 
-const noteCount = (cell: TuneCellName) => TUNE_CELLS[cell].length;
+const noteCount = (cell: TuneCellName) => cellNotes(cell).length;
 
 /** The cells of `from` whose count of notes is not `first`'s: the pool a pair's second cell is drawn from. Where `from`
  *  holds none (a `taken` that left only cells of one count), every cell of `all` (the style's) of another count. A
@@ -378,12 +380,8 @@ export function writeBody(
 ): { notes: TuneNote[]; kind: TuneKind; first: number; plan: BodyPlan } {
   const frames = framesOf(written);
   const bodyChords = written.roles.length - 1;
-  const rows = (cell: TuneCellName) => {
-    const lengths: readonly number[] = TUNE_CELLS[cell];
-    return { lengths, starts: lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0)) };
-  };
-  const busy = rows(cells.busy);
-  const plain = rows(cells.plain);
+  const busy = cellNotes(cells.busy);
+  const plain = cellNotes(cells.plain);
   const firstRow = swapOf ? plain : busy;
   const secondRow = swapOf ? busy : plain;
 
@@ -450,11 +448,11 @@ export function writeBody(
     i: number,
     height: number,
     start: boolean,
-    row: { lengths: readonly number[]; starts: readonly number[] } = busy
+    row: readonly CellNote[] = busy
   ) => {
     const before = placed.at(-1);
     const move = start || !before ? undefined : stepsBetween(frames[chord], before.height, height);
-    placed.push({ chord, slot: row.starts[i], slots: row.lengths[i], height, move });
+    placed.push({ chord, slot: row[i].slot, slots: row[i].slots, height, move });
   };
 
   /** The next move's size: a step back after a skip, with no draw; else `chosen()`, a draw or the figure's copy. */
@@ -482,11 +480,11 @@ export function writeBody(
     chord: number,
     start: number,
     moves: readonly number[],
-    row: { lengths: readonly number[]; starts: readonly number[] }
+    row: readonly CellNote[]
   ) => {
     const scale = frames[chord];
     place(chord, 0, started(scale, start), true, row);
-    for (let i = 1; i < row.lengths.length; i++) {
+    for (let i = 1; i < row.length; i++) {
       place(chord, i, moveFrom(scale, nextMove(() => moves[i - 1] ?? 0)), false, row);
     }
   };
@@ -500,7 +498,7 @@ export function writeBody(
   } else {
     const inFigure = figureWindow();
     place(0, 0, first, true);
-    for (let i = 1; i < busy.lengths.length; i++) {
+    for (let i = 1; i < busy.length; i++) {
       const chosen = i === 1 ? () => -dir : drawn(style.moveOdds);
       place(0, i, moveFrom(frames[0], nextMove(chosen), inFigure), false);
     }
