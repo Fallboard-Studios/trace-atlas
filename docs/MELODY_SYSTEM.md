@@ -807,7 +807,7 @@ own or a connector. The sheet tables each case.
   falling idea's window reaches 15 semitones under it and can set it an octave higher). With no singer the tune keeps its own octaves (the
   sweep reads it so).
 - **On a measure.** `tuneBarOn(sung, section, laid, measure, singer?)` finds the pass, its letter, the chord and the bar
-  inside it from the laid section's first bar and hold, as `chordPlaceIn` counts them, and calls `tuneBar`. It is
+  inside it from the laid section's first bar and hold, as `placeIn` counts them, and calls `tuneBar`. It is
   empty before the section and past its form, and where the tune rests.
 
 ### Developed
@@ -939,11 +939,11 @@ sings the chorus singer's tune alongside it. Nothing new is written: it is the s
 
 - **A fuller pass** (`isFullerPass(song, laid, measure)`, `songSingers.ts`): a pass of a chorus (the ending chorus too)
   whose **first bar rates `FULLER_FROM_RATING` (67) or over** (`ratingAt`; 67 is the bracket in which a fourth group
-  may be out). The pass is counted as `tuneBarOn` counts it (`passIndexOn`: `chords × hold` bars), and it is fuller on
-  every one of its bars or on none, whatever its later bars rate, so a part added to it comes in on a bar line and goes
-  on the next one. A chorus that fills as it goes has its later passes fuller; an ending that thins loses them. False
-  in any section that is no chorus (a verse, a bridge, an intro, an outro, a connector), in the gap and outside the
-  section's bars.
+  may be out). The pass is counted as `tuneBarOn` counts it (`passIndexOn`: the holds in a pass × the hold bars,
+  `holdsIn`), and it is fuller on every one of its bars or on none, whatever its later bars rate, so a part added to it
+  comes in on a bar line and goes on the next one. A chorus that fills as it goes has its later passes fuller; an
+  ending that thins loses them. False in any section that is no chorus (a verse, a bridge, an intro, an outro, a
+  connector), in the gap and outside the section's bars.
 - **Who, and when.** `singerPartOn` answers `harmony` for the **main singer** on a bar where another singer sings the
   tune, the bar is in a fuller pass and the song's added part is a harmony: the singer's `adds`, which `laySingers` lays
   from the casting, what it drew (`join`) or what the pin forces ([`join:`](#under-the-switch)). A song cast `one` has

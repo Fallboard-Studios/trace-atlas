@@ -533,10 +533,11 @@ the sweep's `2 chorus · sings the chorus: a A B` is the overlay's third section
 
 - **The sings line.** `sings Solar Tide chorus a 1/3 · Azure Seeker own`: the singer of the tune, the type, the pass's
   letter and pass `k/N`. The letters are the section's, a pass at a time, as the sweep prints them (`a A B` is `a 1/3`,
-  `A 2/3`, `B 3/3`), each a pass of the section's chords, so the letter changes every `chords × hold` bars. The name is
-  the sweep's `sung by` (`main`, `chorus` or `bridge`); `own` after another singer is its own melody, `harmony` the
-  main singer on a harmony and `counter` the main singer on a counter-melody. `sings rest` is a section that sings nothing, or a pass past the form (an outro sings one
-  letter, then rests), the singers out named after it.
+  `A 2/3`, `B 3/3`), each a pass of the section's chords, so the letter changes every pass's holds × the hold bars
+  (`holdsIn`). The name is the sweep's `sung by` (`main`, `chorus` or `bridge`); `own` after another singer is its own
+  melody, `harmony` the main singer on a harmony and `counter` the main singer on a counter-melody. `sings rest` is a
+  section that sings nothing, or a pass past the form (an outro sings one letter, then rests), the singers out named
+  after it.
 - **The harmony on the line.** On a chorus the sweep's line gives `fuller passes 2, 3 of 3 · harmony`, the main singer's
   name reads `harmony` on those passes and `own` on the others, from the first bar of the pass to its last (it never
   changes mid-pass), and the busy line's rating reads 67 or over on the bar the pass opens on. Open a chorus with `pin=section:3,cast:two,join:harmony`
