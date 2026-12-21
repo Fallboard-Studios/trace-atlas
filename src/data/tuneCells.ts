@@ -8,7 +8,9 @@ import { TUNE_CELLS } from './tuneTables';
 import type { TuneCellName } from './tuneTables';
 import { BEATS_PER_MEASURE, TUNE_SLOTS_PER_CHORD } from '../constants';
 
-/** A beat's slots: a chord is a measure, so its slots shared over the measure's beats. */
+/** A beat's slots at a hold of 1, where a chord is a measure: its slots shared over the measure's beats. At a hold of
+ *  2 or 4 a chord is that many measures, so this many slots are 2 or 4 beats of the clock: a beat of the chord, not
+ *  of real time. */
 export const TUNE_SLOTS_PER_BEAT = TUNE_SLOTS_PER_CHORD / BEATS_PER_MEASURE;
 
 /** The beats of each group of a measure of `beats` beats, in order: four is two groups of two. Any other count throws:

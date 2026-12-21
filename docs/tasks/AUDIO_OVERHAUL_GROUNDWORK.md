@@ -901,6 +901,21 @@ on:
   0 errors (the same 4 warnings). The review approved with nothing to fix; its nit for Task 23: `TUNE_SHEET.md` line
   395 still says `grid` faults a note "across its chord's middle".
 
+**Review of Tasks 13 to 15 (2026-12-21):** APPROVE, nothing required. Crawford had both Considers and all three nits
+acted on:
+- **A beat of the chord.** `TUNE_SLOTS_PER_BEAT`'s comment says it is a beat at a hold of 1: at a hold of 2 or 4 a
+  chord is that many measures, so its "beat" is 2 or 4 beats of the clock. Slice C's holds and lengths sit beside it.
+- **The middle on record for the meter work.** Spec §7.3 gains a bullet: `tuneMaker.test.ts`'s "its side of the
+  middle" case and the sweep's `breath` check still read the chord's middle, which is the strong beats only in four.
+- **The nits.** `tuneTables.test.ts` drops the "whole beats" case and the "filling a chord" sum, which the groups
+  case holds (a group of part of a beat, or of none, cannot equal the measure's; the measure's groups fill a chord).
+  The sweep's fault wording is checked on the existing `across` case, and the new case keeps only the note across a
+  beat inside its group. `statementOf` in `tuneSweep.test.ts` reads each note's slot from `cellNotes`.
+
+Mutants for the moved checks: `walk`'s second group as `[4, 4, 2]` failed the groups case; the fault's wording put
+back to "crosses the middle" failed the `across` case. Both put back. No expectation changed: 521 tests in the six
+focused files (531 less the ten "whole beats" cases); `build:types` clean, `lint` 0 errors (the same 4 warnings).
+
 ### Checkpoint A: Slice A complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] All four sweeps run; the six files against the baseline (`git diff --no-index`): no difference (spec §5.2). The

@@ -106,18 +106,17 @@ const statementOf = (
   tones: Tones,
   halfClose: boolean
 ): TuneNote[] => {
-  const lengths = cellNotes(cell).map((note) => note.slots);
   const quiet = TUNE_SLOTS_PER_CHORD - TUNE_STYLES.hymn.halfCloseSlots;
   const notes: TuneNote[] = [];
-  let slot = 0;
-  lengths.slice(0, tones.length).forEach((slots, i) => {
-    const [degree, octave] = tones[i];
-    if (!halfClose || slot < quiet) {
-      const kept = halfClose ? Math.min(slots, quiet - slot) : slots;
-      notes.push({ chord, slot, slots: kept, tone: { degree, octave } });
-    }
-    slot += slots;
-  });
+  cellNotes(cell)
+    .slice(0, tones.length)
+    .forEach(({ slot, slots }, i) => {
+      const [degree, octave] = tones[i];
+      if (!halfClose || slot < quiet) {
+        const kept = halfClose ? Math.min(slots, quiet - slot) : slots;
+        notes.push({ chord, slot, slots: kept, tone: { degree, octave } });
+      }
+    });
   return notes;
 };
 
@@ -532,17 +531,18 @@ describe('Task 15: the checks on paper', () => {
     const across = twin((s) => Object.assign(s.tunes[0].ideas.A.notes[2], { slot: 6, slots: 6 }));
     expect(checksOf(tuneChecks(odd))).toEqual(['grid']);
     expect(checksOf(tuneChecks(three))).toEqual(['grid']);
-    expect(checksOf(tuneChecks(across))).toEqual(['grid']);
+    const acrossFaults = tuneChecks(across);
+    expect(checksOf(acrossFaults)).toEqual(['grid']);
+    // Slot 8 is a strong beat (AUDIO_OVERHAUL_GROUNDWORK §1.4).
+    expect(acrossFaults[0].detail).toMatch(/crosses a strong beat$/);
   });
 
   // A strong beat is a group's first beat (AUDIO_OVERHAUL_GROUNDWORK §1.4): in four, beats 0 and 2, slots 0 and 8. A
-  // note may run across a beat inside its group, never across a strong beat.
-  it('grid: a note across a strong beat is faulted, one across a beat inside its group is not', () => {
-    const acrossStrong = twin((s) => Object.assign(s.tunes[0].ideas.A.notes[1], { slot: 6, slots: 4 }));
-    const insideGroup = twin((s) => Object.assign(s.tunes[0].ideas.A.notes[0], { slot: 2, slots: 6 }));
-    const faults = tuneChecks(acrossStrong);
-    expect(checksOf(faults)).toEqual(['grid']);
-    expect(faults[0].detail).toMatch(/crosses a strong beat$/);
+  // note may run across a beat inside its group, never across a strong beat (the case above).
+  it('grid: a note across a beat inside its group is not faulted', () => {
+    const insideGroup = twin((s) =>
+      Object.assign(s.tunes[0].ideas.A.notes[0], { slot: 2, slots: 6 })
+    );
     expect(tuneChecks(insideGroup)).toEqual([]);
   });
 

@@ -599,6 +599,12 @@ explains the ruling. Nothing here is open.
 - A chord length other than 1 being drawn or sung; whether passes, the ending and the section maps count chords or
   holds; a group leaving on a chord change: phase 5.
 - Changing any existing 4 or 16; `meterGroups` beyond four; any other time signature: the meter work.
+- Two places still say "the chord's middle" where the rule is now "a strong beat" (found by the review of Tasks 13 to
+  15, 2026-12-21; the meter work). They agree with `strongBeats` in four, where the strong beats are slots 0 and 8, and
+  part from it once a meter has other groups. `tuneMaker.test.ts`'s "every note: an even slot, 2 to 8 slots, its side
+  of the middle" holds a note to its side of `TUNE_SLOTS_PER_CHORD / 2`, kept by §5.1's rule that existing tests keep
+  their expectations. The sweep's `breath` check is the other one, named above for phase 3. §7.4 maps `src/` only, so
+  neither is on it.
 - The listening board: phase 2. Moving a running world to another place: the board and the transport.
 - Retuning Hymn (the umbrella's open question 12). A theme key, band key or pin part. A permanent pin of Hymn's tunes.
 

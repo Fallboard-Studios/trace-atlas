@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TUNE_CELLS, TUNE_FORMS } from './tuneTables';
 import type { TuneCellName, TuneFamily } from './tuneTables';
 import { TUNE_SLOTS_PER_BEAT, meterGroups } from './tuneCells';
-import { BEATS_PER_MEASURE, TUNE_SLOTS_PER_CHORD } from '../constants';
+import { BEATS_PER_MEASURE } from '../constants';
 
 // The tune's written rows (docs/specs/THE_SINGER.md §1.4, §1.5, §4, §5.1; a cell's groups,
 // docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.4). The rows are a first cut (spec §7.3); these cases hold what every
@@ -30,11 +30,8 @@ describe('TUNE_CELLS', () => {
     expect(rhythms.size).toBe(10);
   });
 
-  it.each(CELL_NAMES)('%s: notes of 2, 4, 6 or 8 slots filling a chord', (name) => {
-    const lengths = lengthsOf(name);
-    expect(lengths.length).toBeGreaterThan(0);
-    for (const length of lengths) expect([2, 4, 6, 8]).toContain(length);
-    expect(sum(lengths)).toBe(TUNE_SLOTS_PER_CHORD);
+  it.each(CELL_NAMES)('%s: notes of 2, 4, 6 or 8 slots', (name) => {
+    for (const length of lengthsOf(name)) expect([2, 4, 6, 8]).toContain(length);
   });
 
   it.each(CELL_NAMES)('%s: one to three different lengths', (name) => {
@@ -43,14 +40,9 @@ describe('TUNE_CELLS', () => {
     expect(lengths.size).toBeLessThanOrEqual(3);
   });
 
-  it.each(CELL_NAMES)('%s: every group adds up to whole beats', (name) => {
-    for (const group of TUNE_CELLS[name]) {
-      expect(group.length).toBeGreaterThan(0);
-      expect(sum(group) % TUNE_SLOTS_PER_BEAT).toBe(0);
-    }
-  });
-
-  it.each(CELL_NAMES)("%s: its groups, in beats, are the measure's groups", (name) => {
+  // Whole beats a group, no empty group, and the cell filling its chord all follow: a group of part of a beat, or of
+  // none, cannot equal a group of the measure's, and the measure's groups add up to a chord's slots.
+  it.each(CELL_NAMES)("%s: its groups in beats are the measure's, so it fills a chord", (name) => {
     const beats = TUNE_CELLS[name].map((group) => sum(group) / TUNE_SLOTS_PER_BEAT);
     expect(beats).toEqual(meterGroups(BEATS_PER_MEASURE));
   });
