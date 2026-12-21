@@ -821,7 +821,7 @@ on:
   shortest note stays 2. The verification files pass with `tuneStyles.test.ts`, `build:types` is clean and `lint` has 0
   errors (the same 4 warnings).
 
-- [ ] **Task 14: `tuneTables.ts` — the ten cells as groups of beats**
+- [x] **Task 14: `tuneTables.ts` — the ten cells as groups of beats**
 
   **Description:** `TuneGroup` and `TuneCell = readonly TuneGroup[]` in `src/data/tuneTables.ts`; the ten cells
   converted by the spec's table (§1.4), each today's row cut at slot 8. `cellNotes` reads the groups. In
@@ -834,9 +834,9 @@ on:
   is `[2, 2]`; `meterGroups(3)`, `(5)` and `(6)` throw. Task 13's `cellNotes` test passes unmodified on the new shape.
 
   **Acceptance criteria:**
-  - [ ] The ten cells are the spec's table exactly; no cell is added (§1.4, §3).
-  - [ ] `cellNotes` gives the same starts and lengths as before the flip (Task 13's test, unmodified).
-  - [ ] `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified.
+  - [x] The ten cells are the spec's table exactly; no cell is added (§1.4, §3).
+  - [x] `cellNotes` gives the same starts and lengths as before the flip (Task 13's test, unmodified).
+  - [x] `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified.
 
   **Mutants:** `lilt` written `[[6, 2, 6, 2]]` (the groups test fails); `meterGroups(6)` answers `[2, 2, 2]` (the
   throw test fails); `cellNotes` restarts each group's slots at 0 (Task 13's test fails).
@@ -849,6 +849,18 @@ on:
   `src/data/tuneCells.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `TuneGroup` and `TuneCell = readonly TuneGroup[]` in `tuneTables.ts`, and the ten cells
+  written as groups by §1.4's table, each today's row cut at slot 8. `cellNotes` runs its slot on across the groups.
+  `tuneCells.ts` gains `TUNE_SLOTS_PER_BEAT` (`TUNE_SLOTS_PER_CHORD / BEATS_PER_MEASURE`) and `meterGroups`, which
+  answers `[beats / 2, beats / 2]` for `BEATS_PER_MEASURE` and throws for any other count (ruling 6); no literal 4 or
+  16 is written. `tuneTables.test.ts` reads the groups: each group adds up to whole beats, and a cell's groups in beats
+  are `meterGroups(BEATS_PER_MEASURE)`, which takes the place of "a note starts on the chord middle"; its other cases
+  read the groups run together. RED first: `meterGroups` did not exist and the flat rows failed the groups test.
+  Mutants: `lilt` as `[[6, 2, 6, 2]]` failed `lilt`'s groups test; `meterGroups(6)` answering `[2, 2, 2]` failed the
+  throw case for 6; `cellNotes` restarting each group at slot 0 failed all eleven of Task 13's tests. Task 13's test,
+  `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified (517 tests in the verification files);
+  `build:types` is clean and `lint` has 0 errors (the same 4 warnings). The review approved with nothing to fix.
 
 - [ ] **Task 15: `tuneCells.ts`, `tuneSweep.ts` — the strong beat**
 

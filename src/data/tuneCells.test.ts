@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cellNotes } from './tuneCells';
+import { cellNotes, meterGroups } from './tuneCells';
 import type { TuneCellName } from './tuneTables';
 
 // A cell's notes (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.4, §5.1): each its first slot and its length, in order.
@@ -34,5 +34,17 @@ describe('cellNotes', () => {
       { slot: 8, slots: 4 },
       { slot: 12, slots: 4 },
     ]);
+  });
+});
+
+// A measure's groups (§1.4): four beats are two groups of two. Any other count is the meter work's to decide, so it
+// throws rather than hand that work a guess (spec §7.1, ruling 6).
+describe('meterGroups', () => {
+  it('four beats: two groups of two', () => {
+    expect(meterGroups(4)).toEqual([2, 2]);
+  });
+
+  it.each([3, 5, 6])('%i beats: throws, the meter work decides', (beats) => {
+    expect(() => meterGroups(beats)).toThrow();
   });
 });
