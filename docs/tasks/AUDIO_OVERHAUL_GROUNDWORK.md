@@ -6,8 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 10 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
-is the checkpoint: the style record.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 10 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+checkpoint "the style record" passed at b4b98878 (its review box his); next is Task 11, once he has reviewed it.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -588,9 +588,31 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   deleted constants (`MELODY_SYSTEM.md`, `TUNE_SHEET.md`) are Task 23's.
 
 ### Checkpoint: the style record
-- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of spec's command pass.
-- [ ] `npm run sketch:tunes` and `sketch:chords`: their four files against the baseline, no difference.
+- [x] `npm run build:types`, `npm run lint` clean; the focused tests of spec's command pass.
+- [x] `npm run sketch:tunes` and `sketch:chords`: their four files against the baseline, no difference.
 - [ ] Reviewed with him before Phase 3, or carried on if he has said to.
+
+**Review of Tasks 5 to 10 (2026-12-21):** APPROVE, nothing required. Acted on, in b4b98878, all three Considers and both
+nits:
+- **Read-only record.** Every `TuneStyle` field is `readonly`, and `TUNE_STYLES` is `as const satisfies` (spec §4).
+  `tuneStyles.test.ts` proves it with `@ts-expect-error` writes to copies; the type check failed on them before.
+- **Hymn's numbers in one home.** `tuneTables.test.ts`'s "the tune numbers" and `tuneMaker.test.ts`'s window check
+  move to `tuneStyles.test.ts`. The odds-sum cases are dropped.
+- **Hymn-only places on record.** Spec §7.3 names the three places that hold only for Hymn's numbers: the sweep's
+  `breath` check, `octaveShift` and `octaveNear`.
+- **The nits.** Task 5's made-up style is the file's mocked one, and two stale comments are fixed.
+
+Not acted on: the two value checks inside behaviour cases in `tuneMaker.test.ts` (the kind order, the swap share) stay,
+as each states its own case's assumption.
+
+**Done (2026-12-21), at b4b98878:**
+- `npm run build:types` is clean, and `npm run lint` has 0 errors (the same 4 warnings).
+- The spec's focused files that exist (all but `tuneBars.test.ts`, Task 18's) pass, 1029 tests over seven files with
+  `tuneStyles.test.ts`.
+- `npm run sketch:tunes` and `sketch:chords` both exit 0. `tune-sweep.md`, `tune-sweep-trench.md`,
+  `tune-sweep-polar-low.md` and `chord-sweep.md` match the baseline byte for byte (`cmp`).
+
+The review box is his to tick.
 
 ---
 
