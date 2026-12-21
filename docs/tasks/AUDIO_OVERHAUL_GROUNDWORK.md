@@ -1351,7 +1351,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   roadmap 104's Open list, is outside this task's Files and goes to Task 24 on his word; its idea-file nit is history
   (`docs/ideas/audio-overhaul/01-groundwork.md` describes the code before 105) and its long line fixed.
 
-- [ ] **Task 24: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, the roadmap — the character, the place, the length**
+- [x] **Task 24: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, the roadmap — the character, the place, the length**
 
   **Description:** `docs/SONG_SYSTEM.md`: `Song.character` and a section's own; `laySongAt` and
   `generateSongStartAt` beside `openSong` and the start; `Written.lengths`, the holds in a pass, `placeIn`, and what
@@ -1363,8 +1363,8 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Proof:** Read — his review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, type and file named exists in `src/` as written.
-  - [ ] The docs say no length is drawn or sung yet, and name phase 5 for it.
+  - [x] Every function, type and file named exists in `src/` as written.
+  - [x] The docs say no length is drawn or sung yet, and name phase 5 for it.
 
   **Mutants:** None (no test).
 
@@ -1375,6 +1375,22 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Files:** `docs/SONG_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`, `docs/todo/roadmap.md`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `SONG_SYSTEM.md`: the file table names `SongCharacter`, `Written`'s `lengths`, `laySongAt`,
+  `generateSongStartAt`, `sectionCharacter`, `songStyles`, the bar arithmetic (`PlaceSection`, `chordLengths`,
+  `holdsIn`, `placeIn`, `SectionPlace`) and rows for `tuneCells.ts` and `tuneStyles.ts`; it also corrects
+  `chordPlaceIn`, listed under `songForm.ts` but exported from `tuneBars.ts` since before 105. The words gain a song's
+  character and a written progression's length; a section's bars read the holds in a pass; a new part, "A length on
+  every chord (roadmap 105)", gives the arithmetic, the counts that read holds, the ones left counting chords for
+  phase 5 (`passChoices`, `endingPasses`, the section maps, `endingGroups` and `leaveBy`) and that the tune reads no
+  length; the step names `laySongAt` under `openSong`, the chord reads `chordPlaceIn`'s place, and the start gains "A
+  start at any place". `HARMONY_SYSTEM.md`: "Chords by section"'s snippet is `placeIn`'s loop, and a chord lasts its
+  length in holds, none drawn or sung before phase 5. The roadmap: 105's entry says what shipped (PRs #711, #712, this
+  branch waiting on Checkpoint C), and 104's Open line names Hymn's `kindOdds` for `TUNE_KIND_ODDS`. Every name was
+  searched in `src/`. No CLAUDE.md change proposed in the edit (spec §3). No test (docs only). `build:types` is clean
+  and `lint` has 0 errors (the same 4 warnings). Reviewed twice, both APPROVE: the first's two nits fixed
+  (`songSingers.ts`'s style import in the purity paragraph; the shapes' length counted in holds), the second's two
+  fixed (that line's "a chord" made "a hold", two long lines wrapped).
 
 ### Checkpoint C: Complete — STOP, his sentence, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

@@ -416,15 +416,27 @@ A D A (F)`; `IV` `F` `F C A G A G (B) F` / `F C A G D G D (B)`; `VI` `A` `A E C#
 ## Chords by section
 
 ```typescript
-// chordAt → chordInSection: worked out on every call from the song and the measure — never stored, never incremented.
-const bar = Math.max(0, measure - laid.start);
-const chord = section.chords[Math.floor(bar / laid.hold) % section.chords.length];
+// chordAt → chordInSection → chordPlaceIn → placeIn (tuneBars.ts): worked out on every call from the song and the
+// measure — never stored, never incremented. A pass is the holds in it × the hold bars; each chord takes its length
+// × the hold of them in turn (its length 1 where none is written, as none is yet).
+let bar = Math.max(0, measure - laid.start) % (holdsIn(section) * laid.hold);
+const lengths = chordLengths(section);
+let chord = 0;
+while (bar >= lengths[chord] * laid.hold) {
+  bar -= lengths[chord] * laid.hold;
+  chord += 1;
+}
+// section.chords[chord] plays; `bar` is the bar inside it, counted from its first.
 ```
 
 - **Every section starts on its first chord,** and a pass starts it again.
-- **A chord lasts the section's hold:** 1 bar under 80 BPM, 2 from 80 to under 160, 4 from 160, read from the tempo
+- **A hold is the section's:** 1 bar under 80 BPM, 2 from 80 to under 160, 4 from 160, read from the tempo
   on the section's first bar and kept to its last (`holdFor`, [SONG_SYSTEM.md](SONG_SYSTEM.md#a-sections-length-the-hold-and-the-passes)).
-  From 40 BPM up a chord lasts 3 to 6 seconds, the same eight notes on every bar of it.
+- **A chord lasts its length in holds** (roadmap 105, `Written.lengths`): one hold where no length is written, and
+  none is written yet, so today every chord lasts one hold and the chord of a measure is the one it always was. From
+  40 BPM up a chord lasts 3 to 6 seconds, the same eight notes on every bar of it. No length is drawn or sung yet:
+  that is phase 5's (the audio overhaul's harmony phase;
+  [SONG_SYSTEM.md](SONG_SYSTEM.md#a-length-on-every-chord-roadmap-105)).
 - **A measure past the section playing** is read from the sections to come, laid out as the forecast lays them, so a
   note announced early and the first step of a new section get the same chord whichever runs first, the engine or
   the lifecycle's tick.

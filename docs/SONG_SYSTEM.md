@@ -56,11 +56,11 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 
 | File | What it holds |
 |---|---|
-| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Written`, `BuiltChord`, `SongShape`, `CastRow`, `SongEnding`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
+| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `SongCharacter` (roadmap 105), `Written` (its `lengths`, roadmap 105), `BuiltChord`, `SongShape`, `CastRow`, `SongEnding`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, section types and ratings only |
 | [`src/data/chordRoles.ts`](../src/data/chordRoles.ts) | The roles table (roadmap 102): `ROLES` (`Role`: its name, degree, quality, distance, sections, `next` and `ends`), `KEYS` (`KeyName`), `Quality`, `DialBand`, `DrawnType`, `roleOf` |
 | [`src/engine/chordWalk.ts`](../src/engine/chordWalk.ts) | The walk, pure (roadmap 102): `keyMove`, `fifthsBetween`, `sharesChord`, `chordsOf`, `walkOf`, `parseWritten`, `whereOf`, `labelOf`, `pinFormOf`, `concrete` (`Concrete`), `roleIn`, `movesDirect`, `connectorOf` (`Connector`), `breathOf`, `connectorTypeOf`, `pick` |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordPlaceIn`, `chordAt`; a robot's two moves, `spellOf` (`Spell`: a group's spell, else a singer's), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, roadmap 105's `laySongAt`, `stepSong`, `forecast`, `chordInSection`, `chordAt`; a robot's two moves, `spellOf` (`Spell`: a group's spell, else a singer's), `runEnd` and `entranceOf` |
 | [`src/engine/songDial.ts`](../src/engine/songDial.ts) | The dial, pure (roadmap 102): `dialOf`, `bandOf` |
 | [`src/engine/songPin.ts`](../src/engine/songPin.ts) | What the form reads of the pin, pure (roadmap 101, 102): `pinnedWritten`, `pinnedRoll` (`PinnedRoll`), `endingOf`, `pinnedBand`, `pinnedSong`, `pinnedSection`, roadmap 103's `pinnedSinger` and `pinnedCast`, `sectionTypeOf`, `CONNECTOR_TYPES`, `firstShapeFor`, `openingParts` (`OpeningPart`), `openingOrder`, `openingAt` |
 | [`src/engine/songWalks.ts`](../src/engine/songWalks.ts) | The walks and the joins, pure (roadmap 102): `passChoices`, `wholeBetween`, `orderDraws`, `backDraws`, `walksFor` (`WalkedType`), `coloursOf`, `DialReading`, `chordOf`, `joined` (`joinBetween`, `SongWhere`), `sectionOf` |
@@ -68,16 +68,18 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt` (a singer out on the bar has a part beside the groups' robots; on a sung bar the group in front is held at 25 at the most, roadmap 103's room), `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
-| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`; roadmaps 103 and 104's tune block, `TUNE_SLOTS_PER_CHORD` to `TUNE_REDRAWS_MAX` ([the tune sheet](reference/TUNE_SHEET.md#the-numbers)) |
-| [`src/data/tuneTables.ts`](../src/data/tuneTables.ts) | The tune's tables (roadmap 103): `TUNE_CELLS` (`TuneCell`, `TuneCellName`) and `TUNE_FORMS` (`TuneFamily`). Written rows only |
+| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`; roadmaps 103 and 104's tune block, the four left as constants, `TUNE_SLOTS_PER_CHORD` to `TUNE_REDRAWS_MAX` (the rest are Hymn's fields since roadmap 105: [the tune sheet](reference/TUNE_SHEET.md#the-numbers)) |
+| [`src/data/tuneTables.ts`](../src/data/tuneTables.ts) | The tune's tables (roadmap 103): `TUNE_CELLS` (`TuneCell`, its groups `TuneGroup` since roadmap 105, `TuneCellName`) and `TUNE_FORMS` (`TuneFamily`). Written rows only |
+| [`src/data/tuneCells.ts`](../src/data/tuneCells.ts) | A cell read in beats (roadmap 105): `TUNE_SLOTS_PER_BEAT`, `meterGroups`, `strongBeats`, `cellNotes` (`CellNote`) ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-grid)) |
+| [`src/data/tuneStyles.ts`](../src/data/tuneStyles.ts) | The style record (roadmap 105): `TuneStyle`, `TUNE_STYLES` (Hymn, the only one), `styleOf`, the style of a character ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-style-and-the-character)) |
 | [`src/engine/tuneMaker.ts`](../src/engine/tuneMaker.ts) | The tune maker, pure (roadmaps 103 and 104): `coreTones`, `stepScale`, `tuneNeeds`, `stepDegrees`, `nearestStep`, `stepsBetween`, `tuneCells`, `heightOf`, `toneAt`, `tuneWindow`, `writeBody`, `ideaBody`, `landingsOf`, `writeIdea` (`Idea`, `TuneNote`), `writeTune` (`Tune`), `relanded`, `counterOf`, `formFor` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103)) |
-| [`src/engine/tuneBars.ts`](../src/engine/tuneBars.ts) | A tune read and in bars, pure (roadmap 103): `ideaOnChords` (`TuneSection`, `ReadNote`), `tuneBar` (`TuneAt`, `TuneSinger`), `tuneChanges` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#read-on-a-sections-chords-in-bars-in-an-octave)) |
-| [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | Who sings and what, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`; the casting, `castingOf` (`Casting`), `dealtRoster`, `tuneSingerOf`, `laySingers`; what a singer plays on a bar, `singerPartOn` (`SingerPart`) and `sungBarsOn` (`SungWorld`, `SungRobot`); the room, `isSungBar` and `partsOn`; the pass the `?debug` sings line reads, `passIndexOn` and `passLetterOn` |
+| [`src/engine/tuneBars.ts`](../src/engine/tuneBars.ts) | A tune read and in bars, pure (roadmap 103): `ideaOnChords` (`TuneSection`, `ReadNote`), `tuneBar` (`TuneAt`, `TuneSinger`), `tuneChanges` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#read-on-a-sections-chords-in-bars-in-an-octave)); where a measure falls in a section, `chordPlaceIn`, and since roadmap 105 `PlaceSection`, `chordLengths`, `holdsIn`, `placeIn` (`SectionPlace`) ([A length on every chord](#a-length-on-every-chord-roadmap-105)) |
+| [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | Who sings and what, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`; roadmap 105's `sectionCharacter` and `songStyles` (`TuneStyles`); the casting, `castingOf` (`Casting`), `dealtRoster`, `tuneSingerOf`, `laySingers`; what a singer plays on a bar, `singerPartOn` (`SingerPart`) and `sungBarsOn` (`SungWorld`, `SungRobot`); the room, `isSungBar` and `partsOn`; the pass the `?debug` sings line reads, `passIndexOn` and `passLetterOn` |
 | [`src/data/bands/singer.ts`](../src/data/bands/singer.ts) | The singer guardrail's bands (roadmap 103): `singerAttackCap`, `singerBands` ([COMPANIES.md](COMPANIES.md#the-singer-guardrail-roadmap-103)) |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
 | [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The voicing recipe (roadmap 102): `voiceChord`, `slotOrder`, `spellChord`, `chordScale`, `passingScale`, `chordTones`, `TAKEN_OUT`, `QUALITY_SUFFIX`, the pitch step `stepInPalette` and the ladder `chordLadder`. `songWalks.ts`'s `chordOf` is `voiceChord`'s caller in the form ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
-| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster`; roadmap 103's `StartSinger` and `singerIndices` |
+| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener, and since roadmap 105 at any place: `generateSongStart`, `generateSongStartAt`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster`; roadmap 103's `StartSinger` and `singerIndices` |
 | [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s; since roadmap 103 the sung bars, `sungBarsOn`'s, and its parts held on a sung bar, `partsOn`'s) from the section `sectionOn` gives |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
@@ -95,8 +97,8 @@ They import one way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, with
 it, and beyond each other only `alea`, the constants, the tables (the roles table among them), the
 voicing recipe (`harmonySystem.ts`), types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
 none of them reads the loading context. Their memos only save redrawing. Roadmap 103's `tuneMaker.ts`, `tuneBars.ts`
-and `songSingers.ts` are pure too: the tune maker imports `alea`, `chordWalk.ts`, `harmonySystem.ts`, the constants
-and the tables; `tuneBars.ts` imports it, `harmonySystem.ts` and the constants; `songSingers.ts` imports both, `sectionGroups.ts` (`outOn`), `songMap.ts` (`placeName`) and `songPin.ts`,
+and `songSingers.ts` are pure too: the tune maker imports `alea`, `chordWalk.ts`, `harmonySystem.ts`, the constants,
+the tables, and since roadmap 105 the cells' helpers (`tuneCells.ts`) and the style record (`tuneStyles.ts`); `tuneBars.ts` imports it, `harmonySystem.ts` and the constants; `songSingers.ts` imports both, the style record (`styleOf`, roadmap 105), `sectionGroups.ts` (`outOn`), `songMap.ts` (`placeName`) and `songPin.ts`,
 and nothing from `songForm.ts`, so every reader hands the song in.
 
 ## The words
@@ -114,7 +116,9 @@ and nothing from `songForm.ts`, so every reader hands the song in.
   the table allows.
 - **A walk** is a seed stepping through the table, one move a chord, for a section's chord count. **A written
   progression** (`Written`) is a key and roles in playing order, `A · I ii7 V I`: what a walk gives and what the pin
-  takes. Its **label** is `<type> in <key> · <roles>`, `verse in A · I ii7 V I` (`labelOf`).
+  takes. Its **label** is `<type> in <key> · <roles>`, `verse in A · I ii7 V I` (`labelOf`). Since roadmap 105 it may
+  carry a **length** for each role, in holds (`lengths`); none is written yet, so every chord is one hold
+  ([A length on every chord](#a-length-on-every-chord-roadmap-105)).
 - **A chord** (`BuiltChord`) is a role in a key: its name (`Bm7`), its eight notes and which of them are chord tones,
   the order its front slots are laid in, and the move it came from.
 - **The dial** (roadmap 102) is a section's reading of its song's map at its place, plus its type's lean, 0 to 100;
@@ -135,6 +139,12 @@ and nothing from `songForm.ts`, so every reader hands the song in.
 - **A song** (`Song`) is a shape as a world's key draws it: a written progression and its chords for each section
   type, a connector at each join that needs one, each section's passes (`SongSection`), and its `ending`
   (`SongEnding`: `outro`, `thin` or `fade`).
+- **A song's character** (roadmap 105, `Song.character`, a `SongCharacter`) is the kind of song it is, and it picks
+  the style its tunes are written in (`styleOf`). There is one, `hymn`, and every song `songOf` hands back is Hymn's:
+  nothing draws one (no stream, no theme key, no pin part, no `?debug` line). A section may carry its own
+  (`SongSection.character`); absent, it is its song's (`sectionCharacter`). Nothing sets a section's yet. A tune type's
+  style is its first section's that is no connector (`songStyles`), so a song and `songTunes`' reading of it key the
+  tunes memo alike ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-style-and-the-character)).
 - **A song's roll** (roadmap 101) is its ending and whether its last chorus doubles, both drawn with the song.
   **The ending chorus** is the chorus that takes a fade ending's outro's place, thinning or fading
   (`SongSection.ending`); **the doubled chorus** is a last chorus that plays twice its passes (`SongSection.doubled`).
@@ -243,7 +253,9 @@ has out beside it.
 
 ## A section's length: the hold and the passes
 
-**bars = chords in the section × the hold × the passes** (`sectionBars`).
+**bars = the holds in a pass × the hold × the passes** (`sectionBars(holds, hold, passes)`). The holds in a pass are
+its chords' lengths added up (`holdsIn`), which is its chord count while every chord is one hold, as every chord is
+today ([A length on every chord](#a-length-on-every-chord-roadmap-105)).
 
 **The hold** (`holdFor(bpm)`) is the world's alone, never a section's: 1 bar under `HOLD_SLOW_BELOW_BPM` (80), 4
 from `HOLD_FAST_FROM_BPM` (160), 2 between. A section takes its hold from the tempo on its first bar and keeps it to
@@ -275,6 +287,41 @@ pass can start it again ([The walks](#the-walks)).
 
 A song draws its chorus's passes once, so every chorus of a song is the same length. Each verse of a shape draws its
 own, so two verses of one song differ by one pass at most, on the same chords with the same robots.
+
+### A length on every chord (roadmap 105)
+
+A written progression may carry a length for each role, in holds (`Written.lengths`, one a role): a chord of length 2
+lasts two holds. Absent, every chord is one hold. **Nothing draws or writes a length yet**, so every `Written` the app
+makes is a key and roles as before, and its memo key, its pin form and its label are untouched. Drawing a length,
+pinning one and singing a long chord are phase 5's (the audio overhaul's harmony phase,
+[the idea file](ideas/audio-overhaul/05-harmony-and-mood.md)).
+
+What is ready for it is the bar arithmetic, in `tuneBars.ts`:
+
+- `chordLengths(section)`: each chord's length, 1 where none is written; `holdsIn(section)`, their sum, the holds in a
+  pass.
+- `placeIn(section, laid, measure)`: where a measure falls in a laid section (a `SectionPlace`), the chord and the bar
+  inside that chord counted from its first bar. A pass is `holdsIn × the hold` bars, round and round; each chord takes
+  its length × the hold of them in turn; before the section's first bar, its first chord, bar 0. `chordPlaceIn` is its
+  chord, and `chordInSection` and `chordAt` read it ([The chord](#the-chord)).
+
+Every count of a section's bars reads the holds in a pass, not its chords: `barsOf` (the form's), `passIndexOn` and
+`isFullerPass` (a pass's bars), `tuneBarOn` and `counterBarOn` (the bar inside a chord, through `placeIn`), the
+`?debug` console's `songListing`, the chord sweep's tallies and the tune sweep's own recount. The counts that are
+about the chords themselves (a walk's length, a role drawn for a slot, the HUD's `chord 2/4`, a tune's chords) still
+count chords.
+
+**Left counting chords, for phase 5 to rule on:**
+
+- `passChoices` and `endingPasses`: how many passes a section of so many chords plays.
+- The section maps (`MapSection.chords`; phase 5's file says a long chord counts once there).
+- `endingGroups` and the singers' `leaveBy` (private to `songSingers.ts`), which count holds as `bars ÷ hold` and so
+  already follow a section's bars, but would let a group leave partway through a long chord.
+
+**The tune reads no length.** A chord is its 16 slots to `writeTune`, `tuneBar` and `counterBar` whatever its length,
+so a length other than 1 is not sung yet: on a chord of two holds the tune falls in the chord's first hold and its
+second is silent, and a sung bar (`isSungBar`) is read the same way. That is what the arithmetic gives, not a rule; how
+a long chord is sung is phase 5's, by ear.
 
 ## The setlist and its draws
 
@@ -809,7 +856,13 @@ tempo, the companies and the theme do. On the bar line after its last bar, the n
 its hold from the tempo then, its map in the theme then and its groups from the companies as they then stand: the
 next section of the song, the gap after the last, the next song's first after the gap. A jump of many measures lays
 each section out in turn. `openSong(start, env, roster)` lays the opener's intro out on `start` (under a pin, the
-section `openingPlace(env)` names: [The pin](#the-pin)). `layOut` remembers what it laid by everything it read (the world's key, the tempo, the
+section `openingPlace(env)` names: [The pin](#the-pin)). It is `laySongAt(openingPlace(env), start, env, roster)`
+(roadmap 105): `laySongAt(place, start, env, roster)` lays any section of any song on `start`, the `place` a
+`{ songIndex, index }`, as the step would lay it on reaching that place there; one past a song's last section is its
+break, nobody out. The place comes from its argument and the song from the env, so a pin still changes what the song
+is. It only works things out, no store write and no engine call; its callers are `openSong` and the start's
+`generateSongStartAt` ([The start](#the-start)), and the lifecycle tick's own `openSong` (for a locale with no song)
+is as it was. `layOut` remembers what it laid by everything it read (the world's key, the tempo, the
 bands, each robot's id and company, and the pin), so the step and the forecast do not lay the same section again each
 measure, and a pinned read is never handed to an unpinned one.
 
@@ -880,8 +933,11 @@ seconds.
 
 `chordAt(song, measure, env)` is the chord a measure plays (a `BuiltChord`: its role, its name, its eight notes and
 which are chord tones, its slot order and the move it came from): in
-the section it falls in (`chordInSection(section, laid, measure)`), chord `floor((measure − its first bar) ÷ its
-hold)` of its chords, round and round. So every section starts on its first chord, and a pass starts it again. A
+the section it falls in (`chordInSection(section, laid, measure)`), the chord `chordPlaceIn` places it in: each chord
+for its length × the hold bars, round and round (`placeIn`,
+[A length on every chord](#a-length-on-every-chord-roadmap-105)). While every chord is one hold, as every chord is
+today, that is chord `floor((measure − its first bar) ÷ its hold)` of its chords, modulo their count. So every section
+starts on its first chord, and a pass starts it again. A
 measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them, so
 the engine and the lifecycle tick give the same chord whichever runs first (a section's bars never depend on who is
 out, so no roster is read). In a gap it is the last chord the song played; with no song (no locale) it is `I` in C at
@@ -911,6 +967,15 @@ to the console under `?debug` on the dev server (`songListing`, [The pin](#the-p
 locale with no song (one a test builds by hand) is given its opener on its `createdAtMeasure` by the first tick, and
 caught up. The opener's first section is laid when the world is built, at the tempo then, so a tempo set before
 Power on reaches the sections after it.
+
+**A start at any place** (roadmap 105). `generateSongStart` is `generateSongStartAt(noiseMap, env,
+openingPlace(env))`. `generateSongStartAt` takes the same env and a `{ songIndex, index }` place, lays that section on
+`startMeasure` (`laySongAt`), and gives what `generateSongStart` gives: each roster index's start, the section with its
+robots as roster indices, and the song's number. Any section, not only a song's first: the robots out on the start bar
+start `Active` with their exit from `runEnd`, the rest `Docked` with their entrance from `entranceOf`, read off the
+laid section and its `forecast`; a borrower is laid beside its neighbour; one past a song's last section is its break,
+with nobody out. The pin still rides in the env. It is pure (no store write, no engine call); the app calls it only
+through `generateSongStart`, and it is ready for a board that opens a song on, say, its chorus.
 
 ## The pin
 
@@ -1433,9 +1498,9 @@ Add an entry to `SHAPES` (the setlist shuffles it; `OPENER` is the one shape eve
   a map row; never a small type, which the joins lay. `songTables.test.ts` checks it.
 - The song ends when the shape runs out; the break follows. Under a fade ending the shape's last section is the one
   the ending chorus replaces, so a shape should end on its outro and hold a chorus.
-- Its length in seconds is its chords (each section's chords × passes, and a connector's 2 to 4 at the joins that
-  lay one) × the hold's seconds a chord. Work it out at 3 and 6 seconds a chord (the fast and slow ends of a hold)
-  against "2 to 7 minutes, roughly".
+- Its length in seconds is its holds (each section's holds in a pass × passes, which is its chords × passes while
+  every chord is one hold, and a connector's 2 to 4 at the joins that lay one) × the hold's seconds. Work it out at 3
+  and 6 seconds a hold (its fast and slow ends) against "2 to 7 minutes, roughly".
 - The setlist holds 3 or 4 songs, so with more than four shapes a world hears only some of them. The shuffle reads the
   list's length, so every world's order changes.
 - `songTables.test.ts` pins `SHAPES` at three; that case changes with the row.
