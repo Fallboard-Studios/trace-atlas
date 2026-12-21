@@ -5,6 +5,7 @@ import {
   castGroups,
   castOf,
   chordAt,
+  chordInSection,
   entranceOf,
   endingPasses,
   forecast,
@@ -4612,5 +4613,26 @@ describe('Groundwork Task 12: a song carries a character', () => {
     const pinned = songOf(KEY, 1, pinOf({ verse: FOUR }, { ending: 'fade', band: 'high' }));
     expect(pinned.character).toBe('hymn');
     expect(pinned.sections.filter((s) => 'character' in s)).toEqual([]);
+  });
+});
+
+describe('Groundwork Task 18: chordInSection reads a chord s length (§1.6)', () => {
+  // A hand-made section: the first three chords of a section of Kryndara's opener that plays three told apart, the
+  // first written two holds long. Nothing writes a length in this phase.
+  const from = songOf(KEY, 0).sections.find((s) => new Set(s.chords.slice(0, 3).map(heard)).size === 3)!;
+  const section: SongSection = {
+    ...from,
+    chords: from.chords.slice(0, 3),
+    written: { ...from.written, roles: from.written.roles.slice(0, 3), lengths: [2, 1, 1] },
+  };
+  const played = section.chords.map(heard);
+
+  it('plays the first chord for two holds, then the second and third for one each, then round again', () => {
+    for (const hold of [1, 2, 4] as const) {
+      const laid = { start: 40, hold };
+      const want = [0, 0, 1, 2, 0].flatMap((c) => Array.from({ length: hold }, () => played[c]));
+      const heardOn = want.map((_, m) => heard(chordInSection(section, laid, 40 + m)));
+      expect(heardOn, `hold ${hold}`).toEqual(want);
+    }
   });
 });

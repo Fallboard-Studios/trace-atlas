@@ -1045,7 +1045,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [x] All four sweeps against the baseline: no difference, shown to him.
 - [x] Look: `npm run dev`, Kryndara's link; the world starts on its opener as before.
-- [ ] His review, his PR, his merge. Slice C starts from `main` after it.
+- [x] His review, his PR, his merge. Slice C starts from `main` after it.
 
 **Done (2026-12-21), at fdabeb49:**
 - `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
@@ -1066,7 +1066,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
 ### Phase 6: A length on every chord (Slice C, `feature/audio-groundwork-lengths`)
 
-- [ ] **Task 18: `tuneBars.ts` — `Written.lengths`, and where a measure falls**
+- [x] **Task 18: `tuneBars.ts` — `Written.lengths`, and where a measure falls**
 
   **Description:** `Written` (`src/types/song.ts`) gains an optional `lengths`: one whole number a role, in holds.
   In `src/engine/tuneBars.ts`: `chordLengths(section)` (the section's `written.lengths`, else a 1 a chord),
@@ -1082,10 +1082,10 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   first chord for two holds.
 
   **Acceptance criteria:**
-  - [ ] `placeIn` and `holdsIn` read the lengths; absent, each is 1 (§1.6, §5.1 rows 12 and 13).
-  - [ ] `chordPlaceIn`'s existing callers (`hudLines.ts`, `songForm.ts`, `songSingers.ts`, `tuneSweep.ts`) are
+  - [x] `placeIn` and `holdsIn` read the lengths; absent, each is 1 (§1.6, §5.1 rows 12 and 13).
+  - [x] `chordPlaceIn`'s existing callers (`hudLines.ts`, `songForm.ts`, `songSingers.ts`, `tuneSweep.ts`) are
         untouched and its existing tests pass unmodified.
-  - [ ] No memo key, pin form or label of a `Written` changes (§1.6).
+  - [x] No memo key, pin form or label of a `Written` changes (§1.6).
 
   **Mutants:** `placeIn` divides by the hold and ignores lengths (fails); the bar inside a chord taken as
   `(measure − start) mod hold` (fails on the long chord's second hold); `holdsIn` gives `chords.length` (fails).
@@ -1098,6 +1098,25 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   `src/engine/songForm.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `Written` has an optional `lengths`, and nothing writes one. `tuneBars.ts` has
+  `chordLengths` (a 1 for each chord with no length written, a short list included), `holdsIn` (their sum) and
+  `placeIn`. `placeIn` wraps a pass at `holdsIn × hold` and walks each chord's `length × hold` bars, so the bar is
+  counted from the chord's first bar. `chordPlaceIn` is now `placeIn(...).chord`, and its section is a
+  `PlaceSection` (`{ chords, written?: { lengths? } }`). RED first: `placeIn`, `holdsIn` and `chordLengths` did not
+  exist, and `chordInSection` ignored a length. Tests: `tuneBars.test.ts` (new, 12 tests) checks `[2, 1, 1]` and
+  `[4, 1]` at holds 1, 2 and 4 against an oracle that lays out every bar, over two passes, plus the worked
+  `[2, 1, 1]` at hold 2. With no lengths, the answer equals `[1, 1, 1, 1]`'s, on the progression or with none.
+  Before the first bar it gives chord 0, bar 0. `songForm.test.ts` gives `chordInSection` a hand-made section of
+  three distinct chords from Kryndara's opener, with lengths `[2, 1, 1]`: the first chord plays for two holds at
+  each hold. Mutants: dividing by the hold and ignoring the lengths failed 8 tests; the bar inside as
+  `(measure − start) mod hold` failed 7; `holdsIn` as `chords.length` failed 8. All were put back. The verification
+  command passes 669 tests; `build:types` is clean and `lint` has 0 errors (the same 4 warnings). Reviewed once,
+  APPROVE, three nits. Left for Task 19: `chordInSection`'s comment in `songForm.ts`, outside this task's Files,
+  still gives the old floor formula. No code to change: the criterion names `tuneSweep.ts` as a `chordPlaceIn`
+  caller, but it is not one; the callers are `hudLines.ts`, `songForm.ts` and `songSingers.ts`. Not acted on:
+  the "chordPlaceIn is its chord" test holds the identity by construction, and the `chordInSection` test catches
+  a slide back to the old formula. Checkpoint B's last box ticked (PR #712).
 
 - [ ] **Task 19: `songForm.ts`, `songListing.ts`, `chordSweepTallies.ts` — a section's bars from its holds**
 
