@@ -26,15 +26,6 @@ describe('cellNotes', () => {
     expect(notes.map((note) => note.slot)).toEqual(EXPECTED[name].starts);
     expect(notes.map((note) => note.slots)).toEqual(EXPECTED[name].lengths);
   });
-
-  it('dotted: slots 0, 6, 8 and 12, lengths 6, 2, 4 and 4', () => {
-    expect(cellNotes('dotted')).toEqual([
-      { slot: 0, slots: 6 },
-      { slot: 6, slots: 2 },
-      { slot: 8, slots: 4 },
-      { slot: 12, slots: 4 },
-    ]);
-  });
 });
 
 // A measure's groups (§1.4): four beats are two groups of two. Any other count is the meter work's to decide, so it

@@ -6,9 +6,9 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 12 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 15 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
-b1f0edbb; next is Task 13.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); next is Checkpoint A.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 

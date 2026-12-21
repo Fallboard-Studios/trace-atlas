@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TUNE_CELLS, TUNE_FORMS } from './tuneTables';
 import type { TuneCellName, TuneFamily } from './tuneTables';
-import { TUNE_SLOTS_PER_BEAT, meterGroups } from './tuneCells';
+import { cellNotes, TUNE_SLOTS_PER_BEAT, meterGroups } from './tuneCells';
 import { BEATS_PER_MEASURE } from '../constants';
 
 // The tune's written rows (docs/specs/THE_SINGER.md §1.4, §1.5, §4, §5.1; a cell's groups,
@@ -16,12 +16,6 @@ const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** Every note length of `name`, its groups run together. */
 const lengthsOf = (name: TuneCellName): number[] => TUNE_CELLS[name].flat();
-
-/** The slot each note of `name` starts on. */
-const startsOf = (name: TuneCellName) => {
-  const lengths = lengthsOf(name);
-  return lengths.map((_, i) => sum(lengths.slice(0, i)));
-};
 
 describe('TUNE_CELLS', () => {
   it('holds ten cells, no two the same rhythm', () => {
@@ -49,7 +43,7 @@ describe('TUNE_CELLS', () => {
 
   it('every note starts on an even slot', () => {
     for (const name of CELL_NAMES) {
-      for (const start of startsOf(name)) expect(start % 2).toBe(0);
+      for (const { slot } of cellNotes(name)) expect(slot % 2).toBe(0);
     }
   });
 });
