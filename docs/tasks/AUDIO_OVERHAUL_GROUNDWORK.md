@@ -1311,7 +1311,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   value is written here before it is written in `src/data/bands/themes.ts`. No test (docs only). `build:types` is
   clean and `lint` has 0 errors (the same 4 warnings). Reviewed once, APPROVE, no findings.
 
-- [ ] **Task 23: `TUNE_SHEET.md`, `MELODY_SYSTEM.md` — the style, the cells, the numbers' new home**
+- [x] **Task 23: `TUNE_SHEET.md`, `MELODY_SYSTEM.md` — the style, the cells, the numbers' new home**
 
   **Description:** `docs/reference/TUNE_SHEET.md`: each of the thirteen numbers is named as a field of
   `TUNE_STYLES.hymn` in `src/data/tuneStyles.ts`; the cells are shown as groups; the strong-beat rule replaces "a
@@ -1322,8 +1322,8 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Proof:** Read — his review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No doc names one of the thirteen deleted constants as a constant.
-  - [ ] Every function, type and file named exists in `src/` as written.
+  - [x] No doc names one of the thirteen deleted constants as a constant.
+  - [x] Every function, type and file named exists in `src/` as written.
 
   **Mutants:** None (no test).
 
@@ -1335,13 +1335,30 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
+  **Done (2026-12-21):** The tune sheet names the thirteen numbers as fields of `TUNE_STYLES.hymn` (`startOdds` to
+  `bSwapOdds`, with `cells` and `families`) in a table of their own, the four that stay constants (and
+  `TUNE_SLOTS_PER_BEAT`) in another; its words gain a beat, a group, a strong beat, a style and a character; the cells
+  table shows each cell's groups; "one note starts on slot 8" is now "a note starts on each strong beat", and the
+  sweep's `grid` check reads "across a strong beat"; the rules, the tallies and the striking table name the style's
+  fields; the tables' rules paragraph splits between `tuneTables.test.ts` and `tuneStyles.test.ts`. `MELODY_SYSTEM.md`:
+  "The grid" gains the groups and `cellNotes`, `meterGroups` and `strongBeats`; a new part, "The style and the
+  character" (`TuneStyle`, `styleOf`, `Tune.style`, `SongCharacter`, `sectionCharacter`, `songStyles`, the memo key);
+  `writeTune`'s signature, the constants list and the tests list follow the source. It also corrects B's draw, which
+  the doc had the wrong way round: B is the swap under `bSwapOdds` (`tuneMaker.ts`). Every name was searched in `src/`
+  (`songFrom` and `figureWindow` are module-private, as the docs leave them). No test (docs only). `build:types` is
+  clean and `lint` has 0 errors (the same 4 warnings). Reviewed twice: the first APPROVE, its two nits fixed (the
+  striking intro's wording, two long lines); the second's must fix, `docs/todo/roadmap.md`'s `TUNE_KIND_ODDS` in
+  roadmap 104's Open list, is outside this task's Files and goes to Task 24 on his word; its idea-file nit is history
+  (`docs/ideas/audio-overhaul/01-groundwork.md` describes the code before 105) and its long line fixed.
+
 - [ ] **Task 24: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, the roadmap — the character, the place, the length**
 
   **Description:** `docs/SONG_SYSTEM.md`: `Song.character` and a section's own; `laySongAt` and
   `generateSongStartAt` beside `openSong` and the start; `Written.lengths`, the holds in a pass, `placeIn`, and what
   is left counting chords for phase 5 (spec §1.6). `docs/HARMONY_SYSTEM.md`: `chordAt`'s chord of a measure reads the
-  lengths. Roadmap 105's entry says what shipped. CLAUDE.md's reference lines for these docs change only if a new
-  term needs naming there, and then as a proposal put to him, not an edit (spec §3).
+  lengths. Roadmap 105's entry says what shipped. The roadmap's one deleted tune constant (`TUNE_KIND_ODDS`, in
+  roadmap 104's Open list) becomes Hymn's `kindOdds` (Task 23's review, on his word). CLAUDE.md's reference lines for
+  these docs change only if a new term needs naming there, and then as a proposal put to him, not an edit (spec §3).
 
   **Proof:** Read — his review. No test file.
 
