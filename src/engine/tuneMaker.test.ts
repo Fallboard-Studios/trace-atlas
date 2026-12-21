@@ -30,16 +30,7 @@ import type { ReadNote } from './tuneBars';
 import { chordTones, pitchClass, voiceChord } from './harmonySystem';
 import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
-import {
-  TUNE_HALF_CLOSE_SLOTS,
-  TUNE_KIND_ODDS,
-  TUNE_OCTAVES,
-  TUNE_REDRAWS_MAX,
-  TUNE_SLOTS_PER_CHORD,
-  TUNE_A_HEADROOM,
-  TUNE_B_SWAP_ODDS,
-  TUNE_WINDOW,
-} from '../constants';
+import { TUNE_OCTAVES, TUNE_REDRAWS_MAX, TUNE_SLOTS_PER_CHORD } from '../constants';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
@@ -689,7 +680,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
         const ends = notes.filter((n) => n.chord === chord).map((n) => n.slot + n.slots);
         const last = Math.max(...ends);
         if (chord === closing)
-          expect(last).toBeLessThanOrEqual(TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS);
+          expect(last).toBeLessThanOrEqual(TUNE_SLOTS_PER_CHORD - HYMN.halfCloseSlots);
         else expect(last).toBe(TUNE_SLOTS_PER_CHORD);
       }
     }
@@ -713,8 +704,8 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       const h = notes.map((n) => heightIn(n, frames));
       const [behind, ahead] =
         kind === 'down'
-          ? [TUNE_WINDOW.ahead, TUNE_WINDOW.behind - TUNE_A_HEADROOM]
-          : [TUNE_WINDOW.behind, TUNE_WINDOW.ahead - TUNE_A_HEADROOM];
+          ? [HYMN.window.ahead, HYMN.window.behind - HYMN.aHeadroom]
+          : [HYMN.window.behind, HYMN.window.ahead - HYMN.aHeadroom];
       for (const x of h) {
         expect(x).toBeGreaterThanOrEqual(h[0] - behind);
         expect(x).toBeLessThanOrEqual(h[0] + ahead);
@@ -793,7 +784,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     ]);
   });
 
-  it('the first note is the third, the fifth or the root by TUNE_START_ODDS', () => {
+  it('the first note is the third, the fifth or the root by Hymn’s startOdds', () => {
     const w = written('C', 'I vi7 IV V');
     const first = (draw: number) => ideaBody(w, HYMN, cellsFor('walk'), draws(draw))[0].tone;
     // On I in C (C D E F G A B): the third is degree 2, the fifth degree 4, the root degree 0.
@@ -876,7 +867,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       expect(heightIn(notes[0], frames)).toBe(12);
       for (const n of notes) {
         expect(heightIn(n, frames)).toBeGreaterThanOrEqual(low);
-        expect(heightIn(n, frames)).toBeLessThanOrEqual(high - TUNE_A_HEADROOM);
+        expect(heightIn(n, frames)).toBeLessThanOrEqual(high - HYMN.aHeadroom);
       }
     }
     expect(kinds.size).toBe(4);
@@ -1084,8 +1075,8 @@ describe('Task 4: landingsOf, rule 8', () => {
           expect(note.chord).toBe(roles.split(' ').length - 1);
           expect(note.slot).toBe(0);
           expect(note.slots).toBe(8);
-          expect(h).toBeGreaterThanOrEqual(-TUNE_WINDOW.behind);
-          expect(h).toBeLessThanOrEqual(TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
+          expect(h).toBeGreaterThanOrEqual(-HYMN.window.behind);
+          expect(h).toBeLessThanOrEqual(HYMN.window.ahead - HYMN.aHeadroom);
         }
       }
     }
@@ -1346,7 +1337,7 @@ describe('Task 6: B, and writeTune', () => {
     expect(idea.redraws).toBeUndefined();
   });
 
-  it('every note of the tune, landings included, sits in its window: TUNE_WINDOW.behind under A first note to TUNE_WINDOW.ahead over it, in each of 500 seeds', () => {
+  it('every note of the tune, landings included, sits in its window: HYMN.window.behind under A first note to HYMN.window.ahead over it, in each of 500 seeds', () => {
     const out: string[] = [];
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
@@ -2274,7 +2265,7 @@ describe('Task 12: relanded', () => {
       const tune = writeTune(w, HYMN, `swap:${seed}`);
       const again = relanded(tune, ended);
       const whole = tuneWindow(heightIn(tune.A.notes[0], frames), HYMN, directionOf(tune.A.kind));
-      const caps = { A: { low: whole.low, high: whole.high - TUNE_A_HEADROOM }, B: whole };
+      const caps = { A: { low: whole.low, high: whole.high - HYMN.aHeadroom }, B: whole };
       expect(again.family).toBe(tune.family);
       for (const idea of ['A', 'B'] as const) {
         const { notes } = tune[idea];
@@ -3148,8 +3139,8 @@ describe('Pitch walk Task 20: the one window', () => {
     sounded(idea).map((note) => heightIn(note, frames));
 
   it('the window is nineteen semitones, four behind and fifteen ahead, and A keeps two under the top', () => {
-    expect(TUNE_WINDOW).toEqual({ behind: 4, ahead: 15 });
-    expect(TUNE_A_HEADROOM).toBe(2);
+    expect(HYMN.window).toEqual({ behind: 4, ahead: 15 });
+    expect(HYMN.aHeadroom).toBe(2);
   });
 
   it('tuneWindow is behind against the direction and ahead its way: up 4 under to 15 over, down 15 under to 4 over', () => {
@@ -3228,7 +3219,7 @@ describe('Pitch walk Task 20: the one window', () => {
       }
       if (writeTune(w, HYMN, `reland-window:${seed}`).B.swap) continue;
       for (const note of [again.A.landing.home, again.A.landing.air]) {
-        expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high - TUNE_A_HEADROOM);
+        expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high - HYMN.aHeadroom);
       }
     }
   });
@@ -3261,7 +3252,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
     return { read, rand: () => (read.count++, next()) };
   };
 
-  it('the kind is one draw after the first note, on TUNE_KIND_ODDS in order: up, down, again, inverted', () => {
+  it('the kind is one draw after the first note, on HYMN.kindOdds in order: up, down, again, inverted', () => {
     const kindAt = (draw: number) => writeBody(W3, HYMN, WALK, draws(0.1, draw)).kind;
     expect([0.1, 0.4, 0.6, 0.9].map(kindAt)).toEqual(['up', 'down', 'again', 'inverted']);
     expect([0.34, 0.35, 0.49, 0.5, 0.74, 0.75].map(kindAt)).toEqual([
@@ -3272,7 +3263,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
       'again',
       'inverted',
     ]);
-    expect(TUNE_KIND_ODDS).toEqual([0.35, 0.15, 0.25, 0.25]);
+    expect(HYMN.kindOdds).toEqual([0.35, 0.15, 0.25, 0.25]);
   });
 
   it('a start handed in still draws the kind, and a progression of one chord has a kind and no body', () => {
@@ -3440,7 +3431,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
         for (const n of c.notes) {
           const h = heightIn(n, c.frames);
           expect(h).toBeGreaterThanOrEqual(low);
-          expect(h).toBeLessThanOrEqual(high - TUNE_A_HEADROOM);
+          expect(h).toBeLessThanOrEqual(high - HYMN.aHeadroom);
         }
       }
       expect([...seen].sort()).toEqual(['again', 'down', 'inverted', 'up']);
@@ -3551,9 +3542,9 @@ describe('Pitch walk Task 26: B the swap', () => {
     levelBefore(c, c.tune.B, chord) ||
     on(c, c.tune.B, chord)[0] === on(c, c.tune.A, chord)[0];
 
-  it('B is the swap exactly when the first draw on B’s stream is under TUNE_B_SWAP_ODDS, 0.4 of the tunes', () => {
-    expect(TUNE_B_SWAP_ODDS).toBe(0.4);
-    for (const c of cases) expect(c.tune.B.swap === true).toBe(c.draw < TUNE_B_SWAP_ODDS);
+  it('B is the swap exactly when the first draw on B’s stream is under HYMN.bSwapOdds, 0.4 of the tunes', () => {
+    expect(HYMN.bSwapOdds).toBe(0.4);
+    for (const c of cases) expect(c.tune.B.swap === true).toBe(c.draw < HYMN.bSwapOdds);
     expect(swapped.length).toBeGreaterThan(165);
     expect(swapped.length).toBeLessThan(235);
     expect(own.length).toBe(cases.length - swapped.length);
@@ -3691,7 +3682,7 @@ describe('Pitch walk Task 26: B the swap', () => {
       return first + (c.tune.A.kind === 'down' ? 4 : 15);
     };
     const over = (c: Case, top: number) =>
-      sounded(c.tune.A).some((n) => heightIn(n, c.frames) > top - TUNE_A_HEADROOM);
+      sounded(c.tune.A).some((n) => heightIn(n, c.frames) > top - HYMN.aHeadroom);
     for (const c of own) expect(over(c, topOf(c))).toBe(false);
     const used = swapped.filter((c) => over(c, topOf(c)));
     expect(used.length).toBeGreaterThan(0);
@@ -3719,7 +3710,7 @@ describe('Pitch walk Task 26: B the swap', () => {
       for (const n of sounded(idea)) {
         expect(heightIn(n, frames)).toBeGreaterThanOrEqual(low);
         expect(heightIn(n, frames)).toBeLessThanOrEqual(high);
-        if (heightIn(n, frames) > high - TUNE_A_HEADROOM) top++;
+        if (heightIn(n, frames) > high - HYMN.aHeadroom) top++;
       }
     }
     expect(top).toBeGreaterThan(0);
@@ -3739,7 +3730,7 @@ describe('Pitch walk Task 26: B the swap', () => {
         ? tuneWindow(aFirst, HYMN, direction)
         : {
             ...tuneWindow(aFirst, HYMN, direction),
-            high: tuneWindow(aFirst, HYMN, direction).high - TUNE_A_HEADROOM,
+            high: tuneWindow(aFirst, HYMN, direction).high - HYMN.aHeadroom,
           };
       const last = again.A.notes.at(-1)!;
       expect(again.A.landing).toEqual(
@@ -3846,7 +3837,7 @@ describe('Pitch walk Task 24: the variation', () => {
       ideaBody(W3, HYMN, push, draws(0.1, UP, 0.4, 0.5, 0.5, 0.5, ...after));
     expect(lastOf(W3, body(0.5, 0.2))).toEqual([A, A, G, A]);
     expect(lastOf(W3, body(0.5, 0.9))).toEqual([A, G, A, A]);
-    // Either side of the edge of the odds (TUNE_VARY_ODDS.last, 0.5): 0.49 is the last note, 0.5 an inner one.
+    // Either side of the edge of the odds (Hymn's varyOdds.last, 0.5): 0.49 is the last note, 0.5 an inner one.
     expect(lastOf(W3, body(0.49, 0.2))).toEqual([A, G, G, B]);
   });
 
@@ -3981,7 +3972,7 @@ describe('Pitch walk Task 24: the variation', () => {
           refused++;
           const offset = all.length - heights.length;
           const up = stepDegrees(scale, top, 1);
-          const window = tuneWindow(all[0], HYMN, 'up').high - TUNE_A_HEADROOM;
+          const window = tuneWindow(all[0], HYMN, 'up').high - HYMN.aHeadroom;
           const mends = heights.some((h, j) => {
             if (h !== under) return false;
             const trial = all.slice();
@@ -4004,7 +3995,7 @@ describe('Pitch walk Task 24: the variation', () => {
         const { low, high } = tuneWindow(h[0], HYMN, directionOf(c.kind));
         for (const x of h) {
           expect(x).toBeGreaterThanOrEqual(low);
-          expect(x).toBeLessThanOrEqual(high - TUNE_A_HEADROOM);
+          expect(x).toBeLessThanOrEqual(high - HYMN.aHeadroom);
         }
       }
     });

@@ -42,7 +42,6 @@ import {
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
   SINGER_JOIN_ODDS,
-  TUNE_A_HEADROOM,
   TUNE_OCTAVES,
 } from '../constants';
 import { DockingState } from '../types/Robot';
@@ -339,7 +338,7 @@ describe('Task 12: sectionTune, what a section sings', () => {
         directionOf(outro.tune.A.kind)
       );
       // Where B is the swap (Task 26) A keeps no headroom: it may use the top.
-      const keep = outro.tune.B.swap ? 0 : TUNE_A_HEADROOM;
+      const keep = outro.tune.B.swap ? 0 : TUNE_STYLES.hymn.aHeadroom;
       const windows = { A: { low: whole.low, high: whole.high - keep }, B: whole };
       for (const idea of ['A', 'B'] as const) {
         const borrowed = outro.tune[idea];

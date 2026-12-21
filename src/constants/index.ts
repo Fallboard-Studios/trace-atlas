@@ -320,51 +320,15 @@ export const BACK_KEPT_ODDS = 0.5;
 // ========================================
 // First cuts, each Claude's unless marked Crawford's; Gate W strikes or moves them. A slot is a sixteenth of a chord,
 // whatever the tempo (§1.3); a step is a move to the next note of the chord's step scale (THE_PITCH_WALK §1.4, whose ten
-// rules the numbers below cite; docs/reference/TUNE_SHEET.md#how-an-idea-is-written).
+// rules the numbers below cite; docs/reference/TUNE_SHEET.md#how-an-idea-is-written). The numbers a kind of tune is
+// written by live on its style's record (src/data/tuneStyles.ts; roadmap 105); these four are every style's.
 /** Slots a chord (§1.3): a written note is 2, 4, 6 or 8 of them, on an even slot (tuneTables.ts's cells). */
 export const TUNE_SLOTS_PER_CHORD = 16;
-/** An idea's first note (§1.4, rule 2), laid end to end on one draw: the first chord's third (or fourth), its fifth,
- *  its root. */
-export const TUNE_START_ODDS = [0.5, 0.35, 0.15] as const;
-/** A move in the figure (docs/specs/THE_PITCH_WALK.md §1.4, rule 5), laid end to end on one draw, in the order one step
- *  down, the same note, one step up, a skip down, a skip up, on the chord's step scale: the steps 0.35 each. */
-export const TUNE_MOVE_ODDS = [0.35, 0.1, 0.35, 0.1, 0.1] as const;
-/** An idea's kind (§1.4, rule 3; Crawford's, Q6c), laid end to end on one draw, in the order moved up, moved down,
- *  again, inverted. The kind sets the second half's start and, for moved down alone, the direction. */
-export const TUNE_KIND_ODDS = [0.35, 0.15, 0.25, 0.25] as const;
-/** The shift of a moved idea (§1.4, rule 7), in steps on the chord's step scale: a fourth is three steps, a fifth four.
- *  One draw: a fourth under TUNE_LEAP_ODDS.fourth, else a fifth. */
-export const TUNE_LEAP_STEPS = { fourth: 3, fifth: 4 } as const;
-/** The draw over TUNE_LEAP_STEPS (§1.4, rule 7): a moved idea shifts a fourth this often, else a fifth. */
-export const TUNE_LEAP_ODDS = { fourth: 0.8 } as const;
-/** An idea that plays again starts its second half on the same note under this draw, else on the chord's core tone
- *  nearest the figure's first note (§1.4, rule 7). */
-export const TUNE_AGAIN_SAME_ODDS = 0.5;
-/** The variation (§1.4, rule 8): the body's last statement has one note changed by one step. Under this draw it is the
- *  statement's last note, else one note between its first and its last. An `again` idea takes no draw: its highest
- *  note moves up. */
-export const TUNE_VARY_ODDS = { last: 0.5 } as const;
-/** The tune's one window (§1.4, rule 4; Crawford's, Q8): nineteen semitones, `behind` from A's first note against A's
- *  direction and `ahead` its way. Both ideas and both landings keep inside it. */
-export const TUNE_WINDOW = { behind: 4, ahead: 15 } as const;
-/** An own-figure A keeps this many semitones under the window's top (§1.4, rule 4), so B has room to be the high point. */
-export const TUNE_A_HEADROOM = 2;
-/** B is the swap (§1.5; Crawford's, Q9) under this draw, the first on B's stream: A with its halves' rhythms traded, the
- *  plain cell first and the busy cell second. Over it B is its own figure, and A keeps TUNE_A_HEADROOM. */
-export const TUNE_B_SWAP_ODDS = 0.4;
 /** The octaves a singer sings its tune in (§1.6; Crawford's, at Gate T, 2026-12-13), C3 to B6 both in, whatever its
  *  own Octave Min and Max. */
 export const TUNE_OCTAVES = [3, 6] as const;
-/** The half close (§1.4, rule 6): the first phrase's last chord is quiet for its last this many slots. */
-export const TUNE_HALF_CLOSE_SLOTS = 4;
-/** The landing (§1.4, rule 9): one note on the last chord's first slot this many slots long; the rest of the chord is
- *  the breath. */
-export const TUNE_LANDING_SLOTS = 8;
 /** The counter-melody (§1.18): a note stays this many semitones (a third) or more under the tune's sounding note. */
 export const TUNE_COUNTER_UNDER_MIN = 3;
-/** A flat idea (§1.4, rule 10): one whose body and home landing span under this many semitones is drawn again, up to
- *  TUNE_REDRAWS_MAX times, then kept and marked `flat`. */
-export const TUNE_SPAN_MIN = 5;
 /** The most times an idea is drawn again: a flat idea (rule 10), or an own-figure B whose peak is not over A's (§1.5),
  *  then kept and marked `flat` or `low`. */
 export const TUNE_REDRAWS_MAX = 20;

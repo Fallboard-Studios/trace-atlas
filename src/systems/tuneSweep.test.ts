@@ -19,7 +19,7 @@ import type { KeyName } from '../data/chordRoles';
 import { castingOf, sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
 import { openSong, setlistSize, songOf, songPlace, stepSong } from '../engine/songForm';
 import { ratingAt } from '../engine/songMap';
-import { FULLER_FROM_RATING, TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD } from '../constants';
+import { FULLER_FROM_RATING, TUNE_SLOTS_PER_CHORD } from '../constants';
 import { SWEEP_BPM } from './chordSweep';
 import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
@@ -34,6 +34,7 @@ import type {
   SongSection,
   Written,
 } from '../types/song';
+import { TUNE_STYLES } from '../data/tuneStyles';
 import type { TuneStyle } from '../data/tuneStyles';
 
 // Groundwork Task 9: a made-up style filed in the table beside Hymn, so a row of a tune written in it is checked and
@@ -96,7 +97,7 @@ type Tones = readonly (readonly [degree: number, octave: number])[];
 /**
  * One statement as the maker writes it (THE_PITCH_WALK §1.4): the notes of `cell`, one for each of `tones` (the cell's
  * count at most), then, on the first phrase's last chord (`halfClose`), the half close: a note that would start in the
- * last TUNE_HALF_CLOSE_SLOTS dropped, one that would run into them cut short.
+ * last `halfCloseSlots` of Hymn dropped, one that would run into them cut short.
  */
 const statementOf = (
   chord: number,
@@ -105,7 +106,7 @@ const statementOf = (
   halfClose: boolean
 ): TuneNote[] => {
   const lengths: readonly number[] = TUNE_CELLS[cell];
-  const quiet = TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS;
+  const quiet = TUNE_SLOTS_PER_CHORD - TUNE_STYLES.hymn.halfCloseSlots;
   const notes: TuneNote[] = [];
   let slot = 0;
   lengths.slice(0, tones.length).forEach((slots, i) => {

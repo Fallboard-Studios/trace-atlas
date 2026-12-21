@@ -2,17 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { TUNE_CELLS, TUNE_FORMS } from './tuneTables';
 import type { TuneCellName, TuneFamily } from './tuneTables';
-import {
-  TUNE_AGAIN_SAME_ODDS,
-  TUNE_KIND_ODDS,
-  TUNE_LANDING_SLOTS,
-  TUNE_LEAP_ODDS,
-  TUNE_LEAP_STEPS,
-  TUNE_MOVE_ODDS,
-  TUNE_SLOTS_PER_CHORD,
-  TUNE_START_ODDS,
-  TUNE_WINDOW,
-} from '../constants';
+import { TUNE_STYLES } from './tuneStyles';
+import { TUNE_SLOTS_PER_CHORD } from '../constants';
 
 // The tune's written rows (docs/specs/THE_SINGER.md §1.4, §1.5, §4, §5.1). The rows are a first cut (spec §7.3);
 // these cases hold what every table must, run on the live table, so a struck or added row is checked as it lands.
@@ -20,6 +11,7 @@ import {
 const CELL_NAMES = Object.keys(TUNE_CELLS) as TuneCellName[];
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+const HYMN = TUNE_STYLES.hymn;
 
 /** The slot each note of `cell` starts on. */
 const startsOf = (cell: readonly number[]) => cell.map((_, i) => sum(cell.slice(0, i)));
@@ -82,33 +74,33 @@ describe('TUNE_FORMS', () => {
 
 describe('the tune numbers', () => {
   it('the first note odds add up to 1', () => {
-    expect(TUNE_START_ODDS).toHaveLength(3);
-    expect(sum(TUNE_START_ODDS)).toBeCloseTo(1, 10);
+    expect(HYMN.startOdds).toHaveLength(3);
+    expect(sum(HYMN.startOdds)).toBeCloseTo(1, 10);
   });
 
   it('the move odds are one row of five moves adding up to 1', () => {
-    expect(TUNE_MOVE_ODDS).toHaveLength(5);
-    expect(sum(TUNE_MOVE_ODDS)).toBeCloseTo(1, 10);
+    expect(HYMN.moveOdds).toHaveLength(5);
+    expect(sum(HYMN.moveOdds)).toBeCloseTo(1, 10);
   });
 
   it('the figure walks: a step down or up each 0.35, the same note 0.1, a skip either way 0.1 (spec §1.4, rule 5)', () => {
-    expect(TUNE_MOVE_ODDS).toEqual([0.35, 0.1, 0.35, 0.1, 0.1]);
+    expect(HYMN.moveOdds).toEqual([0.35, 0.1, 0.35, 0.1, 0.1]);
   });
 
   it('the kind odds add up to 1: moved up 0.35, moved down 0.15, again 0.25, inverted 0.25 (spec §1.4, rule 3)', () => {
-    expect(TUNE_KIND_ODDS).toEqual([0.35, 0.15, 0.25, 0.25]);
-    expect(sum(TUNE_KIND_ODDS)).toBeCloseTo(1, 10);
+    expect(HYMN.kindOdds).toEqual([0.35, 0.15, 0.25, 0.25]);
+    expect(sum(HYMN.kindOdds)).toBeCloseTo(1, 10);
   });
 
   it('the shift is three steps (a fourth) under 0.8, else four (a fifth); an again idea starts on the same note under 0.5 (spec §1.4, rule 7)', () => {
-    expect(TUNE_LEAP_STEPS).toEqual({ fourth: 3, fifth: 4 });
-    expect(TUNE_LEAP_ODDS).toEqual({ fourth: 0.8 });
-    expect(TUNE_AGAIN_SAME_ODDS).toBe(0.5);
+    expect(HYMN.leapSteps).toEqual({ fourth: 3, fifth: 4 });
+    expect(HYMN.leapOdds).toEqual({ fourth: 0.8 });
+    expect(HYMN.againSameOdds).toBe(0.5);
   });
 
   it('the window reaches both ways and the landing leaves half a chord to breathe', () => {
-    expect(TUNE_WINDOW.behind).toBeGreaterThan(0);
-    expect(TUNE_WINDOW.ahead).toBeGreaterThan(0);
-    expect(TUNE_LANDING_SLOTS * 2).toBe(TUNE_SLOTS_PER_CHORD);
+    expect(HYMN.window.behind).toBeGreaterThan(0);
+    expect(HYMN.window.ahead).toBeGreaterThan(0);
+    expect(HYMN.landingSlots * 2).toBe(TUNE_SLOTS_PER_CHORD);
   });
 });

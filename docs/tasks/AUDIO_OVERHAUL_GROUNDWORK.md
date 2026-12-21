@@ -6,8 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 7 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
-is Task 8.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 10 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
+is the checkpoint: the style record.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -528,7 +528,7 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   `styleOf` copies the real lookup (Task 8's pattern). The no-tune fallback is untested, as it prints only nought
   shares. The test helper `statementOf` still reads `TUNE_HALF_CLOSE_SLOTS`, which is Task 10's.
 
-- [ ] **Task 10: `constants/index.ts` — the thirteen constants leave**
+- [x] **Task 10: `constants/index.ts` — the thirteen constants leave**
 
   **Description:** Delete `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_KIND_ODDS`, `TUNE_LEAP_STEPS`,
   `TUNE_LEAP_ODDS`, `TUNE_AGAIN_SAME_ODDS`, `TUNE_VARY_ODDS`, `TUNE_WINDOW`, `TUNE_A_HEADROOM`, `TUNE_B_SWAP_ODDS`,
@@ -540,8 +540,8 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   expectations untouched. No new test.
 
   **Acceptance criteria:**
-  - [ ] The thirteen are gone from `src/constants/index.ts`; the four that stay are as they were (§1.2).
-  - [ ] Each Hymn field equals the constant it replaced (read side by side before the delete).
+  - [x] The thirteen are gone from `src/constants/index.ts`; the four that stay are as they were (§1.2).
+  - [x] Each Hymn field equals the constant it replaced (read side by side before the delete).
 
   **Mutants:** None (no test).
 
@@ -549,10 +549,43 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
 
   **Dependencies:** Task 9.
 
-  **Files:** `src/constants/index.ts`, `src/data/tuneTables.test.ts`, `src/engine/tuneMaker.test.ts`,
-  `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
+  **Files:** `src/constants/index.ts`, `src/data/tuneStyles.ts` (the comments carried), `src/data/tuneTables.test.ts`,
+  `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (five files, imports only)
+
+  **Done (2026-12-21):** The thirteen were read beside Hymn's fields before the delete, and all thirteen match. They
+  are gone from `src/constants/index.ts`. `TUNE_SLOTS_PER_CHORD`, `TUNE_OCTAVES`, `TUNE_COUNTER_UNDER_MIN` and
+  `TUNE_REDRAWS_MAX` keep their lines, comments and order. The section's header gains a line saying the style's numbers
+  live on the record. Each comment's detail is carried onto its field in `src/data/tuneStyles.ts`:
+  - the Crawford's marks (Q6c on the kinds, Q8 on the window, Q9 on the B swap);
+  - the window's nineteen semitones and the shift's three and four steps;
+  - the steps' 0.35 each;
+  - the kind setting the second half's start;
+  - the variation's one step and its `again` case;
+  - the landing's one note;
+  - the span's `TUNE_REDRAWS_MAX` redraws;
+  - the first-cuts line.
+
+  The record's own header no longer says its numbers are the constants'. The Description asks for that file, and it is
+  now on the Files line. The four test files now read `TUNE_STYLES.hymn` (as `HYMN` in `tuneTables.test.ts` and
+  `tuneMaker.test.ts`, the real record past the files' partial mocks). No expectation changed. Four test titles and
+  two comments that named a deleted constant now name the field. Proof by read and the type check:
+  - no reader of the thirteen is left in `src/` or `scripts/`;
+  - `npm run build:types` clean;
+  - `npm run lint` 0 errors (the same 4 warnings);
+  - the Verification's four files, 617 tests, all pass, with `tuneSweep.test.ts` still at 137.
+
+  All six files were already unformatted by Prettier at HEAD and were not reformatted. task-reviewer: APPROVE with four
+  nits:
+  - the Files line, answered here;
+  - a comment in `tuneSweep.test.ts` that didn't parse, reworded;
+  - the ticks and the plan's Status line, both written;
+  - the odds-sum cases in `tuneTables.test.ts` repeating `tuneStyles.test.ts`. That one is not acted on: it was there
+    before, and pruning is Crawford's call.
+
+  Second review: APPROVE with two nits. `tuneStyles.ts` is now on the Files line. The docs that still name the
+  deleted constants (`MELODY_SYSTEM.md`, `TUNE_SHEET.md`) are Task 23's.
 
 ### Checkpoint: the style record
 - [ ] `npm run build:types`, `npm run lint` clean; the focused tests of spec's command pass.
