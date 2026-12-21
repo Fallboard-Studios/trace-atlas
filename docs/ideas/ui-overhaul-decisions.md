@@ -138,7 +138,7 @@ Visual reference: the wireframes and style tile are at https://claude.ai/artifac
 
 ## 6. Build plan
 
-**Order:** A, then B and C together, then D, then E. Phase A starts after the pitch walk (roadmap 104) merges. This track folds in plan.md Stages 10 (Options), 11 (Content), 12 (UI) and 13 (Docs). Backlog 61, the accessibility review, moves forward from Stage 14.
+**Order:** A, then B and C together, then D, then E. Phase A starts after the pitch walk (roadmap 104) merges. This track folds in plan.md Stages 18 (Options), 19 (Content), 20 (UI) and 21 (Docs). Backlog 61, the accessibility review, moves forward from Stage 22.
 
 **Order against the audio overhaul (2026-12-20).** The audio overhaul ([docs/ideas/audio-overhaul/](audio-overhaul/00-overview.md)) comes first. Phase A can run alongside it, since it changes no audio, saved values or links, and it builds the Connect Fine-tune group and the World transport strip that the audio's Song aspect and song line slot into. The audio's user-facing pieces (the Song aspect row, the character name on the song line, any mood option) land after Phase A. Phases B to E wait for the audio overhaul, so copy, colours, polish and the Guide name the characters, the Song family and the mood once.
 
