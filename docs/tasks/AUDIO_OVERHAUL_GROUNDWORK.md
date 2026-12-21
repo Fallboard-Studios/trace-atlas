@@ -6,7 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-20): approved by Crawford, nothing built.** Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 4 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
+is Task 5.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -252,12 +253,29 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   (accurate, the next paragraph covers the rest).
 
 ### Checkpoint: the baseline (Task 4, no commit)
-- [ ] All four sweeps run twice at Task 3's commit: `npm run sketch:tunes`, `sketch:chords`, `sketch:songs`,
+- [x] All four sweeps run twice at Task 3's commit: `npm run sketch:tunes`, `sketch:chords`, `sketch:songs`,
       `sketch:busy`.
-- [ ] The second run's six files compared with the first's (`git diff --no-index`): no difference. A line that does
+- [x] The second run's six files compared with the first's (`git diff --no-index`): no difference. A line that does
       differ run to run is taken out of the file by a fix to Task 2 or 3 before going on.
-- [ ] `scripts/sketch/out/` copied to `scripts/sketch/out/baseline/` (ignored by git, as the folder is).
-- [ ] He is told the baseline is kept, and at which commit. No review needed to go on.
+- [x] `scripts/sketch/out/` copied to `scripts/sketch/out/baseline/` (ignored by git, as the folder is).
+- [x] He is told the baseline is kept, and at which commit. No review needed to go on.
+
+**Review of Tasks 1 to 3 (2026-12-21):** APPROVE, nothing required. Acted on, in 21c6cffd: Consider 1, a busy run
+missing a theme (`-t`, or a case that threw) writes no `busy-run.md` and says so, so a short file never reads as a
+change beside the baseline; the nits, the tune sweep's three headings from one `sweepHeading`, and both harnesses
+naming a theme from content (`themeName`), so `busy-run.md`'s thirteen theme headings now read `### Polar Low` where
+they read `### polarLow`. Not acted on (FYIs): `sketch:tunes` takes about 25 s longer a project for the two themed
+sweeps (ruling 5 keeps them); both vitest projects (node, jsdom) run each harness at once and write the same files,
+safe only because the bytes are the same.
+
+**Done (2026-12-21), at 21c6cffd, not Task 3's commit:** the review's fix changed the busy file's theme headings, so
+the baseline is taken after it. The music is still `main`'s: since 96d9e421 only `scripts/sketch/` and `docs/`
+changed. Before the fix was committed, a run at Task 3's commit and a run of the fix were compared: `tune-sweep.md`,
+the Trench and Polar Low files, `song-run.md` and `chord-sweep.md` the same, byte for byte; `busy-run.md` different
+only in its thirteen theme headings. Then the four sweeps run twice with the fix, all exit 0; the six files of the
+second run against the first's (`git diff --no-index --quiet`): no difference. `scripts/sketch/out/*.md` copied to
+`scripts/sketch/out/baseline/` (ignored by the folder's `.gitignore`). The guard was looked at once: a run with
+`-t "under trench"` printed "Not written: 1 of 14 themes ran" under both projects and left `busy-run.md` as it was.
 
 ---
 
