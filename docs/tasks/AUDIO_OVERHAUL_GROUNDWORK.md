@@ -6,8 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 5 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
-is Task 6.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 7 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
+is Task 8.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -372,7 +372,7 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   `leapSteps` (one field, and each case reads one half); the record's comments cite THE_PITCH_WALK's rule numbers,
   which `writeBody`'s list numbers differently (a mismatch already there in the constants' comments).
 
-- [ ] **Task 7: `tuneMaker.ts` — the window and the landing come from the style**
+- [x] **Task 7: `tuneMaker.ts` — the window and the landing come from the style**
 
   **Description:** `TuneStyle` gains `window`, `aHeadroom` and `landingSlots`. `tuneWindow`, `headroomWindow`,
   `windowFor` and `landingsOf` take the style (required). `tuneWindowOf` and `relanded`, which take a finished tune
@@ -382,8 +382,8 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   that window; `landingsOf` with a made-up `landingSlots` lands there.
 
   **Acceptance criteria:**
-  - [ ] `tuneWindow` and `landingsOf` answer by the style handed in (§1.2).
-  - [ ] Existing tests gain the argument and pass with their expectations untouched.
+  - [x] `tuneWindow` and `landingsOf` answer by the style handed in (§1.2).
+  - [x] Existing tests gain the argument and pass with their expectations untouched.
 
   **Mutants:** `tuneWindow` reads `TUNE_WINDOW` (fails); `headroomWindow` reads `TUNE_A_HEADROOM` (a made-up
   headroom case fails); `landingsOf` reads `TUNE_LANDING_SLOTS` (fails).
@@ -395,6 +395,30 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   **Files:** `src/data/tuneStyles.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `TuneStyle` gains `window`, `aHeadroom` and `landingSlots`, Hymn's written out as the
+  constants hold them. `tuneWindow` and `headroomWindow` take the style second, required, before the direction (which
+  keeps its default); `windowFor` takes it second; `landingsOf` takes it second, after `written`. `tuneWindowOf` and
+  `relanded` read `TUNE_STYLES.hymn` until Task 8; the maker imports none of the three constants. Two files outside the
+  Files line, forced by the required argument: `src/systems/tuneSweep.ts`'s `window` check hands Hymn until Task 9,
+  and `src/engine/songSingers.test.ts`'s outro case gains the argument (its expectation untouched). RED: five
+  made-up-style cases, all failing before the change: a narrower window (2 behind, 9 ahead) from `tuneWindow` either
+  way; the same window through `writeBody`'s `'tune'`, its bounds written out and Hymn's notes leaving it as the
+  control; a headroom of 6 on rising bodies (a falling one's top is 4 over its first note, under that headroom), Hymn
+  coming within 6 of the top and the made-up style never; a headroom of 6 moving `landingsOf`'s home from the C at 12
+  to the C at 0 with no window handed in; a `landingSlots` of 4. Mutants, each failing and put back: the three named;
+  `windowFor`'s `'tune'` branch handing Hymn (Claude's, after the first review); Hymn's `aHeadroom` mistyped as 3 (the
+  existing "Pitch walk Task 21" figure, "Pitch walk Task 23" no-turn and "Task 68: counterBar" bass tests fail). The
+  `'tune'` case first read its bounds through `tuneWindow` and so survived the `tuneWindow` mutant; it now writes them
+  out. 264 tests pass (562 with the singers, sweep and styles files); `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). `songSingers.test.ts` and `tuneSweep.ts` were already unformatted by Prettier at HEAD,
+  so neither was reformatted. task-reviewer twice: APPROVE both times, no must fix. Acted on: a wrong headroom in a
+  test comment, the rewrapped `writeTune` doc comment over the line width, a Hymn control in the `'tune'` case; the
+  stale Status line. Not acted on: `tryIdea` handing Hymn to `landingsOf` would pass every test (no `writeIdea` case
+  uses a made-up window, headroom or landing; Task 8's made-up-style `writeTune` tests run through it); `octaveNear`
+  assumes a window of twelve semitones or more, which a narrower style could break (for the phase that adds styles);
+  spec §1.2 lists `relanded` among the functions that take a style, while its next bullet and Tasks 7 and 8 have it
+  read the tune's (his to strike; the code follows the task).
 
 - [ ] **Task 8: `tuneMaker.ts` — `writeTune` takes the style, and a tune names it**
 

@@ -11,13 +11,10 @@ import alea from 'alea';
 import { concrete, pick } from './chordWalk';
 import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
-  TUNE_A_HEADROOM,
   TUNE_B_SWAP_ODDS,
   TUNE_COUNTER_UNDER_MIN,
-  TUNE_LANDING_SLOTS,
   TUNE_REDRAWS_MAX,
   TUNE_SLOTS_PER_CHORD,
-  TUNE_WINDOW,
 } from '../constants';
 import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
@@ -274,31 +271,32 @@ export type TuneDirection = 'up' | 'down';
 export const directionOf = (kind: TuneKind): TuneDirection => (kind === 'down' ? 'down' : 'up');
 
 /**
- * The tune's one window round A's first note `aFirst` (spec §1.4, rule 4): nineteen semitones, TUNE_WINDOW.behind
- * against `direction` and TUNE_WINDOW.ahead its way. A, B and both landings keep inside it. Not `tuneWindowOf`, which
- * reads it off a finished tune.
+ * The tune's one window round A's first note `aFirst` (spec §1.4, rule 4): `style`'s `window`, its `behind` against
+ * `direction` and its `ahead` its way (Hymn's nineteen semitones). A, B and both landings keep inside it. Not
+ * `tuneWindowOf`, which reads it off a finished tune.
  */
-export function tuneWindow(aFirst: number, direction: TuneDirection = 'up'): TuneWindow {
+export function tuneWindow(aFirst: number, style: TuneStyle, direction: TuneDirection = 'up'): TuneWindow {
+  const { behind, ahead } = style.window;
   return direction === 'up'
-    ? { low: aFirst - TUNE_WINDOW.behind, high: aFirst + TUNE_WINDOW.ahead }
-    : { low: aFirst - TUNE_WINDOW.ahead, high: aFirst + TUNE_WINDOW.behind };
+    ? { low: aFirst - behind, high: aFirst + ahead }
+    : { low: aFirst - ahead, high: aFirst + behind };
 }
 
-/** The window an own-figure A is written in, round its own first note: the tune's, less TUNE_A_HEADROOM at the top
- *  (spec §1.4, rule 4), so B has room over it. */
-function headroomWindow(first: number, direction: TuneDirection = 'up'): TuneWindow {
-  const { low, high } = tuneWindow(first, direction);
-  return { low, high: high - TUNE_A_HEADROOM };
+/** The window an own-figure A is written in, round its own first note: the tune's, less `style`'s `aHeadroom` at the
+ *  top (spec §1.4, rule 4), so B has room over it. */
+function headroomWindow(first: number, style: TuneStyle, direction: TuneDirection = 'up'): TuneWindow {
+  const { low, high } = tuneWindow(first, style, direction);
+  return { low, high: high - style.aHeadroom };
 }
 
 /** The window an idea is written in: one handed in, `'tune'` for the tune's whole window round the idea's own first
- *  note (a swapped tune's A, which keeps no headroom), or none for A's own, the tune's less TUNE_A_HEADROOM. */
+ *  note (a swapped tune's A, which keeps no headroom), or none for A's own, the tune's less the style's `aHeadroom`. */
 export type WindowSpec = TuneWindow | 'tune';
 
-/** The window `spec` gives an idea whose first note is `first` and whose kind is `kind`. */
-function windowFor(spec: WindowSpec | undefined, first: number, kind: TuneKind): TuneWindow {
-  if (spec === undefined) return headroomWindow(first, directionOf(kind));
-  return spec === 'tune' ? tuneWindow(first, directionOf(kind)) : spec;
+/** The window `spec` gives an idea in `style` whose first note is `first` and whose kind is `kind`. */
+function windowFor(spec: WindowSpec | undefined, style: TuneStyle, first: number, kind: TuneKind): TuneWindow {
+  if (spec === undefined) return headroomWindow(first, style, directionOf(kind));
+  return spec === 'tune' ? tuneWindow(first, style, directionOf(kind)) : spec;
 }
 
 /**
@@ -321,11 +319,12 @@ export function framesOf(written: Written): number[][] {
 
 /**
  * The tune's one window on `frames` (spec §1.4, rule 4): round A's first note, nineteen semitones (tuneWindow). The
- * window a singer's range must hold, tuneBars's octaveShift. Its direction is A's (rule 4).
+ * window a singer's range must hold, tuneBars's octaveShift. Its direction is A's (rule 4). Hymn's window until the
+ * tune names its style (the groundwork plan's Task 8).
  */
 export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[]): TuneWindow {
   const note = tune.A.notes[0] ?? tune.A.landing.home;
-  return tuneWindow(heightOf(note, frames[note.chord]), directionOf(tune.A.kind));
+  return tuneWindow(heightOf(note, frames[note.chord]), TUNE_STYLES.hymn, directionOf(tune.A.kind));
 }
 
 /**
@@ -342,7 +341,7 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  * 2. The kind, one draw on `kindOdds`: moved up, moved down, again or inverted. Moved down goes down, the others
  *    up: the direction sets the window's sides, the figure's first move and the chain.
  * 3. The window is `window`, the tune's one window (B's, handed in), or where none is handed in (A's) the window round
- *    the first note less TUNE_A_HEADROOM at its top (headroomWindow), by the direction.
+ *    the first note less `aHeadroom` at its top (headroomWindow), by the direction.
  * 4. The figure: the first chord plays the busy cell. Its first move is a step against the direction, with no draw;
  *    each move after is a move from the note before on `moveOdds`. It is drawn inside the window less the chain's
  *    reach for its kind (`figureWindow`), so no statement turns.
@@ -400,7 +399,7 @@ export function writeBody(
   }
   const firstPhrase = Math.ceil(bodyChords / 2);
   const dir = kind === 'down' ? -1 : 1;
-  const whole = windowFor(window, first, kind);
+  const whole = windowFor(window, style, first, kind);
 
   /** The window the figure is drawn in: the whole one less the room the kind's second half needs, measured on the
    *  first chord's step scale (the shift and a step for moved, a step for again, nothing for inverted, whose mirror
@@ -622,8 +621,8 @@ export function ideaBody(
 // ========================================
 
 /** The height of pitch class `pc` nearest `before` inside [low, high], the lower on a tie; where the nearest is
- *  outside, the next nearest. A window is twelve semitones wide or more (the tune's nineteen; A's seventeen), so some
- *  octave always fits. */
+ *  outside, the next nearest. A window is twelve semitones wide or more (Hymn's: the tune's nineteen, A's
+ *  seventeen), so some octave always fits. */
 function octaveNear(pc: number, before: number, low: number, high: number): number {
   const under = pc + 12 * Math.floor((before - pc) / 12);
   const heights = [-2, -1, 0, 1, 2].map((k) => under + 12 * k);
@@ -634,17 +633,19 @@ function octaveNear(pc: number, before: number, low: number, high: number): numb
 /**
  * An idea's two landings on the last chord of `written` (spec §1.4, rule 8), `before` the note before (the body's
  * last; with no body, the first note) and the window counted from `first`, the idea's first note. Each is one note on
- * slot 0, TUNE_LANDING_SLOTS long, so the chord's second half is the breath.
+ * slot 0, `style`'s `landingSlots` long, so the rest of the chord is the breath.
  *
  * - Home: of the chord's root, third (or fourth) and fifth, the key's tonic, else the key's third, else its fifth;
  *   where the triad holds none of them, the chord's root.
  * - In the air: the chord's first colour or its fifth, whichever is nearer `before` (the lower on a tie); never the
  *   note home takes, so where home is the fifth, the first colour.
  *
- * Each in the octave nearest `before`, at or under it on a tie, inside the window (`window`, as ideaBody's).
+ * Each in the octave nearest `before`, at or under it on a tie, inside the window (`window`, as ideaBody's; where none
+ * is handed in, A's own in `style`, round `first`).
  */
 export function landingsOf(
   written: Written,
+  style: TuneStyle,
   before: number,
   first: number = before,
   window?: TuneWindow
@@ -653,7 +654,7 @@ export function landingsOf(
   const core = coreTones(written.roles[chord], written.key);
   const scale = stepScale(written.roles[chord], written.key);
   const tonic = pitchClass(written.key);
-  const { low, high } = window ?? headroomWindow(first);
+  const { low, high } = window ?? headroomWindow(first, style);
   const triad = [0, 2, 1] as const;
   const homePlace =
     [tonic, tonic + 4, tonic + 7]
@@ -667,7 +668,7 @@ export function landingsOf(
   const note = (height: number): TuneNote => ({
     chord,
     slot: 0,
-    slots: TUNE_LANDING_SLOTS,
+    slots: style.landingSlots,
     tone: toneAt(scale, height),
   });
   return { home: note(homeHeight), air: note(airs[0]) };
@@ -709,7 +710,7 @@ function tryIdea(
   const frames = framesOf(written);
   const { notes, kind, first, plan } = writeBody(written, style, cells, rand, from, window, swapOf);
   const before = notes.length > 0 ? heightOf(notes.at(-1)!, frames[notes.at(-1)!.chord]) : first;
-  const landing = landingsOf(written, before, first, windowFor(window, first, kind));
+  const landing = landingsOf(written, style, before, first, windowFor(window, style, first, kind));
   return { idea: { cells, kind, notes, landing }, plan };
 }
 
@@ -792,15 +793,16 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
  * is a step over A's first on the first chord's step scale where A rises, and a step over the first note of A's last
  * first-phrase statement where A falls (the low end A came down to); its heights are counted from A's first note (one
  * frame of heights for both).
- * The tune has one window (tuneWindow round A's first note, on A's direction): A keeps TUNE_A_HEADROOM under its top,
- * B may use all of it, so the tune spans nineteen semitones at most. B holds the tune's high point by redraw, not by a
- * moved note (writeIdea's `over`): where its peak is not over A's it is drawn again on down its own stream, up to
- * TUNE_REDRAWS_MAX times, the last kept with `low`. A's busy cell and A's plain are none of `taken`.
+ * The tune has one window (tuneWindow round A's first note, on A's direction): A keeps the style's `aHeadroom` under
+ * its top, B may use all of it, so the tune spans the style's window at most (Hymn's nineteen semitones). B holds the
+ * tune's high point by redraw, not by a moved note (writeIdea's `over`): where its peak is not over A's it is drawn
+ * again on down its own stream, up to TUNE_REDRAWS_MAX times, the last kept with `low`. A's busy cell and A's plain
+ * are none of `taken`.
  *
  * B is drawn first, one draw on its stream: under TUNE_B_SWAP_ODDS it is the swap (spec §1.5), A with its halves'
  * rhythms traded: A's plan played again in A's plain cell for the first phrase and A's busy cell for the second, its
  * only draws its own variation, with no lift and no high-point redraw, never `low`. A then keeps no headroom (it may use
- * the top); over the draw B is its own figure as above and A keeps TUNE_A_HEADROOM. B's own cells are drawn whatever is
+ * the top); over the draw B is its own figure as above and A keeps the headroom. B's own cells are drawn whatever is
  * used (tuneCells's five).
  */
 export function writeTune(
@@ -823,7 +825,7 @@ export function writeTune(
   );
   const aFirst = A.notes[0] ?? A.landing.home;
   const aFirstHeight = heightOf(aFirst, frames[aFirst.chord]);
-  const window = tuneWindow(aFirstHeight, directionOf(A.kind));
+  const window = tuneWindow(aFirstHeight, style, directionOf(A.kind));
   if (swap) {
     const { idea } = tryIdea(written, style, A.cells, randB, undefined, window, plan);
     return { family: cells.family, A, B: { ...idea, swap: true } };
@@ -848,9 +850,11 @@ export function writeTune(
  * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
  * `written` swapped (the outro's last, which may be a sus of six notes where the tune's was seven) the degree is read
  * again: each such note keeps its height where the new scale holds it and takes the nearest note of it where not. Left
- * out, the notes are read as they stand (the tune's own chords).
+ * out, the notes are read as they stand (the tune's own chords). Hymn's window and landing until the tune names its
+ * style (the groundwork plan's Task 8).
  */
 export function relanded(tune: Tune, written: Written, from?: Written): Tune {
+  const style = TUNE_STYLES.hymn;
   const frames = framesOf(written);
   if (from) {
     const was = framesOf(from);
@@ -871,16 +875,18 @@ export function relanded(tune: Tune, written: Written, from?: Written): Tune {
     const firstHeight = firstOf(idea);
     const last = idea.notes.at(-1);
     const before = last ? heightOf(last, frames[last.chord]) : firstHeight;
-    return { ...idea, landing: landingsOf(written, before, firstHeight, window) };
+    return { ...idea, landing: landingsOf(written, style, before, firstHeight, window) };
   };
   const direction = directionOf(tune.A.kind);
   return {
     ...tune,
     A: again(
       tune.A,
-      tune.B.swap ? tuneWindow(firstOf(tune.A), direction) : headroomWindow(firstOf(tune.A), direction)
+      tune.B.swap
+        ? tuneWindow(firstOf(tune.A), style, direction)
+        : headroomWindow(firstOf(tune.A), style, direction)
     ),
-    B: again(tune.B, tuneWindow(firstOf(tune.A), direction)),
+    B: again(tune.B, tuneWindow(firstOf(tune.A), style, direction)),
   };
 }
 

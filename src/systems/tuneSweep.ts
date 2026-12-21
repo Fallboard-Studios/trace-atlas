@@ -44,6 +44,7 @@ import {
 import type { SongBands } from '../data/bands/bandKeys';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+import { TUNE_STYLES } from '../data/tuneStyles';
 import type { LaidSection, SectionType, SingerCast, Song, Written } from '../types/song';
 
 // ========================================
@@ -1134,7 +1135,8 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       // The row's heights are already moved, so the one window is read round A's own first note and direction
       // (tuneWindow): both ideas and both landings keep inside it, an own-figure A a headroom under its top.
       const { A, B } = tune.ideas;
-      const { low, high } = tuneWindow(allNotes(A)[0].height, directionOf(A.kind));
+      // Hymn's window until the row carries its tune's style (the groundwork plan's Task 9).
+      const { low, high } = tuneWindow(allNotes(A)[0].height, TUNE_STYLES.hymn, directionOf(A.kind));
       return (['A', 'B'] as const).flatMap((letter) => {
         const top = letter === 'A' && !B.swap ? high - TUNE_A_HEADROOM : high;
         return allNotes(tune.ideas[letter]).flatMap((note) => {

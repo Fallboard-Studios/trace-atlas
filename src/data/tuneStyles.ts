@@ -36,6 +36,13 @@ export interface TuneStyle {
   halfCloseSlots: number;
   /** A flat idea (rule 10): one whose body and home landing span under this many semitones is drawn again. */
   spanMin: number;
+  /** The tune's one window round A's first note (rule 4), in semitones: `behind` against A's direction, `ahead` its
+   *  way. A, B and both landings keep inside it. */
+  window: { readonly behind: number; readonly ahead: number };
+  /** The room an own-figure A keeps under the window's top (rule 4), in semitones, so B has room over it. */
+  aHeadroom: number;
+  /** A landing's length in slots (rule 9), from the last chord's slot 0; the rest of the chord is the breath. */
+  landingSlots: number;
 }
 
 /** The styles by character. Hymn's lists are the whole of tuneTables.ts's two tables, in their key order; its numbers
@@ -65,6 +72,9 @@ export const TUNE_STYLES: Record<SongCharacter, TuneStyle> = {
     varyOdds: { last: 0.5 },
     halfCloseSlots: 4,
     spanMin: 5,
+    window: { behind: 4, ahead: 15 },
+    aHeadroom: 2,
+    landingSlots: 8,
   },
 };
 

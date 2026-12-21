@@ -48,6 +48,7 @@ import {
 import { DockingState } from '../types/Robot';
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
+import { TUNE_STYLES } from '../data/tuneStyles';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import type {
   BuiltChord,
@@ -332,7 +333,11 @@ describe('Task 12: sectionTune, what a section sings', () => {
       const outro = sung(song, 3)!;
       const frames = ENDED.roles.map((role) => stepScale(role, ENDED.key));
       // Each lands inside the tune's window, A's less its headroom (on A's direction: a falling A has its room under).
-      const whole = tuneWindow(heightOf(outro.tune.A.notes[0], frames[0]), directionOf(outro.tune.A.kind));
+      const whole = tuneWindow(
+        heightOf(outro.tune.A.notes[0], frames[0]),
+        TUNE_STYLES.hymn,
+        directionOf(outro.tune.A.kind)
+      );
       // Where B is the swap (Task 26) A keeps no headroom: it may use the top.
       const keep = outro.tune.B.swap ? 0 : TUNE_A_HEADROOM;
       const windows = { A: { low: whole.low, high: whole.high - keep }, B: whole };
@@ -341,7 +346,7 @@ describe('Task 12: sectionTune, what a section sings', () => {
         const first = heightOf(borrowed.notes[0], frames[0]);
         const last = borrowed.notes.at(-1)!;
         expect(borrowed.landing).toEqual(
-          landingsOf(ENDED, heightOf(last, frames[last.chord]), first, windows[idea])
+          landingsOf(ENDED, TUNE_STYLES.hymn, heightOf(last, frames[last.chord]), first, windows[idea])
         );
         expect(borrowed.notes).toEqual(chorus[idea].notes);
         // I in F lands on F.
