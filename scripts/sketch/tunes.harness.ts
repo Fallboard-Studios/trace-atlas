@@ -16,6 +16,12 @@
 // under Classic and its register; and the link, singing the group's first lead whose attack is at or under
 // GATE_T_ATTACK, else the listed robot with the shortest attack.
 //
+// Then the same worlds swept again under Trench's bands and under Polar Low's (songBandsOf(resolveBands(theme, {})), as
+// howBusy.harness.ts works a theme's bands out), each on the same rosters, written to
+// scripts/sketch/out/tune-sweep-trench.md and tune-sweep-polar-low.md: a heading naming the theme and
+// formatTuneSweep's text, Gate T's links in Classic's file alone. Written on every run (docs/specs/
+// AUDIO_OVERHAUL_GROUNDWORK.md §5.2, ruling 5); the console gets each file's path.
+//
 // Then the cost (docs/tasks/THE_SINGER.md Task 23, spec §5.3), in µs, in rounds as howBusy.harness.ts times a step, each
 // beside today's figure from the same run. No bar is set (A30): it is reported.
 // - A song's three tunes written cold (tunesFor, which is unmemoised: songOf writes the tunes through the shared memo
@@ -36,6 +42,8 @@ import { dirname, resolve } from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { MAX_ROBOTS } from '@/constants';
 import { getBand } from '@/data/bands/loadingContext';
+import { resolveBands, songBandsOf } from '@/data/bands/resolveBands';
+import type { ThemeId } from '@/data/bands/themes';
 import {
   entriesForStep,
   registerMelody,
@@ -89,6 +97,12 @@ const GRID_WORLDS = 100;
 
 /** Where the sweep is written. */
 const OUTPUT = resolve('scripts/sketch/out/tune-sweep.md');
+
+/** The two themes the sweep is run again under (spec ruling 5), each with the name its heading gives and its file. */
+const THEMES: readonly { theme: ThemeId; name: string; output: string }[] = [
+  { theme: 'trench', name: 'Trench', output: resolve('scripts/sketch/out/tune-sweep-trench.md') },
+  { theme: 'polarLow', name: 'Polar Low', output: resolve('scripts/sketch/out/tune-sweep-polar-low.md') },
+];
 
 /** The longest attack a robot Gate T sings on may have, in seconds: two of the tune's slots at the fastest they come
  *  under Classic (the guardrail's measure, Task 28). */
@@ -204,15 +218,24 @@ function gateTLines(preset: (typeof PRESETS)[number]): string[] {
 // THE SWEEP
 // ========================================
 
+/** The worlds swept: the presets, then the grid's first GRID_WORLDS. */
+const SWEPT = [...PRESETS, ...SIM_SEED_COORDS.slice(0, GRID_WORLDS)];
+
+/** The swept worlds' keys, in SWEPT's order. */
+const SWEPT_KEYS = SWEPT.map(worldKeyOf);
+
+/** Each swept world's coordinates, by its key. */
+const coordsOf = new Map(SWEPT.map((world) => [worldKeyOf(world), world]));
+
+/** A swept world's roster, by its key: the sim's roster for its coordinates. */
+function sweptRoster(key: string): CastRobot[] {
+  const { x, y } = coordsOf.get(key)!;
+  return rosterAt(x, y);
+}
+
 it('the tune sweep (spec §1.14)', () => {
   const started = Date.now();
-  const swept = [...PRESETS, ...SIM_SEED_COORDS.slice(0, GRID_WORLDS)];
-  const keys = swept.map(worldKeyOf);
-  const coordsOf = new Map(swept.map((world) => [worldKeyOf(world), world]));
-  const worlds = tuneSweepWorlds(keys, undefined, (key) => {
-    const { x, y } = coordsOf.get(key)!;
-    return rosterAt(x, y);
-  });
+  const worlds = tuneSweepWorlds(SWEPT_KEYS, undefined, sweptRoster);
   const heading = [
     '# The tune sweep',
     '',
@@ -238,6 +261,24 @@ it('the tune sweep (spec §1.14)', () => {
       `(${((Date.now() - started) / 1000).toFixed(1)} s)`,
     ].join('\n')
   );
+});
+
+it("the tune sweep under Trench's and Polar Low's bands (AUDIO_OVERHAUL_GROUNDWORK ruling 5)", () => {
+  for (const { theme, name, output } of THEMES) {
+    const worlds = tuneSweepWorlds(SWEPT_KEYS, songBandsOf(resolveBands(theme, {})), sweptRoster);
+    const heading = [
+      `# The tune sweep: ${name}`,
+      '',
+      `${worlds.length} worlds: the presets (${PRESETS.map((p) => `${p.name} ${worldKeyOf(p)}`).join(', ')}) and the first ` +
+        `${GRID_WORLDS} of the ${SIM_SEED_COORDS.length}-world grid, each its opener and one whole setlist. ${name}'s ` +
+        `bands, each on its sim roster. Sections and chords are counted from 0. Gate T's links are in tune-sweep.md, ` +
+        `Classic's. Written by \`npm run sketch:tunes\`.`,
+      '',
+    ];
+    mkdirSync(dirname(output), { recursive: true });
+    writeFileSync(output, `${heading.join('\n')}\n${formatTuneSweep(worlds)}\n`);
+    console.log(`Wrote ${output}`);
+  }
 });
 
 // ========================================

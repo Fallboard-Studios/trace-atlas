@@ -210,7 +210,7 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   run (`-t`) overwriting `busy-run.md` is code the task does not ask for, and Task 4's baseline comparison shows a gap;
   the two files' trailing newlines are written two ways but both end in one. Not run a second time.
 
-- [ ] **Task 3: `tunes.harness.ts` — the sweep under Trench's and Polar Low's bands**
+- [x] **Task 3: `tunes.harness.ts` — the sweep under Trench's and Polar Low's bands**
 
   **Description:** After Classic's file, `scripts/sketch/tunes.harness.ts` sweeps the same worlds under
   `songBandsOf(resolveBands('trench', {}))` and `songBandsOf(resolveBands('polarLow', {}))` (as `howBusy.harness.ts`
@@ -222,8 +222,8 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   Classic's in their sections' bands.
 
   **Acceptance criteria:**
-  - [ ] Three files are written; `tune-sweep.md` is byte for byte what it was before the task (spec §5.2).
-  - [ ] The harness's header comment says what it now writes.
+  - [x] Three files are written; `tune-sweep.md` is byte for byte what it was before the task (spec §5.2).
+  - [x] The harness's header comment says what it now writes.
 
   **Mutants:** None (no test).
 
@@ -234,6 +234,22 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   **Files:** `scripts/sketch/tunes.harness.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21), on `feature/audio-groundwork-style`:** the swept worlds, their keys and the roster by key move
+  to module level (`SWEPT`, `SWEPT_KEYS`, `coordsOf`, `sweptRoster`), built as before, so Classic's sweep reads them
+  unchanged. A second `it`, after Classic's, sweeps the same worlds under `songBandsOf(resolveBands(theme, {}))` for
+  `THEMES` (Trench, Polar Low) and writes `scripts/sketch/out/tune-sweep-trench.md` and `tune-sweep-polar-low.md`: a
+  heading naming the theme (`# The tune sweep: Trench`), the same paragraph with the theme's bands and a pointer to
+  Classic's file for Gate T's links, then `formatTuneSweep`'s text. The console gets each file's path. The header
+  comment's new paragraph says what is written. Verification: `npm run sketch:tunes` run at 3f2ae96b and after the
+  change; `tune-sweep.md` before and after, `git diff --no-index` and `cmp`: no difference. Look: three files; each
+  new one names its theme and holds Gate T's links nowhere; the report prints no section's band, so the bands show as
+  other walks, chords and tunes (Trench's first Kryndara verse `IV V Isus IV ii7` where Classic's is
+  `iii7 vi7 I iii7 ii7`; Trench 1897 checks failed, Polar Low 1827, Classic 1862). `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings); no test file (a Look task). task-reviewer twice: APPROVE both, no
+  must fix. Acted on: a doc comment on `coordsOf`. Not acted on: the cost's console µs may move with the song memo now
+  fuller (console only, already differ run to run); the first header paragraph still reads as Classic's sweep alone
+  (accurate, the next paragraph covers the rest).
 
 ### Checkpoint: the baseline (Task 4, no commit)
 - [ ] All four sweeps run twice at Task 3's commit: `npm run sketch:tunes`, `sketch:chords`, `sketch:songs`,
