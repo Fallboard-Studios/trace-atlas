@@ -723,6 +723,6 @@ Gate W passed at his listen and his rulings on 2026-12-20, nothing struck. Moved
 - **What he hears, for a new stage and not this one:** after many listens the tunes are repetitive, lots of walks up and
   down a line, less random but not deliberate. He wants a mix of jumps and walks, more interesting rhythms with some
   syncopation, and options for how a melody is made (this walk, a short motif developed through the tune, leapier
-  lines), set by a complexity pick at load, with the song's fullness (roadmap 100) still deciding how busy. Not yet
-  numbered; it goes on the After launch list of [plan.md](plan.md) until his word.
+  lines), set by a complexity pick at load, with the song's fullness (roadmap 100) still deciding how busy. Taken up
+  on 2026-12-20 by the audio overhaul ([the intent](../intent/audio-overhaul.md)), [plan.md](plan.md) Stages 8 to 15.
 
