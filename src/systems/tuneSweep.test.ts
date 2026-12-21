@@ -138,7 +138,7 @@ const IDEA_B: Idea = ideaOf(
   { swap: true }
 );
 
-const FIXTURE_TUNE: Tune = { family: 'sentence', A: IDEA_A, B: IDEA_B };
+const FIXTURE_TUNE: Tune = { style: 'hymn', family: 'sentence', A: IDEA_A, B: IDEA_B };
 
 /** The chorus tune's A, moved up from D in `lilt` (6 2 6 2) busy and `long-short-short` plain: D C D E, again on vi7
  *  (the half close cuts its third and drops its fourth), then G F A on IV (a shift of three from D). Its landings
@@ -168,7 +168,7 @@ const CHORUS_B: Idea = ideaOf(
   { flat: true }
 );
 
-const CHORUS_TUNE: Tune = { family: 'answer', A: CHORUS_A, B: CHORUS_B };
+const CHORUS_TUNE: Tune = { style: 'hymn', family: 'answer', A: CHORUS_A, B: CHORUS_B };
 
 /** A position as the report prints it, for short expectations: a note `E4`, a held position `–`, a rest `.`. */
 const shown = (position: TunePosition): string => {
@@ -566,8 +566,9 @@ const songWith = (tune: Tune): TuneSweepSong => ({
 });
 /** A song of a tune whose forms never sing B (a B copy of A is then no high point to hold), for checks that read one
  *  idea: B is A's copy, so every fault of A is B's too. */
-const soloSong = (a: Idea): TuneSweepSong => songWith({ family: 'answer', A: a, B: a });
+const soloSong = (a: Idea): TuneSweepSong => songWith({ style: 'hymn', family: 'answer', A: a, B: a });
 const verseTune = (a: readonly Tones[], b: readonly Tones[]): Tune => ({
+  style: 'hymn',
   family: 'sentence',
   A: ideaOf(IDEA_A.cells, 'up', a, LAND_A),
   B: ideaOf(IDEA_A.cells, 'up', b, LAND_D, { swap: true }),
@@ -663,6 +664,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
       // A's air landing on G at the window's top (19 over C0: G5), over the 17 an own-figure A keeps to.
       const top = (b: Idea) =>
         songWith({
+          style: 'hymn',
           family: 'answer',
           A: { ...IDEA_A, landing: { home: IDEA_A.landing.home, air: at(3, 0, 8, 0, 1) } },
           B: b,
@@ -884,6 +886,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
       const keep: Tones[] = [VERSE_A[0], VERSE_A[1], [[2, 0], [1, 0], [2, 0], [3, 0]]];
       // B played as A is, the busy cell first and the plain cell second, marked a swap.
       const notTraded = songWith({
+        style: 'hymn',
         family: 'sentence',
         A: IDEA_A,
         B: { ...ideaOf(IDEA_A.cells, 'up', keep, LAND_D), swap: true },
@@ -908,13 +911,13 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
   describe('peak', () => {
     it('an own-figure B whose peak is not over A’s, in a tune whose forms sing B', () => {
       // A and B swapped: A the E walk (peak B4), B the D lilt (peak A4).
-      const swapped: Tune = { family: 'sentence', A: CHORUS_B, B: CHORUS_A };
+      const swapped: Tune = { style: 'hymn', family: 'sentence', A: CHORUS_B, B: CHORUS_A };
       const song = songWith(swapped);
       const faults = tuneChecks(song);
       expect(checksOf(faults)).toEqual(['peak']);
       expect(faults[0]).toMatchObject({ idea: 'B', type: 'verse' });
       // A tie is not a high point held.
-      const tie = tuneChecks(songWith({ family: 'sentence', A: CHORUS_A, B: CHORUS_A }));
+      const tie = tuneChecks(songWith({ style: 'hymn', family: 'sentence', A: CHORUS_A, B: CHORUS_A }));
       expect(checksOf(tie)).toEqual(['peak']);
       // A tune whose forms never sing B has no high point to hold.
       expect(tuneChecks(songWith({ ...swapped, family: 'answer' }))).toEqual([]);
@@ -923,6 +926,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
     it('a swapped B is not held over A', () => {
       // B played in A's busy cell without the variation: its peak B4 ties A's.
       const level = songWith({
+        style: 'hymn',
         family: 'sentence',
         A: IDEA_A,
         B: ideaOf(
@@ -1377,7 +1381,7 @@ const worldOfTunes = (
 });
 
 /** A tune of `a` whose B is `a` again, its own figure: both ideas read alike. */
-const twice = (a: Idea): Tune => ({ family: 'sentence', A: a, B: { ...a } });
+const twice = (a: Idea): Tune => ({ style: 'hymn', family: 'sentence', A: a, B: { ...a } });
 
 /** The ideas' lines of a world: `text`'s lines from the first heading that starts `letter · `. */
 const headingsOf = (text: string): string[] =>
@@ -1406,13 +1410,17 @@ describe('Pitch walk Task 28: the headings', () => {
 
   it('low is named beside flat', () => {
     const own: Idea = { ...CHORUS_B, low: true };
-    const text = formatTuneSweep([worldOfTunes([['chorus', { family: 'answer', A: CHORUS_A, B: own }]])]);
+    const text = formatTuneSweep([
+      worldOfTunes([['chorus', { style: 'hymn', family: 'answer', A: CHORUS_A, B: own }]]),
+    ]);
     expect(text.split('\n')).toContain(
       'B · own · walk / long-short-short · moved up +3 · flat · low'
     );
     const alone: Idea = { ...CHORUS_B, low: true };
     delete alone.flat;
-    const low = formatTuneSweep([worldOfTunes([['chorus', { family: 'answer', A: CHORUS_A, B: alone }]])]);
+    const low = formatTuneSweep([
+      worldOfTunes([['chorus', { style: 'hymn', family: 'answer', A: CHORUS_A, B: alone }]]),
+    ]);
     expect(low.split('\n')).toContain('B · own · walk / long-short-short · moved up +3 · low');
   });
 
@@ -1495,7 +1503,9 @@ describe('Pitch walk Task 28: the tallies', () => {
       ],
       LAND_A
     );
-    const world = worldOfTunes([['verse', { family: 'sentence', A: short, B: { ...short, swap: true } }]]);
+    const world = worldOfTunes([
+      ['verse', { style: 'hymn', family: 'sentence', A: short, B: { ...short, swap: true } }],
+    ]);
     const read = tuneTallies([world]);
     expect(read.shifts).toEqual({ 3: 1 });
     expect(read.heardLeaps.steps).toEqual({ 4: 2 });
@@ -1599,7 +1609,7 @@ describe('Pitch walk Task 28: the tallies', () => {
   });
 
   it('the kinds drawn count down, again and inverted, and a swapped B draws none', () => {
-    const swapOf = (a: Idea): Tune => ({ family: 'sentence', A: a, B: { ...a, swap: true } });
+    const swapOf = (a: Idea): Tune => ({ style: 'hymn', family: 'sentence', A: a, B: { ...a, swap: true } });
     const read = tuneTallies([
       worldOfTunes([
         ['verse', swapOf({ ...IDEA_A, kind: 'down' })],
@@ -1624,7 +1634,7 @@ describe('Pitch walk Task 28: the tallies', () => {
     const a: Idea = { ...CHORUS_A, redraws: 2 };
     const read = tuneTallies([
       worldOfTunes([
-        ['chorus', { family: 'answer', A: a, B: kept }],
+        ['chorus', { style: 'hymn', family: 'answer', A: a, B: kept }],
         ['verse', FIXTURE_TUNE],
       ]),
     ]);
@@ -1671,8 +1681,8 @@ describe('Pitch walk Task 28: the report', () => {
     const fifth = moved([[3, 0], [2, 0], [4, 0]]);
     const two = moved([[1, 0], [0, 0], [2, 0]]);
     const world = worldOfTunes([
-      ['verse', { family: 'sentence', A: fifth, B: { ...fifth, swap: true } }],
-      ['chorus', { family: 'sentence', A: two, B: { ...two, swap: true } }],
+      ['verse', { style: 'hymn', family: 'sentence', A: fifth, B: { ...fifth, swap: true } }],
+      ['chorus', { style: 'hymn', family: 'sentence', A: two, B: { ...two, swap: true } }],
     ]);
     expect(formatTuneSweep([world]).split('\n')).toContain(
       'Shifts of moved ideas, in steps: 3 steps 0 (0.0 %, odds 80 %), 4 steps 1 (50.0 %, odds 20 %), other 1.'

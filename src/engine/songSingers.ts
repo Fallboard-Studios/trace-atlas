@@ -26,6 +26,7 @@ import {
   TUNE_OCTAVES,
 } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
+import { TUNE_STYLES } from '../data/tuneStyles';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
 import type {
@@ -73,7 +74,8 @@ const TUNES_MEMO_MAX = 256;
  * TUNE_TYPES' order, each on its written progression and the stream `<world>:song:<placeName(place)>:tune:<type>`,
  * the A cells chained in that order. A type with no written progression, or one with no roles, is left out of the
  * answer and out of the chain. Pure and unmemoised: songTunes keeps the memo, so a song and the builder that hands
- * each section its needs (§1.6) write the same tunes.
+ * each section its needs (§1.6) write the same tunes. Every tune is written in Hymn until a type's style is handed in
+ * (the groundwork plan's Task 11).
  */
 export function tunesFor(
   where: SongWhere,
@@ -85,9 +87,12 @@ export function tunesFor(
     const from = written[type];
     // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
     if (!from || from.roles.length === 0) continue;
-    const tune = writeTune(from, `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`, [
-      ...taken,
-    ]);
+    const tune = writeTune(
+      from,
+      TUNE_STYLES.hymn,
+      `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`,
+      [...taken]
+    );
     taken.push(tune.A.cells.busy);
     tunes[type] = tune;
   }

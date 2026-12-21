@@ -10,19 +10,14 @@ import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
 import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
-import {
-  TUNE_B_SWAP_ODDS,
-  TUNE_COUNTER_UNDER_MIN,
-  TUNE_REDRAWS_MAX,
-  TUNE_SLOTS_PER_CHORD,
-} from '../constants';
+import { TUNE_COUNTER_UNDER_MIN, TUNE_REDRAWS_MAX, TUNE_SLOTS_PER_CHORD } from '../constants';
 import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
-import { TUNE_STYLES } from '../data/tuneStyles';
+import { styleOf } from '../data/tuneStyles';
 import type { TuneStyle } from '../data/tuneStyles';
-import type { Written } from '../types/song';
+import type { SongCharacter, Written } from '../types/song';
 
 // ========================================
 // TYPES
@@ -318,13 +313,13 @@ export function framesOf(written: Written): number[][] {
 }
 
 /**
- * The tune's one window on `frames` (spec §1.4, rule 4): round A's first note, nineteen semitones (tuneWindow). The
- * window a singer's range must hold, tuneBars's octaveShift. Its direction is A's (rule 4). Hymn's window until the
- * tune names its style (the groundwork plan's Task 8).
+ * The tune's one window on `frames` (spec §1.4, rule 4): round A's first note, the window of the style the tune names
+ * (tuneWindow; Hymn's nineteen semitones). The window a singer's range must hold, tuneBars's octaveShift. Its direction
+ * is A's (rule 4).
  */
 export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[]): TuneWindow {
   const note = tune.A.notes[0] ?? tune.A.landing.home;
-  return tuneWindow(heightOf(note, frames[note.chord]), TUNE_STYLES.hymn, directionOf(tune.A.kind));
+  return tuneWindow(heightOf(note, frames[note.chord]), styleOf(tune.style), directionOf(tune.A.kind));
 }
 
 /**
@@ -772,8 +767,11 @@ function plannedIdea(
 // A TUNE (spec §1.4, §1.5)
 // ========================================
 
-/** A section type's tune in a song (spec §1.4, §1.5, §4): its family and its two ideas. */
+/** A section type's tune in a song (spec §1.4, §1.5, §4): its family and its two ideas, and the style it was written
+ *  in, so a reader of the tune (tuneWindowOf, relanded) needs none handed in. */
 export interface Tune {
+  /** The id of the style that wrote it (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2): read with styleOf. */
+  style: SongCharacter;
   family: TuneFamily;
   A: Idea;
   B: Idea;
@@ -788,7 +786,7 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
 }
 
 /**
- * The tune of `written` on `stream` (spec §1.4, §1.5): tuneCells's family and two cells an idea; idea A on
+ * The tune of `written` in `style` on `stream` (spec §1.4, §1.5): tuneCells's family and two cells an idea; idea A on
  * `${stream}:A` in A's cells; idea B on `${stream}:B` in B's, by the same rules with a kind of its own. B's first note
  * is a step over A's first on the first chord's step scale where A rises, and a step over the first note of A's last
  * first-phrase statement where A falls (the low end A came down to); its heights are counted from A's first note (one
@@ -799,22 +797,22 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
  * again on down its own stream, up to TUNE_REDRAWS_MAX times, the last kept with `low`. A's busy cell and A's plain
  * are none of `taken`.
  *
- * B is drawn first, one draw on its stream: under TUNE_B_SWAP_ODDS it is the swap (spec §1.5), A with its halves'
- * rhythms traded: A's plan played again in A's plain cell for the first phrase and A's busy cell for the second, its
- * only draws its own variation, with no lift and no high-point redraw, never `low`. A then keeps no headroom (it may use
- * the top); over the draw B is its own figure as above and A keeps the headroom. B's own cells are drawn whatever is
- * used (tuneCells's five).
+ * B is drawn first, one draw on its stream: under the style's `bSwapOdds` it is the swap (spec §1.5), A with its
+ * halves' rhythms traded: A's plan played again in A's plain cell for the first phrase and A's busy cell for the
+ * second, its only draws its own variation, with no lift and no high-point redraw, never `low`. A then keeps no
+ * headroom (it may use the top); over the draw B is its own figure as above and A keeps the headroom. B's own cells
+ * are drawn whatever is used (tuneCells's five). The tune names `style` by its id.
  */
 export function writeTune(
   written: Written,
+  style: TuneStyle,
   stream: string,
   taken: readonly TuneCellName[] = []
 ): Tune {
   const frames = framesOf(written);
-  const style = TUNE_STYLES.hymn;
   const cells = tuneCells(stream, style, taken);
   const randB = alea(`${stream}:B`);
-  const swap = randB() < TUNE_B_SWAP_ODDS;
+  const swap = randB() < style.bSwapOdds;
   const { idea: A, plan } = plannedIdea(
     written,
     style,
@@ -828,7 +826,7 @@ export function writeTune(
   const window = tuneWindow(aFirstHeight, style, directionOf(A.kind));
   if (swap) {
     const { idea } = tryIdea(written, style, A.cells, randB, undefined, window, plan);
-    return { family: cells.family, A, B: { ...idea, swap: true } };
+    return { style: style.id, family: cells.family, A, B: { ...idea, swap: true } };
   }
   // Where A falls, B starts over the low end A came down to: the first note of A's last first-phrase statement.
   const lowEnd =
@@ -838,7 +836,7 @@ export function writeTune(
   const base = lowEnd ? heightOf(lowEnd, frames[lowEnd.chord]) : aFirstHeight;
   const bFirst = stepDegrees(frames[0], base, 1);
   const B = writeIdea(written, style, cells.B, randB, bFirst, window, peakOf(A, frames));
-  return { family: cells.family, A, B };
+  return { style: style.id, family: cells.family, A, B };
 }
 
 /**
@@ -850,11 +848,11 @@ export function writeTune(
  * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
  * `written` swapped (the outro's last, which may be a sus of six notes where the tune's was seven) the degree is read
  * again: each such note keeps its height where the new scale holds it and takes the nearest note of it where not. Left
- * out, the notes are read as they stand (the tune's own chords). Hymn's window and landing until the tune names its
- * style (the groundwork plan's Task 8).
+ * out, the notes are read as they stand (the tune's own chords). The window and the landing are the style's the tune
+ * names.
  */
 export function relanded(tune: Tune, written: Written, from?: Written): Tune {
-  const style = TUNE_STYLES.hymn;
+  const style = styleOf(tune.style);
   const frames = framesOf(written);
   if (from) {
     const was = framesOf(from);

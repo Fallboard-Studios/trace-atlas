@@ -1,5 +1,5 @@
 import alea from 'alea';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import {
@@ -20,6 +20,7 @@ import {
   tuneCells,
   tuneNeeds,
   tuneWindow,
+  tuneWindowOf,
   writeBody,
   writeIdea,
   writeTune,
@@ -47,7 +48,26 @@ import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import { TUNE_STYLES } from '../data/tuneStyles';
 import type { TuneStyle } from '../data/tuneStyles';
 import type { MelodyEvent } from '../types/Robot';
-import type { BuiltChord, Written } from '../types/song';
+import type { BuiltChord, SongCharacter, Written } from '../types/song';
+
+// Groundwork Task 8: a made-up style filed in the table beside Hymn, so a tune written in it is read back by the id it
+// names (tuneWindowOf, relanded). Three cells and one family, a window of 3 behind and 10 ahead (thirteen semitones,
+// where Hymn's is nineteen), every B the swap, landings of 4 slots. The rest of the table is the real one.
+vi.mock('../data/tuneStyles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../data/tuneStyles')>();
+  const madeUp: TuneStyle = {
+    ...actual.TUNE_STYLES.hymn,
+    // SongCharacter has one member; the made-up id is cast to it (the groundwork plan's Task 8).
+    id: 'made-up' as SongCharacter,
+    cells: ['push', 'long-short-short', 'skip'],
+    families: ['middle'],
+    window: { behind: 3, ahead: 10 },
+    bSwapOdds: 1,
+    landingSlots: 4,
+  };
+  const table: Record<string, TuneStyle> = { ...actual.TUNE_STYLES, [madeUp.id]: madeUp };
+  return { ...actual, TUNE_STYLES: table, styleOf: (character: string) => table[character] };
+});
 
 // The tune maker (docs/specs/THE_SINGER.md §1.4 to §1.7, §5.1; plan docs/tasks/THE_SINGER.md Tasks 2 to 11). A height
 // is semitones over C of the tune's octave 0, so C is 0, the G over it 7 and the C over that 12.
@@ -1213,17 +1233,17 @@ describe('Task 6: B, and writeTune', () => {
   };
 
   it('one progression and stream twice give one tune; another stream another', () => {
-    expect(writeTune(W4, 'x:song:opener:tune:chorus')).toEqual(
-      writeTune(W4, 'x:song:opener:tune:chorus')
+    expect(writeTune(W4, HYMN, 'x:song:opener:tune:chorus')).toEqual(
+      writeTune(W4, HYMN, 'x:song:opener:tune:chorus')
     );
-    const tunes = new Set(tuneStreams.slice(0, 20).map((s) => JSON.stringify(writeTune(W4, s))));
+    const tunes = new Set(tuneStreams.slice(0, 20).map((s) => JSON.stringify(writeTune(W4, HYMN, s))));
     expect(tunes.size).toBe(20);
   });
 
   it('the family and both cells are tuneCells; A is none of taken and B is not A', () => {
     const taken: TuneCellName[] = ['walk', 'push'];
     for (const stream of tuneStreams.slice(0, 100)) {
-      const tune = writeTune(W4, stream, taken);
+      const tune = writeTune(W4, HYMN, stream, taken);
       const cells = tuneCells(stream, TUNE_STYLES.hymn, taken);
       expect(tune.family).toBe(cells.family);
       expect(tune.A.cells).toEqual(cells.A);
@@ -1236,7 +1256,7 @@ describe('Task 6: B, and writeTune', () => {
 
   it('A is its own stream idea, whatever B is: in the whole window where B is the swap (Task 26)', () => {
     for (const stream of tuneStreams.slice(0, 100)) {
-      const tune = writeTune(W4, stream);
+      const tune = writeTune(W4, HYMN, stream);
       expect(tune.A).toEqual(
         writeIdea(W4, HYMN, tune.A.cells, alea(`${stream}:A`), undefined, tune.B.swap ? 'tune' : undefined)
       );
@@ -1248,7 +1268,7 @@ describe('Task 6: B, and writeTune', () => {
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
-      const tune = writeTune(w, stream);
+      const tune = writeTune(w, HYMN, stream);
       // Task 26: a swapped B starts on A's first note, not over it (its own describe).
       if (tune.B.swap) return;
       if (tune.A.kind === 'down') falling++;
@@ -1264,7 +1284,7 @@ describe('Task 6: B, and writeTune', () => {
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
-      const tune = writeTune(w, stream);
+      const tune = writeTune(w, HYMN, stream);
       // Task 26: a swapped B is held to no high point (its own describe).
       if (tune.B.swap) return;
       const aPeak = peakOf(tune.A, frames);
@@ -1331,7 +1351,7 @@ describe('Task 6: B, and writeTune', () => {
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
-      const tune = writeTune(w, stream);
+      const tune = writeTune(w, HYMN, stream);
       const { low, high } = capOf(tune, frames);
       for (const n of [...notesWithTone(tune.A), ...notesWithTone(tune.B)]) {
         const h = heightIn(n, frames);
@@ -1358,7 +1378,7 @@ describe('Task 6: B, and writeTune', () => {
   it('B is written whatever the family', () => {
     const families = new Set<string>();
     for (const stream of tuneStreams.slice(0, 200)) {
-      const tune = writeTune(W4, stream);
+      const tune = writeTune(W4, HYMN, stream);
       families.add(tune.family);
       expect(tune.B.notes.length).toBeGreaterThan(0);
     }
@@ -1443,7 +1463,7 @@ const toned = (
 /** A fixture tune whose A is `notes` and its landings, B the same. */
 const fixtureTune = (notes: TuneNote[], landing: { home: TuneNote; air: TuneNote }): Tune => {
   const idea: Idea = { cells: cellsFor('walk'), kind: 'up', notes, landing };
-  return { family: 'sentence', A: idea, B: idea };
+  return { style: 'hymn', family: 'sentence', A: idea, B: idea };
 };
 
 describe('Task 8: ideaOnChords', () => {
@@ -1476,6 +1496,7 @@ describe('Task 8: ideaOnChords', () => {
     const section = sectionOf(W2);
     const air = { ...landing.air };
     const tuneA: Tune = {
+      style: 'hymn',
       family: 'sentence',
       A: { cells: cellsFor('walk'), kind: 'up', notes: [toned(0, 0, 16, I, C)], landing },
       B: {
@@ -1501,7 +1522,7 @@ describe('Task 8: ideaOnChords', () => {
   it('a tune read on a one-colour and a two-colour voicing of one progression gives the same core notes by letter and octave', () => {
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const tune = writeTune(w, `colours:${seed}`);
+      const tune = writeTune(w, HYMN, `colours:${seed}`);
       const one = sectionOf(w, 1, tune);
       const two = sectionOf(w, 2, tune);
       for (const letter of ['a', 'A', 'b', 'B']) {
@@ -1517,7 +1538,7 @@ describe('Task 8: ideaOnChords', () => {
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
       const frames = framesOf(w);
-      const tune = writeTune(w, `pitch:${seed}`);
+      const tune = writeTune(w, HYMN, `pitch:${seed}`);
       const section = sectionOf(w, seed % 2 === 0 ? 1 : 2, tune);
       for (const letter of ['a', 'B']) {
         const idea = letter === 'a' ? tune.A : tune.B;
@@ -1647,7 +1668,7 @@ describe('Task 9: tuneBar, in bars', () => {
   it('at a hold of 1, 2 and 4, over 200 seeds: every event inside its bar, and a chord bars hold its notes whole', () => {
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const tune = writeTune(w, `bars:${seed}`);
+      const tune = writeTune(w, HYMN, `bars:${seed}`);
       const section = sectionOf(w, seed % 2 === 0 ? 1 : 2, tune);
       for (const letter of ['a', 'A', 'b', 'B']) {
         const read = ideaOnChords(tune, letter, section);
@@ -1729,7 +1750,7 @@ describe('Task 10: tuneBar, in a singer octave', () => {
   describe('over 200 tunes', () => {
     const cases = Array.from({ length: 200 }, (_, seed) => {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const tune = writeTune(w, `octave:${seed}`);
+      const tune = writeTune(w, HYMN, `octave:${seed}`);
       return { w, tune, section: sectionOf(w, 2, tune) };
     });
     const ranges = Object.values(OCTAVE_REGISTERS);
@@ -2196,7 +2217,7 @@ describe('Task 11: developed, calmer and busier', () => {
       const misses: string[] = [];
       for (let seed = 0; seed < 200; seed++) {
         const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-        const tune = writeTune(w, `develop:${seed}`);
+        const tune = writeTune(w, HYMN, `develop:${seed}`);
         const s = sectionOf(w, seed % 2 === 0 ? 1 : 2, tune);
         const letter = ['a', 'A', 'b', 'B'][seed % 4];
         const { calm, busy } = tuneChanges(tune, letter);
@@ -2223,7 +2244,7 @@ describe('Task 11: developed, calmer and busier', () => {
     it('at the calm end each chord keeps only its first slot and its middle', () => {
       for (let seed = 0; seed < 200; seed++) {
         const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-        const tune = writeTune(w, `calm:${seed}`);
+        const tune = writeTune(w, HYMN, `calm:${seed}`);
         const s = sectionOf(w, 2, tune);
         const letter = ['a', 'A', 'b', 'B'][seed % 4];
         const starts = spans(tune, letter, s, 1, -tuneChanges(tune, letter).calm).map(
@@ -2240,7 +2261,7 @@ describe('Task 12: relanded', () => {
     // (B can differ: where its high note was moved after it landed, it lands again from the note it has now.)
     for (let seed = 0; seed < 100; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const tune = writeTune(w, `reland:${seed}`);
+      const tune = writeTune(w, HYMN, `reland:${seed}`);
       expect(relanded(tune, w).A).toEqual(tune.A);
     }
   });
@@ -2250,7 +2271,7 @@ describe('Task 12: relanded', () => {
     const ended = written('C', 'I vi7 IV I');
     const frames = framesOf(ended);
     for (let seed = 0; seed < 100; seed++) {
-      const tune = writeTune(w, `swap:${seed}`);
+      const tune = writeTune(w, HYMN, `swap:${seed}`);
       const again = relanded(tune, ended);
       const whole = tuneWindow(heightIn(tune.A.notes[0], frames), HYMN, directionOf(tune.A.kind));
       const caps = { A: { low: whole.low, high: whole.high - TUNE_A_HEADROOM }, B: whole };
@@ -2276,7 +2297,7 @@ describe('Task 12: relanded', () => {
     // V's seventh is its degree 6; Isus has six notes, so a degree 6 reads off the end of it.
     expect(was[3]).toHaveLength(7);
     expect(now[3]).toHaveLength(6);
-    const tune = writeTune(w, 'sus:seat');
+    const tune = writeTune(w, HYMN, 'sus:seat');
     const note: TuneNote = { chord: 3, slot: 0, slots: 8, tone: { degree: 6, octave: 4 } };
     const withNote = { ...tune, A: { ...tune.A, notes: [...tune.A.notes, note] } };
     const seated = relanded(withNote, ended, w);
@@ -2387,7 +2408,7 @@ describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
       for (const roles of SWEEP_ROLES) {
         for (let seed = 0; seed < 200; seed++) {
           const w = written(KEYS[seed % 12], roles);
-          const tune = writeTune(w, `counter:${roles}:${seed}`);
+          const tune = writeTune(w, HYMN, `counter:${roles}:${seed}`);
           for (const which of ['A', 'B'] as const) {
             for (const end of ['home', 'air'] as const) {
               const idea = tune[which];
@@ -2550,7 +2571,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
           const w = written(KEYS[seed % 12], roles);
           const cores = coresOf(w);
           const frames = framesOf(w);
-          const tune = writeTune(w, `counter-notes:${roles}:${seed}`);
+          const tune = writeTune(w, HYMN, `counter-notes:${roles}:${seed}`);
           for (const which of ['A', 'B'] as const) {
             for (const end of ['home', 'air'] as const) {
               const idea = tune[which];
@@ -2785,7 +2806,7 @@ describe('Task 68: counterBar, the counter-melody in bars', () => {
   describe('over 200 seeds, both ideas, both landings', () => {
     const cases = Array.from({ length: 200 }, (_, seed) => {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const tune = writeTune(w, `counter-bars:${seed}`);
+      const tune = writeTune(w, HYMN, `counter-bars:${seed}`);
       return { w, tune, sec: sectionOf(w, seed % 2 === 0 ? 1 : 2, tune) };
     });
 
@@ -2900,7 +2921,7 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       ],
       landingOn(3, ICore)
     );
-    const needs = tuneNeeds({ family: 'sentence', A, B: A }, IIVI, 2, ['A']);
+    const needs = tuneNeeds({ style: 'hymn', family: 'sentence', A, B: A }, IIVI, 2, ['A']);
     expect(needs[0]).toEqual([F]);
     expect(needs[1]).toEqual([]);
     expect(needs[2]).toEqual([]);
@@ -2919,7 +2940,7 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       ],
       landingOn(3, ICore)
     );
-    const needs = tuneNeeds({ family: 'sentence', A, B: A }, IIVI, 1, ['A']);
+    const needs = tuneNeeds({ style: 'hymn', family: 'sentence', A, B: A }, IIVI, 1, ['A']);
     expect(needs[0]).toEqual([F, B]);
   });
 
@@ -2932,11 +2953,11 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       [toned(0, 0, 4, ICore, 14), toned(0, 4, 2, ICore, B), toned(0, 6, 4, ICore, G)],
       landingOn(3, ICore)
     );
-    const tune: Tune = { family: 'sentence', A: ideaA, B: ideaB };
+    const tune: Tune = { style: 'hymn', family: 'sentence', A: ideaA, B: ideaB };
     expect(tuneNeeds(tune, IIVI, 1, ['A'])[0]).toEqual([F]);
     expect(tuneNeeds(tune, IIVI, 1, ['B'])[0]).toEqual([B]);
     expect(tuneNeeds(tune, IIVI, 1, ['A', 'B'])[0]).toEqual([F, B]);
-    const same: Tune = { family: 'sentence', A: ideaA, B: ideaA };
+    const same: Tune = { style: 'hymn', family: 'sentence', A: ideaA, B: ideaA };
     expect(tuneNeeds(same, IIVI, 1, ['A', 'B'])[0]).toEqual([F]);
   });
 
@@ -2946,7 +2967,7 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       [toned(0, 0, 4, ICore, E), toned(0, 4, 2, ICore, 9), toned(0, 6, 4, ICore, 14)],
       landingOn(3, ICore)
     );
-    const tune: Tune = { family: 'sentence', A, B: A };
+    const tune: Tune = { style: 'hymn', family: 'sentence', A, B: A };
     expect(tuneNeeds(tune, IIVI, 1, ['A'])[0]).toEqual([9]);
     expect(tuneNeeds(tune, IIVI, 2, ['A'])[0]).toEqual([]);
   });
@@ -2956,7 +2977,7 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       [toned(0, 0, 4, IsusCore, D), toned(0, 6, 4, IsusCore, F)],
       landingOn(1, ICore)
     );
-    const needs = tuneNeeds({ family: 'sentence', A, B: A }, written('C', 'Isus I'), 2, ['A']);
+    const needs = tuneNeeds({ style: 'hymn', family: 'sentence', A, B: A }, written('C', 'Isus I'), 2, ['A']);
     expect(needs[0]).toEqual([]);
     expect(needs[1]).toEqual([]);
   });
@@ -2966,7 +2987,7 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       for (let seed = 0; seed < SWEEP_SEEDS; seed++) {
         const key = KEYS[seed % 12];
         const w = written(key, roles);
-        const tune = writeTune(w, `needs:${roles}:${seed}`);
+        const tune = writeTune(w, HYMN, `needs:${roles}:${seed}`);
         for (const colours of [1, 2] as const) {
           tuneNeeds(tune, w, colours, ['A', 'B']).forEach((list, c) => {
             const role = w.roles[c];
@@ -3015,7 +3036,7 @@ describe('Pitch walk Task 16: a paper note is a degree of its chord’s step sca
     for (const roles of SWEEP_ROLES) {
       for (let seed = 0; seed < 20; seed++) {
         const w = written(KEYS[seed % 12], roles);
-        const tune = writeTune(w, `degree:${roles}:${seed}`);
+        const tune = writeTune(w, HYMN, `degree:${roles}:${seed}`);
         for (const idea of [tune.A, tune.B]) {
           const counter = counterOf(idea, 'home', w);
           const core = [idea.landing.home, idea.landing.air, ...counter];
@@ -3043,7 +3064,7 @@ describe('Pitch walk Task 19: the fields and the reader branch struck', () => {
     let ideas = 0;
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const tune = writeTune(w, `sounded:${seed}`);
+      const tune = writeTune(w, HYMN, `sounded:${seed}`);
       for (const idea of [tune.A, tune.B]) {
         ideas++;
         expect(sounded(idea)).toHaveLength(idea.notes.length + 2);
@@ -3121,7 +3142,7 @@ describe('Pitch walk Task 20: the one window', () => {
   const seeds = Array.from({ length: 500 }, (_, i) => i);
   const tuneOf = (seed: number) => {
     const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-    return { w, frames: framesOf(w), tune: writeTune(w, `one-window:${seed}`) };
+    return { w, frames: framesOf(w), tune: writeTune(w, HYMN, `one-window:${seed}`) };
   };
   const heightsOf = (idea: Idea, frames: readonly (readonly number[])[]) =>
     sounded(idea).map((note) => heightIn(note, frames));
@@ -3196,7 +3217,7 @@ describe('Pitch walk Task 20: the one window', () => {
     const ended = written('C', 'I vi7 IV I');
     const frames = framesOf(ended);
     for (const seed of seeds.slice(0, 100)) {
-      const again = relanded(writeTune(w, `reland-window:${seed}`), ended);
+      const again = relanded(writeTune(w, HYMN, `reland-window:${seed}`), ended);
       const first = heightIn(again.A.notes[0], frames);
       const window = tuneWindow(first, HYMN, directionOf(again.A.kind));
       for (const idea of [again.A, again.B]) {
@@ -3205,7 +3226,7 @@ describe('Pitch walk Task 20: the one window', () => {
           expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high);
         }
       }
-      if (writeTune(w, `reland-window:${seed}`).B.swap) continue;
+      if (writeTune(w, HYMN, `reland-window:${seed}`).B.swap) continue;
       for (const note of [again.A.landing.home, again.A.landing.air]) {
         expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high - TUNE_A_HEADROOM);
       }
@@ -3499,7 +3520,7 @@ describe('Pitch walk Task 26: B the swap', () => {
       w,
       stream,
       frames: framesOf(w),
-      tune: writeTune(w, stream),
+      tune: writeTune(w, HYMN, stream),
       draw: alea(`${stream}:B`)(),
     };
   });
@@ -3710,7 +3731,7 @@ describe('Pitch walk Task 26: B the swap', () => {
     const frames = framesOf(ended);
     let checked = 0;
     for (let seed = 0; seed < 400; seed++) {
-      const tune = writeTune(w, `reland-swap:${seed}`);
+      const tune = writeTune(w, HYMN, `reland-swap:${seed}`);
       const again = relanded(tune, ended);
       const aFirst = heightIn(again.A.notes[0], frames);
       const direction = directionOf(again.A.kind);
@@ -3750,7 +3771,7 @@ describe('Pitch walk Task 26: B the swap', () => {
     const air = (swap: boolean) =>
       heightIn(
         relanded(
-          { family: 'sentence' as TuneFamily, A: idea, B: swap ? { ...idea, swap: true } : idea },
+          { style: 'hymn', family: 'sentence' as TuneFamily, A: idea, B: swap ? { ...idea, swap: true } : idea },
           ended
         ).A.landing.air,
         frames
@@ -4163,5 +4184,81 @@ describe('Groundwork Task 7: the window and the landing by the style handed in',
     expect(landingsOf(w, HYMN, 4).home.slots).toBe(8);
     const { home, air } = landingsOf(w, short, 4);
     expect([home.slots, air.slots]).toEqual([4, 4]);
+  });
+});
+
+// Groundwork Task 8: writeTune takes the style, and a tune names it (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2, §5.1
+// rows 2 and 3). The made-up style is the one the file's mock files beside Hymn.
+describe('Groundwork Task 8: writeTune writes in the style handed in, and the tune names it', () => {
+  const MADE_UP = TUNE_STYLES['made-up' as SongCharacter];
+  /** `I iii7 vi7 IV V`: a body of four. */
+  const W5 = written('C', 'I iii7 vi7 IV V');
+  const FRAMES = framesOf(W5);
+  const STREAMS = Array.from({ length: 200 }, (_, i) => `w${i}:song:opener:tune:verse`);
+  const aFirstOf = (tune: Tune) => heightIn(tune.A.notes[0] ?? tune.A.landing.home, FRAMES);
+  /** The made-up window round A's first note, written out rather than read through tuneWindow: 3 behind and 10 ahead
+   *  of it, on A's direction. */
+  const madeUpWindow = (tune: Tune) => {
+    const first = aFirstOf(tune);
+    return directionOf(tune.A.kind) === 'up'
+      ? { low: first - 3, high: first + 10 }
+      : { low: first - 10, high: first + 3 };
+  };
+  /** Every note of every tune in `style`, its landings counted, that leaves the made-up window. */
+  const outside = (style: TuneStyle) =>
+    STREAMS.flatMap((stream) => {
+      const tune = writeTune(W5, style, stream);
+      const { low, high } = madeUpWindow(tune);
+      return [...sounded(tune.A), ...sounded(tune.B)]
+        .map((note) => heightIn(note, FRAMES))
+        .filter((h) => h < low || h > high);
+    });
+
+  it('a tune carries the id of the style it was written in', () => {
+    expect(writeTune(W5, HYMN, STREAMS[0]).style).toBe('hymn');
+    expect(writeTune(W5, MADE_UP, STREAMS[0]).style).toBe('made-up');
+  });
+
+  it('every tune in the made-up style sits inside its window, over 200 streams; Hymn’s leave it', () => {
+    expect(outside(HYMN).length).toBeGreaterThan(0);
+    expect(outside(MADE_UP)).toEqual([]);
+  });
+
+  it('every B in the made-up style is the swap, over 200 streams; Hymn’s are not all', () => {
+    const swaps = (style: TuneStyle) =>
+      STREAMS.filter((stream) => writeTune(W5, style, stream).B.swap === true).length;
+    expect(swaps(HYMN)).toBeLessThan(STREAMS.length);
+    expect(swaps(MADE_UP)).toBe(STREAMS.length);
+  });
+
+  it('the made-up style’s tunes draw only its cells and its family, over 200 streams', () => {
+    for (const stream of STREAMS) {
+      const tune = writeTune(W5, MADE_UP, stream);
+      expect(tune.family).toBe('middle');
+      for (const cell of [tune.A.cells.busy, tune.A.cells.plain, tune.B.cells.busy, tune.B.cells.plain]) {
+        expect(MADE_UP.cells).toContain(cell);
+      }
+    }
+  });
+
+  it('tuneWindowOf reads the window of the style the tune names, with none handed in', () => {
+    for (const stream of STREAMS.slice(0, 50)) {
+      const tune = writeTune(W5, MADE_UP, stream);
+      expect(tuneWindowOf(tune, FRAMES)).toEqual(madeUpWindow(tune));
+    }
+  });
+
+  /** Both landings of both ideas, their lengths in slots. */
+  const landingSlotsOf = ({ A, B }: Tune) =>
+    [A.landing.home, A.landing.air, B.landing.home, B.landing.air].map((note) => note.slots);
+
+  it('writeTune lands both ideas by the style handed in', () => {
+    expect(landingSlotsOf(writeTune(W5, HYMN, STREAMS[0]))).toEqual([8, 8, 8, 8]);
+    expect(landingSlotsOf(writeTune(W5, MADE_UP, STREAMS[0]))).toEqual([4, 4, 4, 4]);
+  });
+
+  it('relanded lands by the style the tune names, with none handed in', () => {
+    expect(landingSlotsOf(relanded(writeTune(W5, HYMN, STREAMS[0]), W5))).toEqual([8, 8, 8, 8]);
+    expect(landingSlotsOf(relanded(writeTune(W5, MADE_UP, STREAMS[0]), W5))).toEqual([4, 4, 4, 4]);
   });
 });

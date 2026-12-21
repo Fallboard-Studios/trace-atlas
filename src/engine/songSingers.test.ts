@@ -116,9 +116,9 @@ describe('Task 12: songTunes', () => {
 
   it('the verse, chorus and bridge tunes are writeTune on each type written progression and stream, the cells chained', () => {
     const tunes = songTunes(WORLD, PLACE, song);
-    const verse = writeTune(VERSE, streamOf('verse'));
-    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cells.busy]);
-    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
+    const verse = writeTune(VERSE, TUNE_STYLES.hymn, streamOf('verse'));
+    const chorus = writeTune(CHORUS, TUNE_STYLES.hymn, streamOf('chorus'), [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, TUNE_STYLES.hymn, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
     expect(tunes).toEqual({ verse, chorus, bridge });
   });
 
@@ -128,17 +128,17 @@ describe('Task 12: songTunes', () => {
       PLACE,
       songWith(sectionOf('chorus', CHORUS, 2), sectionOf('bridge', BRIDGE, 1))
     );
-    const chorus = writeTune(CHORUS, streamOf('chorus'));
+    const chorus = writeTune(CHORUS, TUNE_STYLES.hymn, streamOf('chorus'));
     expect(tunes).toEqual({
       chorus,
-      bridge: writeTune(BRIDGE, streamOf('bridge'), [chorus.A.cells.busy]),
+      bridge: writeTune(BRIDGE, TUNE_STYLES.hymn, streamOf('bridge'), [chorus.A.cells.busy]),
     });
   });
 
   it('a type tune is written from its first section that is no connector', () => {
     const connector = sectionOf('verse', written('C', 'ii7 V'), 1, { connector: 'pinned' });
     const tunes = songTunes(WORLD, PLACE, songWith(connector, sectionOf('verse', VERSE, 2)));
-    expect(tunes.verse).toEqual(writeTune(VERSE, streamOf('verse')));
+    expect(tunes.verse).toEqual(writeTune(VERSE, TUNE_STYLES.hymn, streamOf('verse')));
   });
 
   it('the same song gives the same tunes each time, and another place others', () => {
@@ -223,9 +223,9 @@ describe('Task 6: tunesFor, the writer songTunes shares', () => {
   });
 
   it('writes each tune on its own stream and chains the A cells in order (absolute: the guard the parity tests above lean on)', () => {
-    const verse = writeTune(VERSE, streamOf('verse'));
-    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cells.busy]);
-    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
+    const verse = writeTune(VERSE, TUNE_STYLES.hymn, streamOf('verse'));
+    const chorus = writeTune(CHORUS, TUNE_STYLES.hymn, streamOf('chorus'), [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, TUNE_STYLES.hymn, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
     expect(tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE })).toEqual({
       verse,
       chorus,

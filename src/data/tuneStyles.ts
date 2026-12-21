@@ -43,6 +43,10 @@ export interface TuneStyle {
   aHeadroom: number;
   /** A landing's length in slots (rule 9), from the last chord's slot 0; the rest of the chord is the breath. */
   landingSlots: number;
+  /** B is the swap (docs/specs/THE_PITCH_WALK.md §1.5) under this draw, the first on B's stream: A with its halves'
+   *  rhythms traded, the plain cell first and the busy cell second. Over it B is its own figure, and A keeps
+   *  `aHeadroom`. */
+  bSwapOdds: number;
 }
 
 /** The styles by character. Hymn's lists are the whole of tuneTables.ts's two tables, in their key order; its numbers
@@ -75,6 +79,7 @@ export const TUNE_STYLES: Record<SongCharacter, TuneStyle> = {
     window: { behind: 4, ahead: 15 },
     aHeadroom: 2,
     landingSlots: 8,
+    bSwapOdds: 0.4,
   },
 };
 

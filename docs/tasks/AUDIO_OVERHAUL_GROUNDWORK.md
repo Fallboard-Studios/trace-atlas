@@ -420,7 +420,7 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   spec §1.2 lists `relanded` among the functions that take a style, while its next bullet and Tasks 7 and 8 have it
   read the tune's (his to strike; the code follows the task).
 
-- [ ] **Task 8: `tuneMaker.ts` — `writeTune` takes the style, and a tune names it**
+- [x] **Task 8: `tuneMaker.ts` — `writeTune` takes the style, and a tune names it**
 
   **Description:** `TuneStyle` gains `bSwapOdds`. `writeTune` takes the style (required), hands it to everything
   under it (the Hymn stand-ins of Tasks 5 to 7 are struck) and writes `Tune.style`, the record's id. `tuneWindowOf`
@@ -432,9 +432,9 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   swap; `tuneWindowOf` of a tune written in the made-up style reads that style's window.
 
   **Acceptance criteria:**
-  - [ ] A tune carries its style's id, and its readers need none handed in (§1.2, §5.1 rows 2 and 3).
-  - [ ] No function in `tuneMaker.ts` names `TUNE_STYLES.hymn`; the maker imports none of the thirteen constants.
-  - [ ] The about 170 `writeTune` and helper calls in `tuneMaker.test.ts` gain the argument and pass with their
+  - [x] A tune carries its style's id, and its readers need none handed in (§1.2, §5.1 rows 2 and 3).
+  - [x] No function in `tuneMaker.ts` names `TUNE_STYLES.hymn`; the maker imports none of the thirteen constants.
+  - [x] The about 170 `writeTune` and helper calls in `tuneMaker.test.ts` gain the argument and pass with their
         expectations untouched (ruling 2).
 
   **Mutants:** `writeTune` hands Hymn to `tuneCells` (the made-up style's tunes leave its cells: fails);
@@ -451,6 +451,29 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   `src/engine/songSingers.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `TuneStyle` gains `bSwapOdds`, Hymn's 0.4 as the constant holds it. `writeTune` takes the
+  style second, required, before the stream (`taken` keeps its default); its Hymn stand-in is struck, it draws the swap
+  under the style's odds and writes `Tune.style`, the style's id. `Tune` gains `style: SongCharacter`, required.
+  `tuneWindowOf` and `relanded` read `styleOf(tune.style)`; the maker imports `styleOf` and no longer `TUNE_STYLES` or
+  `TUNE_B_SWAP_ODDS` (its constants are the three that stay). `tunesFor` hands `TUNE_STYLES.hymn` until Task 11. Two
+  files outside the Files line, forced by the required argument and the required field: `src/engine/songSingers.test.ts`
+  (nine `writeTune` calls gain Hymn) and `src/systems/tuneSweep.test.ts` (17 hand-made tunes gain `style: 'hymn'`, as
+  do nine in `tuneMaker.test.ts`); no expectation changed. The made-up style is filed beside Hymn by a file-wide partial
+  `vi.mock` of `src/data/tuneStyles` (its id cast to `SongCharacter`, `styleOf` reading the widened table): three cells,
+  one family, a window of 3 behind and 10 ahead, a swap odds of 1, landings of 4 slots. RED: six cases, all failing
+  before the change: the id (Hymn's and the made-up); every note of 200 tunes inside the made-up window, written out,
+  Hymn's leaving it as the control; every B the swap, Hymn's not all; only the made-up cells and family; `tuneWindowOf`
+  reading the made-up window; `relanded` landing at 4 slots, Hymn's at 8. Mutants, each failing and put back: the three
+  named; `relanded` reading Hymn and the swap drawn under Hymn's odds (Claude's); `tryIdea` handing Hymn to `landingsOf`
+  (Task 7's open gap, closed after the first review by a seventh case, `writeTune`'s own landings at 4 slots). 271
+  tests in `tuneMaker.test.ts`, 563 with the singers and sweep files; `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). The four test files and `songSingers.ts` were already unformatted by Prettier at HEAD
+  and were not reformatted; `tuneStyles.ts` is clean. task-reviewer twice: APPROVE both times, no must fix. Acted on:
+  the missing space after 32 `HYMN,` / `hymn,` arguments and three `'sentence',` (the Edit tool trimmed a trailing
+  space), the `tryIdea` gap, three new test lines and a rewrapped doc comment over the width. Not acted on: a `relanded`
+  that took Hymn's window and the made-up landing would pass (it reads its style once; not named); lines over Prettier's
+  100 in files unformatted at HEAD; spec §1.2's `relanded` wording (recorded under Task 7, his to strike).
 
 - [ ] **Task 9: `tuneSweep.ts`, `tuneSweepReport.ts` — the sweep reads the tune's own style**
 
