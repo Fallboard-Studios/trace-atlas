@@ -817,8 +817,22 @@ export function openingPlace(env: SongEnv): { songIndex: number; index: number }
  * borrows the section before sits on the bars before `start`.
  */
 export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
-  const { songIndex, index } = openingPlace(env);
-  return { songIndex, section: layOut(songIndex, index, start, layingOf(env, roster)) };
+  return laySongAt(openingPlace(env), start, env, roster);
+}
+
+/**
+ * Section `place.index` of song `place.songIndex` laid out on `start` (AUDIO_OVERHAUL_GROUNDWORK §1.5): the song a step
+ * reaching that place on `start` hands back, its groups from the roster now. Any section, not only a song's first; one
+ * past a song's last is its break, nobody out. The place comes from the argument and the song from the env, so a pin
+ * still changes what the song is. It works things out only.
+ */
+export function laySongAt(
+  place: { songIndex: number; index: number },
+  start: number,
+  env: SongEnv,
+  roster: readonly CastRobot[],
+): SongState {
+  return { songIndex: place.songIndex, section: layOut(place.songIndex, place.index, start, layingOf(env, roster)) };
 }
 
 /**

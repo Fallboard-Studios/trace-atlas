@@ -6,10 +6,10 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 15 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 16 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
-b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A's checks passed at e424f401; next is his review, push
-and PR of Slice A.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Task 16 done on
+`feature/audio-groundwork-start`; next is Task 17.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -923,7 +923,7 @@ focused files (531 less the ten "whole beats" cases); `build:types` clean, `lint
       comparison's output shown to him. A difference is a fault fixed before the PR.
 - [x] Look: `npm run dev`, Kryndara's link (`?seed=kr1nd4ra&x=12&y=68`); the world starts and a singer sings.
 - [x] No literal 4 or 16 for a beat or a bar was added (a read of the slice's diff, §1.7).
-- [ ] His review, his push, his PR, his merge. Slice B starts from `main` after it.
+- [x] His review, his push, his PR, his merge (PR #711). Slice B starts from `main` after it.
 
 **Review of Tasks 13 to 15, a second time (2026-12-21, a fresh session):** APPROVE, nothing required. Its three nits
 were acted on in e424f401: `tuneTables.test.ts`'s even-slot case reads the starts from `cellNotes`, `tuneCells.test.ts`
@@ -948,7 +948,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
 ### Phase 5: Start a song at a place (Slice B, `feature/audio-groundwork-start`)
 
-- [ ] **Task 16: `songForm.ts` — `laySongAt`, a section laid at any place**
+- [x] **Task 16: `songForm.ts` — `laySongAt`, a section laid at any place**
 
   **Description:** `laySongAt(place, start, env, roster): SongState` in `src/engine/songForm.ts`, where `place` is a
   song number and a section number: `layOut` behind a public name, `layOut` staying private. `openSong` becomes
@@ -960,9 +960,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   from `openSong`; one past a song's last section is its break, nobody out.
 
   **Acceptance criteria:**
-  - [ ] `laySongAt` at each place equals the step's own laying there, starts aligned (§1.5, §5.1 row 11).
-  - [ ] `laySongAt` one past the last section gives the gap: no groups, no singers.
-  - [ ] `openSong`'s existing tests pass unmodified.
+  - [x] `laySongAt` at each place equals the step's own laying there, starts aligned (§1.5, §5.1 row 11).
+  - [x] `laySongAt` one past the last section gives the gap: no groups, no singers.
+  - [x] `openSong`'s existing tests pass unmodified.
 
   **Mutants:** `laySongAt` ignores the section number (fails from place 1 on); ignores the song number (fails on the
   next song); `openSong` lays place 0 under a pin (an existing pin test fails).
@@ -974,6 +974,18 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `laySongAt(place, start, env, roster)` in `songForm.ts` is `layOut` behind a public name,
+  `layOut` staying private; `openSong` is `laySongAt(openingPlace(env), start, env, roster)`. The place comes from the
+  argument and the song from the env, so a pin still changes what the song is. RED first: `laySongAt` did not exist.
+  The new test walks `stepSong` from `openSong` on 7 through song 1's break, at 60 and 150 BPM, and `laySongAt` at each
+  state's place and start equals that state; a second case lays one past song 0's and song 1's last section and gets
+  the break, `gapBars` long, no groups, no singers. Mutants: `laySongAt` laying section 0 failed from place 1 on;
+  laying song 0 failed on the next song; `openSong` laying place 0 failed 22 existing pin tests. All put back. 386
+  tests in `songForm.test.ts` pass, no expectation changed; `build:types` clean, `lint` 0 errors (the same 4
+  warnings). Reviewed twice, APPROVE. The first review's nit acted on (the test's comment no longer claims an ending
+  in the walk); the second's two nits not: `laySongAt` does not check its place, as `layOut` never did and the spec
+  asks no check, and the break laid on 40 is a start the break does not read.
 
 - [ ] **Task 17: `spawnSystem.ts` — `generateSongStartAt`, each robot's start at a place**
 
