@@ -26,6 +26,7 @@ import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
 import type { TuneSection } from '../engine/tuneBars';
 import { frontPcs, plainName } from '../engine/harmonySystem';
+import { writeTune } from '../engine/tuneMaker';
 import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
 import type {
   BuiltChord,
@@ -2335,5 +2336,69 @@ describe("Groundwork Task 9: the sweep reads the tune's own style", () => {
         .find((line) => line.startsWith('Kinds drawn: '));
     expect(kinds(FIXTURE_TUNE, madeUp(CHORUS_TUNE))).toContain('down 0 (0.0 %, odds 15 %)');
     expect(kinds(madeUp(FIXTURE_TUNE), CHORUS_TUNE)).toContain('down 0 (0.0 %, odds 20 %)');
+  });
+});
+
+// ---- Groundwork Task 21: the sweep's own recount reads the lengths (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.6) ----
+
+describe("Groundwork Task 21: the sweep's recount reads a long chord", () => {
+  const THREE = written('F', 'IV V vi7');
+  /** Its first chord two holds long: a pass is four holds. Nothing in the app writes a length yet. */
+  const LONG: Written = { ...THREE, lengths: [2, 1, 1] };
+  const section: TuneSection = { written: LONG, chords: chordsFor(THREE, 2), colours: 2 };
+  const sung = {
+    type: 'chorus' as const,
+    tune: writeTune(THREE, TUNE_STYLES.hymn, 'fixture:long'),
+    form: 'aaB',
+  };
+  /** Every bar of a pass of LONG at `hold`, laid out by hand: its chord, and the bar inside it from the chord's first. */
+  const layout = (hold: number) =>
+    LONG.lengths!.flatMap((length, chord) =>
+      Array.from({ length: length * hold }, (_, bar) => ({ chord, bar }))
+    );
+  /** A heard note's name without its octave. */
+  const nameOf = (heard: string) => heard.replace(/-?\d+$/, '');
+
+  it('a pass is four holds: form.length × 4 × hold bars, each its chord and the events tuneBarOn plays on it', () => {
+    const read = sectionRead(sung, section);
+    expect(read.holds.map((h) => h.hold)).toEqual([1, 2, 4]);
+    let events = 0;
+    for (const { hold, bars } of read.holds) {
+      const perPass = 4 * hold;
+      expect(bars, `hold ${hold}`).toHaveLength(sung.form.length * perPass);
+      // The long chord's first bar sings, so a second hold that replayed it would show.
+      expect(bars[0].events.length, `hold ${hold}`).toBeGreaterThan(0);
+      bars.forEach((bar, b) => {
+        const where = `hold ${hold}, bar ${b}`;
+        const { chord } = layout(hold)[b % perPass];
+        const pass = Math.floor(b / perPass);
+        expect(bar, where).toMatchObject({ bar: b, pass, letter: sung.form[pass], chord });
+        const played = tuneBarOn(sung, section, { start: 0, hold }, b);
+        expect(
+          bar.events.map(({ startStep, sixteenths, noteIndex, octave }) => ({
+            startStep,
+            sixteenths,
+            noteIndex,
+            octave,
+          })),
+          where
+        ).toEqual(
+          played.map(({ startStep, sixteenths, noteIndex, octave }) => ({
+            startStep,
+            sixteenths,
+            noteIndex,
+            octave,
+          }))
+        );
+        // Each event heard on its own chord, beside a written note of it.
+        for (const e of bar.events) {
+          expect(nameOf(e.heard), where).toBe(section.chords[chord].notes[e.noteIndex]);
+          expect(e.written, where).toBeDefined();
+        }
+        events += bar.events.length;
+      });
+    }
+    // The section sings, so a bar filed under the wrong chord would show.
+    expect(events).toBeGreaterThan(0);
   });
 });

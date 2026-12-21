@@ -1213,7 +1213,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   chord's silent second hold (`chairEvents` maps the tune's events, so an empty bar gives an empty harmony), and the
   guard test, which catches no mutant and says so. Both files failed `prettier --check` before this task too.
 
-- [ ] **Task 21: `tuneSweep.ts` — the sweep's own recount reads the lengths**
+- [x] **Task 21: `tuneSweep.ts` — the sweep's own recount reads the lengths**
 
   **Description:** `sectionRead` (lines 365 to 371) counts a pass's bars as `holdsIn(section) × hold` and takes each
   bar's chord and bar-inside from `placeIn`, where it works `chords.length × hold`, `floor(bar ÷ hold) mod chords`
@@ -1226,9 +1226,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   the sweep's tests passing unmodified.
 
   **Acceptance criteria:**
-  - [ ] The recount's bars and chords are `placeIn`'s (§1.6's table, rows 7 and 8).
-  - [ ] `fullerRow` reads `holdsIn` (read).
-  - [ ] The sweep's existing tests pass unmodified.
+  - [x] The recount's bars and chords are `placeIn`'s (§1.6's table, rows 7 and 8).
+  - [x] `fullerRow` reads `holdsIn` (read).
+  - [x] The sweep's existing tests pass unmodified.
 
   **Mutants:** `perPass` on `chords.length` (the bar count fails); the bar's chord as `floor(bar ÷ hold)` (its
   events are filed under the wrong chord: fails). `fullerRow` on `chords.length` survives and is caught by the read.
@@ -1240,6 +1240,23 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `sectionRead` counts a pass's bars as `holdsIn(section) × hold` and takes each bar's chord
+  and the bar inside it from `placeIn` (laid at bar 0, at the hold read), where it worked `chords.length × hold`,
+  `floor(bar ÷ hold) mod chords` and `bar mod hold` out for itself. Its cache key, letter, chord and bar inside, is
+  unchanged. `fullerRow` counts a pass's bars as `holdsIn × hold`. `writtenOf`'s `16 * inChord` is not touched
+  (§7.4). RED first: the recount gave 9 bars at hold 1 where a pass of `[2, 1, 1]` sung `aaB` has 12. Tests:
+  `tuneSweep.test.ts` (1 new) reads `IV V vi7` in F with lengths `[2, 1, 1]`, its tune `writeTune` on the same
+  progression with no lengths, sung `aaB`. At holds 1, 2 and 4 it has `3 × 4 × hold` bars. Each bar's pass, letter
+  and chord match a layout made by hand, and its events are those `tuneBarOn` plays on that measure. Each event is
+  heard on its own chord's notes and stands beside a written note. The long chord's first bar sings at every hold.
+  Mutants: `perPass` on `chords.length` failed the bar count; the chord as `floor(bar ÷ hold) mod chords` failed on
+  hold 1, bar 1; the bar inside as `bar mod hold` (not named in the plan) failed the events on the long chord's
+  silent second hold. All were put back. `fullerRow` on `chords.length` survives, as the plan says, and was checked
+  by a read. The verification command passes 139 tests; `build:types` is clean and `lint` has 0 errors (the same 4
+  warnings). Reviewed twice, APPROVE both times. Acted on: the first review's nit, which pins that the long chord's
+  first bar sings, so the `bar mod hold` catch does not rest on the fixture by chance. Not acted on: the second
+  review's nit that the heard-on-its-chord check mostly repeats `sectionRead`'s own spelling (it costs nothing).
 
 ### Checkpoint: the lengths
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
