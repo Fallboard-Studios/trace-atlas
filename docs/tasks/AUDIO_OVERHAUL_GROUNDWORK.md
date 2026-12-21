@@ -7,7 +7,8 @@ nine questions ruled the same day, §7.1). Source intent:
 Task 1).
 
 **Status (2026-12-21): Tasks 1 to 12 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
-checkpoint "the style record" passed at b4b98878 and was reviewed with him; next is the checkpoint "the character".** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
+b1f0edbb; next is Task 13.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -749,8 +750,8 @@ The review box ticked on his word (2026-12-21).
   the file's run (the suite runs, and the memo holds the same tunes); and the ticks.
 
 ### Checkpoint: the character
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (note any failure that was there before).
-- [ ] `npm run sketch:tunes`: three files against the baseline, no difference.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (note any failure that was there before).
+- [x] `npm run sketch:tunes`: three files against the baseline, no difference.
 
 **Review of Tasks 11 and 12 (2026-12-21):** APPROVE, nothing required. Crawford had both Considers and both nits acted
 on:
@@ -765,6 +766,13 @@ on:
   that carry no character, so the memo is shared only until a section carries one. `sameSong` is noted there too.
 - **The nits.** The "first section" case drops its bridge connector, as no connector is a tune type
   (`CONNECTOR_TYPES`). The `songStyles` bridge case goes, as the `songTunes` case covers it end to end.
+
+**Done (2026-12-21), at b1f0edbb:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`, run twice: 398 files, 17,302 tests pass and 1 is skipped, with no failed test. Each run exits 1 on one
+  unhandled error, the known `onTaskUpdate` worker timeout (backlog 66), which was there before.
+- `npm run sketch:tunes` exits 0 under both projects. `tune-sweep.md`, `tune-sweep-trench.md` and
+  `tune-sweep-polar-low.md` match the baseline byte for byte (`cmp`).
 
 ---
 
