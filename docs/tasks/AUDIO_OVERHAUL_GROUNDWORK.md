@@ -6,10 +6,11 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 15 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 17 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
-b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A's checks passed at e424f401; next is his review, push
-and PR of Slice A.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
+done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B's checks passed;
+next is his review and PR of Slice B.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -923,7 +924,7 @@ focused files (531 less the ten "whole beats" cases); `build:types` clean, `lint
       comparison's output shown to him. A difference is a fault fixed before the PR.
 - [x] Look: `npm run dev`, Kryndara's link (`?seed=kr1nd4ra&x=12&y=68`); the world starts and a singer sings.
 - [x] No literal 4 or 16 for a beat or a bar was added (a read of the slice's diff, §1.7).
-- [ ] His review, his push, his PR, his merge. Slice B starts from `main` after it.
+- [x] His review, his push, his PR, his merge (PR #711). Slice B starts from `main` after it.
 
 **Review of Tasks 13 to 15, a second time (2026-12-21, a fresh session):** APPROVE, nothing required. Its three nits
 were acted on in e424f401: `tuneTables.test.ts`'s even-slot case reads the starts from `cellNotes`, `tuneCells.test.ts`
@@ -948,7 +949,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
 ### Phase 5: Start a song at a place (Slice B, `feature/audio-groundwork-start`)
 
-- [ ] **Task 16: `songForm.ts` — `laySongAt`, a section laid at any place**
+- [x] **Task 16: `songForm.ts` — `laySongAt`, a section laid at any place**
 
   **Description:** `laySongAt(place, start, env, roster): SongState` in `src/engine/songForm.ts`, where `place` is a
   song number and a section number: `layOut` behind a public name, `layOut` staying private. `openSong` becomes
@@ -960,9 +961,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   from `openSong`; one past a song's last section is its break, nobody out.
 
   **Acceptance criteria:**
-  - [ ] `laySongAt` at each place equals the step's own laying there, starts aligned (§1.5, §5.1 row 11).
-  - [ ] `laySongAt` one past the last section gives the gap: no groups, no singers.
-  - [ ] `openSong`'s existing tests pass unmodified.
+  - [x] `laySongAt` at each place equals the step's own laying there, starts aligned (§1.5, §5.1 row 11).
+  - [x] `laySongAt` one past the last section gives the gap: no groups, no singers.
+  - [x] `openSong`'s existing tests pass unmodified.
 
   **Mutants:** `laySongAt` ignores the section number (fails from place 1 on); ignores the song number (fails on the
   next song); `openSong` lays place 0 under a pin (an existing pin test fails).
@@ -975,7 +976,19 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
-- [ ] **Task 17: `spawnSystem.ts` — `generateSongStartAt`, each robot's start at a place**
+  **Done (2026-12-21):** `laySongAt(place, start, env, roster)` in `songForm.ts` is `layOut` behind a public name,
+  `layOut` staying private; `openSong` is `laySongAt(openingPlace(env), start, env, roster)`. The place comes from the
+  argument and the song from the env, so a pin still changes what the song is. RED first: `laySongAt` did not exist.
+  The new test walks `stepSong` from `openSong` on 7 through song 1's break, at 60 and 150 BPM, and `laySongAt` at each
+  state's place and start equals that state; a second case lays one past song 0's and song 1's last section and gets
+  the break, `gapBars` long, no groups, no singers. Mutants: `laySongAt` laying section 0 failed from place 1 on;
+  laying song 0 failed on the next song; `openSong` laying place 0 failed 22 existing pin tests. All put back. 386
+  tests in `songForm.test.ts` pass, no expectation changed; `build:types` clean, `lint` 0 errors (the same 4
+  warnings). Reviewed twice, APPROVE. The first review's nit acted on (the test's comment no longer claims an ending
+  in the walk); the second's two nits not: `laySongAt` does not check its place, as `layOut` never did and the spec
+  asks no check, and the break laid on 40 is a start the break does not read.
+
+- [x] **Task 17: `spawnSystem.ts` — `generateSongStartAt`, each robot's start at a place**
 
   **Description:** `generateSongStartAt(noiseMap, env, place)` in `src/systems/spawnSystem.ts` takes the env
   `generateSongStart` takes (tempo, world key, start measure, bands, a pin where there is one) and a place, lays it
@@ -989,9 +1002,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   last section nobody is Active.
 
   **Acceptance criteria:**
-  - [ ] A place in the middle of a song gives each robot's start by the step's own rule (§1.5, §5.1 row 10).
-  - [ ] The break gives twelve Docked robots.
-  - [ ] `generateSongStart`'s existing tests, the pinned song 2 section 3 start among them, pass unmodified.
+  - [x] A place in the middle of a song gives each robot's start by the step's own rule (§1.5, §5.1 row 10).
+  - [x] The break gives twelve Docked robots.
+  - [x] `generateSongStart`'s existing tests, the pinned song 2 section 3 start among them, pass unmodified.
 
   **Mutants:** `generateSongStartAt` lays `openingPlace(env)` whatever the place (the chorus test fails); reads
   `outOn` on bar 0, not the start bar (fails with a non-zero start measure, which the test uses); gives an out robot
@@ -1005,11 +1018,49 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 
   **Estimated scope:** S
 
+  **Done (2026-12-21):** `generateSongStartAt(noiseMap, env, place)` in `spawnSystem.ts` lays the place with
+  `laySongAt`, the pin and bands riding in the env, and gives the entries, the section by roster index and the song's
+  number; `generateSongStart` is it at `openingPlace(env)`. The env and the result are named (`SongStartEnv`,
+  `SongStart`), the same shapes as before. It works things out only. RED first: `generateSongStartAt` did not exist.
+  Three new tests: at `openingPlace(env)` it equals `generateSongStart`, plain, in Trench's bands and under two pins;
+  at the first chorus of songs 0 and 1, on start bar 37 at 60 and 120 BPM in 30 worlds, the section is `laySongAt`'s
+  and each robot `outOn` gives is Active at 100 with `runEnd`'s exit, the rest Docked at the seeded level with
+  `entranceOf`'s entrance; one past the last section of songs 0 and 1 gives no groups, no singers, twelve Docked and
+  the next song's entrances. Mutants: laying `openingPlace` whatever the place failed the chorus and break tests;
+  `outOn` on bar 0 failed the chorus test; no exit for an out robot failed it. All put back. 339 tests in the two
+  files pass, no existing test changed beyond its imports; `build:types` clean, `lint` 0 errors (the same 4 warnings).
+  Reviewed twice, APPROVE. Acted on: `StartSection`'s comment no longer calls it the opener's first; a tally that
+  always equalled another left the chorus test. Not acted on: the identity test passes by construction (§5.1 asks for
+  it, and it holds the two together); no start on a borrower place (`laySongAt`'s, Task 16, and no criterion asks).
+
+  **Checkpoint review of Tasks 16 and 17 (2026-12-21, APPROVE), acted on:** the chorus and break tests read the start
+  against the step's helpers, so a case now steps a start at a chorus and at the break once with `stepSongLifecycle`
+  (30 worlds, songs 0 and 1, 20, 60 and 200 BPM) and finds no move changed and the song the same: the start checked
+  against the step itself. It kills three mutants (no exit, `outOn` on bar 0, no forecast); laying `openingPlace`
+  whatever the place lives under it, as the chorus test kills that. `generateSongStartAt`'s env is `env`, the form's
+  `songEnv` (it was `start`, a measure's name next door); `generateSongStart` hands `openingPlace` its env as it is,
+  so `songEnvOf` runs once.
+
 ### Checkpoint B: Slice B complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] All four sweeps against the baseline: no difference, shown to him.
-- [ ] Look: `npm run dev`, Kryndara's link; the world starts on its opener as before.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] All four sweeps against the baseline: no difference, shown to him.
+- [x] Look: `npm run dev`, Kryndara's link; the world starts on its opener as before.
 - [ ] His review, his PR, his merge. Slice C starts from `main` after it.
+
+**Done (2026-12-21), at fdabeb49:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`: 399 files, 17,325 tests pass and 1 is skipped. One test failed on time alone: `songMap.test.ts`'s
+  "has two, three or four points … under every theme and at every place" ran past its 5 s limit in the full run. Alone,
+  the file passes 66 of 66, that test in 3.0 s. The slice does not touch `songMap.ts` or its test. The run also
+  shows the known `onTaskUpdate` worker timeout (backlog 66), twice.
+- `npm run build` is clean (the usual chunk-size and dynamic-import warnings).
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` were written fresh. Each was
+  checked against `scripts/sketch/out/baseline/`: `git diff --no-index` prints nothing and exits 0, and `cmp` finds them
+  identical.
+- The look (headless Chrome on the dev server, `?debug`, 90 s): 12 of 12 probes are active. The world opens on song 0,
+  intro 1/7, and the sings line reads `rest`. From the chorus (53 s) it reads `sings Solar Tide chorus a 1/3`, and on
+  the fuller pass `chorus A 2/3 · Azure Seeker harmony`, as at Checkpoint A. No console error.
 
 ---
 

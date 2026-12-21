@@ -10,6 +10,7 @@ import {
   forecast,
   gapBars,
   holdFor,
+  laySongAt,
   openingPlace,
   openSong,
   passChoices,
@@ -1877,6 +1878,30 @@ describe('openSong (spec §1.11)', () => {
     expect(opened).toEqual({ songIndex: 0, section: expectedSection(0, 0, 7, bpm, R.four) });
     expect(opened.section.hold).toBe(holdFor(bpm));
     expect(inFront(opened.section)).toEqual(castGroups(dealtOf(KEY, 0, R.four), 0).elsewhere);
+  });
+});
+
+describe('laySongAt (AUDIO_OVERHAUL_GROUNDWORK §1.5)', () => {
+  it.each([60, 150])('lays every place of the opener and the next song as the step lays it there, starts aligned, at %i BPM', (bpm) => {
+    // The walk from the opener on 7 through song 1's gap: every section of both songs (the opener's intro a borrower) and
+    // both breaks.
+    const env = envAt(bpm);
+    const count = songOf(KEY, 0).sections.length + 1 + songOf(KEY, 1).sections.length + 1;
+    const end = expectedRun(count, 7, bpm, R.four)[count - 1].section.start;
+    const { seen } = stepEach(openSong(7, env, R.four), 7, end, env, R.four);
+    expect(seen).toHaveLength(count);
+    expect(seen[count - 1].songIndex).toBe(1);
+    for (const state of seen) {
+      const place = { songIndex: state.songIndex, index: state.section.index };
+      expect(laySongAt(place, state.section.start, env, R.four), JSON.stringify(place)).toEqual(state);
+    }
+  });
+
+  it.each([0, 1])('lays one past song %i last section as its break: nobody out, nobody singing', (songIndex) => {
+    const sections = songOf(KEY, songIndex).sections.length;
+    const laid = laySongAt({ songIndex, index: sections }, 40, envAt(60), R.four);
+    expect(laid.songIndex).toBe(songIndex);
+    expect(laid.section).toMatchObject({ index: sections, start: 40, bars: gapBars(60), groups: [], singers: [] });
   });
 });
 

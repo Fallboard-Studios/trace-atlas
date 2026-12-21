@@ -3,14 +3,28 @@
 // ========================================
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-import { companyIdsByIndex, generateSongStart, songStartState, spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
+import { companyIdsByIndex, generateSongStart, generateSongStartAt, songStartState, spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
 import * as debugParams from '../utils/debugParams';
 import * as helpers from '../utils/helpers';
 import type { SongPin } from '../types/song';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { songListing } from './songListing';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
-import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, songPlace, spellOf } from '../engine/songForm';
+import {
+  castGroups,
+  castOf,
+  entranceOf,
+  forecast,
+  holdFor,
+  laySongAt,
+  openingPlace,
+  openSong,
+  runEnd,
+  sectionBars,
+  songOf,
+  songPlace,
+  spellOf,
+} from '../engine/songForm';
 import { castingOf, dealtRoster } from '../engine/songSingers';
 import { outOn } from '../engine/sectionGroups';
 import { parseWritten } from '../engine/chordWalk';
@@ -225,6 +239,132 @@ describe('generateSongStart (roadmap 97 Task 25, spec §1.11)', () => {
       }
       expect(groups.length, keyOf(c)).toBeGreaterThan(0);
     }
+  });
+});
+
+// AUDIO_OVERHAUL_GROUNDWORK Task 17 (spec §1.5): the start at any place, not only the opening one.
+describe('generateSongStartAt (AUDIO_OVERHAUL_GROUNDWORK Task 17, spec §1.5)', () => {
+  /** The place of song `songIndex`'s first chorus in the world at `c`. */
+  const chorusOf = (c: { x: number; y: number }, songIndex: number) => ({
+    songIndex,
+    index: songOf(keyOf(c), songIndex).sections.findIndex((s) => s.type === 'chorus'),
+  });
+
+  it('at openingPlace(env) is generateSongStart for the same env: plain, in a theme s bands, and under a pin', () => {
+    const pins: (SongPin | undefined)[] = [
+      undefined,
+      { progressions: {}, song: '2', section: '3' },
+      { progressions: { chorus: 'A:I-ii7-V-I' }, opensOn: 'chorus' },
+    ];
+    for (const c of SIM_SEED_COORDS.slice(0, 12)) {
+      for (const pin of pins) {
+        for (const bands of [undefined, TRENCH_SONG]) {
+          const env = { bpm: 87, worldKey: keyOf(c), startMeasure: 21, ...(bands ? { bands } : {}), ...(pin ? { pin } : {}) };
+          const noiseMap = simNoiseMap(c.x, c.y);
+          expect(generateSongStartAt(noiseMap, env, openingPlace(env)), keyOf(c)).toEqual(generateSongStart(noiseMap, env));
+        }
+      }
+    }
+  });
+
+  it("at a song's first chorus: its section laid there, those outOn gives on the start bar Active at 100 with runEnd's exit, the rest Docked with entranceOf's entrance", () => {
+    let out = 0;
+    let entrances = 0;
+    for (const c of SIM_SEED_COORDS.slice(0, 30)) {
+      for (const songIndex of [0, 1]) {
+        for (const bpm of [60, 120]) {
+          const startMeasure = 37;
+          const place = chorusOf(c, songIndex);
+          expect(place.index, keyOf(c)).toBeGreaterThan(0);
+          const env = { bpm, worldKey: keyOf(c) };
+          const { entries, section, songIndex: laidSong } = generateSongStartAt(simNoiseMap(c.x, c.y), { ...env, startMeasure }, place);
+          const where = `${keyOf(c)} song ${songIndex} @${bpm}`;
+          // Read independently: the section the form lays at that place, under IDS, and the sections to come after it.
+          const roster = rosterUnderIds(c);
+          const laid = laySongAt(place, startMeasure, env, roster);
+          expect(laidSong, where).toBe(songIndex);
+          expect(songStartState(section, IDS, laidSong), where).toEqual(laid);
+          const sections = [laid.section, ...forecast(laid, env, roster)];
+          const outNow = new Set(outOn(laid.section, startMeasure));
+          const noiseMap = simNoiseMap(c.x, c.y);
+          entries.forEach((e, i) => {
+            if (outNow.has(IDS[i])) {
+              out++;
+              expect(e, `${where} #${i}`).toMatchObject({ docking: DockingState.Active, batteryLevel: 100 });
+              expect(e.exitsAtMeasure, `${where} #${i}`).toBe(runEnd(sections, IDS[i]));
+              expect(e.exitsAtMeasure, `${where} #${i}`).toBeGreaterThanOrEqual(startMeasure);
+              expect(e.entersAtMeasure, `${where} #${i}`).toBeUndefined();
+            } else {
+              expect(e.docking, `${where} #${i}`).toBe(DockingState.Docked);
+              expect(e.batteryLevel, `${where} #${i}`).toBe(Math.floor(getUniformSeededVal(noiseMap, 'roster.dockedBattery', i, 0, 100)));
+              expect(e.exitsAtMeasure, `${where} #${i}`).toBeUndefined();
+              expect(e.entersAtMeasure, `${where} #${i}`).toBe(entranceOf(sections, IDS[i], startMeasure));
+              if (e.entersAtMeasure !== undefined) entrances++;
+            }
+          });
+        }
+      }
+    }
+    // Not vacuous: robots out on the chorus's first bar, each with an exit, and robots home with an entrance to come.
+    expect(out).toBeGreaterThan(120);
+    expect(entrances).toBeGreaterThan(120);
+  });
+
+  it("one past a song's last section is its break: twelve Docked robots, no groups, no singers", () => {
+    let entrances = 0;
+    for (const c of SIM_SEED_COORDS.slice(0, 30)) {
+      for (const songIndex of [0, 1]) {
+        const startMeasure = 37;
+        const place = { songIndex, index: songOf(keyOf(c), songIndex).sections.length };
+        const env = { bpm: 60, worldKey: keyOf(c) };
+        const { entries, section } = generateSongStartAt(simNoiseMap(c.x, c.y), { ...env, startMeasure }, place);
+        const where = `${keyOf(c)} song ${songIndex}`;
+        expect({ groups: section.groups, singers: section.singers }, where).toEqual({ groups: [], singers: [] });
+        expect(entries, where).toHaveLength(MAX_ROBOTS);
+        const roster = rosterUnderIds(c);
+        const laid = laySongAt(place, startMeasure, env, roster);
+        const sections = [laid.section, ...forecast(laid, env, roster)];
+        entries.forEach((e, i) => {
+          expect(e.docking, `${where} #${i}`).toBe(DockingState.Docked);
+          expect(e.exitsAtMeasure, `${where} #${i}`).toBeUndefined();
+          // The next song's first section is the only one to come: its robots' entrances.
+          expect(e.entersAtMeasure, `${where} #${i}`).toBe(entranceOf(sections, IDS[i], startMeasure));
+          if (e.entersAtMeasure !== undefined) entrances++;
+        });
+      }
+    }
+    // Not vacuous: the next song's first section calls robots out.
+    expect(entrances).toBeGreaterThan(60);
+  });
+
+  it('stepping a start at a chorus or at the break once with stepSongLifecycle changes no moves: the start wrote the ones the step writes', () => {
+    // Read against the step itself, not its helpers (spec §1.5: "by the rules the step uses").
+    let exits = 0;
+    let entrances = 0;
+    for (const c of SIM_SEED_COORDS.slice(0, 30)) {
+      for (const songIndex of [0, 1]) {
+        for (const bpm of [20, 60, 200]) {
+          const startMeasure = 37;
+          const env = { bpm, worldKey: keyOf(c) };
+          const places = [chorusOf(c, songIndex), { songIndex, index: songOf(keyOf(c), songIndex).sections.length }];
+          for (const place of places) {
+            const { entries, section, songIndex: laidSong } = generateSongStartAt(simNoiseMap(c.x, c.y), { ...env, startMeasure }, place);
+            const song = songStartState(section, IDS, laidSong);
+            const before = snapshotsOf(entries);
+            const after = stepSongLifecycle(before, song, startMeasure + 1, env);
+            const moves = (r: SongLifecycleSnapshot) => ({ entersAtMeasure: r.entersAtMeasure, exitsAtMeasure: r.exitsAtMeasure });
+            const where = `${keyOf(c)} song ${songIndex} section ${place.index} @${bpm}`;
+            expect(after.roster.map(moves), where).toEqual(before.map(moves));
+            expect(after.song, where).toEqual(song);
+            exits += before.filter((r) => r.exitsAtMeasure !== undefined).length;
+            entrances += before.filter((r) => r.entersAtMeasure !== undefined).length;
+          }
+        }
+      }
+    }
+    // Not vacuous: the starts write both moves, and many of them.
+    expect(exits).toBeGreaterThan(120);
+    expect(entrances).toBeGreaterThan(120);
   });
 });
 
