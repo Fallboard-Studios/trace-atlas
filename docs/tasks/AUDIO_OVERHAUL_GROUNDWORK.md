@@ -168,7 +168,7 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
 ### Phase 1: The baseline (Slice A, `feature/audio-groundwork-style`)
 
-- [ ] **Task 2: `songRun.harness.ts`, `howBusy.harness.ts` — each writes its report to a file**
+- [x] **Task 2: `songRun.harness.ts`, `howBusy.harness.ts` — each writes its report to a file**
 
   **Description:** `scripts/sketch/songRun.harness.ts` writes what it prints, less its last line (the run's seconds),
   to `scripts/sketch/out/song-run.md`. `scripts/sketch/howBusy.harness.ts` writes the Classic report with its
@@ -180,9 +180,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   console shows, and holds no seconds line and no cost table. A harness asserts nothing and has no test.
 
   **Acceptance criteria:**
-  - [ ] `song-run.md` holds the song run, the catalogue, the loop sim, the criteria and the Q2/Q5 lines (spec §5.2).
-  - [ ] `busy-run.md` holds Classic's twelve tables, its criteria, and thirteen themes' `maps` and `thin` tables.
-  - [ ] The console output is unchanged.
+  - [x] `song-run.md` holds the song run, the catalogue, the loop sim, the criteria and the Q2/Q5 lines (spec §5.2).
+  - [x] `busy-run.md` holds Classic's twelve tables, its criteria, and thirteen themes' `maps` and `thin` tables.
+  - [x] The console output is unchanged.
 
   **Mutants:** None (no test).
 
@@ -193,6 +193,22 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   **Files:** `scripts/sketch/songRun.harness.ts`, `scripts/sketch/howBusy.harness.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-20), on `feature/audio-groundwork-style` (from `main` at 96d9e421):** `songRun.harness.ts` builds
+  its report as an array, writes it less the seconds line to `scripts/sketch/out/song-run.md`, and prints it with the
+  seconds line as before. `howBusy.harness.ts` pushes each case's part (Classic's twelve tables and criteria, then each
+  theme's `maps` and `thin`) to a list and writes `scripts/sketch/out/busy-run.md` once, in an `afterAll` of the busy
+  run's `describe` (after the last theme, before the cost's `describe`); the cost never enters the file. Both as
+  `tunes.harness.ts` writes (`mkdirSync`, `writeFileSync`, `resolve`); both header comments say what is written. The
+  sketch config runs each harness under both projects (node and jsdom), so each file is written twice with the same
+  bytes, as `tune-sweep.md` already is. Look: both harnesses run before and after the change, logs kept. The console
+  logs differ only in the seconds lines, the cost table's µs and vitest's own timings. `song-run.md` (326 lines) is
+  the console's block line for line; `busy-run.md` (326 lines) holds 38 tables (Classic's 12, 13 themes × 2) under
+  Classic's heading, its criteria and the 13 `###` theme headings, with no seconds line and no cost table. The busy
+  run takes about 12 minutes. `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); no test file
+  (a Look task). task-reviewer once: APPROVE, no must fix. Its two nits were not acted on: a guard against a partial
+  run (`-t`) overwriting `busy-run.md` is code the task does not ask for, and Task 4's baseline comparison shows a gap;
+  the two files' trailing newlines are written two ways but both end in one. Not run a second time.
 
 - [ ] **Task 3: `tunes.harness.ts` — the sweep under Trench's and Polar Low's bands**
 
