@@ -18,15 +18,24 @@ vi.mock('../data/tuneStyles', async (importOriginal) => {
   return { ...actual, TUNE_STYLES: table, styleOf: (character: string) => table[character] };
 });
 
+// Groundwork Task 12: writeTune as it is, watched, so a case can count the tunes a call writes (songTunes after songOf
+// writes none). Nothing it gives is changed.
+vi.mock('./tuneMaker', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./tuneMaker')>();
+  return { ...actual, writeTune: vi.fn(actual.writeTune) };
+});
+
 import {
   castingOf,
   isFullerPass,
   isSungBar,
   laySingers,
   partsOn,
+  sectionCharacter,
   sectionNeeds,
   sectionTune,
   singerPartOn,
+  songStyles,
   songTunes,
   sungBarsOn,
   tunesFor,
@@ -119,6 +128,7 @@ const CHORUS = written('F', 'IV V iii7 vi7');
 const BRIDGE = written('A', 'vi7 IV I V');
 const songWith = (...sections: SongSection[]): Song => ({
   shapeId: 'fixture',
+  character: 'hymn',
   sections,
   ending: 'outro',
 });
@@ -318,6 +328,84 @@ describe('Groundwork Task 11: tunesFor and tunesOf take a style a type', () => {
     expect(tunesFor(where, { ...WRITTEN, bridge: { key: 'A', roles: [] } }, noBridge)).toEqual(
       tunesFor(where, { verse: VERSE, chorus: CHORUS }, HYMN_EACH)
     );
+  });
+});
+
+// ---- Groundwork Task 12: the song's character picks each type's style (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3) ----
+
+describe("Groundwork Task 12: sectionCharacter and songStyles, a song's character to its tunes' styles", () => {
+  const MADE_UP_CHARACTER = 'made-up' as SongCharacter;
+  const MADE_UP = TUNE_STYLES[MADE_UP_CHARACTER];
+
+  it("a section's own character wins over its song's; a section with none takes the song's", () => {
+    const own = sectionOf('bridge', BRIDGE, 1, { character: MADE_UP_CHARACTER });
+    const plain = sectionOf('verse', VERSE, 2);
+    const song = songWith(plain, own);
+    expect(sectionCharacter(song, own)).toBe('made-up');
+    expect(sectionCharacter(song, plain)).toBe('hymn');
+    // And the other way round: a song of the made-up character, a section of Hymn's.
+    const hymnBridge = sectionOf('bridge', BRIDGE, 1, { character: 'hymn' });
+    const madeUpSong = { ...songWith(plain, hymnBridge), character: MADE_UP_CHARACTER };
+    expect(sectionCharacter(madeUpSong, hymnBridge)).toBe('hymn');
+    expect(sectionCharacter(madeUpSong, plain)).toBe('made-up');
+  });
+
+  it("a bridge of a made-up character gives the bridge that style, and the verse and chorus the song's", () => {
+    const song = songWith(
+      sectionOf('verse', VERSE, 2),
+      sectionOf('chorus', CHORUS, 2),
+      sectionOf('bridge', BRIDGE, 1, { character: MADE_UP_CHARACTER }),
+      sectionOf('chorus', CHORUS, 2)
+    );
+    expect(songStyles(song)).toEqual({ verse: TUNE_STYLES.hymn, chorus: TUNE_STYLES.hymn, bridge: MADE_UP });
+  });
+
+  it("reads each type's first section that is no connector: a connector's character and a later section's are not read", () => {
+    const song = songWith(
+      sectionOf('bridge', written('A', 'ii7 V'), 1, { connector: 'pinned', character: 'hymn' }),
+      sectionOf('bridge', BRIDGE, 1, { character: MADE_UP_CHARACTER }),
+      sectionOf('verse', VERSE, 2),
+      sectionOf('bridge', BRIDGE, 1, { character: 'hymn' })
+    );
+    expect(songStyles(song).bridge).toBe(MADE_UP);
+    // The verse's first section is Hymn's, whatever the second bridge carries.
+    expect(songStyles(song).verse).toBe(TUNE_STYLES.hymn);
+  });
+
+  it("a type the song does not play takes the song's character's style", () => {
+    const song = { ...songWith(sectionOf('verse', VERSE, 2)), character: MADE_UP_CHARACTER };
+    expect(songStyles(song)).toEqual({ verse: MADE_UP, chorus: MADE_UP, bridge: MADE_UP });
+  });
+
+  it("songTunes writes each type in the style songStyles gives it: the bridge of a made-up character in that style", () => {
+    const song = songWith(
+      sectionOf('verse', VERSE, 2),
+      sectionOf('chorus', CHORUS, 2),
+      sectionOf('bridge', BRIDGE, 1, { character: MADE_UP_CHARACTER })
+    );
+    const tunes = songTunes(WORLD, PLACE + 11, song);
+    expect([tunes.verse?.style, tunes.chorus?.style, tunes.bridge?.style]).toEqual(['hymn', 'hymn', 'made-up']);
+    expect(tunes).toEqual(
+      tunesFor({ worldKey: WORLD, place: PLACE + 11 }, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE }, {
+        ...HYMN_EACH,
+        bridge: MADE_UP,
+      })
+    );
+  });
+
+  it('songTunes after songOf writes nothing new: the two hand the same styles, so they share one memo entry', () => {
+    // A world no other case reads, so songOf writes its tunes. Each song's songTunes is read straight after its songOf:
+    // nothing writes to the memo between the two, so its emptying at TUNES_MEMO_MAX, whenever it falls, cannot.
+    const worldKey = 'groundwork:task12';
+    const calls = () => vi.mocked(writeTune).mock.calls.length;
+    vi.mocked(writeTune).mockClear();
+    for (let n = 0; n <= setlistSize(worldKey); n += 1) {
+      const song = songOf(worldKey, n);
+      const written = calls();
+      songTunes(worldKey, songPlace(worldKey, n), song);
+      expect(calls(), `song ${n}`).toBe(written);
+    }
+    expect(calls()).toBeGreaterThan(0);
   });
 });
 

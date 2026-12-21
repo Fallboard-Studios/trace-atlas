@@ -6,8 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 11 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
-checkpoint "the style record" passed at b4b98878 and was reviewed with him; next is Task 12.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 12 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+checkpoint "the style record" passed at b4b98878 and was reviewed with him; next is the checkpoint "the character".** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -676,7 +676,7 @@ The review box ticked on his word (2026-12-21).
   style (at worst the same tunes under two keys). Not acted on: the verse-alone test checks only the style ids, while
   the chain is pinned by the bridge-alone test and Task 6's absolute test.
 
-- [ ] **Task 12: `types/song.ts`, `songForm.ts` — a song carries a character, and it picks the style**
+- [x] **Task 12: `types/song.ts`, `songForm.ts` — a song carries a character, and it picks the style**
 
   **Description:** `Song` gains `character: SongCharacter`; `SongSection` gains an optional `character`. `songFrom`
   sets the song's to `'hymn'` and `songOf` copies it. In `songSingers.ts`: `sectionCharacter(song, section)` (the
@@ -691,10 +691,10 @@ The review box ticked on his word (2026-12-21).
   the others the song's; `songTunes` after `songOf` writes nothing new (the memo is shared, as today's test of it).
 
   **Acceptance criteria:**
-  - [ ] Every song `songOf` gives has `character: 'hymn'`; no section has one (§1.3).
-  - [ ] A section's character wins over its song's (§5.1 row 6).
-  - [ ] No file names `TUNE_STYLES.hymn` outside `tuneStyles.ts` and tests.
-  - [ ] Nothing draws a character: no stream, pin part or `?debug` line is added (§1.3, §1.9).
+  - [x] Every song `songOf` gives has `character: 'hymn'`; no section has one (§1.3).
+  - [x] A section's character wins over its song's (§5.1 row 6).
+  - [x] No file names `TUNE_STYLES.hymn` outside `tuneStyles.ts` and tests.
+  - [x] Nothing draws a character: no stream, pin part or `?debug` line is added (§1.3, §1.9).
 
   **Mutants:** `sectionCharacter` gives the song's always (fails); `songStyles` reads the type's last section
   (fails on a hand-made song with two bridges); `songFrom` omits `character` (the type check and the `songOf` test
@@ -713,6 +713,40 @@ The review box ticked on his word (2026-12-21).
   `src/engine/songForm.fallback.test.ts`, where the type check asks.
 
   **Estimated scope:** M (five files of substance; the fixtures are one line each)
+
+  **Done (2026-12-21):** `Song` gains a required `character` and `SongSection` an optional one. `songFrom` sets the
+  song's to `'hymn'` and `songOf` copies it through its spread. `songSingers.ts` gains `sectionCharacter` (the
+  section's, else the song's) and `songStyles` (each type's style from the character of its first section that is no
+  connector, and the song's for a type it does not play), through `styleOf`. `songTunes` hands `songStyles(song)`.
+  `songFrom` hands `songStyles` of its plans, before any connector is laid in, so the two key the memo alike.
+  `HYMN_EVERY_TYPE` is struck, and the harness's cost run hands `songStyles(song)`. Proof:
+  - eight RED tests. Two are in `songForm.test.ts`: every grid song is `'hymn'` with no section's own, and a pinned song
+    too. Six are in `songSingers.test.ts`, under the mocked made-up style: `sectionCharacter` both ways round; a bridge
+    of the made-up character gets that style; the first section that is no connector is read (a connector bridge
+    first, a Hymn bridge last); a type the song lacks takes the song's; `songTunes` writes in `songStyles`' styles;
+    and `songTunes` after `songOf` writes nothing new, counted on `writeTune` wrapped in a pass-through `vi.fn`. Seven
+    failed before the change, for the right reasons. The memo test held then and holds now, as both sides handed Hymn;
+  - all three mutants were made and caught. `sectionCharacter` giving the song's always fails four tests. Reading the
+    type's last section fails the first-section test, and so does dropping the connector filter. `songFrom` without
+    `character` fails the type check and both `songOf` tests. An extra mutant, `songFrom` handing a made-up character,
+    fails the memo test (18 writes, then 11 after the review's rework, against 9). All were put back;
+  - `character: 'hymn'` added to the hand-made songs in `busyRun.test.ts` (2), `catalogueRun.test.ts` (10),
+    `lifecycleSim.test.ts` (3), `songForm.test.ts` (1) and `songSingers.test.ts` (1). `chordSweep.test.ts` and
+    `songForm.fallback.test.ts` build no `Song`, so the type check asked nothing there;
+  - the Verification's two files pass, 555 tests. `npm test`: 398 files and 17,304 tests pass, with 1 skipped and the
+    known `onTaskUpdate` worker timeout (backlog 66), which was there before;
+  - `npm run build:types` is clean (app and sketch);
+  - `npm run lint` has 0 errors (the same 4 warnings).
+
+  task-reviewer: APPROVE with three nits:
+  - **the memo test depended on test order.** `tunesMemo` empties at 256 entries, so an emptying between `songOf` and
+    `songTunes` would fail it. Fixed: each song's `songTunes` is now read straight after its own `songOf`;
+  - the memo test cannot tell the two rules apart while every section is Hymn's. It guards the memo key only. Not acted
+    on, as nothing in this phase can tell them apart;
+  - the ticks, written here.
+
+  Second review: APPROVE with three nits. Not acted on: the same rule point; the `writeTune` spy keeping its calls for
+  the file's run (the suite runs, and the memo holds the same tunes); and the ticks.
 
 ### Checkpoint: the character
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (note any failure that was there before).

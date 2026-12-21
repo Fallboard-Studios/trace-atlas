@@ -26,7 +26,7 @@ import {
   TUNE_OCTAVES,
 } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
-import { TUNE_STYLES, type TuneStyle } from '../data/tuneStyles';
+import { styleOf, type TuneStyle } from '../data/tuneStyles';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
 import type {
@@ -35,6 +35,7 @@ import type {
   LaidSinger,
   SingerCast,
   Song,
+  SongCharacter,
   SongPin,
   SongSection,
   Written,
@@ -52,8 +53,10 @@ export type TuneType = 'verse' | 'chorus' | 'bridge';
 export const TUNE_TYPES: readonly TuneType[] = ['verse', 'chorus', 'bridge'];
 
 /** The section of `type` a tune is written from: the song's first that is no connector. */
-const firstOf = (song: Song, type: TuneType): SongSection | undefined =>
-  song.sections.find((section) => section.type === type && !section.connector);
+const firstOf = <S extends Pick<SongSection, 'type' | 'connector'>>(
+  song: { sections: readonly S[] },
+  type: TuneType
+): S | undefined => song.sections.find((section) => section.type === type && !section.connector);
 
 /** Whether a written progression plays the chords of `from` (THE_PITCH_WALK §1.6): the same key and the same roles. */
 const sharesWalk = (written: Written, from: Written): boolean =>
@@ -66,13 +69,31 @@ const keyOf = (written: Written | undefined) =>
 /** The style each tune type is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3). */
 export type TuneStyles = Partial<Record<TuneType, TuneStyle>>;
 
-/** Hymn for every tune type: what songFrom and songTunes hand until a song carries a character (the groundwork plan's
- *  Task 12 strikes it). */
-export const HYMN_EVERY_TYPE: Readonly<Record<TuneType, TuneStyle>> = {
-  verse: TUNE_STYLES.hymn,
-  chorus: TUNE_STYLES.hymn,
-  bridge: TUNE_STYLES.hymn,
-};
+/** A section's character (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): its own, else its song's. */
+export function sectionCharacter(
+  song: Pick<Song, 'character'>,
+  section: Pick<SongSection, 'character'>
+): SongCharacter {
+  return section.character ?? song.character;
+}
+
+/**
+ * The style each tune type of `song` is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): the style of the
+ * character of the type's first section that is no connector (as its tune is written from that section), and the
+ * song's for a type it does not play. Takes a song's sections before their connectors are laid in, too: songFrom hands
+ * its plans, so a song and songTunes' reading of it key the tunes memo alike.
+ */
+export function songStyles(
+  song: Pick<Song, 'character'> & {
+    sections: readonly Pick<SongSection, 'type' | 'connector' | 'character'>[];
+  }
+): Record<TuneType, TuneStyle> {
+  const styleFor = (type: TuneType) => {
+    const first = firstOf(song, type);
+    return styleOf(first ? sectionCharacter(song, first) : song.character);
+  };
+  return { verse: styleFor('verse'), chorus: styleFor('chorus'), bridge: styleFor('bridge') };
+}
 
 /** Tunes as written, by world, place, and each type's written progression and style: a song keeps its tunes each time
  *  it comes round, and a pinned progression or another style has tunes of its own. Emptied when it reaches
@@ -154,15 +175,15 @@ export function tunesOf(
 
 /**
  * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): tunesOf on the
- * written progression each type sings (songWrittenByType), each in Hymn until a song carries a character (the
- * groundwork plan's Task 12). None for a type the song does not play, or whose written progression has no roles.
+ * written progression each type sings (songWrittenByType), each in the style its character picks (songStyles). None
+ * for a type the song does not play, or whose written progression has no roles.
  */
 export function songTunes(
   worldKey: string,
   place: number,
   song: Song
 ): Partial<Record<TuneType, Tune>> {
-  return tunesOf({ worldKey, place }, songWrittenByType(song), HYMN_EVERY_TYPE);
+  return tunesOf({ worldKey, place }, songWrittenByType(song), songStyles(song));
 }
 
 // ========================================

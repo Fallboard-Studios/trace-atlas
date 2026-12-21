@@ -1533,6 +1533,7 @@ describe('castGroups (spec §1.7, the turn by song)', () => {
 /** A song of `shape`: castOf reads only its sections' types, so each plays nothing. */
 const songOfShape = (shape: SongShape): Song => ({
   shapeId: shape.id,
+  character: 'hymn',
   sections: shape.sections.map((type) => ({ type, written: { key: 'C', roles: [] }, chords: [], passes: 1, dial: 0, band: 'low' as const, colours: 1 as const })),
   ending: 'outro',
 });
@@ -4564,5 +4565,27 @@ describe('the pin s singer (THE_SINGER Task 19)', () => {
       );
       expect(openingPlace(env), `${bpm}`).toEqual({ songIndex: 0, index: 0 });
     }
+  });
+});
+
+// ========================================
+// THE SONG'S CHARACTER (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3; groundwork plan Task 12)
+// ========================================
+
+describe('Groundwork Task 12: a song carries a character', () => {
+  it("every song songOf gives on the grid is 'hymn', and no section carries a character of its own", () => {
+    for (const key of WORLD_KEYS) {
+      for (let n = 0; n <= setlistSizeOf(key); n += 1) {
+        const song = songOf(key, n);
+        expect(song.character, `${key} song ${n}`).toBe('hymn');
+        expect(song.sections.filter((s) => 'character' in s), `${key} song ${n}`).toEqual([]);
+      }
+    }
+  });
+
+  it("a pinned song is 'hymn' too: no pin part draws a character", () => {
+    const pinned = songOf(KEY, 1, pinOf({ verse: FOUR }, { ending: 'fade', band: 'high' }));
+    expect(pinned.character).toBe('hymn');
+    expect(pinned.sections.filter((s) => 'character' in s)).toEqual([]);
   });
 });

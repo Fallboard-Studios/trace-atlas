@@ -66,7 +66,7 @@ import {
   type SongEnv,
 } from '@/engine/songForm';
 import {
-  HYMN_EVERY_TYPE,
+  songStyles,
   songWrittenByType,
   sungBarsOn,
   tunesFor,
@@ -330,7 +330,8 @@ const COST_HEAD = ['| read | count | mean | median | p99 | most |', '|---|---|--
 
 /** One round of the cold songs and tunes: each grid world moved off the grid by the round's offset, its opener and
  *  setlist (songOf, which writes the tunes into the shared memo) timed a world, then each song's three tunes written
- *  again cold (tunesFor, unmemoised) timed a song, the place and the written progressions worked out untimed. */
+ *  again cold (tunesFor, unmemoised) timed a song, the place, the written progressions and the styles worked out
+ *  untimed. */
 function songsRound(
   round: number,
   songTimes: number[],
@@ -347,8 +348,9 @@ function songsRound(
     songs.forEach((song, i) => {
       const where = { worldKey, place: songPlace(worldKey, i) };
       const written = songWrittenByType(song);
+      const styles = songStyles(song);
       start = performance.now();
-      tunesFor(where, written, HYMN_EVERY_TYPE);
+      tunesFor(where, written, styles);
       const took = (performance.now() - start) * 1000;
       tuneTimes.push(took);
       world += took;

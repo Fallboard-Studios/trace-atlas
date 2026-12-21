@@ -60,6 +60,7 @@ const PLAIN_DIAL = { dial: 0, band: 'low', colours: 1 } as const;
 
 const song = (shapeId: string, types: SectionType[]): Song => ({
   shapeId,
+  character: 'hymn',
   sections: types.map((type) => ({ type, written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL })),
   ending: 'outro',
 });
@@ -272,6 +273,7 @@ describe('tallyBusyRun: the done-when, in numbers (HOW_BUSY §5.3, §5.5)', () =
 const E = (() => {
   const shapeF = (ending: 'thin' | 'fade'): Song => ({
     shapeId: 'shape-f',
+    character: 'hymn',
     sections: [
       { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL },
       { type: 'verse', written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL },

@@ -505,9 +505,9 @@ describe('the song sim (roadmap 97 Task 26)', () => {
 function handTrace(): SongSimWorld {
   const sec = (type: SectionType) => ({ type, written: { key: 'C' as const, roles: [] }, chords: [], passes: 1, dial: 0, band: 'low' as const, colours: 1 as const });
   const songs: Song[] = [
-    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
-    { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], ending: 'outro' },
-    { shapeId: 'bridge', sections: [sec('verse')], ending: 'outro' },
+    { shapeId: 'opener', character: 'hymn', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'back-to-verse', character: 'hymn', sections: [sec('verse'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'bridge', character: 'hymn', sections: [sec('verse')], ending: 'outro' },
   ];
   /** A group: out for the whole section, unless its spell is given. */
   type Group = { ids: string[]; spell?: [number, number] };
