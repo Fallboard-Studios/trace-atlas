@@ -65,7 +65,13 @@ import {
   type CastRobot,
   type SongEnv,
 } from '@/engine/songForm';
-import { songWrittenByType, sungBarsOn, tunesFor, type SungRobot } from '@/engine/songSingers';
+import {
+  HYMN_EVERY_TYPE,
+  songWrittenByType,
+  sungBarsOn,
+  tunesFor,
+  type SungRobot,
+} from '@/engine/songSingers';
 import { SWEEP_BPM } from '@/systems/chordSweep';
 import { SIM_SEED_COORDS, percentile, simNoiseMap } from '@/systems/lifecycleSim';
 import {
@@ -342,7 +348,7 @@ function songsRound(
       const where = { worldKey, place: songPlace(worldKey, i) };
       const written = songWrittenByType(song);
       start = performance.now();
-      tunesFor(where, written);
+      tunesFor(where, written, HYMN_EVERY_TYPE);
       const took = (performance.now() - start) * 1000;
       tuneTimes.push(took);
       world += took;

@@ -26,7 +26,7 @@ import {
   TUNE_OCTAVES,
 } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
-import { TUNE_STYLES } from '../data/tuneStyles';
+import { TUNE_STYLES, type TuneStyle } from '../data/tuneStyles';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
 import type {
@@ -63,23 +63,35 @@ const sharesWalk = (written: Written, from: Written): boolean =>
 const keyOf = (written: Written | undefined) =>
   written ? `${written.key}:${written.roles.join('-')}` : '-';
 
-/** Tunes as written, by world, place and each type's written progression: a song keeps its tunes each time it comes
- *  round, and a pinned progression has tunes of its own. Emptied when it reaches TUNES_MEMO_MAX, as songForm's song
- *  memo is. */
+/** The style each tune type is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3). */
+export type TuneStyles = Partial<Record<TuneType, TuneStyle>>;
+
+/** Hymn for every tune type: what songFrom and songTunes hand until a song carries a character (the groundwork plan's
+ *  Task 12 strikes it). */
+export const HYMN_EVERY_TYPE: Readonly<Record<TuneType, TuneStyle>> = {
+  verse: TUNE_STYLES.hymn,
+  chorus: TUNE_STYLES.hymn,
+  bridge: TUNE_STYLES.hymn,
+};
+
+/** Tunes as written, by world, place, and each type's written progression and style: a song keeps its tunes each time
+ *  it comes round, and a pinned progression or another style has tunes of its own. Emptied when it reaches
+ *  TUNES_MEMO_MAX, as songForm's song memo is. */
 const tunesMemo = new Map<string, Partial<Record<TuneType, Tune>>>();
 const TUNES_MEMO_MAX = 256;
 
 /**
  * The tunes of the song at `where` (spec §1.4, §1.6): writeTune for the verse, the chorus and the bridge in
- * TUNE_TYPES' order, each on its written progression and the stream `<world>:song:<placeName(place)>:tune:<type>`,
- * the A cells chained in that order. A type with no written progression, or one with no roles, is left out of the
- * answer and out of the chain. Pure and unmemoised: songTunes keeps the memo, so a song and the builder that hands
- * each section its needs (§1.6) write the same tunes. Every tune is written in Hymn until a type's style is handed in
- * (the groundwork plan's Task 11).
+ * TUNE_TYPES' order, each on its written progression, in its own style from `styles`, and on the stream
+ * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained in that order. A type with no written progression,
+ * or one with no roles, is left out of the answer and out of the chain, and needs no style; any other with no style
+ * throws, as no style stands in for one (groundwork Q2). Pure and unmemoised: songTunes keeps the memo, so a song and
+ * the builder that hands each section its needs (§1.6) write the same tunes.
  */
 export function tunesFor(
   where: SongWhere,
-  written: Partial<Record<TuneType, Written>>
+  written: Partial<Record<TuneType, Written>>,
+  styles: TuneStyles
 ): Partial<Record<TuneType, Tune>> {
   const tunes: Partial<Record<TuneType, Tune>> = {};
   const taken: TuneCellName[] = [];
@@ -87,9 +99,11 @@ export function tunesFor(
     const from = written[type];
     // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
     if (!from || from.roles.length === 0) continue;
+    const style = styles[type];
+    if (!style) throw new Error(`tunesFor: the ${type} has a written progression and no style`);
     const tune = writeTune(
       from,
-      TUNE_STYLES.hymn,
+      style,
       `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`,
       [...taken]
     );
@@ -113,19 +127,25 @@ export function songWrittenByType(song: Song): Partial<Record<TuneType, Written>
 }
 
 /**
- * The tunes at `where` for each type's written progression, tunesFor memoised on the world, the place and each written
- * progression, so songOf (which writes the tunes before the sections, §1.6) and the singers that read them share one
- * writing; a copy each call.
+ * The tunes at `where` for each type's written progression and style, tunesFor memoised on all it reads: the world, the
+ * place, and each type's written progression with its style's id (groundwork ruling 4), so songOf (which writes the
+ * tunes before the sections, §1.6) and the singers that read them share one writing; a copy each call. A type with no
+ * written progression keys no style, as tunesFor reads none for it (one with no roles still keys its style: at worst
+ * the same tunes under two keys).
  */
 export function tunesOf(
   where: SongWhere,
-  writtenByType: Partial<Record<TuneType, Written>>
+  writtenByType: Partial<Record<TuneType, Written>>,
+  styles: TuneStyles
 ): Partial<Record<TuneType, Tune>> {
-  const writtenKeys = TUNE_TYPES.map((type) => keyOf(writtenByType[type])).join('|');
+  const writtenKeys = TUNE_TYPES.map((type) => {
+    const written = writtenByType[type];
+    return written ? `${keyOf(written)}@${styles[type]?.id ?? '-'}` : keyOf(written);
+  }).join('|');
   const memoKey = `${where.worldKey}|${where.place}|${writtenKeys}`;
   let tunes = tunesMemo.get(memoKey);
   if (!tunes) {
-    tunes = tunesFor(where, writtenByType);
+    tunes = tunesFor(where, writtenByType, styles);
     if (tunesMemo.size >= TUNES_MEMO_MAX) tunesMemo.clear();
     tunesMemo.set(memoKey, tunes);
   }
@@ -134,15 +154,15 @@ export function tunesOf(
 
 /**
  * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): tunesOf on the
- * written progression each type sings (songWrittenByType). None for a type the song does not play, or whose written
- * progression has no roles.
+ * written progression each type sings (songWrittenByType), each in Hymn until a song carries a character (the
+ * groundwork plan's Task 12). None for a type the song does not play, or whose written progression has no roles.
  */
 export function songTunes(
   worldKey: string,
   place: number,
   song: Song
 ): Partial<Record<TuneType, Tune>> {
-  return tunesOf({ worldKey, place }, songWrittenByType(song));
+  return tunesOf({ worldKey, place }, songWrittenByType(song), HYMN_EVERY_TYPE);
 }
 
 // ========================================

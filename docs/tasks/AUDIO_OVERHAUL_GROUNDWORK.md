@@ -6,8 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 10 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
-checkpoint "the style record" passed at b4b98878 and was reviewed with him; next is Task 11.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 11 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+checkpoint "the style record" passed at b4b98878 and was reviewed with him; next is Task 12.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -618,7 +618,7 @@ The review box ticked on his word (2026-12-21).
 
 ### Phase 3: The song's character (`character`)
 
-- [ ] **Task 11: `songSingers.ts` — `tunesFor` and `tunesOf` take a style a type**
+- [x] **Task 11: `songSingers.ts` — `tunesFor` and `tunesOf` take a style a type**
 
   **Description:** `tunesFor(where, written, styles)` and `tunesOf(where, writtenByType, styles)` take
   `Partial<Record<TuneType, TuneStyle>>` (required) and write each type in its own; a type with a written
@@ -631,9 +631,9 @@ The review box ticked on his word (2026-12-21).
   with two styles gives two writings; a written type with no style throws.
 
   **Acceptance criteria:**
-  - [ ] Each type's tune is written in the style handed for it (§1.3, §5.1 rows 5 and 7).
-  - [ ] The memo tells two styles apart at one world, place and progression.
-  - [ ] Existing `tunesFor` and `tunesOf` calls gain the argument and pass with their expectations untouched.
+  - [x] Each type's tune is written in the style handed for it (§1.3, §5.1 rows 5 and 7).
+  - [x] The memo tells two styles apart at one world, place and progression.
+  - [x] Existing `tunesFor` and `tunesOf` calls gain the argument and pass with their expectations untouched.
 
   **Mutants:** `tunesFor` writes every type in the verse's style (fails); the memo key without the style (the
   two-writings test fails); a missing style falls back to Hymn (the throw test fails).
@@ -646,6 +646,36 @@ The review box ticked on his word (2026-12-21).
   `scripts/sketch/tunes.harness.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `tunesFor` and `tunesOf` take a required `styles` (the new `TuneStyles`,
+  `Partial<Record<TuneType, TuneStyle>>`), and each type is written in its own style. A type whose progression has
+  roles and no style throws, naming the type. A type with no progression, or none with roles, needs no style, as it
+  writes no tune. `tunesOf`'s memo key gains `@<style id>` on each written type (ruling 4). One stand-in,
+  `HYMN_EVERY_TYPE` in `songSingers.ts`, is what `songFrom`, `songTunes` and the harness's cost run hand until Task 12.
+  `songFrom` and `songTunes` hand the same styles, so they still share one memo entry. Proof:
+  - five RED tests in `songSingers.test.ts`, under a mocked made-up style beside Hymn (as `tuneMaker.test.ts`'s). Four
+    failed before the change, for the right reasons; the fifth (no style needed where no tune is written) held then and
+    holds now;
+  - all three mutants were made and caught. Writing every type in the verse's style fails the bridge-alone and
+    verse-alone tests, the memo key without the style fails the two-writings test, and a fallback to Hymn fails the throw
+    test. All three were put back;
+  - the existing `tunesFor` calls (nine) gain `HYMN_EACH` only, with no expectation changed. No test called `tunesOf`
+    directly. It is imported as `tunesOfMemo`, as a describe keeps a local `tunesOf` of its own;
+  - the Verification's two files pass, 547 tests;
+  - `npm run build:types` is clean (app and sketch);
+  - `npm run lint` has 0 errors (the same 4 warnings).
+
+  task-reviewer: APPROVE with four nits:
+  - the mock's comment was copied from `tuneMaker.test.ts`. Reworded;
+  - the local `tunesOf` hid the import. Fixed by the alias, not by renaming the existing helper (§5.1);
+  - the ticks, written here;
+  - **a plan gap for Task 12:** the harness now names `HYMN_EVERY_TYPE`, which Task 12 strikes, but Task 12's Files line
+    leaves out `scripts/sketch/tunes.harness.ts`. Not acted on: Task 12's scope is Crawford's to widen. The harness's
+    cost run likely hands `songStyles(song)` then.
+
+  Second review: APPROVE with two nits. The memo comment now names a progression with no roles, which still keys its
+  style (at worst the same tunes under two keys). Not acted on: the verse-alone test checks only the style ids, while
+  the chain is pinned by the bridge-alone test and Task 6's absolute test.
 
 - [ ] **Task 12: `types/song.ts`, `songForm.ts` — a song carries a character, and it picks the style**
 
