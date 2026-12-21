@@ -14,8 +14,8 @@ import { placeName, ratingAt } from './songMap';
 import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
 import type { SongWhere } from './songWalks';
-import { chordPlaceIn, counterBar, tuneBar, tuneChanges } from './tuneBars';
-import type { TuneSection, TuneSinger } from './tuneBars';
+import { chordPlaceIn, counterBar, holdsIn, placeIn, tuneBar, tuneChanges } from './tuneBars';
+import type { PlaceSection, TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, tuneNeeds, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
 import {
@@ -302,9 +302,11 @@ export function sectionNeeds(
 /**
  * The bar a laid section's tune plays on `measure` (spec §1.6): `sung` is what the section sings (sectionTune),
  * `section` its written progression and built chords, `laid` its first bar and its hold. The pass is
- * `floor((measure − start) ÷ (chords × hold))` and its letter the form's; the chord and the bar inside it are counted
- * as chordPlaceIn counts them; then tuneBar, in `singer`'s range and development. Empty before the section's first bar
- * and past its form (an outro's later passes), and where the tune rests.
+ * `floor((measure − start) ÷ (holds × hold))` (passIndexOn) and its letter the form's; the chord and the bar inside it,
+ * from the chord's first bar, are placeIn's (groundwork §1.6); then tuneBar, in `singer`'s range and development. The
+ * tune reads no length: a chord is its 16 slots whatever its length, so on a chord of two holds the tune falls in its
+ * first hold and the second is silent. Empty before the section's first bar and past its form (an outro's later
+ * passes), and where the tune rests.
  */
 export function tuneBarOn(
   sung: SectionTune,
@@ -315,15 +317,15 @@ export function tuneBarOn(
 ): MelodyEvent[] {
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
-  const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold };
+  const at = { ...placeIn(section, laid, measure), hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
 /**
  * The bar the counter-melody plays on `measure` (spec §1.18): the idea the pass's letter sings, as counterBar reads it on
  * `section`'s chords, in the octaves `tuneRange` gives the tune (its singer's), no higher than `ceiling`, the highest
- * octave the one who sings it sings, and no lower than the range's floor (a note under it jumps up an octave where it stays under the tune, else is left out). Counted as tuneBarOn counts a bar (chordPlaceIn, the hold). Empty before the
- * section's first bar and past its form.
+ * octave the one who sings it sings, and no lower than the range's floor (a note under it jumps up an octave where it stays under the tune, else is left out). Counted as tuneBarOn counts a bar (placeIn, the hold), so a long chord's second hold
+ * is silent. Empty before the section's first bar and past its form.
  */
 export function counterBarOn(
   sung: SectionTune,
@@ -335,21 +337,22 @@ export function counterBarOn(
 ): MelodyEvent[] {
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
-  const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold };
+  const at = { ...placeIn(section, laid, measure), hold: laid.hold };
   return counterBar(sung.tune, letter, section, at, tuneRange, ceiling);
 }
 
-/** The pass `measure` is in, counted from 0 (spec §1.6): `floor((measure − start) ÷ (chords × hold))`. Negative before
- *  the section's first bar. */
-export function passIndexOn(section: Pick<TuneSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
-  return Math.floor((measure - laid.start) / (section.chords.length * laid.hold));
+/** The pass `measure` is in, counted from 0 (spec §1.6): `floor((measure − start) ÷ (holds × hold))`, the holds in a
+ *  pass its chords' lengths added up (holdsIn, groundwork §1.6; its chord count where none is written). Negative
+ *  before the section's first bar. */
+export function passIndexOn(section: PlaceSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
+  return Math.floor((measure - laid.start) / (holdsIn(section) * laid.hold));
 }
 
 /** The letter of the pass `measure` is in (spec §1.6): the form's letter at `passIndexOn`. None before the section's
  *  first bar (the pass is negative) and past its form (an outro's later passes). */
 export function passLetterOn(
   sung: SectionTune,
-  section: Pick<TuneSection, 'chords'>,
+  section: PlaceSection,
   laid: Pick<LaidSection, 'start' | 'hold'>,
   measure: number
 ): string | undefined {
@@ -362,10 +365,10 @@ export function passLetterOn(
 
 /**
  * Whether `measure` is in a fuller pass (spec §1.17): a pass of a chorus (the ending chorus too) whose first bar rates
- * FULLER_FROM_RATING or over (ratingAt). The pass is counted as tuneBarOn counts it (passIndexOn, the chords times the
- * hold), and it is fuller on every one of its bars or on none, whatever its later bars rate, so a part added to it
- * comes in on a bar line and goes on the next one. False in any other section (a verse, a bridge, an intro, an outro, a
- * connector), in the gap (no section of the song is at its index) and outside the section's bars.
+ * FULLER_FROM_RATING or over (ratingAt). The pass is counted as tuneBarOn counts it (passIndexOn, the holds in a pass
+ * times the hold), and it is fuller on every one of its bars or on none, whatever its later bars rate, so a part added
+ * to it comes in on a bar line and goes on the next one. False in any other section (a verse, a bridge, an intro, an
+ * outro, a connector), in the gap (no section of the song is at its index) and outside the section's bars.
  */
 export function isFullerPass(
   song: Song,
@@ -374,7 +377,7 @@ export function isFullerPass(
 ): boolean {
   const section = song.sections[laid.index];
   if (section?.type !== 'chorus' || measure < laid.start || measure >= laid.start + laid.bars) return false;
-  const passBars = section.chords.length * laid.hold;
+  const passBars = holdsIn(section) * laid.hold;
   const first = laid.start + passIndexOn(section, laid, measure) * passBars;
   return (ratingAt(laid, first) ?? 0) >= FULLER_FROM_RATING;
 }

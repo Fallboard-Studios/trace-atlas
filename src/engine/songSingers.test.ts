@@ -27,10 +27,12 @@ vi.mock('./tuneMaker', async (importOriginal) => {
 
 import {
   castingOf,
+  counterBarOn,
   isFullerPass,
   isSungBar,
   laySingers,
   partsOn,
+  passIndexOn,
   sectionCharacter,
   sectionNeeds,
   sectionTune,
@@ -50,7 +52,7 @@ import {
 import { chordInSection, setlistSize, songOf, songPlace, type CastRobot } from './songForm';
 import { chairEvents, seatChair, seatsAt, type SeatRobot } from './companySeats';
 import { pitchClass } from './harmonySystem';
-import { placeName } from './songMap';
+import { placeName, ratingAt } from './songMap';
 import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
@@ -68,12 +70,13 @@ import {
 } from './tuneMaker';
 import type { Tune } from './tuneMaker';
 import {
+  FULLER_FROM_RATING,
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
   SINGER_JOIN_ODDS,
   TUNE_OCTAVES,
 } from '../constants';
-import { DockingState } from '../types/Robot';
+import { DockingState, type MelodyEvent } from '../types/Robot';
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { TUNE_STYLES, type TuneStyle } from '../data/tuneStyles';
@@ -2380,5 +2383,122 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
 
   it('a type with no tune needs nothing', () => {
     expect(sectionNeeds(sectionOf('bridge', BRIDGE, 1), { verse: tunes.verse }, writtenByType)).toBeUndefined();
+  });
+});
+
+// ---- Groundwork Task 20: the singers' pass and bar read the lengths (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.6) ----
+
+describe("Groundwork Task 20: the singers' pass and bar read a long chord", () => {
+  const START = 100;
+  const HOLDS = [1, 2, 4] as const;
+  const MID = { range: OCTAVE_REGISTERS.mid };
+  const THREE = written('F', 'IV V vi7');
+  /** Its first chord two holds long: a pass is four holds. Nothing in the app writes a length yet. */
+  const LONG: Written = { ...THREE, lengths: [2, 1, 1] };
+  /** Every bar of a pass of LONG at `hold`, laid out by hand: its chord, and the bar inside it from the chord's first. */
+  const layout = (hold: 1 | 2 | 4) =>
+    LONG.lengths!.flatMap((length, chord) => Array.from({ length: length * hold }, (_, bar) => ({ chord, bar })));
+
+  describe('passIndexOn', () => {
+    it('turns to the next pass on bar 4 × hold, a pass four holds long', () => {
+      const section = sectionOf('chorus', LONG, 3);
+      for (const hold of HOLDS) {
+        const laid = { start: START, hold };
+        expect(passIndexOn(section, laid, START - 1), `hold ${hold}`).toBe(-1);
+        expect(passIndexOn(section, laid, START), `hold ${hold}`).toBe(0);
+        expect(passIndexOn(section, laid, START + 3 * hold), `hold ${hold}`).toBe(0);
+        expect(passIndexOn(section, laid, START + 4 * hold - 1), `hold ${hold}`).toBe(0);
+        expect(passIndexOn(section, laid, START + 4 * hold), `hold ${hold}`).toBe(1);
+        expect(passIndexOn(section, laid, START + 8 * hold), `hold ${hold}`).toBe(2);
+      }
+    });
+
+    it('with no lengths written, a pass is its chord count × hold, as before', () => {
+      const section = sectionOf('chorus', THREE, 3);
+      for (const hold of HOLDS) {
+        const laid = { start: START, hold };
+        expect(passIndexOn(section, laid, START + 3 * hold - 1), `hold ${hold}`).toBe(0);
+        expect(passIndexOn(section, laid, START + 3 * hold), `hold ${hold}`).toBe(1);
+      }
+    });
+  });
+
+  describe('isFullerPass', () => {
+    it('reads the rating of the first bar of the pass a measure is in, a pass four holds long', () => {
+      const song = songWith(sectionOf('chorus', LONG, 3));
+      const MAPS = [[20, 100], [100, 20], [50, 90], [30, 95, 30]];
+      let fuller = 0;
+      let checked = 0;
+      for (const hold of HOLDS) {
+        const passBars = 4 * hold;
+        for (const map of MAPS) {
+          const laid = { index: 0, start: START, bars: 3 * passBars, hold, map };
+          for (let k = 0; k < laid.bars; k++) {
+            const first = START + Math.floor(k / passBars) * passBars;
+            const expected = (ratingAt(laid, first) ?? 0) >= FULLER_FROM_RATING;
+            expect(isFullerPass(song, laid, START + k), `hold ${hold}, map ${map.join('-')}, bar ${k}`).toBe(expected);
+            if (expected) fuller++;
+            checked++;
+          }
+        }
+      }
+      // Both answers are read, so neither is given by default.
+      expect(fuller).toBeGreaterThan(0);
+      expect(fuller).toBeLessThan(checked);
+    });
+  });
+
+  describe('tuneBarOn and counterBarOn', () => {
+    const song = songWith(sectionOf('chorus', LONG, 2));
+    const section = song.sections[0];
+    /** The same chords, each one hold long. */
+    const plain = sectionOf('chorus', THREE, 2);
+    const sung = sectionTune(WORLD, PLACE, song, 0)!;
+
+    it('sings', () => {
+      expect(sung).toBeDefined();
+      expect(sung.form).toHaveLength(2);
+    });
+
+    /** Over two passes at each hold: each bar of the long section against the bar of the plain one at the same chord
+     *  and bar inside it, nothing on the long chord's second hold. */
+    const eachBar = (
+      barOn: (s: SongSection, laid: { start: number; hold: 1 | 2 | 4 }, measure: number) => MelodyEvent[]
+    ) => {
+      let firstHold = 0;
+      for (const hold of HOLDS) {
+        const laid = { start: START, hold };
+        for (let pass = 0; pass < 2; pass++) {
+          layout(hold).forEach(({ chord, bar }, i) => {
+            const got = barOn(section, laid, START + pass * 4 * hold + i);
+            const where = `hold ${hold}, pass ${pass}, chord ${chord}, bar ${bar}`;
+            if (bar >= hold) {
+              expect(got, where).toEqual([]);
+              return;
+            }
+            expect(got, where).toEqual(barOn(plain, laid, START + pass * 3 * hold + chord * hold + bar));
+            if (chord === 0) firstHold += got.length;
+          });
+        }
+      }
+      return firstHold;
+    };
+
+    it("tuneBarOn: the long chord's first hold plays what a chord of one hold plays, and its second hold nothing", () => {
+      const firstHold = eachBar((s, laid, measure) => tuneBarOn(sung, s, laid, measure, MID));
+      // The long chord's first hold sings, so a second hold that replayed it would show.
+      expect(firstHold).toBeGreaterThan(0);
+    });
+
+    it("counterBarOn: the long chord's first hold plays what a chord of one hold plays, and its second hold nothing", () => {
+      const firstHold = eachBar((s, laid, measure) => counterBarOn(sung, s, laid, measure, TUNE_OCTAVES));
+      expect(firstHold).toBeGreaterThan(0);
+    });
+
+    // A guard only: the passIndexOn tests above are what tell a pass of four holds from one of three.
+    it('a long section sings nothing before its first bar, or past its two passes', () => {
+      expect(tuneBarOn(sung, section, { start: START, hold: 2 }, START - 1, MID)).toEqual([]);
+      expect(tuneBarOn(sung, section, { start: START, hold: 2 }, START + 2 * 4 * 2, MID)).toEqual([]);
+    });
   });
 });

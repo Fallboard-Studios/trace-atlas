@@ -1165,7 +1165,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   no-length test (harmless), and the test file's own `sectionLine` copy, which still counts `chords.length`. That
   copy is right for every section `songOf` builds, and the criterion keeps the existing tests unmodified.
 
-- [ ] **Task 20: `songSingers.ts` — the singers' pass and bar read the lengths**
+- [x] **Task 20: `songSingers.ts` — the singers' pass and bar read the lengths**
 
   **Description:** `passIndexOn` and `isFullerPass` (lines 301 and 333) count a pass as `holdsIn(section) × hold`;
   `tuneBarOn` and `counterBarOn` (lines 274 and 294) take the chord and the bar inside it from `placeIn`.
@@ -1178,10 +1178,10 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   what it plays on a chord of one hold.
 
   **Acceptance criteria:**
-  - [ ] The pass and the bar inside a chord follow the lengths (§1.6's table, rows 3 and 4, and the three
+  - [x] The pass and the bar inside a chord follow the lengths (§1.6's table, rows 3 and 4, and the three
         bar-inside-a-chord reads).
-  - [ ] With no lengths every existing test passes unmodified.
-  - [ ] `tuneBar`, `counterBar` and `cutInBars` are untouched: the tune reads no length.
+  - [x] With no lengths every existing test passes unmodified.
+  - [x] `tuneBar`, `counterBar` and `cutInBars` are untouched: the tune reads no length.
 
   **Mutants:** `passIndexOn` on `chords.length × hold` (fails); `tuneBarOn`'s bar as `(measure − start) mod hold`
   (the second hold replays the first: fails); `isFullerPass`'s `passBars` on `chords.length` (fails).
@@ -1193,6 +1193,25 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `passIndexOn` and `isFullerPass`'s `passBars` count a pass as `holdsIn(section) × hold`.
+  `tuneBarOn` and `counterBarOn` take the chord and the bar inside it from `placeIn`, so a chord two holds long
+  sings its sixteen slots in its first hold and is silent in its second. `isSungBar` and `sungBarsOn` read the bars
+  through `tuneBarOn`, so they follow too. `passIndexOn` and `passLetterOn` take a `PlaceSection`. The harmony's chord
+  still reads `chordPlaceIn`, which already follows the lengths. `tuneBars.ts` is not touched. RED first: a pass
+  turned on bar `3 × hold`, the fuller pass read the wrong first bar, and the long chord's second hold replayed its
+  first. Tests: `songSingers.test.ts` (7 new) uses a hand-made chorus `IV V vi7` in F with lengths `[2, 1, 1]`. At
+  holds 1, 2 and 4, `passIndexOn` turns on bar `4 × hold`; with no lengths it turns on `3 × hold`. `isFullerPass` is
+  checked bar by bar over three passes and four maps against the rating of its pass's first bar (both answers
+  occur). `tuneBarOn` and `counterBarOn` are checked over two passes against the same section with no lengths: the
+  long chord's first hold plays what a chord of one hold plays, its second plays nothing, and the first hold has
+  notes. Mutants: `passIndexOn` on `chords.length` failed 4 tests; the bar inside as `(measure − start) mod hold`
+  failed 1 in `tuneBarOn` and 1 in `counterBarOn` (the last not named in the plan); `passBars` on `chords.length`
+  failed 1. All were put back. The verification command passes 178 tests; `build:types` is clean and `lint` has
+  0 errors (the same 4 warnings). Reviewed twice, APPROVE both times. Acted on: a double-quoted test title, a guard
+  test's title and comment, and the layout helper now reads `LONG.lengths`. Not acted on: the harmony on a long
+  chord's silent second hold (`chairEvents` maps the tune's events, so an empty bar gives an empty harmony), and the
+  guard test, which catches no mutant and says so. Both files failed `prettier --check` before this task too.
 
 - [ ] **Task 21: `tuneSweep.ts` — the sweep's own recount reads the lengths**
 
