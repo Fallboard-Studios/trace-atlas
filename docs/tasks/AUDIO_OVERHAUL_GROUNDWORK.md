@@ -12,7 +12,7 @@ b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice
 done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B passed and Slice B
 merged (PR #712); Tasks 18 to 21 done on `feature/audio-groundwork-lengths`, their review acted on; the checkpoint
 "the lengths" passed at 3655b52e; Tasks 22 to 24 done and reviewed; Checkpoint C's checks passed at dea9f45e and he
-approved it; next is his Melody Logic sentence, then his PR.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+approved it; the Melody Logic sentence is extended; next is his PR.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1397,7 +1397,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [x] All four sweeps against the baseline: no difference, shown to him.
 - [x] Look: `npm run dev`, Kryndara's link; the world starts and sings.
-- [ ] **His:** the Melody Logic sentence in CLAUDE.md ("a progression is a key and roles") extended in his words, on
+- [x] **His:** the Melody Logic sentence in CLAUDE.md ("a progression is a key and roles") extended in his words, on
       this branch, before the merge (ruling 1). Nobody else edits it.
 - [x] Every acceptance criterion across the 24 tasks met; any look not done this session flagged here.
 - [ ] His review, his PR, his merge. Then roadmap 105 to the archive, on his word.
@@ -1416,7 +1416,11 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   1/3`, and on the fuller pass `chorus A 2/3 · Azure Seeker harmony`, as at Checkpoints A and B. No console error.
 - Every acceptance criterion box of Tasks 1 to 24 is ticked; no task's look was left undone.
 - He approved the checkpoint on 2026-12-21.
-- Open, his: the Melody Logic sentence (CLAUDE.md still reads "A progression is a key and roles"), then his PR.
+- The Melody Logic sentence (2026-12-21): Claude suggested the wording and he chose it, to be put in as written. It
+  now reads "A progression is a key, roles (roman numerals relative to that key) and how many holds each role's chord
+  lasts (one when none is written); a section stores its progression, never a letter;". The rest of the guardrail is
+  unchanged.
+- Open, his: his PR.
 
 ## Risks and Mitigations
 
