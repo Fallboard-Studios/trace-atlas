@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   sectionRead,
@@ -26,7 +26,42 @@ import { chordOf } from '../engine/songWalks';
 import type { TuneSection } from '../engine/tuneBars';
 import { frontPcs, plainName } from '../engine/harmonySystem';
 import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
-import type { BuiltChord, LaidSection, Song, SongSection, Written } from '../types/song';
+import type {
+  BuiltChord,
+  LaidSection,
+  Song,
+  SongCharacter,
+  SongSection,
+  Written,
+} from '../types/song';
+import type { TuneStyle } from '../data/tuneStyles';
+
+// Groundwork Task 9: a made-up style filed in the table beside Hymn, so a row of a tune written in it is checked and
+// reported by the id it names. Its half close is 8 slots (Hymn's 4), its window 4 behind and 9 ahead (Hymn's 15) with a
+// headroom of 3 (Hymn's 2), its shifts 5 or 6 steps (Hymn's 3 or 4), and every odds the report prints its own. The rest
+// of the table is the real one.
+vi.mock('../data/tuneStyles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../data/tuneStyles')>();
+  const madeUp: TuneStyle = {
+    ...actual.TUNE_STYLES.hymn,
+    // SongCharacter has one member; the made-up id is cast to it (the groundwork plan's Task 8).
+    id: 'made-up' as SongCharacter,
+    halfCloseSlots: 8,
+    window: { behind: 4, ahead: 9 },
+    aHeadroom: 3,
+    leapSteps: { fourth: 5, fifth: 6 },
+    kindOdds: [0.1, 0.2, 0.3, 0.4],
+    bSwapOdds: 0.7,
+    leapOdds: { fourth: 0.6 },
+    againSameOdds: 0.9,
+    varyOdds: { last: 0.8 },
+  };
+  const table: Record<string, TuneStyle> = { ...actual.TUNE_STYLES, [madeUp.id]: madeUp };
+  return { ...actual, TUNE_STYLES: table, styleOf: (character: string) => table[character] };
+});
+
+/** The made-up style's id (the mock above). */
+const MADE_UP = 'made-up' as SongCharacter;
 
 // The tune sweep (docs/specs/THE_SINGER.md §1.14; plan docs/tasks/THE_SINGER.md Tasks 14 to 17).
 
@@ -2208,5 +2243,84 @@ describe('Task 11: the reserved slots and the unsung notes', () => {
       'Reserved slots by chord (0: 3, 1: 1, 2: 0, 3: 0); 1 of 12 back slots in sung sections (8.3 %); chords with two reserved rubs 0; second colours at one colour 0.'
     );
     expect(text).toContain('Unsung written notes: 0.');
+  });
+});
+
+// ---- Groundwork Task 9 ----
+
+/** `tune` as written in the made-up style: the same notes, another style's id. */
+const madeUp = (tune: Tune): Tune => ({ ...tune, style: MADE_UP });
+/** A check's faults as idea, chord and detail, for short expectations. */
+const placesOf = (song: TuneSweepSong, check: string) =>
+  faultsOf(song, check).map((fault) => [fault.idea, fault.chord, fault.detail]);
+
+describe("Groundwork Task 9: the sweep reads the tune's own style", () => {
+  it("a tune's row carries its style", () => {
+    expect(tuneRow('verse', FIXTURE_TUNE, FIXTURE_SECTION).style).toBe('hymn');
+    expect(tuneRow('verse', madeUp(FIXTURE_TUNE), FIXTURE_SECTION).style).toBe(MADE_UP);
+  });
+
+  it("breath: a half close of the made-up style's 8 slots finds the notes Hymn's 4 leave alone", () => {
+    expect(faultsOf(songWith(FIXTURE_TUNE), 'breath')).toEqual([]);
+    // On vi7, the first phrase's last chord: A's E from slot 8 and B's D from slot 8, both ending on slot 12.
+    expect(placesOf(songWith(madeUp(FIXTURE_TUNE)), 'breath')).toEqual([
+      ['A', 1, 'E4 sounds in the half close'],
+      ['B', 1, 'D4 sounds in the half close'],
+    ]);
+  });
+
+  it("window: the made-up style's window, 9 ahead, leaves out the swapped B's air landing that Hymn's 15 holds", () => {
+    expect(faultsOf(songWith(FIXTURE_TUNE), 'window')).toEqual([]);
+    // From E4, A's first note: D5 is ten semitones up.
+    expect(placesOf(songWith(madeUp(FIXTURE_TUNE)), 'window')).toEqual([
+      ['B', 3, 'D5 is outside the window'],
+    ]);
+  });
+
+  it("window: an own-figure A keeps the made-up style's headroom of 3 under its top, not Hymn's 2", () => {
+    expect(faultsOf(songWith(CHORUS_TUNE), 'window')).toEqual([]);
+    // From D4, A's first note, the top is 9 up less 3: A4, seven up, is over it, on IV and as the air landing.
+    expect(placesOf(songWith(madeUp(CHORUS_TUNE)), 'window')).toEqual([
+      ['A', 2, 'A4 is over the headroom an own-figure A keeps'],
+      ['A', 3, 'A4 is over the headroom an own-figure A keeps'],
+    ]);
+  });
+
+  it("step: a moved idea's shift is read against the made-up style's 5 or 6 steps, not Hymn's 3 or 4", () => {
+    expect(faultsOf(songWith(FIXTURE_TUNE), 'step')).toEqual([]);
+    // Both ideas shift three steps into IV: no step of one note mends that to five or six.
+    expect(placesOf(songWith(madeUp(FIXTURE_TUNE)), 'step')).toEqual([
+      ['A', 2, "A4 starts 3 steps from the figure's first note, not 5 or 6"],
+      ['B', 2, "A4 starts 3 steps from the figure's first note, not 5 or 6"],
+    ]);
+  });
+
+  it("the report prints each drawn share against the made-up style's odds and its shift sizes", () => {
+    const lines = formatTuneSweep([
+      worldOfTunes([
+        ['verse', madeUp(FIXTURE_TUNE)],
+        ['chorus', madeUp(CHORUS_TUNE)],
+      ]),
+    ]).split('\n');
+    // The counts are Hymn's fixture's but for the variations: a variation is read through `step`, and a shift of three
+    // mended by one step is none of the made-up style's five or six, so no last statement reads as varied.
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'Kinds drawn: up 3 (100.0 %, odds 10 %), down 0 (0.0 %, odds 20 %), again 0 (0.0 %, odds 30 %), inverted 0 (0.0 %, odds 40 %).',
+        'B drawn: own 1 (50.0 %, odds 30 %), swap 1 (50.0 %, odds 70 %).',
+        'Shifts of moved ideas, in steps: 5 steps 0 (0.0 %, odds 60 %), 6 steps 0 (0.0 %, odds 40 %), other 3.',
+        'Again starts: same 0 (0.0 %, odds 90 %), core 0 (0.0 %, odds 10 %); the same note either way 0; other 0.',
+        'Variations: last 0 (0.0 %, odds 80 %), inner 0 (0.0 %, odds 20 %); under again the highest note moved up 0.',
+      ])
+    );
+  });
+
+  it("the report's odds are the first tune's style's", () => {
+    const kinds = (first: Tune, second: Tune) =>
+      formatTuneSweep([worldOfTunes([['verse', first], ['chorus', second]])])
+        .split('\n')
+        .find((line) => line.startsWith('Kinds drawn: '));
+    expect(kinds(FIXTURE_TUNE, madeUp(CHORUS_TUNE))).toContain('down 0 (0.0 %, odds 15 %)');
+    expect(kinds(madeUp(FIXTURE_TUNE), CHORUS_TUNE)).toContain('down 0 (0.0 %, odds 20 %)');
   });
 });

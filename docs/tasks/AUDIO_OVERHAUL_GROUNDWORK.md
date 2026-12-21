@@ -475,7 +475,7 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   that took Hymn's window and the made-up landing would pass (it reads its style once; not named); lines over Prettier's
   100 in files unformatted at HEAD; spec §1.2's `relanded` wording (recorded under Task 7, his to strike).
 
-- [ ] **Task 9: `tuneSweep.ts`, `tuneSweepReport.ts` — the sweep reads the tune's own style**
+- [x] **Task 9: `tuneSweep.ts`, `tuneSweepReport.ts` — the sweep reads the tune's own style**
 
   **Description:** A tune's row in `src/systems/tuneSweep.ts` carries the tune's `style`. The checks that read
   `TUNE_A_HEADROOM` (the `window` check), `TUNE_LEAP_STEPS` (the `step` check) and `TUNE_HALF_CLOSE_SLOTS` (the
@@ -487,9 +487,9 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   `formatTuneSweep` over tunes in a made-up style prints that style's odds.
 
   **Acceptance criteria:**
-  - [ ] Each of the three checks reads the style of the tune it checks (§1.2).
-  - [ ] The report's odds are the swept tunes' style's; with Hymn it reads as it does now.
-  - [ ] Neither file imports any of the thirteen constants.
+  - [x] Each of the three checks reads the style of the tune it checks (§1.2).
+  - [x] The report's odds are the swept tunes' style's; with Hymn it reads as it does now.
+  - [x] Neither file imports any of the thirteen constants.
 
   **Mutants:** the `breath` check reads `TUNE_STYLES.hymn` (fails); the report reads Hymn's `kindOdds` (fails).
 
@@ -500,6 +500,33 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `TuneSweepTune` gains `style: SongCharacter`, which `tuneRow` copies from the tune. The
+  `window` check reads the window (its Hymn stand-in struck) and `aHeadroom` from `styleOf(tune.style)`, `step` reads
+  `leapSteps` in `bareStartProblem`, and `breath` reads `halfCloseSlots`. `tuneSweep.ts` imports `styleOf`, and no
+  longer imports `TUNE_STYLES`, `TUNE_A_HEADROOM`, `TUNE_HALF_CLOSE_SLOTS` or `TUNE_LEAP_STEPS`. `formatTuneSweep`
+  hands `tallyLines` the first tune's style (`sweptStyle`; Hymn's for a sweep with no tune, whose shares are all
+  nought). The six odds the report printed from constants (kinds, the B swap, the leap sizes and their odds, the again
+  start, the variation) now come from that style, and the report imports only the two singer odds. The made-up style
+  is filed beside Hymn by a file-wide partial `vi.mock` of `src/data/tuneStyles`, as in Task 8. It has a half close of
+  8, a window of 4 behind and 9 ahead, a headroom of 3, leap steps of 5 or 6, and odds of its own throughout. RED:
+  seven cases, all failing before the change:
+  - the row's style;
+  - `breath` on vi7 (A's E and B's D from slot 8, none under Hymn);
+  - `window` (the swapped B's air landing D5 outside a window 9 ahead);
+  - the headroom (the chorus A's A4 over a top of 9 less 3, twice);
+  - `step` (both ideas' shift of 3 against 5 or 6);
+  - the report's five odds lines;
+  - the first tune's style over the second's, both orders.
+
+  The report case's variation count is 0, not the fixture's 4: a variation is read through `step`, and a shift of 3
+  moved one step is neither 5 nor 6. Mutants, each failing and put back: the two named (`breath` reads Hymn, the
+  report reads Hymn's `kindOdds`); the window, the headroom and the leap steps read from Hymn; the row always writing
+  `'hymn'`; the report reading the last tune's style. 137 tests in `tuneSweep.test.ts`; `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings). The three files were already unformatted by Prettier at HEAD and were
+  not reformatted; the new lines keep the width. task-reviewer once: APPROVE, nits only, none acted on. The mocked
+  `styleOf` copies the real lookup (Task 8's pattern). The no-tune fallback is untested, as it prints only nought
+  shares. The test helper `statementOf` still reads `TUNE_HALF_CLOSE_SLOTS`, which is Task 10's.
 
 - [ ] **Task 10: `constants/index.ts` — the thirteen constants leave**
 

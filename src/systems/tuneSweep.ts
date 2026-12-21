@@ -34,18 +34,19 @@ import {
   tuneWindow,
 } from '../engine/tuneMaker';
 import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
-import {
-  DEFAULT_NOTE_OCTAVE,
-  TUNE_A_HEADROOM,
-  TUNE_HALF_CLOSE_SLOTS,
-  TUNE_LEAP_STEPS,
-  TUNE_SLOTS_PER_CHORD,
-} from '../constants';
+import { DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
 import type { SongBands } from '../data/bands/bandKeys';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
-import { TUNE_STYLES } from '../data/tuneStyles';
-import type { LaidSection, SectionType, SingerCast, Song, Written } from '../types/song';
+import { styleOf } from '../data/tuneStyles';
+import type {
+  LaidSection,
+  SectionType,
+  SingerCast,
+  Song,
+  SongCharacter,
+  Written,
+} from '../types/song';
 
 // ========================================
 // THE ROWS
@@ -92,10 +93,12 @@ export interface TuneSweepIdea {
   swap?: true;
 }
 
-/** A song's tune of one type as the sweep reads it: the type, its written progression (the type's first section that
- *  is no connector), its family and that family's forms for two, three and four passes, and both ideas. */
+/** A song's tune of one type as the sweep reads it: the type, the style that wrote it (the checks and the report read
+ *  its numbers), its written progression (the type's first section that is no connector), its family and that family's
+ *  forms for two, three and four passes, and both ideas. */
 export interface TuneSweepTune {
   type: TuneType;
+  style: SongCharacter;
   written: Written;
   family: TuneFamily;
   forms: { 2: string; 3: string; 4: string };
@@ -312,6 +315,7 @@ export function tuneRow(type: TuneType, tune: Tune, section: TuneSection): TuneS
   const shift = aFirstShift(tune, framesOf(section.written));
   return {
     type,
+    style: tune.style,
     written: { key: section.written.key, roles: [...section.written.roles] },
     family: tune.family,
     forms: { ...TUNE_FORMS[tune.family] },
@@ -585,17 +589,17 @@ export function tuneSweepWorlds(
 /** The checks, in THE_PITCH_WALK §1.9's order. On paper: `scale` a written note none of its chord's step scale, or a
  *  first note (an own-figure B's, a step over A's, excepted) or a landing none of its core tones; `grid` a note on an
  *  odd slot, not 2, 4, 6 or 8 slots, or across its chord's middle; `window` a note outside the tune's one window, read
- *  from A's first note and direction (an own-figure A's top less TUNE_A_HEADROOM); `step` counted in steps on the
+ *  from A's first note and direction (an own-figure A's top less its style's headroom); `step` counted in steps on the
  *  chord's step scale: a move inside a statement that is not a step, a repeat or a skip paid back by a step, a
  *  statement's first move that is not a step against the idea's direction, a start that is not what its place and
- *  kind give; `shape` a statement whose moves are not the figure's cut to its cell (inverted under that kind), the last
- *  statement allowed one note off by a step, or a swapped B that is not A with its cells traded; `peak` an own-figure B
- *  no higher than A in a tune whose forms sing B, or an idea whose highest note sounds in more than one statement;
- *  `landing` a form ending on a small letter, or an idea's two landings on one note; `breath` a note past the last
- *  chord's middle or in a half close's last slots; `alike` two tunes of a song in one busy cell for A. As read on a
- *  section's chords at a hold of 1, 2 and 4: `slot` an index outside 0 to 7, an event whose note is not the one
- *  written, or a note its chord does not hold (left unsung); `bars` an event that sounds outside its bar's sixteen
- *  steps. */
+ *  kind give (a moved idea's shift its style's leap steps); `shape` a statement whose moves are not the figure's cut to
+ *  its cell (inverted under that kind), the last statement allowed one note off by a step, or a swapped B that is not A
+ *  with its cells traded; `peak` an own-figure B no higher than A in a tune whose forms sing B, or an idea whose highest
+ *  note sounds in more than one statement; `landing` a form ending on a small letter, or an idea's two landings on one
+ *  note; `breath` a note past the last chord's middle or in a half close's last slots (its style's); `alike` two tunes
+ *  of a song in one busy cell for A. As read on a section's chords at a hold of 1, 2 and 4: `slot` an index outside 0
+ *  to 7, an event whose note is not the one written, or a note its chord does not hold (left unsung); `bars` an event
+ *  that sounds outside its bar's sixteen steps. */
 export type TuneCheck =
   | 'slot'
   | 'scale'
@@ -808,7 +812,7 @@ function bareStartProblem(walk: Walk, j: number, start: number): string | undefi
     const shift = dir * stepsBetween(scale, first, start);
     const prev = statements[j - 1];
     if (prev.chord < firstPhrase) {
-      const { fourth, fifth } = TUNE_LEAP_STEPS;
+      const { fourth, fifth } = styleOf(tune.style).leapSteps;
       return shift === fourth || shift === fifth
         ? undefined
         : `starts ${shift} steps from the figure's first note, not ${fourth} or ${fifth}`;
@@ -1133,12 +1137,13 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
   window: (song) =>
     song.tunes.flatMap((tune) => {
       // The row's heights are already moved, so the one window is read round A's own first note and direction
-      // (tuneWindow): both ideas and both landings keep inside it, an own-figure A a headroom under its top.
+      // (tuneWindow): both ideas and both landings keep inside it, an own-figure A a headroom under its top. The window
+      // and the headroom are the tune's own style's.
       const { A, B } = tune.ideas;
-      // Hymn's window until the row carries its tune's style (the groundwork plan's Task 9).
-      const { low, high } = tuneWindow(allNotes(A)[0].height, TUNE_STYLES.hymn, directionOf(A.kind));
+      const style = styleOf(tune.style);
+      const { low, high } = tuneWindow(allNotes(A)[0].height, style, directionOf(A.kind));
       return (['A', 'B'] as const).flatMap((letter) => {
-        const top = letter === 'A' && !B.swap ? high - TUNE_A_HEADROOM : high;
+        const top = letter === 'A' && !B.swap ? high - style.aHeadroom : high;
         return allNotes(tune.ideas[letter]).flatMap((note) => {
           if (note.height >= low && note.height <= top) return [];
           const why =
@@ -1278,7 +1283,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
     ideasOf(song).flatMap(({ tune, letter, idea }) => {
       const last = tune.written.roles.length - 1;
       const halfClose = firstPhraseOf(tune.written) - 1;
-      const quiet = TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS;
+      const quiet = TUNE_SLOTS_PER_CHORD - styleOf(tune.style).halfCloseSlots;
       return allNotes(idea).flatMap((note) => {
         const end = note.slot + note.slots;
         if (note.chord === last && end > TUNE_SLOTS_PER_CHORD / 2)
