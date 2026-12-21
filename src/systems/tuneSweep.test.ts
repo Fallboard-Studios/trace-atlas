@@ -535,6 +535,17 @@ describe('Task 15: the checks on paper', () => {
     expect(checksOf(tuneChecks(across))).toEqual(['grid']);
   });
 
+  // A strong beat is a group's first beat (AUDIO_OVERHAUL_GROUNDWORK §1.4): in four, beats 0 and 2, slots 0 and 8. A
+  // note may run across a beat inside its group, never across a strong beat.
+  it('grid: a note across a strong beat is faulted, one across a beat inside its group is not', () => {
+    const acrossStrong = twin((s) => Object.assign(s.tunes[0].ideas.A.notes[1], { slot: 6, slots: 4 }));
+    const insideGroup = twin((s) => Object.assign(s.tunes[0].ideas.A.notes[0], { slot: 2, slots: 6 }));
+    const faults = tuneChecks(acrossStrong);
+    expect(checksOf(faults)).toEqual(['grid']);
+    expect(faults[0].detail).toMatch(/crosses a strong beat$/);
+    expect(tuneChecks(insideGroup)).toEqual([]);
+  });
+
   it('landing: a form that ends on a small letter', () => {
     const tuneForm = twin((s) => Object.assign(s.tunes[0].forms, { 3: 'aab' }));
     const sung = twin((s) =>

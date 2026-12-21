@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cellNotes, meterGroups } from './tuneCells';
+import { cellNotes, meterGroups, strongBeats } from './tuneCells';
 import type { TuneCellName } from './tuneTables';
 
 // A cell's notes (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.4, §5.1): each its first slot and its length, in order.
@@ -46,5 +46,12 @@ describe('meterGroups', () => {
 
   it.each([3, 5, 6])('%i beats: throws, the meter work decides', (beats) => {
     expect(() => meterGroups(beats)).toThrow();
+  });
+});
+
+// The strong beats (§1.4): the first beat of each of the measure's groups, counted from 0. Four beats are beats 1 and 3.
+describe('strongBeats', () => {
+  it('four beats: beats 0 and 2', () => {
+    expect(strongBeats(4)).toEqual([0, 2]);
   });
 });

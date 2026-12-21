@@ -862,7 +862,7 @@ on:
   `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified (517 tests in the verification files);
   `build:types` is clean and `lint` has 0 errors (the same 4 warnings). The review approved with nothing to fix.
 
-- [ ] **Task 15: `tuneCells.ts`, `tuneSweep.ts` — the strong beat**
+- [x] **Task 15: `tuneCells.ts`, `tuneSweep.ts` — the strong beat**
 
   **Description:** `strongBeats(beats)` in `tuneCells.ts`: the first beat of each of `meterGroups(beats)`, from 0.
   The sweep's `grid` check (`tuneSweep.ts` line 1114) reads "across its chord's middle" as "across a strong beat":
@@ -874,9 +874,9 @@ on:
   inside its group).
 
   **Acceptance criteria:**
-  - [ ] `strongBeats(4)` is `[0, 2]` (§1.4, §5.1 row 9).
-  - [ ] The `grid` check reads `strongBeats`, and names no 8 and no `TUNE_SLOTS_PER_CHORD / 2`.
-  - [ ] The sweep's existing `grid` tests pass with their expectations untouched, but for the fault's wording.
+  - [x] `strongBeats(4)` is `[0, 2]` (§1.4, §5.1 row 9).
+  - [x] The `grid` check reads `strongBeats`, and names no 8 and no `TUNE_SLOTS_PER_CHORD / 2`.
+  - [x] The sweep's existing `grid` tests pass with their expectations untouched, but for the fault's wording.
 
   **Mutants:** `strongBeats` gives `[0]` (the unit test fails, and the slot-6 note passes: fails); the check tests
   every beat, not strong ones (the slot-2 note is faulted: fails).
@@ -889,6 +889,17 @@ on:
   `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21):** `strongBeats` in `tuneCells.ts` gives the first beat of each of `meterGroups(beats)`, from 0.
+  `tuneSweep.ts` works out `STRONG_SLOTS` once, `strongBeats(BEATS_PER_MEASURE)` times `TUNE_SLOTS_PER_BEAT`, and the
+  `grid` check faults a note that starts before one and ends after it; its comment, the checks' doc line and its fault
+  text say "a strong beat". `POSITIONS` is untouched. RED first: `strongBeats` did not exist, and the fault still read
+  "crosses the middle". The new sweep test sits beside the existing `grid` test: a note at slot 6 of 4 slots is faulted
+  "crosses a strong beat", one at slot 2 of 6 slots fails nothing. Mutants: `strongBeats` answering `[0]` failed its
+  unit test, the new sweep test and the existing `across` case; the check reading every beat faulted the slot-2 note.
+  The existing `grid` tests pass untouched (154 tests in the verification files); `build:types` is clean and `lint` has
+  0 errors (the same 4 warnings). The review approved with nothing to fix; its nit for Task 23: `TUNE_SHEET.md` line
+  395 still says `grid` faults a note "across its chord's middle".
 
 ### Checkpoint A: Slice A complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

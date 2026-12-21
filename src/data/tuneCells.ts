@@ -20,6 +20,17 @@ export function meterGroups(beats: number): readonly number[] {
   return [beats / 2, beats / 2];
 }
 
+/** The strong beats of a measure of `beats` beats: the first beat of each of its groups (meterGroups), counted from 0.
+ *  Four is beats 0 and 2. */
+export function strongBeats(beats: number): readonly number[] {
+  let beat = 0;
+  return meterGroups(beats).map((group) => {
+    const first = beat;
+    beat += group;
+    return first;
+  });
+}
+
 /** One note of a cell: its first slot, counted from the chord's first, and its length in slots. */
 export interface CellNote {
   slot: number;

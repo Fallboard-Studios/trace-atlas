@@ -34,9 +34,9 @@ import {
   tuneWindow,
 } from '../engine/tuneMaker';
 import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
-import { DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
+import { BEATS_PER_MEASURE, DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
 import type { SongBands } from '../data/bands/bandKeys';
-import { cellNotes } from '../data/tuneCells';
+import { cellNotes, strongBeats, TUNE_SLOTS_PER_BEAT } from '../data/tuneCells';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import { styleOf } from '../data/tuneStyles';
@@ -213,6 +213,9 @@ export interface TuneSweepWorld {
 
 /** The positions of a chord: two slots each. */
 const POSITIONS = TUNE_SLOTS_PER_CHORD / 2;
+
+/** The first slot of each strong beat of a chord's measure: no note may run across one (the `grid` check). */
+const STRONG_SLOTS = strongBeats(BEATS_PER_MEASURE).map((beat) => beat * TUNE_SLOTS_PER_BEAT);
 
 /** A note's name and octave: its pitch class as `section`'s chord `chord` spells it (the plain name on the key's side
  *  where the chord does not hold it), and its octave, the name's own (C to B). */
@@ -589,7 +592,7 @@ export function tuneSweepWorlds(
 
 /** The checks, in THE_PITCH_WALK §1.9's order. On paper: `scale` a written note none of its chord's step scale, or a
  *  first note (an own-figure B's, a step over A's, excepted) or a landing none of its core tones; `grid` a note on an
- *  odd slot, not 2, 4, 6 or 8 slots, or across its chord's middle; `window` a note outside the tune's one window, read
+ *  odd slot, not 2, 4, 6 or 8 slots, or across a strong beat; `window` a note outside the tune's one window, read
  *  from A's first note and direction (an own-figure A's top less its style's headroom); `step` counted in steps on the
  *  chord's step scale: a move inside a statement that is not a step, a repeat or a skip paid back by a step, a
  *  statement's first move that is not a step against the idea's direction, a start that is not what its place and
@@ -1117,11 +1120,14 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
   grid: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) =>
       allNotes(idea).flatMap((note) => {
-        const middle = TUNE_SLOTS_PER_CHORD / 2;
+        // A note may run across a beat inside its group, never across a strong beat's first slot (§1.4).
+        const acrossStrong = STRONG_SLOTS.some(
+          (strong) => note.slot < strong && note.slot + note.slots > strong
+        );
         const wrong = [
           note.slot % 2 !== 0 ? `starts on slot ${note.slot}` : '',
           ![2, 4, 6, 8].includes(note.slots) ? `is ${note.slots} slots` : '',
-          note.slot < middle && note.slot + note.slots > middle ? 'crosses the middle' : '',
+          acrossStrong ? 'crosses a strong beat' : '',
         ].filter(Boolean);
         if (wrong.length === 0) return [];
         return [
