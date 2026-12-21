@@ -581,6 +581,11 @@ explains the ruling. Nothing here is open.
 
 - Any new style, cell, move, form or character draw; palette, shape and repeat-literalness fields; rest and
   anticipation flags: phase 3.
+- Three places that hold only for Hymn's numbers, which a second style meets (found by the review of Tasks 5 to 10,
+  2026-12-21; phase 3): the tune sweep's `breath` check reads the breath from the chord's middle
+  (`TUNE_SLOTS_PER_CHORD / 2`), not the style's `landingSlots`, so a landing longer than 8 slots fails it; `octaveShift`
+  (`tuneBars.ts`) counts on the window spanning three octave numbers at most, which Hymn's nineteen semitones do; and
+  `octaveNear` (`tuneMaker.ts`) counts on a window of twelve semitones or more.
 - A chord length other than 1 being drawn or sung; whether passes, the ending and the section maps count chords or
   holds; a group leaving on a chord change: phase 5.
 - Changing any existing 4 or 16; `meterGroups` beyond four; any other time signature: the meter work.

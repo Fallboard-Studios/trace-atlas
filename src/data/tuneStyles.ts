@@ -11,53 +11,54 @@ import type { SongCharacter } from '../types/song';
 /** A kind of tune (spec §1.2): the cells and form families it may draw, and the numbers an idea's body is written by
  *  (docs/specs/THE_PITCH_WALK.md §1.4's rules; docs/reference/TUNE_SHEET.md#how-an-idea-is-written). `tuneCells` picks
  *  by place in each list, so the order is part of the record. Its cells hold two note counts or more, as an idea's two
- *  cells must differ. A draw laid end to end (`oddsIndex`) adds to 1. */
+ *  cells must differ. A draw laid end to end (`oddsIndex`) adds to 1. Read-only throughout, as the constants it
+ *  replaced were. */
 export interface TuneStyle {
-  id: SongCharacter;
-  cells: readonly TuneCellName[];
-  families: readonly TuneFamily[];
+  readonly id: SongCharacter;
+  readonly cells: readonly TuneCellName[];
+  readonly families: readonly TuneFamily[];
   /** An idea's first note (rule 2), one draw laid end to end: the first chord's third (or fourth), its fifth, its root. */
-  startOdds: readonly [number, number, number];
+  readonly startOdds: readonly [number, number, number];
   /** A move in the figure (rule 5), one draw laid end to end, in the order one step down, the same note, one step up,
    *  a skip down, a skip up, on the chord's step scale. Hymn's steps are 0.35 each. */
-  moveOdds: readonly [number, number, number, number, number];
+  readonly moveOdds: readonly [number, number, number, number, number];
   /** An idea's kind (rule 3; Hymn's Crawford's, Q6c), one draw laid end to end, in the order moved up, moved down,
    *  again, inverted. The kind sets the second half's start and, for moved down alone, the direction. */
-  kindOdds: readonly [number, number, number, number];
+  readonly kindOdds: readonly [number, number, number, number];
   /** The shift of a moved idea (rule 7), in steps on the chord's step scale: a fourth or a fifth (Hymn's three steps and
    *  four). One draw: a fourth under `leapOdds.fourth`, else a fifth. The fifth's is also the room a moved figure keeps
    *  from its window's end. */
-  leapSteps: { readonly fourth: number; readonly fifth: number };
+  readonly leapSteps: { readonly fourth: number; readonly fifth: number };
   /** The draw over `leapSteps` (rule 7): a moved idea shifts a fourth this often, else a fifth. */
-  leapOdds: { readonly fourth: number };
+  readonly leapOdds: { readonly fourth: number };
   /** An idea that plays again starts its second half on the same note this often, else on the chord's core tone
    *  nearest the figure's first note (rule 7). */
-  againSameOdds: number;
+  readonly againSameOdds: number;
   /** The variation (rule 8): the body's last statement has one note changed by one step, this often its last note,
    *  else one between its first and its last. An `again` idea takes no draw: its highest note moves up. */
-  varyOdds: { readonly last: number };
+  readonly varyOdds: { readonly last: number };
   /** The half close (rule 6): the first phrase's last chord is quiet for its last this many slots. */
-  halfCloseSlots: number;
+  readonly halfCloseSlots: number;
   /** A flat idea (rule 10): one whose body and home landing span under this many semitones is drawn again, up to
    *  TUNE_REDRAWS_MAX times, then kept and marked `flat`. */
-  spanMin: number;
+  readonly spanMin: number;
   /** The tune's one window round A's first note (rule 4; Hymn's Crawford's, Q8, nineteen semitones), in semitones:
    *  `behind` against A's direction, `ahead` its way. A, B and both landings keep inside it. */
-  window: { readonly behind: number; readonly ahead: number };
+  readonly window: { readonly behind: number; readonly ahead: number };
   /** The room an own-figure A keeps under the window's top (rule 4), in semitones, so B has room to be the high point. */
-  aHeadroom: number;
+  readonly aHeadroom: number;
   /** A landing's length in slots (rule 9): one note on the last chord's first slot, this long; the rest of the chord
    *  is the breath. */
-  landingSlots: number;
+  readonly landingSlots: number;
   /** B is the swap (docs/specs/THE_PITCH_WALK.md §1.5; Hymn's Crawford's, Q9) under this draw, the first on B's
    *  stream: A with its halves' rhythms traded, the plain cell first and the busy cell second. Over it B is its own
    *  figure, and A keeps `aHeadroom`. */
-  bSwapOdds: number;
+  readonly bSwapOdds: number;
 }
 
 /** The styles by character. Hymn's lists are the whole of tuneTables.ts's two tables, in their key order; its numbers
  *  are those the TUNE_ constants of the same names held until roadmap 105 moved them here, copied as they stood. */
-export const TUNE_STYLES: Record<SongCharacter, TuneStyle> = {
+export const TUNE_STYLES = {
   hymn: {
     id: 'hymn',
     cells: [
@@ -87,7 +88,7 @@ export const TUNE_STYLES: Record<SongCharacter, TuneStyle> = {
     landingSlots: 8,
     bSwapOdds: 0.4,
   },
-};
+} as const satisfies Record<SongCharacter, TuneStyle>;
 
 /** The tune style of a song character. */
 export function styleOf(character: SongCharacter): TuneStyle {

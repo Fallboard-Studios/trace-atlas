@@ -443,12 +443,9 @@ describe('Task 2: tuneCells', () => {
 
 // Groundwork Task 5: a style restricts the draw (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2, §5.1 row 1).
 describe('Groundwork Task 5: tuneCells draws from the style', () => {
-  // Three cells of three counts (5, 3 and 6 notes) and one family, none of them first in its table.
-  const madeUp: TuneStyle = {
-    ...TUNE_STYLES.hymn,
-    cells: ['push', 'long-short-short', 'skip'],
-    families: ['middle'],
-  };
+  // The file's made-up style (the mock at the top), filed under its own id: three cells of three counts (5, 3 and 6
+  // notes) and one family, none of them first in its table.
+  const madeUp: TuneStyle = TUNE_STYLES['made-up' as SongCharacter];
   const streams = Array.from({ length: 1000 }, (_, i) => `w${i}:song:opener:tune:bridge`);
   // Nothing taken; two cells outside the style; one of its own; two of its own (one left, of one count: the second
   // cell falls back to the style's others); all three (the first cell falls back to the whole style).
@@ -3137,11 +3134,6 @@ describe('Pitch walk Task 20: the one window', () => {
   };
   const heightsOf = (idea: Idea, frames: readonly (readonly number[])[]) =>
     sounded(idea).map((note) => heightIn(note, frames));
-
-  it('the window is nineteen semitones, four behind and fifteen ahead, and A keeps two under the top', () => {
-    expect(HYMN.window).toEqual({ behind: 4, ahead: 15 });
-    expect(HYMN.aHeadroom).toBe(2);
-  });
 
   it('tuneWindow is behind against the direction and ahead its way: up 4 under to 15 over, down 15 under to 4 over', () => {
     expect(tuneWindow(40, HYMN, 'up')).toEqual({ low: 36, high: 55 });

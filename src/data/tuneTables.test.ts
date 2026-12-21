@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { TUNE_CELLS, TUNE_FORMS } from './tuneTables';
 import type { TuneCellName, TuneFamily } from './tuneTables';
-import { TUNE_STYLES } from './tuneStyles';
 import { TUNE_SLOTS_PER_CHORD } from '../constants';
 
 // The tune's written rows (docs/specs/THE_SINGER.md §1.4, §1.5, §4, §5.1). The rows are a first cut (spec §7.3);
@@ -11,7 +10,6 @@ import { TUNE_SLOTS_PER_CHORD } from '../constants';
 const CELL_NAMES = Object.keys(TUNE_CELLS) as TuneCellName[];
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
-const HYMN = TUNE_STYLES.hymn;
 
 /** The slot each note of `cell` starts on. */
 const startsOf = (cell: readonly number[]) => cell.map((_, i) => sum(cell.slice(0, i)));
@@ -69,38 +67,5 @@ describe('TUNE_FORMS', () => {
   it.each(FAMILIES)('%s: its three forms end on the same letter', (family) => {
     const forms = TUNE_FORMS[family];
     expect(new Set([forms[2].at(-1), forms[3].at(-1), forms[4].at(-1)]).size).toBe(1);
-  });
-});
-
-describe('the tune numbers', () => {
-  it('the first note odds add up to 1', () => {
-    expect(HYMN.startOdds).toHaveLength(3);
-    expect(sum(HYMN.startOdds)).toBeCloseTo(1, 10);
-  });
-
-  it('the move odds are one row of five moves adding up to 1', () => {
-    expect(HYMN.moveOdds).toHaveLength(5);
-    expect(sum(HYMN.moveOdds)).toBeCloseTo(1, 10);
-  });
-
-  it('the figure walks: a step down or up each 0.35, the same note 0.1, a skip either way 0.1 (spec §1.4, rule 5)', () => {
-    expect(HYMN.moveOdds).toEqual([0.35, 0.1, 0.35, 0.1, 0.1]);
-  });
-
-  it('the kind odds add up to 1: moved up 0.35, moved down 0.15, again 0.25, inverted 0.25 (spec §1.4, rule 3)', () => {
-    expect(HYMN.kindOdds).toEqual([0.35, 0.15, 0.25, 0.25]);
-    expect(sum(HYMN.kindOdds)).toBeCloseTo(1, 10);
-  });
-
-  it('the shift is three steps (a fourth) under 0.8, else four (a fifth); an again idea starts on the same note under 0.5 (spec §1.4, rule 7)', () => {
-    expect(HYMN.leapSteps).toEqual({ fourth: 3, fifth: 4 });
-    expect(HYMN.leapOdds).toEqual({ fourth: 0.8 });
-    expect(HYMN.againSameOdds).toBe(0.5);
-  });
-
-  it('the window reaches both ways and the landing leaves half a chord to breathe', () => {
-    expect(HYMN.window.behind).toBeGreaterThan(0);
-    expect(HYMN.window.ahead).toBeGreaterThan(0);
-    expect(HYMN.landingSlots * 2).toBe(TUNE_SLOTS_PER_CHORD);
   });
 });

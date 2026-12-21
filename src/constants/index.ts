@@ -320,7 +320,7 @@ export const BACK_KEPT_ODDS = 0.5;
 // ========================================
 // First cuts, each Claude's unless marked Crawford's; Gate W strikes or moves them. A slot is a sixteenth of a chord,
 // whatever the tempo (§1.3); a step is a move to the next note of the chord's step scale (THE_PITCH_WALK §1.4, whose ten
-// rules the numbers below cite; docs/reference/TUNE_SHEET.md#how-an-idea-is-written). The numbers a kind of tune is
+// rules the style's numbers cite; docs/reference/TUNE_SHEET.md#how-an-idea-is-written). The numbers a kind of tune is
 // written by live on its style's record (src/data/tuneStyles.ts; roadmap 105); these four are every style's.
 /** Slots a chord (§1.3): a written note is 2, 4, 6 or 8 of them, on an even slot (tuneTables.ts's cells). */
 export const TUNE_SLOTS_PER_CHORD = 16;

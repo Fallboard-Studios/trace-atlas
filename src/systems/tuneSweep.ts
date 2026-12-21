@@ -1286,6 +1286,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       const quiet = TUNE_SLOTS_PER_CHORD - styleOf(tune.style).halfCloseSlots;
       return allNotes(idea).flatMap((note) => {
         const end = note.slot + note.slots;
+        // The breath is read from the chord's middle, which is Hymn's landing length, not the style's (spec §7.3).
         if (note.chord === last && end > TUNE_SLOTS_PER_CHORD / 2)
           return [
             {
