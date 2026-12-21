@@ -670,8 +670,7 @@ The review box ticked on his word (2026-12-21).
   - the local `tunesOf` hid the import. Fixed by the alias, not by renaming the existing helper (§5.1);
   - the ticks, written here;
   - **a plan gap for Task 12:** the harness now names `HYMN_EVERY_TYPE`, which Task 12 strikes, but Task 12's Files line
-    leaves out `scripts/sketch/tunes.harness.ts`. Not acted on: Task 12's scope is Crawford's to widen. The harness's
-    cost run likely hands `songStyles(song)` then.
+    leaves out `scripts/sketch/tunes.harness.ts`. Added to Task 12's Files line on Crawford's word (2026-12-21).
 
   Second review: APPROVE with two nits. The memo comment now names a progression with no roles, which still keys its
   style (at worst the same tunes under two keys). Not acted on: the verse-alone test checks only the style ids, while
@@ -707,7 +706,9 @@ The review box ticked on his word (2026-12-21).
   **Dependencies:** Task 11.
 
   **Files:** `src/types/song.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`,
-  `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`; and `character: 'hymn'` on hand-made songs in
+  `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `scripts/sketch/tunes.harness.ts` (its cost run
+  hands `songStyles(song)` once `HYMN_EVERY_TYPE` is struck; added on Crawford's word, 2026-12-21); and
+  `character: 'hymn'` on hand-made songs in
   `src/systems/busyRun.test.ts`, `catalogueRun.test.ts`, `chordSweep.test.ts`, `lifecycleSim.test.ts` and
   `src/engine/songForm.fallback.test.ts`, where the type check asks.
 
