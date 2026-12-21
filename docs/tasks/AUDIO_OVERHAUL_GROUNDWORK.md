@@ -11,8 +11,8 @@ checkpoint "the style record" passed at b4b98878 and was reviewed with him; the 
 b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
 done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B passed and Slice B
 merged (PR #712); Tasks 18 to 21 done on `feature/audio-groundwork-lengths`, their review acted on; the checkpoint
-"the lengths" passed at 3655b52e; Tasks 22 to 24 done and reviewed; Checkpoint C's checks passed at dea9f45e; next
-is his Melody Logic sentence, then his review and PR.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+"the lengths" passed at 3655b52e; Tasks 22 to 24 done and reviewed; Checkpoint C's checks passed at dea9f45e and he
+approved it; next is his Melody Logic sentence, then his PR.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1415,8 +1415,8 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   song 0, intro 1/7, and the sings line reads `rest`. From the chorus (52.9 s) it reads `sings Solar Tide chorus a
   1/3`, and on the fuller pass `chorus A 2/3 · Azure Seeker harmony`, as at Checkpoints A and B. No console error.
 - Every acceptance criterion box of Tasks 1 to 24 is ticked; no task's look was left undone.
-- Open, his: the Melody Logic sentence (CLAUDE.md still reads "A progression is a key and roles"), then his review and
-  PR.
+- He approved the checkpoint on 2026-12-21.
+- Open, his: the Melody Logic sentence (CLAUDE.md still reads "A progression is a key and roles"), then his PR.
 
 ## Risks and Mitigations
 
