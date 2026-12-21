@@ -6,11 +6,12 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 17 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+**Status (2026-12-21): Tasks 1 to 21 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
 b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
-done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B's checks passed;
-next is his review and PR of Slice B.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+done on `feature/audio-groundwork-start`, their checkpoint review (APPROVE) acted on; Checkpoint B passed and Slice B
+merged (PR #712); Tasks 18 to 21 done on `feature/audio-groundwork-lengths`, their review acted on; the checkpoint
+"the lengths" passed at 3655b52e; next is Task 22.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -1259,9 +1260,23 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   review's nit that the heard-on-its-chord check mostly repeats `sectionRead`'s own spelling (it costs nothing).
 
 ### Checkpoint: the lengths
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] All four sweeps against the baseline: no difference.
-- [ ] A read of the 48 chord counts the spec leaves alone (§1.6): none was changed.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] All four sweeps against the baseline: no difference.
+- [x] A read of the 48 chord counts the spec leaves alone (§1.6): none was changed.
+
+**Done (2026-12-21), at 3655b52e:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`: 400 files, 17,350 tests pass and 1 is skipped, with no failed test. The run exits 1 on two unhandled
+  errors, both the known `onTaskUpdate` worker timeout (backlog 66); the type-check and lint ran beside it.
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` each against
+  `scripts/sketch/out/baseline/`: `git diff --no-index` exits 0 and `cmp` finds them the same, byte for byte.
+- The read: in the phase's source diff since 96d9e421 (tests left out), nine lines that read `chords.length` or
+  `roles.length` are removed and none is added. The nine are §1.6's: `barsOf`, `chordPlaceIn`, `passIndexOn`,
+  `isFullerPass`, `songListing.ts`'s bars, `chordSweepTallies.ts`'s bars, and `tuneSweep.ts`'s `perPass`, its bar's
+  chord and `fullerRow`. The counts left by file are §1.6's 48: `hudLines.ts` 2, `chordWalk.ts` 3, `songForm.ts` 6,
+  `songSingers.ts` 9, `songWalks.ts` 14, `tuneMaker.ts` 4, `chordSweepChecks.ts` 6, `chordSweepReport.ts` 1,
+  `tuneSweep.ts` 3; `tuneBars.ts`, `songListing.ts` and `chordSweepTallies.ts` now have none.
 
 ---
 
