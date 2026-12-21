@@ -314,20 +314,16 @@ describe('Groundwork Task 11: tunesFor and tunesOf take a style a type', () => {
     expect(tunesOfMemo(where, WRITTEN, HYMN_EACH).bridge?.style).toBe('hymn');
   });
 
-  it('a type with a written progression and no style throws, from tunesFor and tunesOf alike', () => {
+  it('styles missing a type are refused by the type check, from tunesFor and tunesOf alike (groundwork Q2)', () => {
     const { bridge: _bridge, ...noBridge } = HYMN_EACH;
-    expect(() => tunesFor(where, WRITTEN, noBridge)).toThrow(/bridge/);
-    expect(() => tunesOfMemo({ worldKey: WORLD, place: PLACE + 7 }, WRITTEN, noBridge)).toThrow(/bridge/);
-  });
-
-  it('a type with no written progression, or one with no roles, needs no style', () => {
-    const { bridge: _bridge, ...noBridge } = HYMN_EACH;
-    expect(tunesFor(where, { verse: VERSE, chorus: CHORUS }, noBridge)).toEqual(
-      tunesFor(where, { verse: VERSE, chorus: CHORUS }, HYMN_EACH)
-    );
-    expect(tunesFor(where, { ...WRITTEN, bridge: { key: 'A', roles: [] } }, noBridge)).toEqual(
-      tunesFor(where, { verse: VERSE, chorus: CHORUS }, HYMN_EACH)
-    );
+    // Never called: the proof is `npm run build:types`, which fails if either call is accepted.
+    const refused = [
+      // @ts-expect-error -- every tune type needs a style
+      () => tunesFor(where, WRITTEN, noBridge),
+      // @ts-expect-error -- every tune type needs a style
+      () => tunesOfMemo(where, WRITTEN, noBridge),
+    ];
+    expect(refused).toHaveLength(2);
   });
 });
 
@@ -350,19 +346,8 @@ describe("Groundwork Task 12: sectionCharacter and songStyles, a song's characte
     expect(sectionCharacter(madeUpSong, plain)).toBe('made-up');
   });
 
-  it("a bridge of a made-up character gives the bridge that style, and the verse and chorus the song's", () => {
+  it("reads each type's first section: a later section's character is not read", () => {
     const song = songWith(
-      sectionOf('verse', VERSE, 2),
-      sectionOf('chorus', CHORUS, 2),
-      sectionOf('bridge', BRIDGE, 1, { character: MADE_UP_CHARACTER }),
-      sectionOf('chorus', CHORUS, 2)
-    );
-    expect(songStyles(song)).toEqual({ verse: TUNE_STYLES.hymn, chorus: TUNE_STYLES.hymn, bridge: MADE_UP });
-  });
-
-  it("reads each type's first section that is no connector: a connector's character and a later section's are not read", () => {
-    const song = songWith(
-      sectionOf('bridge', written('A', 'ii7 V'), 1, { connector: 'pinned', character: 'hymn' }),
       sectionOf('bridge', BRIDGE, 1, { character: MADE_UP_CHARACTER }),
       sectionOf('verse', VERSE, 2),
       sectionOf('bridge', BRIDGE, 1, { character: 'hymn' })

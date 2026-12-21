@@ -752,6 +752,20 @@ The review box ticked on his word (2026-12-21).
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (note any failure that was there before).
 - [ ] `npm run sketch:tunes`: three files against the baseline, no difference.
 
+**Review of Tasks 11 and 12 (2026-12-21):** APPROVE, nothing required. Crawford had both Considers and both nits acted
+on:
+- **The style for every type, checked by the type check.** After Task 12, every caller handed all three styles, so
+  Task 11's `Partial` styles and the throw for a missing one were reached only by tests. `TuneStyles` is now
+  `Record<TuneType, TuneStyle>`. The throw, the memo key's `?? '-'`, and the two cases that tested the throw and
+  "needs no style" are gone. This departs from Task 11's Description ("a type … with no style throws"): ruling Q2
+  is now enforced when the code compiles, not when it runs. Proof: a case in `songSingers.test.ts` calls `tunesFor`
+  and `tunesOf` with no bridge style under `@ts-expect-error`. `npm run build:types` failed on it before the change,
+  with two unused directives.
+- **The shared memo goes on record for phase 3.** Spec §7.3 gains a bullet: `songFrom` reads its styles from plans
+  that carry no character, so the memo is shared only until a section carries one. `sameSong` is noted there too.
+- **The nits.** The "first section" case drops its bridge connector, as no connector is a tune type
+  (`CONNECTOR_TYPES`). The `songStyles` bridge case goes, as the `songTunes` case covers it end to end.
+
 ---
 
 ### Phase 4: Cells as beats (`cells`)

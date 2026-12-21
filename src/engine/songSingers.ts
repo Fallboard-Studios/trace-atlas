@@ -66,8 +66,9 @@ const sharesWalk = (written: Written, from: Written): boolean =>
 const keyOf = (written: Written | undefined) =>
   written ? `${written.key}:${written.roles.join('-')}` : '-';
 
-/** The style each tune type is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3). */
-export type TuneStyles = Partial<Record<TuneType, TuneStyle>>;
+/** The style each tune type is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): one for every type, so a
+ *  caller cannot leave a type to a default (groundwork Q2). */
+export type TuneStyles = Record<TuneType, TuneStyle>;
 
 /** A section's character (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): its own, else its song's. */
 export function sectionCharacter(
@@ -87,7 +88,7 @@ export function songStyles(
   song: Pick<Song, 'character'> & {
     sections: readonly Pick<SongSection, 'type' | 'connector' | 'character'>[];
   }
-): Record<TuneType, TuneStyle> {
+): TuneStyles {
   const styleFor = (type: TuneType) => {
     const first = firstOf(song, type);
     return styleOf(first ? sectionCharacter(song, first) : song.character);
@@ -105,9 +106,9 @@ const TUNES_MEMO_MAX = 256;
  * The tunes of the song at `where` (spec §1.4, §1.6): writeTune for the verse, the chorus and the bridge in
  * TUNE_TYPES' order, each on its written progression, in its own style from `styles`, and on the stream
  * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained in that order. A type with no written progression,
- * or one with no roles, is left out of the answer and out of the chain, and needs no style; any other with no style
- * throws, as no style stands in for one (groundwork Q2). Pure and unmemoised: songTunes keeps the memo, so a song and
- * the builder that hands each section its needs (§1.6) write the same tunes.
+ * or one with no roles, is left out of the answer and out of the chain, and its style is not read. Pure and
+ * unmemoised: songTunes keeps the memo, so a song and the builder that hands each section its needs (§1.6) write the
+ * same tunes.
  */
 export function tunesFor(
   where: SongWhere,
@@ -120,11 +121,9 @@ export function tunesFor(
     const from = written[type];
     // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
     if (!from || from.roles.length === 0) continue;
-    const style = styles[type];
-    if (!style) throw new Error(`tunesFor: the ${type} has a written progression and no style`);
     const tune = writeTune(
       from,
-      style,
+      styles[type],
       `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`,
       [...taken]
     );
@@ -151,8 +150,7 @@ export function songWrittenByType(song: Song): Partial<Record<TuneType, Written>
  * The tunes at `where` for each type's written progression and style, tunesFor memoised on all it reads: the world, the
  * place, and each type's written progression with its style's id (groundwork ruling 4), so songOf (which writes the
  * tunes before the sections, §1.6) and the singers that read them share one writing; a copy each call. A type with no
- * written progression keys no style, as tunesFor reads none for it (one with no roles still keys its style: at worst
- * the same tunes under two keys).
+ * written progression keys no style, as tunesFor reads none for it.
  */
 export function tunesOf(
   where: SongWhere,
@@ -161,7 +159,7 @@ export function tunesOf(
 ): Partial<Record<TuneType, Tune>> {
   const writtenKeys = TUNE_TYPES.map((type) => {
     const written = writtenByType[type];
-    return written ? `${keyOf(written)}@${styles[type]?.id ?? '-'}` : keyOf(written);
+    return written ? `${keyOf(written)}@${styles[type].id}` : keyOf(written);
   }).join('|');
   const memoKey = `${where.worldKey}|${where.place}|${writtenKeys}`;
   let tunes = tunesMemo.get(memoKey);

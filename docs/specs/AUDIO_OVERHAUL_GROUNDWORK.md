@@ -586,6 +586,14 @@ explains the ruling. Nothing here is open.
   (`TUNE_SLOTS_PER_CHORD / 2`), not the style's `landingSlots`, so a landing longer than 8 slots fails it; `octaveShift`
   (`tuneBars.ts`) counts on the window spanning three octave numbers at most, which Hymn's nineteen semitones do; and
   `octaveNear` (`tuneMaker.ts`) counts on a window of twelve semitones or more.
+- The tunes memo is shared because no section carries a character yet (found by the review of Tasks 11 and 12,
+  2026-12-21; phase 3). `songFrom` works out the styles from its section plans before any section is built, and a plan
+  has no `character`. `songTunes` works them out from the finished song. Once phase 3 sets a section's character, the
+  two must read it alike. If they don't, `songFrom` writes the tunes and reserves each section's back slots
+  (`sectionNeeds`) in the song's style, while the singers sing the tunes `songTunes` writes in the section's. The
+  guard is `songSingers.test.ts`'s "songTunes after songOf writes nothing new", which catches it only once a world it
+  reads draws a character. Phase 3 also decides whether `sameSong`, the check that redraws a setlist song too like an
+  earlier one, reads the character.
 - A chord length other than 1 being drawn or sung; whether passes, the ending and the section maps count chords or
   holds; a group leaving on a chord change: phase 5.
 - Changing any existing 4 or 16; `meterGroups` beyond four; any other time signature: the meter work.
