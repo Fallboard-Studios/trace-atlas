@@ -18,10 +18,14 @@
 //   turn-backs at each loop tempo, no first bar after a break thin or empty at any tempo, and the songs over 7
 //   minutes; then what Q2 and Q5 are read against.
 // Read the output and copy the rows into the plan's Results. A miss is reported as a miss.
+// It writes the same report, less its last line (the run's seconds), to scripts/sketch/out/song-run.md (the folder is
+// ignored by git), so a run can be compared with an earlier one (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §5.2).
 
 // ========================================
 // IMPORTS
 // ========================================
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { it } from 'vitest';
 import { formatCatalogueReport, tallyCatalogueRun } from '@/systems/catalogueRun';
 import { placeDistrict } from '@/systems/districts';
@@ -58,6 +62,9 @@ const OPENER_CHORUS_SECONDS = 70;
 
 /** Spec §5.5: late members under this share of member exits at each loop tempo. */
 const LATE_SHARE_MAX = 0.05;
+
+/** Where the report is written. */
+const OUTPUT = resolve('scripts/sketch/out/song-run.md');
 
 // ========================================
 // THE RUNS
@@ -131,31 +138,32 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
   readAgainst.push(
     `- Q5 (rolled or dealt), the share of worlds that play no master fade: ${catalogueRows.map((r) => `${r.bpm} BPM ${(r.roll.worldsWithNoFade * 100).toFixed(1)} %`).join('; ')}`,
   );
-  console.log(
-    [
-      '',
-      `## The song run (${SIM_SEED_COORDS.length} worlds, the opener and one whole setlist each)`,
-      '',
-      formatSongReport(songRows),
-      '',
+  const report = [
+    '',
+    `## The song run (${SIM_SEED_COORDS.length} worlds, the opener and one whole setlist each)`,
+    '',
+    formatSongReport(songRows),
+    '',
 
-      '## The catalogue: the roll, the lengths, the endings in seconds, the break',
-      '',
-      formatCatalogueReport(catalogueRows),
-      '',
-      `## The loop sim on the song step (${placed.length} placed worlds, ${SIM_LOOP_SECONDS / 60} minutes, the door on)`,
-      '',
-      formatDoorReport(loopRows),
-      '',
-      "## Spec §5.5's measured criteria",
-      '',
-      ...criteria,
-      '',
-      '## What Q2 and Q5 are read against',
-      '',
-      ...readAgainst,
-      '',
-      `(${((Date.now() - started) / 1000).toFixed(0)} s)`,
-    ].join('\n'),
-  );
+    '## The catalogue: the roll, the lengths, the endings in seconds, the break',
+    '',
+    formatCatalogueReport(catalogueRows),
+    '',
+    `## The loop sim on the song step (${placed.length} placed worlds, ${SIM_LOOP_SECONDS / 60} minutes, the door on)`,
+    '',
+    formatDoorReport(loopRows),
+    '',
+    "## Spec §5.5's measured criteria",
+    '',
+    ...criteria,
+    '',
+    '## What Q2 and Q5 are read against',
+    '',
+    ...readAgainst,
+    '',
+  ];
+  // The file is the report less the run's seconds, so two runs of the same code write the same file.
+  mkdirSync(dirname(OUTPUT), { recursive: true });
+  writeFileSync(OUTPUT, report.join('\n'));
+  console.log([...report, `(${((Date.now() - started) / 1000).toFixed(0)} s)`].join('\n'));
 });

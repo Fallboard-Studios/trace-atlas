@@ -732,7 +732,8 @@ Gate W passed at his listen and his rulings on 2026-12-20, nothing struck. Moved
 [docs/intent/audio-overhaul-groundwork.md](../intent/audio-overhaul-groundwork.md). Spec written the same day
 ([docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md](../specs/AUDIO_OVERHAUL_GROUNDWORK.md)) and its nine questions ruled, each
 as recommended; plan approved the same day ([docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md),
-24 tasks). Nothing is built.** Phase 1 of [the audio overhaul](../intent/audio-overhaul.md), Stage 8 of
+24 tasks). Building since 2026-12-21: the baseline is kept (Tasks 2 to 4, on `feature/audio-groundwork-style`); the
+style record is next.** Phase 1 of [the audio overhaul](../intent/audio-overhaul.md), Stage 8 of
 [plan.md](plan.md) (Crawford, 2026-12-20).
 
 **What it is.** A reshaping, with no change in sound: the tune maker, the rhythm cells, the song start and the chord

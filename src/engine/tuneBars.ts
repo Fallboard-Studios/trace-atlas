@@ -166,9 +166,10 @@ const octaveOf = (height: number) => Math.floor(height / 12);
 
 /**
  * The octaves to add to every note of `tune` for a singer of `range` (spec §1.6): the shift that puts its one window
- * (tuneWindowOf: nineteen semitones round A's first note, for A, B and both landings) inside the range, with A's first
- * note in the octave nearest DEFAULT_NOTE_OCTAVE that allows it. Nineteen semitones span three octave numbers at most,
- * so a seeded range (three) and TUNE_OCTAVES always hold it; where a narrower range does not, "the nearest octave":
+ * (tuneWindowOf: the window of the style the tune names, round A's first note, for A, B and both landings) inside the
+ * range, with A's first note in the octave nearest DEFAULT_NOTE_OCTAVE that allows it. Hymn's nineteen semitones span
+ * three octave numbers at most, so a seeded range (three) and TUNE_OCTAVES always hold a Hymn tune; a wider style's may
+ * not (the groundwork spec §7.3). Where a range does not hold the window, "the nearest octave":
  * the shift that leaves the fewest of the tune's notes on paper outside the range (both ideas, both landings each),
  * then A's first note nearest DEFAULT_NOTE_OCTAVE (Claude's reading; the plan's Task 10). One shift for the tune, so
  * both ideas and both landings move together.

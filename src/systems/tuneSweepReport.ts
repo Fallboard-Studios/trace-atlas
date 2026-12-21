@@ -3,7 +3,8 @@
 // ========================================
 // The tune sweep as text: each world's songs, each tune with its ideas chord by chord and their contours, a line a
 // section, then the failed checks and the tallies, last, so the harness can print from them. Pure: reads the rows
-// (tuneSweep.ts) and nothing else. scripts/sketch/tunes.harness.ts prints it.
+// (tuneSweep.ts) and the odds of the style their tunes name (tuneStyles.ts), nothing else.
+// scripts/sketch/tunes.harness.ts prints it.
 import { readIdea, TUNE_CHECKS, tuneChecks } from './tuneSweep';
 import type {
   AgainStart,
@@ -26,18 +27,11 @@ import { SWEEP_BPM } from './chordSweep';
 import { labelOf } from '../engine/chordWalk';
 import { CASTING_JOINS as JOINS, CASTING_KINDS as KINDS } from '../engine/songSingers';
 import type { TuneKind } from '../engine/tuneMaker';
-import {
-  SINGER_CASTING_ODDS,
-  SINGER_JOIN_ODDS,
-  TUNE_AGAIN_SAME_ODDS,
-  TUNE_B_SWAP_ODDS,
-  TUNE_KIND_ODDS,
-  TUNE_LEAP_ODDS,
-  TUNE_LEAP_STEPS,
-  TUNE_VARY_ODDS,
-} from '../constants';
+import { SINGER_CASTING_ODDS, SINGER_JOIN_ODDS } from '../constants';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+import { styleOf } from '../data/tuneStyles';
+import type { TuneStyle } from '../data/tuneStyles';
 
 // ========================================
 // THE TALLIES
@@ -118,7 +112,7 @@ const zeros = <K extends string>(keys: readonly K[]) =>
 
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
 
-/** The kinds in the order TUNE_KIND_ODDS lays them end to end (the maker's KINDS). */
+/** The kinds in the order a style's `kindOdds` lays them end to end (the maker's KINDS). */
 const TUNE_KINDS: readonly TuneKind[] = ['up', 'down', 'again', 'inverted'];
 
 /** A chord's back slots (5 to 7): the three a reserved note can take (THE_PITCH_WALK §1.6). */
@@ -521,8 +515,8 @@ const sharesText = (
 /** The total of a record of counts. */
 const sum = (counts: object) => (Object.values(counts) as number[]).reduce((a, b) => a + b, 0);
 
-/** The tallies as text. */
-function tallyLines(tallies: TuneTallies): string[] {
+/** The tallies as text, each drawn share against the odds of `style`, the style the tunes were written in. */
+function tallyLines(tallies: TuneTallies, style: TuneStyle): string[] {
   const { failed, faults } = tallies;
   const failedText =
     failed === 0
@@ -548,8 +542,7 @@ function tallyLines(tallies: TuneTallies): string[] {
   ) => sharesText(keys.map((key, i) => ({ label: key, count: counts[key], odds: odds[i] })), total);
   const { kinds, b, moves, shifts, againStarts, variations } = tallies;
   const movesTotal = sum(moves);
-  const fourth = TUNE_LEAP_STEPS.fourth;
-  const fifth = TUNE_LEAP_STEPS.fifth;
+  const { fourth, fifth } = style.leapSteps;
   const shiftOther = sum(shifts) - (shifts[fourth] ?? 0) - (shifts[fifth] ?? 0);
   const againDrawn = againStarts.same + againStarts.core;
   const varied = variations.last + variations.inner;
@@ -584,8 +577,8 @@ function tallyLines(tallies: TuneTallies): string[] {
     `Families: ${FAMILIES.map((family) => `${family} ${tallies.families[family]}`).join(', ')}.`,
     `Forms by passes: ${forms}.`,
     `Cells drawn, busy: ${countsText(tallies.cells.busy)}. Cells drawn, plain: ${countsText(tallies.cells.plain)}.`,
-    `Kinds drawn: ${shares(TUNE_KINDS, kinds, TUNE_KIND_ODDS, sum(kinds))}.`,
-    `B drawn: ${shares(['own', 'swap'], b, [1 - TUNE_B_SWAP_ODDS, TUNE_B_SWAP_ODDS], b.own + b.swap)}.`,
+    `Kinds drawn: ${shares(TUNE_KINDS, kinds, style.kindOdds, sum(kinds))}.`,
+    `B drawn: ${shares(['own', 'swap'], b, [1 - style.bSwapOdds, style.bSwapOdds], b.own + b.swap)}.`,
     `Moves inside statements: steps ${moves.step} (${percentText(moves.step, movesTotal)}), ` +
       `repeats ${moves.repeat} (${percentText(moves.repeat, movesTotal)}), ` +
       `skips ${moves.skip} (${percentText(moves.skip, movesTotal)}), ` +
@@ -594,21 +587,21 @@ function tallyLines(tallies: TuneTallies): string[] {
       `In semitones: ${numberedText(tallies.heardLeaps.semitones)}.`,
     `Shifts of moved ideas, in steps: ${sharesText(
       [
-        { label: `${fourth} steps`, count: shifts[fourth] ?? 0, odds: TUNE_LEAP_ODDS.fourth },
-        { label: `${fifth} steps`, count: shifts[fifth] ?? 0, odds: 1 - TUNE_LEAP_ODDS.fourth },
+        { label: `${fourth} steps`, count: shifts[fourth] ?? 0, odds: style.leapOdds.fourth },
+        { label: `${fifth} steps`, count: shifts[fifth] ?? 0, odds: 1 - style.leapOdds.fourth },
       ],
       sum(shifts)
     )}${shiftOther > 0 ? `, other ${shiftOther}` : ''}.`,
     `Again starts: ${shares(
       ['same', 'core'],
       againStarts,
-      [TUNE_AGAIN_SAME_ODDS, 1 - TUNE_AGAIN_SAME_ODDS],
+      [style.againSameOdds, 1 - style.againSameOdds],
       againDrawn
     )}; the same note either way ${againStarts.either}; other ${againStarts.other}.`,
     `Variations: ${shares(
       ['last', 'inner'],
       variations,
-      [TUNE_VARY_ODDS.last, 1 - TUNE_VARY_ODDS.last],
+      [style.varyOdds.last, 1 - style.varyOdds.last],
       varied
     )}; under again the highest note moved up ${variations.highest}.`,
     `Spans of ideas in semitones: ${numberedText(tallies.spans)}.`,
@@ -629,12 +622,19 @@ function tallyLines(tallies: TuneTallies): string[] {
   ];
 }
 
+/** The style a sweep's tallies print their odds against (spec §1.2): the first tune's, as the tunes of one sweep are
+ *  written in one style; Hymn's for a sweep with no tune, whose shares are all nought. */
+function sweptStyle(worlds: readonly TuneSweepWorld[]): TuneStyle {
+  const first = worlds.flatMap((world) => world.songs).flatMap((song) => song.tunes)[0];
+  return styleOf(first?.style ?? 'hymn');
+}
+
 /** The tune sweep as text (§1.14): each world in the order given, then `## Checks`, then `## Tallies`, last.
  *  Deterministic on `worlds`; reads nothing else and writes nothing to them. */
 export function formatTuneSweep(worlds: readonly TuneSweepWorld[]): string {
   return [
     ...worlds.flatMap(worldLines),
     ...checkLines(worlds),
-    ...tallyLines(tuneTallies(worlds)),
+    ...tallyLines(tuneTallies(worlds), sweptStyle(worlds)),
   ].join('\n');
 }

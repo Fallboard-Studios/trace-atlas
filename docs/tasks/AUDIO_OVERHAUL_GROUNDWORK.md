@@ -6,7 +6,10 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-20): approved by Crawford, nothing built.** Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 15 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
+checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
+b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A's checks passed at e424f401; next is his review, push
+and PR of Slice A.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -168,7 +171,7 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
 ### Phase 1: The baseline (Slice A, `feature/audio-groundwork-style`)
 
-- [ ] **Task 2: `songRun.harness.ts`, `howBusy.harness.ts` — each writes its report to a file**
+- [x] **Task 2: `songRun.harness.ts`, `howBusy.harness.ts` — each writes its report to a file**
 
   **Description:** `scripts/sketch/songRun.harness.ts` writes what it prints, less its last line (the run's seconds),
   to `scripts/sketch/out/song-run.md`. `scripts/sketch/howBusy.harness.ts` writes the Classic report with its
@@ -180,9 +183,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   console shows, and holds no seconds line and no cost table. A harness asserts nothing and has no test.
 
   **Acceptance criteria:**
-  - [ ] `song-run.md` holds the song run, the catalogue, the loop sim, the criteria and the Q2/Q5 lines (spec §5.2).
-  - [ ] `busy-run.md` holds Classic's twelve tables, its criteria, and thirteen themes' `maps` and `thin` tables.
-  - [ ] The console output is unchanged.
+  - [x] `song-run.md` holds the song run, the catalogue, the loop sim, the criteria and the Q2/Q5 lines (spec §5.2).
+  - [x] `busy-run.md` holds Classic's twelve tables, its criteria, and thirteen themes' `maps` and `thin` tables.
+  - [x] The console output is unchanged.
 
   **Mutants:** None (no test).
 
@@ -194,7 +197,23 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** S
 
-- [ ] **Task 3: `tunes.harness.ts` — the sweep under Trench's and Polar Low's bands**
+  **Done (2026-12-20), on `feature/audio-groundwork-style` (from `main` at 96d9e421):** `songRun.harness.ts` builds
+  its report as an array, writes it less the seconds line to `scripts/sketch/out/song-run.md`, and prints it with the
+  seconds line as before. `howBusy.harness.ts` pushes each case's part (Classic's twelve tables and criteria, then each
+  theme's `maps` and `thin`) to a list and writes `scripts/sketch/out/busy-run.md` once, in an `afterAll` of the busy
+  run's `describe` (after the last theme, before the cost's `describe`); the cost never enters the file. Both as
+  `tunes.harness.ts` writes (`mkdirSync`, `writeFileSync`, `resolve`); both header comments say what is written. The
+  sketch config runs each harness under both projects (node and jsdom), so each file is written twice with the same
+  bytes, as `tune-sweep.md` already is. Look: both harnesses run before and after the change, logs kept. The console
+  logs differ only in the seconds lines, the cost table's µs and vitest's own timings. `song-run.md` (326 lines) is
+  the console's block line for line; `busy-run.md` (326 lines) holds 38 tables (Classic's 12, 13 themes × 2) under
+  Classic's heading, its criteria and the 13 `###` theme headings, with no seconds line and no cost table. The busy
+  run takes about 12 minutes. `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); no test file
+  (a Look task). task-reviewer once: APPROVE, no must fix. Its two nits were not acted on: a guard against a partial
+  run (`-t`) overwriting `busy-run.md` is code the task does not ask for, and Task 4's baseline comparison shows a gap;
+  the two files' trailing newlines are written two ways but both end in one. Not run a second time.
+
+- [x] **Task 3: `tunes.harness.ts` — the sweep under Trench's and Polar Low's bands**
 
   **Description:** After Classic's file, `scripts/sketch/tunes.harness.ts` sweeps the same worlds under
   `songBandsOf(resolveBands('trench', {}))` and `songBandsOf(resolveBands('polarLow', {}))` (as `howBusy.harness.ts`
@@ -206,8 +225,8 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   Classic's in their sections' bands.
 
   **Acceptance criteria:**
-  - [ ] Three files are written; `tune-sweep.md` is byte for byte what it was before the task (spec §5.2).
-  - [ ] The harness's header comment says what it now writes.
+  - [x] Three files are written; `tune-sweep.md` is byte for byte what it was before the task (spec §5.2).
+  - [x] The harness's header comment says what it now writes.
 
   **Mutants:** None (no test).
 
@@ -219,19 +238,52 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** S
 
+  **Done (2026-12-21), on `feature/audio-groundwork-style`:** the swept worlds, their keys and the roster by key move
+  to module level (`SWEPT`, `SWEPT_KEYS`, `coordsOf`, `sweptRoster`), built as before, so Classic's sweep reads them
+  unchanged. A second `it`, after Classic's, sweeps the same worlds under `songBandsOf(resolveBands(theme, {}))` for
+  `THEMES` (Trench, Polar Low) and writes `scripts/sketch/out/tune-sweep-trench.md` and `tune-sweep-polar-low.md`: a
+  heading naming the theme (`# The tune sweep: Trench`), the same paragraph with the theme's bands and a pointer to
+  Classic's file for Gate T's links, then `formatTuneSweep`'s text. The console gets each file's path. The header
+  comment's new paragraph says what is written. Verification: `npm run sketch:tunes` run at 3f2ae96b and after the
+  change; `tune-sweep.md` before and after, `git diff --no-index` and `cmp`: no difference. Look: three files; each
+  new one names its theme and holds Gate T's links nowhere; the report prints no section's band, so the bands show as
+  other walks, chords and tunes (Trench's first Kryndara verse `IV V Isus IV ii7` where Classic's is
+  `iii7 vi7 I iii7 ii7`; Trench 1897 checks failed, Polar Low 1827, Classic 1862). `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings); no test file (a Look task). task-reviewer twice: APPROVE both, no
+  must fix. Acted on: a doc comment on `coordsOf`. Not acted on: the cost's console µs may move with the song memo now
+  fuller (console only, already differ run to run); the first header paragraph still reads as Classic's sweep alone
+  (accurate, the next paragraph covers the rest).
+
 ### Checkpoint: the baseline (Task 4, no commit)
-- [ ] All four sweeps run twice at Task 3's commit: `npm run sketch:tunes`, `sketch:chords`, `sketch:songs`,
+- [x] All four sweeps run twice at Task 3's commit: `npm run sketch:tunes`, `sketch:chords`, `sketch:songs`,
       `sketch:busy`.
-- [ ] The second run's six files compared with the first's (`git diff --no-index`): no difference. A line that does
+- [x] The second run's six files compared with the first's (`git diff --no-index`): no difference. A line that does
       differ run to run is taken out of the file by a fix to Task 2 or 3 before going on.
-- [ ] `scripts/sketch/out/` copied to `scripts/sketch/out/baseline/` (ignored by git, as the folder is).
-- [ ] He is told the baseline is kept, and at which commit. No review needed to go on.
+- [x] `scripts/sketch/out/` copied to `scripts/sketch/out/baseline/` (ignored by git, as the folder is).
+- [x] He is told the baseline is kept, and at which commit. No review needed to go on.
+
+**Review of Tasks 1 to 3 (2026-12-21):** APPROVE, nothing required. Acted on, in 21c6cffd: Consider 1, a busy run
+missing a theme (`-t`, or a case that threw) writes no `busy-run.md` and says so, so a short file never reads as a
+change beside the baseline; the nits, the tune sweep's three headings from one `sweepHeading`, and both harnesses
+naming a theme from content (`themeName`), so `busy-run.md`'s thirteen theme headings now read `### Polar Low` where
+they read `### polarLow`. Not acted on (FYIs): `sketch:tunes` takes about 25 s longer a project for the two themed
+sweeps (ruling 5 keeps them); both vitest projects (node, jsdom) run each harness at once and write the same files,
+safe only because the bytes are the same.
+
+**Done (2026-12-21), at 21c6cffd, not Task 3's commit:** the review's fix changed the busy file's theme headings, so
+the baseline is taken after it. The music is still `main`'s: since 96d9e421 only `scripts/sketch/` and `docs/`
+changed. Before the fix was committed, a run at Task 3's commit and a run of the fix were compared: `tune-sweep.md`,
+the Trench and Polar Low files, `song-run.md` and `chord-sweep.md` the same, byte for byte; `busy-run.md` different
+only in its thirteen theme headings. Then the four sweeps run twice with the fix, all exit 0; the six files of the
+second run against the first's (`git diff --no-index --quiet`): no difference. `scripts/sketch/out/*.md` copied to
+`scripts/sketch/out/baseline/` (ignored by the folder's `.gitignore`). The guard was looked at once: a run with
+`-t "under trench"` printed "Not written: 1 of 14 themes ran" under both projects and left `busy-run.md` as it was.
 
 ---
 
 ### Phase 2: The style record (`style`)
 
-- [ ] **Task 5: `tuneStyles.ts` — the record, Hymn, and `tuneCells` drawing from it**
+- [x] **Task 5: `tuneStyles.ts` — the record, Hymn, and `tuneCells` drawing from it**
 
   **Description:** New `src/data/tuneStyles.ts`: `TuneStyle` with `id`, `cells`, `families`; `TUNE_STYLES.hymn` with
   all ten cells in `TUNE_CELLS`' key order and all four families in `TUNE_FORMS`' key order; `styleOf(character)`.
@@ -244,9 +296,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   of `TUNE_STYLES` names only real cells and families and its cells hold two note counts or more.
 
   **Acceptance criteria:**
-  - [ ] `tuneCells` with a made-up style draws no cell and no family outside it (spec §1.2, §5.1 row 1).
-  - [ ] `styleOf('hymn')` is `TUNE_STYLES.hymn`; its lists are in the tables' key order (§1.2).
-  - [ ] Existing `tuneCells` tests gain the argument and pass with their expectations untouched (ruling 2).
+  - [x] `tuneCells` with a made-up style draws no cell and no family outside it (spec §1.2, §5.1 row 1).
+  - [x] `styleOf('hymn')` is `TUNE_STYLES.hymn`; its lists are in the tables' key order (§1.2).
+  - [x] Existing `tuneCells` tests gain the argument and pass with their expectations untouched (ruling 2).
 
   **Mutants:** `tuneCells` reads `TUNE_CELLS`' keys, not `style.cells` (the made-up style test fails); reads
   `TUNE_FORMS`' keys (fails); Hymn's cells reordered (an existing draw test fails).
@@ -260,7 +312,22 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** M
 
-- [ ] **Task 6: `tuneMaker.ts` — the body's numbers come from the style**
+  **Done (2026-12-21):** `tuneCells(stream, style, taken, rand)` takes the style second, required, and every pool is
+  the style's: the family, A's first cell (and its fallback when `taken` holds them all), A's second, B's two, and
+  `ofAnotherCount`'s fallback, which now takes the style's cells as `all`. `writeTune` hands it `TUNE_STYLES.hymn`
+  until Task 8. Hymn's two lists are written out in the tables' key order, not computed from them. RED: the made-up
+  style (`push`, `long-short-short`, `skip`; `middle`), over 1000 streams under five `taken` lists, two of which reach
+  the two fallbacks, failed with "rand is not a function"; `tuneStyles.test.ts` failed on its missing module. Mutants,
+  each failing and put back: the cells read from `TUNE_CELLS`' keys (both made-up-style tests fail); the family from
+  `TUNE_FORMS`' keys (fails); `ofAnotherCount`'s fallback on the whole table (fails, a mutant of Claude's for the
+  fallback the criteria name); Hymn's first two cells swapped (the existing "Task 68: counterBar" tally over 200 seeds
+  fails, as does the new key-order test). 254 tests pass; `npm run build:types` clean; `npm run lint` 0 errors (the
+  same 4 warnings). task-reviewer once: APPROVE, no must fix. Its two nits were not acted on: the "real cells and
+  families" test repeats the types, but §5.1 row 4 asks for it; the made-up style keeps Hymn's id, harmless while
+  nothing reads the id, though Task 8's test of `Tune.style` will need an id of its own (a cast, as `SongCharacter`
+  has one member).
+
+- [x] **Task 6: `tuneMaker.ts` — the body's numbers come from the style**
 
   **Description:** `TuneStyle` gains `startOdds`, `moveOdds`, `kindOdds`, `leapSteps`, `leapOdds`, `againSameOdds`,
   `varyOdds`, `halfCloseSlots` and `spanMin`, Hymn's each copied as it stands in `src/constants/index.ts`. `startOf`,
@@ -273,9 +340,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   8 slots of the half-close chord empty). The implementer picks cases that today's code visibly fails.
 
   **Acceptance criteria:**
-  - [ ] Each exported function above writes by the style handed in, not by a constant (§1.2).
-  - [ ] `tuneStyles.test.ts`: each record's odds add to 1 (§5.1 row 4).
-  - [ ] Existing tests gain the argument and pass with their expectations untouched.
+  - [x] Each exported function above writes by the style handed in, not by a constant (§1.2).
+  - [x] `tuneStyles.test.ts`: each record's odds add to 1 (§5.1 row 4).
+  - [x] Existing tests gain the argument and pass with their expectations untouched.
 
   **Mutants:** one function still reads its constant (its made-up-style case fails), tried for `TUNE_START_ODDS`,
   `TUNE_KIND_ODDS` and `TUNE_HALF_CLOSE_SLOTS`; a Hymn value mistyped (an existing test fails).
@@ -289,7 +356,25 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** M
 
-- [ ] **Task 7: `tuneMaker.ts` — the window and the landing come from the style**
+  **Done (2026-12-21):** `TuneStyle` gains the nine fields, the three draws laid end to end typed as tuples of their
+  places (3, 5 and 4); Hymn's are written out as the constants hold them. `startOf`, `writeBody`, `ideaBody`,
+  `writeIdea`, `plannedIdea` and `tryIdea` take the style second, required (after `written`, as `tuneCells` takes it
+  after `stream`); `writeTune` hands Hymn down from one local until Task 8. The figure window's room under its top
+  (`leapSteps.fifth + 1`) reads the style too. RED: nine made-up-style cases, one a field, each on draws Hymn reads
+  another way (start odds of `[0, 0, 1]`, kind odds all inverted, moves all a step up, leap steps of 1 and 2, the
+  figure's room with a fifth of 0, no fourth, again-same of 1, no last variation, a half close of 8 through `ideaBody`,
+  a span min of 2 through `writeIdea`), and the odds test, all failing before the change. Mutants, each failing and
+  put back: each of the nine reads on its constant (the three named, and six of Claude's, one of which, the figure
+  window's, first survived and got its own case); Hymn's kind odds mistyped as `[0.3, 0.2, 0.25, 0.25]` (the existing
+  "Pitch walk Task 23" kind test and the "Task 68: counterBar" sweep fail). 265 tests pass; `npm run build:types`
+  clean; `npm run lint` 0 errors (the same 4 warnings). `tuneMaker.ts` and its test were already unformatted by
+  Prettier at HEAD, so neither was reformatted. task-reviewer twice: APPROVE both times, no must fix. Acted on: a
+  rewrapped doc comment over the line width. Not acted on: the old kind test still pins `TUNE_KIND_ODDS` (a changed
+  expectation; it moves in Task 10); the Done line (written here); two made-up styles change both halves of
+  `leapSteps` (one field, and each case reads one half); the record's comments cite THE_PITCH_WALK's rule numbers,
+  which `writeBody`'s list numbers differently (a mismatch already there in the constants' comments).
+
+- [x] **Task 7: `tuneMaker.ts` — the window and the landing come from the style**
 
   **Description:** `TuneStyle` gains `window`, `aHeadroom` and `landingSlots`. `tuneWindow`, `headroomWindow`,
   `windowFor` and `landingsOf` take the style (required). `tuneWindowOf` and `relanded`, which take a finished tune
@@ -299,8 +384,8 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   that window; `landingsOf` with a made-up `landingSlots` lands there.
 
   **Acceptance criteria:**
-  - [ ] `tuneWindow` and `landingsOf` answer by the style handed in (§1.2).
-  - [ ] Existing tests gain the argument and pass with their expectations untouched.
+  - [x] `tuneWindow` and `landingsOf` answer by the style handed in (§1.2).
+  - [x] Existing tests gain the argument and pass with their expectations untouched.
 
   **Mutants:** `tuneWindow` reads `TUNE_WINDOW` (fails); `headroomWindow` reads `TUNE_A_HEADROOM` (a made-up
   headroom case fails); `landingsOf` reads `TUNE_LANDING_SLOTS` (fails).
@@ -313,7 +398,31 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** S
 
-- [ ] **Task 8: `tuneMaker.ts` — `writeTune` takes the style, and a tune names it**
+  **Done (2026-12-21):** `TuneStyle` gains `window`, `aHeadroom` and `landingSlots`, Hymn's written out as the
+  constants hold them. `tuneWindow` and `headroomWindow` take the style second, required, before the direction (which
+  keeps its default); `windowFor` takes it second; `landingsOf` takes it second, after `written`. `tuneWindowOf` and
+  `relanded` read `TUNE_STYLES.hymn` until Task 8; the maker imports none of the three constants. Two files outside the
+  Files line, forced by the required argument: `src/systems/tuneSweep.ts`'s `window` check hands Hymn until Task 9,
+  and `src/engine/songSingers.test.ts`'s outro case gains the argument (its expectation untouched). RED: five
+  made-up-style cases, all failing before the change: a narrower window (2 behind, 9 ahead) from `tuneWindow` either
+  way; the same window through `writeBody`'s `'tune'`, its bounds written out and Hymn's notes leaving it as the
+  control; a headroom of 6 on rising bodies (a falling one's top is 4 over its first note, under that headroom), Hymn
+  coming within 6 of the top and the made-up style never; a headroom of 6 moving `landingsOf`'s home from the C at 12
+  to the C at 0 with no window handed in; a `landingSlots` of 4. Mutants, each failing and put back: the three named;
+  `windowFor`'s `'tune'` branch handing Hymn (Claude's, after the first review); Hymn's `aHeadroom` mistyped as 3 (the
+  existing "Pitch walk Task 21" figure, "Pitch walk Task 23" no-turn and "Task 68: counterBar" bass tests fail). The
+  `'tune'` case first read its bounds through `tuneWindow` and so survived the `tuneWindow` mutant; it now writes them
+  out. 264 tests pass (562 with the singers, sweep and styles files); `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). `songSingers.test.ts` and `tuneSweep.ts` were already unformatted by Prettier at HEAD,
+  so neither was reformatted. task-reviewer twice: APPROVE both times, no must fix. Acted on: a wrong headroom in a
+  test comment, the rewrapped `writeTune` doc comment over the line width, a Hymn control in the `'tune'` case; the
+  stale Status line. Not acted on: `tryIdea` handing Hymn to `landingsOf` would pass every test (no `writeIdea` case
+  uses a made-up window, headroom or landing; Task 8's made-up-style `writeTune` tests run through it); `octaveNear`
+  assumes a window of twelve semitones or more, which a narrower style could break (for the phase that adds styles);
+  spec §1.2 lists `relanded` among the functions that take a style, while its next bullet and Tasks 7 and 8 have it
+  read the tune's (his to strike; the code follows the task).
+
+- [x] **Task 8: `tuneMaker.ts` — `writeTune` takes the style, and a tune names it**
 
   **Description:** `TuneStyle` gains `bSwapOdds`. `writeTune` takes the style (required), hands it to everything
   under it (the Hymn stand-ins of Tasks 5 to 7 are struck) and writes `Tune.style`, the record's id. `tuneWindowOf`
@@ -325,9 +434,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   swap; `tuneWindowOf` of a tune written in the made-up style reads that style's window.
 
   **Acceptance criteria:**
-  - [ ] A tune carries its style's id, and its readers need none handed in (§1.2, §5.1 rows 2 and 3).
-  - [ ] No function in `tuneMaker.ts` names `TUNE_STYLES.hymn`; the maker imports none of the thirteen constants.
-  - [ ] The about 170 `writeTune` and helper calls in `tuneMaker.test.ts` gain the argument and pass with their
+  - [x] A tune carries its style's id, and its readers need none handed in (§1.2, §5.1 rows 2 and 3).
+  - [x] No function in `tuneMaker.ts` names `TUNE_STYLES.hymn`; the maker imports none of the thirteen constants.
+  - [x] The about 170 `writeTune` and helper calls in `tuneMaker.test.ts` gain the argument and pass with their
         expectations untouched (ruling 2).
 
   **Mutants:** `writeTune` hands Hymn to `tuneCells` (the made-up style's tunes leave its cells: fails);
@@ -345,7 +454,30 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** M
 
-- [ ] **Task 9: `tuneSweep.ts`, `tuneSweepReport.ts` — the sweep reads the tune's own style**
+  **Done (2026-12-21):** `TuneStyle` gains `bSwapOdds`, Hymn's 0.4 as the constant holds it. `writeTune` takes the
+  style second, required, before the stream (`taken` keeps its default); its Hymn stand-in is struck, it draws the swap
+  under the style's odds and writes `Tune.style`, the style's id. `Tune` gains `style: SongCharacter`, required.
+  `tuneWindowOf` and `relanded` read `styleOf(tune.style)`; the maker imports `styleOf` and no longer `TUNE_STYLES` or
+  `TUNE_B_SWAP_ODDS` (its constants are the three that stay). `tunesFor` hands `TUNE_STYLES.hymn` until Task 11. Two
+  files outside the Files line, forced by the required argument and the required field: `src/engine/songSingers.test.ts`
+  (nine `writeTune` calls gain Hymn) and `src/systems/tuneSweep.test.ts` (17 hand-made tunes gain `style: 'hymn'`, as
+  do nine in `tuneMaker.test.ts`); no expectation changed. The made-up style is filed beside Hymn by a file-wide partial
+  `vi.mock` of `src/data/tuneStyles` (its id cast to `SongCharacter`, `styleOf` reading the widened table): three cells,
+  one family, a window of 3 behind and 10 ahead, a swap odds of 1, landings of 4 slots. RED: six cases, all failing
+  before the change: the id (Hymn's and the made-up); every note of 200 tunes inside the made-up window, written out,
+  Hymn's leaving it as the control; every B the swap, Hymn's not all; only the made-up cells and family; `tuneWindowOf`
+  reading the made-up window; `relanded` landing at 4 slots, Hymn's at 8. Mutants, each failing and put back: the three
+  named; `relanded` reading Hymn and the swap drawn under Hymn's odds (Claude's); `tryIdea` handing Hymn to `landingsOf`
+  (Task 7's open gap, closed after the first review by a seventh case, `writeTune`'s own landings at 4 slots). 271
+  tests in `tuneMaker.test.ts`, 563 with the singers and sweep files; `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). The four test files and `songSingers.ts` were already unformatted by Prettier at HEAD
+  and were not reformatted; `tuneStyles.ts` is clean. task-reviewer twice: APPROVE both times, no must fix. Acted on:
+  the missing space after 32 `HYMN,` / `hymn,` arguments and three `'sentence',` (the Edit tool trimmed a trailing
+  space), the `tryIdea` gap, three new test lines and a rewrapped doc comment over the width. Not acted on: a `relanded`
+  that took Hymn's window and the made-up landing would pass (it reads its style once; not named); lines over Prettier's
+  100 in files unformatted at HEAD; spec §1.2's `relanded` wording (recorded under Task 7, his to strike).
+
+- [x] **Task 9: `tuneSweep.ts`, `tuneSweepReport.ts` — the sweep reads the tune's own style**
 
   **Description:** A tune's row in `src/systems/tuneSweep.ts` carries the tune's `style`. The checks that read
   `TUNE_A_HEADROOM` (the `window` check), `TUNE_LEAP_STEPS` (the `step` check) and `TUNE_HALF_CLOSE_SLOTS` (the
@@ -357,9 +489,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   `formatTuneSweep` over tunes in a made-up style prints that style's odds.
 
   **Acceptance criteria:**
-  - [ ] Each of the three checks reads the style of the tune it checks (§1.2).
-  - [ ] The report's odds are the swept tunes' style's; with Hymn it reads as it does now.
-  - [ ] Neither file imports any of the thirteen constants.
+  - [x] Each of the three checks reads the style of the tune it checks (§1.2).
+  - [x] The report's odds are the swept tunes' style's; with Hymn it reads as it does now.
+  - [x] Neither file imports any of the thirteen constants.
 
   **Mutants:** the `breath` check reads `TUNE_STYLES.hymn` (fails); the report reads Hymn's `kindOdds` (fails).
 
@@ -371,7 +503,34 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** M
 
-- [ ] **Task 10: `constants/index.ts` — the thirteen constants leave**
+  **Done (2026-12-21):** `TuneSweepTune` gains `style: SongCharacter`, which `tuneRow` copies from the tune. The
+  `window` check reads the window (its Hymn stand-in struck) and `aHeadroom` from `styleOf(tune.style)`, `step` reads
+  `leapSteps` in `bareStartProblem`, and `breath` reads `halfCloseSlots`. `tuneSweep.ts` imports `styleOf`, and no
+  longer imports `TUNE_STYLES`, `TUNE_A_HEADROOM`, `TUNE_HALF_CLOSE_SLOTS` or `TUNE_LEAP_STEPS`. `formatTuneSweep`
+  hands `tallyLines` the first tune's style (`sweptStyle`; Hymn's for a sweep with no tune, whose shares are all
+  nought). The six odds the report printed from constants (kinds, the B swap, the leap sizes and their odds, the again
+  start, the variation) now come from that style, and the report imports only the two singer odds. The made-up style
+  is filed beside Hymn by a file-wide partial `vi.mock` of `src/data/tuneStyles`, as in Task 8. It has a half close of
+  8, a window of 4 behind and 9 ahead, a headroom of 3, leap steps of 5 or 6, and odds of its own throughout. RED:
+  seven cases, all failing before the change:
+  - the row's style;
+  - `breath` on vi7 (A's E and B's D from slot 8, none under Hymn);
+  - `window` (the swapped B's air landing D5 outside a window 9 ahead);
+  - the headroom (the chorus A's A4 over a top of 9 less 3, twice);
+  - `step` (both ideas' shift of 3 against 5 or 6);
+  - the report's five odds lines;
+  - the first tune's style over the second's, both orders.
+
+  The report case's variation count is 0, not the fixture's 4: a variation is read through `step`, and a shift of 3
+  moved one step is neither 5 nor 6. Mutants, each failing and put back: the two named (`breath` reads Hymn, the
+  report reads Hymn's `kindOdds`); the window, the headroom and the leap steps read from Hymn; the row always writing
+  `'hymn'`; the report reading the last tune's style. 137 tests in `tuneSweep.test.ts`; `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings). The three files were already unformatted by Prettier at HEAD and were
+  not reformatted; the new lines keep the width. task-reviewer once: APPROVE, nits only, none acted on. The mocked
+  `styleOf` copies the real lookup (Task 8's pattern). The no-tune fallback is untested, as it prints only nought
+  shares. The test helper `statementOf` still reads `TUNE_HALF_CLOSE_SLOTS`, which is Task 10's.
+
+- [x] **Task 10: `constants/index.ts` — the thirteen constants leave**
 
   **Description:** Delete `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_KIND_ODDS`, `TUNE_LEAP_STEPS`,
   `TUNE_LEAP_ODDS`, `TUNE_AGAIN_SAME_ODDS`, `TUNE_VARY_ODDS`, `TUNE_WINDOW`, `TUNE_A_HEADROOM`, `TUNE_B_SWAP_ODDS`,
@@ -383,8 +542,8 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   expectations untouched. No new test.
 
   **Acceptance criteria:**
-  - [ ] The thirteen are gone from `src/constants/index.ts`; the four that stay are as they were (§1.2).
-  - [ ] Each Hymn field equals the constant it replaced (read side by side before the delete).
+  - [x] The thirteen are gone from `src/constants/index.ts`; the four that stay are as they were (§1.2).
+  - [x] Each Hymn field equals the constant it replaced (read side by side before the delete).
 
   **Mutants:** None (no test).
 
@@ -392,21 +551,76 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Dependencies:** Task 9.
 
-  **Files:** `src/constants/index.ts`, `src/data/tuneTables.test.ts`, `src/engine/tuneMaker.test.ts`,
-  `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
+  **Files:** `src/constants/index.ts`, `src/data/tuneStyles.ts` (the comments carried), `src/data/tuneTables.test.ts`,
+  `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (five files, imports only)
 
+  **Done (2026-12-21):** The thirteen were read beside Hymn's fields before the delete, and all thirteen match. They
+  are gone from `src/constants/index.ts`. `TUNE_SLOTS_PER_CHORD`, `TUNE_OCTAVES`, `TUNE_COUNTER_UNDER_MIN` and
+  `TUNE_REDRAWS_MAX` keep their lines, comments and order. The section's header gains a line saying the style's numbers
+  live on the record. Each comment's detail is carried onto its field in `src/data/tuneStyles.ts`:
+  - the Crawford's marks (Q6c on the kinds, Q8 on the window, Q9 on the B swap);
+  - the window's nineteen semitones and the shift's three and four steps;
+  - the steps' 0.35 each;
+  - the kind setting the second half's start;
+  - the variation's one step and its `again` case;
+  - the landing's one note;
+  - the span's `TUNE_REDRAWS_MAX` redraws;
+  - the first-cuts line.
+
+  The record's own header no longer says its numbers are the constants'. The Description asks for that file, and it is
+  now on the Files line. The four test files now read `TUNE_STYLES.hymn` (as `HYMN` in `tuneTables.test.ts` and
+  `tuneMaker.test.ts`, the real record past the files' partial mocks). No expectation changed. Four test titles and
+  two comments that named a deleted constant now name the field. Proof by read and the type check:
+  - no reader of the thirteen is left in `src/` or `scripts/`;
+  - `npm run build:types` clean;
+  - `npm run lint` 0 errors (the same 4 warnings);
+  - the Verification's four files, 617 tests, all pass, with `tuneSweep.test.ts` still at 137.
+
+  All six files were already unformatted by Prettier at HEAD and were not reformatted. task-reviewer: APPROVE with four
+  nits:
+  - the Files line, answered here;
+  - a comment in `tuneSweep.test.ts` that didn't parse, reworded;
+  - the ticks and the plan's Status line, both written;
+  - the odds-sum cases in `tuneTables.test.ts` repeating `tuneStyles.test.ts`. That one is not acted on: it was there
+    before, and pruning is Crawford's call.
+
+  Second review: APPROVE with two nits. `tuneStyles.ts` is now on the Files line. The docs that still name the
+  deleted constants (`MELODY_SYSTEM.md`, `TUNE_SHEET.md`) are Task 23's.
+
 ### Checkpoint: the style record
-- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of spec's command pass.
-- [ ] `npm run sketch:tunes` and `sketch:chords`: their four files against the baseline, no difference.
-- [ ] Reviewed with him before Phase 3, or carried on if he has said to.
+- [x] `npm run build:types`, `npm run lint` clean; the focused tests of spec's command pass.
+- [x] `npm run sketch:tunes` and `sketch:chords`: their four files against the baseline, no difference.
+- [x] Reviewed with him before Phase 3, or carried on if he has said to.
+
+**Review of Tasks 5 to 10 (2026-12-21):** APPROVE, nothing required. Acted on, in b4b98878, all three Considers and both
+nits:
+- **Read-only record.** Every `TuneStyle` field is `readonly`, and `TUNE_STYLES` is `as const satisfies` (spec §4).
+  `tuneStyles.test.ts` proves it with `@ts-expect-error` writes to copies; the type check failed on them before.
+- **Hymn's numbers in one home.** `tuneTables.test.ts`'s "the tune numbers" and `tuneMaker.test.ts`'s window check
+  move to `tuneStyles.test.ts`. The odds-sum cases are dropped.
+- **Hymn-only places on record.** Spec §7.3 names the three places that hold only for Hymn's numbers: the sweep's
+  `breath` check, `octaveShift` and `octaveNear`.
+- **The nits.** Task 5's made-up style is the file's mocked one, and two stale comments are fixed.
+
+Not acted on: the two value checks inside behaviour cases in `tuneMaker.test.ts` (the kind order, the swap share) stay,
+as each states its own case's assumption.
+
+**Done (2026-12-21), at b4b98878:**
+- `npm run build:types` is clean, and `npm run lint` has 0 errors (the same 4 warnings).
+- The spec's focused files that exist (all but `tuneBars.test.ts`, Task 18's) pass, 1029 tests over seven files with
+  `tuneStyles.test.ts`.
+- `npm run sketch:tunes` and `sketch:chords` both exit 0. `tune-sweep.md`, `tune-sweep-trench.md`,
+  `tune-sweep-polar-low.md` and `chord-sweep.md` match the baseline byte for byte (`cmp`).
+
+The review box ticked on his word (2026-12-21).
 
 ---
 
 ### Phase 3: The song's character (`character`)
 
-- [ ] **Task 11: `songSingers.ts` — `tunesFor` and `tunesOf` take a style a type**
+- [x] **Task 11: `songSingers.ts` — `tunesFor` and `tunesOf` take a style a type**
 
   **Description:** `tunesFor(where, written, styles)` and `tunesOf(where, writtenByType, styles)` take
   `Partial<Record<TuneType, TuneStyle>>` (required) and write each type in its own; a type with a written
@@ -419,9 +633,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   with two styles gives two writings; a written type with no style throws.
 
   **Acceptance criteria:**
-  - [ ] Each type's tune is written in the style handed for it (§1.3, §5.1 rows 5 and 7).
-  - [ ] The memo tells two styles apart at one world, place and progression.
-  - [ ] Existing `tunesFor` and `tunesOf` calls gain the argument and pass with their expectations untouched.
+  - [x] Each type's tune is written in the style handed for it (§1.3, §5.1 rows 5 and 7).
+  - [x] The memo tells two styles apart at one world, place and progression.
+  - [x] Existing `tunesFor` and `tunesOf` calls gain the argument and pass with their expectations untouched.
 
   **Mutants:** `tunesFor` writes every type in the verse's style (fails); the memo key without the style (the
   two-writings test fails); a missing style falls back to Hymn (the throw test fails).
@@ -435,7 +649,36 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** M
 
-- [ ] **Task 12: `types/song.ts`, `songForm.ts` — a song carries a character, and it picks the style**
+  **Done (2026-12-21):** `tunesFor` and `tunesOf` take a required `styles` (the new `TuneStyles`,
+  `Partial<Record<TuneType, TuneStyle>>`), and each type is written in its own style. A type whose progression has
+  roles and no style throws, naming the type. A type with no progression, or none with roles, needs no style, as it
+  writes no tune. `tunesOf`'s memo key gains `@<style id>` on each written type (ruling 4). One stand-in,
+  `HYMN_EVERY_TYPE` in `songSingers.ts`, is what `songFrom`, `songTunes` and the harness's cost run hand until Task 12.
+  `songFrom` and `songTunes` hand the same styles, so they still share one memo entry. Proof:
+  - five RED tests in `songSingers.test.ts`, under a mocked made-up style beside Hymn (as `tuneMaker.test.ts`'s). Four
+    failed before the change, for the right reasons; the fifth (no style needed where no tune is written) held then and
+    holds now;
+  - all three mutants were made and caught. Writing every type in the verse's style fails the bridge-alone and
+    verse-alone tests, the memo key without the style fails the two-writings test, and a fallback to Hymn fails the throw
+    test. All three were put back;
+  - the existing `tunesFor` calls (nine) gain `HYMN_EACH` only, with no expectation changed. No test called `tunesOf`
+    directly. It is imported as `tunesOfMemo`, as a describe keeps a local `tunesOf` of its own;
+  - the Verification's two files pass, 547 tests;
+  - `npm run build:types` is clean (app and sketch);
+  - `npm run lint` has 0 errors (the same 4 warnings).
+
+  task-reviewer: APPROVE with four nits:
+  - the mock's comment was copied from `tuneMaker.test.ts`. Reworded;
+  - the local `tunesOf` hid the import. Fixed by the alias, not by renaming the existing helper (§5.1);
+  - the ticks, written here;
+  - **a plan gap for Task 12:** the harness now names `HYMN_EVERY_TYPE`, which Task 12 strikes, but Task 12's Files line
+    leaves out `scripts/sketch/tunes.harness.ts`. Added to Task 12's Files line on Crawford's word (2026-12-21).
+
+  Second review: APPROVE with two nits. The memo comment now names a progression with no roles, which still keys its
+  style (at worst the same tunes under two keys). Not acted on: the verse-alone test checks only the style ids, while
+  the chain is pinned by the bridge-alone test and Task 6's absolute test.
+
+- [x] **Task 12: `types/song.ts`, `songForm.ts` — a song carries a character, and it picks the style**
 
   **Description:** `Song` gains `character: SongCharacter`; `SongSection` gains an optional `character`. `songFrom`
   sets the song's to `'hymn'` and `songOf` copies it. In `songSingers.ts`: `sectionCharacter(song, section)` (the
@@ -450,10 +693,10 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   the others the song's; `songTunes` after `songOf` writes nothing new (the memo is shared, as today's test of it).
 
   **Acceptance criteria:**
-  - [ ] Every song `songOf` gives has `character: 'hymn'`; no section has one (§1.3).
-  - [ ] A section's character wins over its song's (§5.1 row 6).
-  - [ ] No file names `TUNE_STYLES.hymn` outside `tuneStyles.ts` and tests.
-  - [ ] Nothing draws a character: no stream, pin part or `?debug` line is added (§1.3, §1.9).
+  - [x] Every song `songOf` gives has `character: 'hymn'`; no section has one (§1.3).
+  - [x] A section's character wins over its song's (§5.1 row 6).
+  - [x] No file names `TUNE_STYLES.hymn` outside `tuneStyles.ts` and tests.
+  - [x] Nothing draws a character: no stream, pin part or `?debug` line is added (§1.3, §1.9).
 
   **Mutants:** `sectionCharacter` gives the song's always (fails); `songStyles` reads the type's last section
   (fails on a hand-made song with two bridges); `songFrom` omits `character` (the type check and the `songOf` test
@@ -465,21 +708,78 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   **Dependencies:** Task 11.
 
   **Files:** `src/types/song.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`,
-  `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`; and `character: 'hymn'` on hand-made songs in
+  `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `scripts/sketch/tunes.harness.ts` (its cost run
+  hands `songStyles(song)` once `HYMN_EVERY_TYPE` is struck; added on Crawford's word, 2026-12-21); and
+  `character: 'hymn'` on hand-made songs in
   `src/systems/busyRun.test.ts`, `catalogueRun.test.ts`, `chordSweep.test.ts`, `lifecycleSim.test.ts` and
   `src/engine/songForm.fallback.test.ts`, where the type check asks.
 
   **Estimated scope:** M (five files of substance; the fixtures are one line each)
 
+  **Done (2026-12-21):** `Song` gains a required `character` and `SongSection` an optional one. `songFrom` sets the
+  song's to `'hymn'` and `songOf` copies it through its spread. `songSingers.ts` gains `sectionCharacter` (the
+  section's, else the song's) and `songStyles` (each type's style from the character of its first section that is no
+  connector, and the song's for a type it does not play), through `styleOf`. `songTunes` hands `songStyles(song)`.
+  `songFrom` hands `songStyles` of its plans, before any connector is laid in, so the two key the memo alike.
+  `HYMN_EVERY_TYPE` is struck, and the harness's cost run hands `songStyles(song)`. Proof:
+  - eight RED tests. Two are in `songForm.test.ts`: every grid song is `'hymn'` with no section's own, and a pinned song
+    too. Six are in `songSingers.test.ts`, under the mocked made-up style: `sectionCharacter` both ways round; a bridge
+    of the made-up character gets that style; the first section that is no connector is read (a connector bridge
+    first, a Hymn bridge last); a type the song lacks takes the song's; `songTunes` writes in `songStyles`' styles;
+    and `songTunes` after `songOf` writes nothing new, counted on `writeTune` wrapped in a pass-through `vi.fn`. Seven
+    failed before the change, for the right reasons. The memo test held then and holds now, as both sides handed Hymn;
+  - all three mutants were made and caught. `sectionCharacter` giving the song's always fails four tests. Reading the
+    type's last section fails the first-section test, and so does dropping the connector filter. `songFrom` without
+    `character` fails the type check and both `songOf` tests. An extra mutant, `songFrom` handing a made-up character,
+    fails the memo test (18 writes, then 11 after the review's rework, against 9). All were put back;
+  - `character: 'hymn'` added to the hand-made songs in `busyRun.test.ts` (2), `catalogueRun.test.ts` (10),
+    `lifecycleSim.test.ts` (3), `songForm.test.ts` (1) and `songSingers.test.ts` (1). `chordSweep.test.ts` and
+    `songForm.fallback.test.ts` build no `Song`, so the type check asked nothing there;
+  - the Verification's two files pass, 555 tests. `npm test`: 398 files and 17,304 tests pass, with 1 skipped and the
+    known `onTaskUpdate` worker timeout (backlog 66), which was there before;
+  - `npm run build:types` is clean (app and sketch);
+  - `npm run lint` has 0 errors (the same 4 warnings).
+
+  task-reviewer: APPROVE with three nits:
+  - **the memo test depended on test order.** `tunesMemo` empties at 256 entries, so an emptying between `songOf` and
+    `songTunes` would fail it. Fixed: each song's `songTunes` is now read straight after its own `songOf`;
+  - the memo test cannot tell the two rules apart while every section is Hymn's. It guards the memo key only. Not acted
+    on, as nothing in this phase can tell them apart;
+  - the ticks, written here.
+
+  Second review: APPROVE with three nits. Not acted on: the same rule point; the `writeTune` spy keeping its calls for
+  the file's run (the suite runs, and the memo holds the same tunes); and the ticks.
+
 ### Checkpoint: the character
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (note any failure that was there before).
-- [ ] `npm run sketch:tunes`: three files against the baseline, no difference.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (note any failure that was there before).
+- [x] `npm run sketch:tunes`: three files against the baseline, no difference.
+
+**Review of Tasks 11 and 12 (2026-12-21):** APPROVE, nothing required. Crawford had both Considers and both nits acted
+on:
+- **The style for every type, checked by the type check.** After Task 12, every caller handed all three styles, so
+  Task 11's `Partial` styles and the throw for a missing one were reached only by tests. `TuneStyles` is now
+  `Record<TuneType, TuneStyle>`. The throw, the memo key's `?? '-'`, and the two cases that tested the throw and
+  "needs no style" are gone. This departs from Task 11's Description ("a type … with no style throws"): ruling Q2
+  is now enforced when the code compiles, not when it runs. Proof: a case in `songSingers.test.ts` calls `tunesFor`
+  and `tunesOf` with no bridge style under `@ts-expect-error`. `npm run build:types` failed on it before the change,
+  with two unused directives.
+- **The shared memo goes on record for phase 3.** Spec §7.3 gains a bullet: `songFrom` reads its styles from plans
+  that carry no character, so the memo is shared only until a section carries one. `sameSong` is noted there too.
+- **The nits.** The "first section" case drops its bridge connector, as no connector is a tune type
+  (`CONNECTOR_TYPES`). The `songStyles` bridge case goes, as the `songTunes` case covers it end to end.
+
+**Done (2026-12-21), at b1f0edbb:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`, run twice: 398 files, 17,302 tests pass and 1 is skipped, with no failed test. Each run exits 1 on one
+  unhandled error, the known `onTaskUpdate` worker timeout (backlog 66), which was there before.
+- `npm run sketch:tunes` exits 0 under both projects. `tune-sweep.md`, `tune-sweep-trench.md` and
+  `tune-sweep-polar-low.md` match the baseline byte for byte (`cmp`).
 
 ---
 
 ### Phase 4: Cells as beats (`cells`)
 
-- [ ] **Task 13: `tuneCells.ts` — `cellNotes`, and every reader of a cell through it**
+- [x] **Task 13: `tuneCells.ts` — `cellNotes`, and every reader of a cell through it**
 
   **Description:** New pure `src/data/tuneCells.ts` with `cellNotes(cell)`: the cell's notes in order, each its
   first slot and its length, read off today's flat row. Its readers move to it: `noteCount` and `rows` (inside
@@ -490,9 +790,11 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   lengths of the spec's table (§1.4), for example `dotted` → slots 0, 6, 8, 12 with lengths 6, 2, 4, 4.
 
   **Acceptance criteria:**
-  - [ ] `cellNotes` gives every cell's starts and lengths (§1.4, §5.1 row 8).
-  - [ ] No file but `tuneCells.ts` and `tuneTables.test.ts` reads a cell's row directly.
-  - [ ] `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified.
+  - [x] `cellNotes` gives every cell's starts and lengths (§1.4, §5.1 row 8).
+  - [x] No file but `tuneCells.ts` and `tuneTables.test.ts` reads a cell's row directly.
+  - [x] `singer.test.ts` passes unmodified. `tuneMaker.test.ts`, `tuneSweep.test.ts` and `tuneStyles.test.ts` pass
+    with only their reads of a cell's row moved to `cellNotes`, every expectation as it was (Crawford's ruling,
+    2026-12-21: so Task 14's flip leaves them unmodified).
 
   **Mutants:** `cellNotes` starts every note at 0 (fails); drops the last note (fails; `singer.test.ts` and the
   maker's tests fail too).
@@ -502,11 +804,25 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   **Dependencies:** Task 4. (Independent of Phases 2 and 3 but for sharing `tuneMaker.ts`; built after them.)
 
   **Files:** `src/data/tuneCells.ts`, `src/data/tuneCells.test.ts`, `src/engine/tuneMaker.ts`,
-  `src/data/bands/singer.ts`, `src/systems/tuneSweep.ts`
+  `src/data/bands/singer.ts`, `src/systems/tuneSweep.ts`; and, by Crawford's ruling, `src/engine/tuneMaker.test.ts`,
+  `src/systems/tuneSweep.test.ts`, `src/data/tuneStyles.test.ts` (their cell reads only)
 
   **Estimated scope:** M
 
-- [ ] **Task 14: `tuneTables.ts` — the ten cells as groups of beats**
+  **Done (2026-12-21):** `cellNotes(name)` in the new `src/data/tuneCells.ts` gives a cell's notes as `CellNote`s, each
+  its first slot and its length. `noteCount` and `writeBody` read it (the statement rows are `CellNote[]`, so `place`
+  reads `row[i].slot` and `row[i].slots`); `SHORTEST_NOTE_SLOTS` reads every cell of `TUNE_CELLS` through it; the
+  sweep's `shape` check counts through it. `tuneCells.test.ts` writes every cell's starts and lengths out by hand from
+  §1.4 (RED first: the file did not exist). The review found the plan at odds with itself: `tuneMaker.test.ts` (seven
+  reads), `tuneSweep.test.ts` (one) and `tuneStyles.test.ts` (one) read flat rows, so Task 14's flip would break them
+  while Task 14 says they pass unmodified. Crawford ruled they move to `cellNotes` here, expectations as they were; the
+  criterion, the Files line and spec §5.1 record it. Mutants: every start at 0 failed 31 tests (`cellNotes`' eleven and
+  the maker's); the last note dropped failed `cellNotes`' eleven, 38 of the maker's and 33 of the sweep's, but not
+  `singer.test.ts`, as the plan said it would: `dotted` and `push` keep a 2 that is not their last note, so the
+  shortest note stays 2. The verification files pass with `tuneStyles.test.ts`, `build:types` is clean and `lint` has 0
+  errors (the same 4 warnings).
+
+- [x] **Task 14: `tuneTables.ts` — the ten cells as groups of beats**
 
   **Description:** `TuneGroup` and `TuneCell = readonly TuneGroup[]` in `src/data/tuneTables.ts`; the ten cells
   converted by the spec's table (§1.4), each today's row cut at slot 8. `cellNotes` reads the groups. In
@@ -519,9 +835,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   is `[2, 2]`; `meterGroups(3)`, `(5)` and `(6)` throw. Task 13's `cellNotes` test passes unmodified on the new shape.
 
   **Acceptance criteria:**
-  - [ ] The ten cells are the spec's table exactly; no cell is added (§1.4, §3).
-  - [ ] `cellNotes` gives the same starts and lengths as before the flip (Task 13's test, unmodified).
-  - [ ] `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified.
+  - [x] The ten cells are the spec's table exactly; no cell is added (§1.4, §3).
+  - [x] `cellNotes` gives the same starts and lengths as before the flip (Task 13's test, unmodified).
+  - [x] `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified.
 
   **Mutants:** `lilt` written `[[6, 2, 6, 2]]` (the groups test fails); `meterGroups(6)` answers `[2, 2, 2]` (the
   throw test fails); `cellNotes` restarts each group's slots at 0 (Task 13's test fails).
@@ -535,7 +851,19 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** M
 
-- [ ] **Task 15: `tuneCells.ts`, `tuneSweep.ts` — the strong beat**
+  **Done (2026-12-21):** `TuneGroup` and `TuneCell = readonly TuneGroup[]` in `tuneTables.ts`, and the ten cells
+  written as groups by §1.4's table, each today's row cut at slot 8. `cellNotes` runs its slot on across the groups.
+  `tuneCells.ts` gains `TUNE_SLOTS_PER_BEAT` (`TUNE_SLOTS_PER_CHORD / BEATS_PER_MEASURE`) and `meterGroups`, which
+  answers `[beats / 2, beats / 2]` for `BEATS_PER_MEASURE` and throws for any other count (ruling 6); no literal 4 or
+  16 is written. `tuneTables.test.ts` reads the groups: each group adds up to whole beats, and a cell's groups in beats
+  are `meterGroups(BEATS_PER_MEASURE)`, which takes the place of "a note starts on the chord middle"; its other cases
+  read the groups run together. RED first: `meterGroups` did not exist and the flat rows failed the groups test.
+  Mutants: `lilt` as `[[6, 2, 6, 2]]` failed `lilt`'s groups test; `meterGroups(6)` answering `[2, 2, 2]` failed the
+  throw case for 6; `cellNotes` restarting each group at slot 0 failed all eleven of Task 13's tests. Task 13's test,
+  `tuneMaker.test.ts`, `singer.test.ts` and `tuneSweep.test.ts` pass unmodified (517 tests in the verification files);
+  `build:types` is clean and `lint` has 0 errors (the same 4 warnings). The review approved with nothing to fix.
+
+- [x] **Task 15: `tuneCells.ts`, `tuneSweep.ts` — the strong beat**
 
   **Description:** `strongBeats(beats)` in `tuneCells.ts`: the first beat of each of `meterGroups(beats)`, from 0.
   The sweep's `grid` check (`tuneSweep.ts` line 1114) reads "across its chord's middle" as "across a strong beat":
@@ -547,9 +875,9 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   inside its group).
 
   **Acceptance criteria:**
-  - [ ] `strongBeats(4)` is `[0, 2]` (§1.4, §5.1 row 9).
-  - [ ] The `grid` check reads `strongBeats`, and names no 8 and no `TUNE_SLOTS_PER_CHORD / 2`.
-  - [ ] The sweep's existing `grid` tests pass with their expectations untouched, but for the fault's wording.
+  - [x] `strongBeats(4)` is `[0, 2]` (§1.4, §5.1 row 9).
+  - [x] The `grid` check reads `strongBeats`, and names no 8 and no `TUNE_SLOTS_PER_CHORD / 2`.
+  - [x] The sweep's existing `grid` tests pass with their expectations untouched, but for the fault's wording.
 
   **Mutants:** `strongBeats` gives `[0]` (the unit test fails, and the slot-6 note passes: fails); the check tests
   every beat, not strong ones (the slot-2 note is faulted: fails).
@@ -563,13 +891,58 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
   **Estimated scope:** S
 
+  **Done (2026-12-21):** `strongBeats` in `tuneCells.ts` gives the first beat of each of `meterGroups(beats)`, from 0.
+  `tuneSweep.ts` works out `STRONG_SLOTS` once, `strongBeats(BEATS_PER_MEASURE)` times `TUNE_SLOTS_PER_BEAT`, and the
+  `grid` check faults a note that starts before one and ends after it; its comment, the checks' doc line and its fault
+  text say "a strong beat". `POSITIONS` is untouched. RED first: `strongBeats` did not exist, and the fault still read
+  "crosses the middle". The new sweep test sits beside the existing `grid` test: a note at slot 6 of 4 slots is faulted
+  "crosses a strong beat", one at slot 2 of 6 slots fails nothing. Mutants: `strongBeats` answering `[0]` failed its
+  unit test, the new sweep test and the existing `across` case; the check reading every beat faulted the slot-2 note.
+  The existing `grid` tests pass untouched (154 tests in the verification files); `build:types` is clean and `lint` has
+  0 errors (the same 4 warnings). The review approved with nothing to fix; its nit for Task 23: `TUNE_SHEET.md` line
+  395 still says `grid` faults a note "across its chord's middle".
+
+**Review of Tasks 13 to 15 (2026-12-21):** APPROVE, nothing required. Crawford had both Considers and all three nits
+acted on:
+- **A beat of the chord.** `TUNE_SLOTS_PER_BEAT`'s comment says it is a beat at a hold of 1: at a hold of 2 or 4 a
+  chord is that many measures, so its "beat" is 2 or 4 beats of the clock. Slice C's holds and lengths sit beside it.
+- **The middle on record for the meter work.** Spec §7.3 gains a bullet: `tuneMaker.test.ts`'s "its side of the
+  middle" case and the sweep's `breath` check still read the chord's middle, which is the strong beats only in four.
+- **The nits.** `tuneTables.test.ts` drops the "whole beats" case and the "filling a chord" sum, which the groups
+  case holds (a group of part of a beat, or of none, cannot equal the measure's; the measure's groups fill a chord).
+  The sweep's fault wording is checked on the existing `across` case, and the new case keeps only the note across a
+  beat inside its group. `statementOf` in `tuneSweep.test.ts` reads each note's slot from `cellNotes`.
+
+Mutants for the moved checks: `walk`'s second group as `[4, 4, 2]` failed the groups case; the fault's wording put
+back to "crosses the middle" failed the `across` case. Both put back. No expectation changed: 521 tests in the six
+focused files (531 less the ten "whole beats" cases); `build:types` clean, `lint` 0 errors (the same 4 warnings).
+
 ### Checkpoint A: Slice A complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] All four sweeps run; the six files against the baseline (`git diff --no-index`): no difference (spec §5.2). The
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] All four sweeps run; the six files against the baseline (`git diff --no-index`): no difference (spec §5.2). The
       comparison's output shown to him. A difference is a fault fixed before the PR.
-- [ ] Look: `npm run dev`, Kryndara's link (`?seed=kr1nd4ra&x=12&y=68`); the world starts and a singer sings.
-- [ ] No literal 4 or 16 for a beat or a bar was added (a read of the slice's diff, §1.7).
+- [x] Look: `npm run dev`, Kryndara's link (`?seed=kr1nd4ra&x=12&y=68`); the world starts and a singer sings.
+- [x] No literal 4 or 16 for a beat or a bar was added (a read of the slice's diff, §1.7).
 - [ ] His review, his push, his PR, his merge. Slice B starts from `main` after it.
+
+**Review of Tasks 13 to 15, a second time (2026-12-21, a fresh session):** APPROVE, nothing required. Its three nits
+were acted on in e424f401: `tuneTables.test.ts`'s even-slot case reads the starts from `cellNotes`, `tuneCells.test.ts`
+drops the `dotted` case that its `it.each` row already holds, and the Status line was brought up to date.
+
+**Done (2026-12-21), at e424f401:**
+- `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
+- `npm test`: 399 files, 17,318 tests pass and 1 is skipped, with no failed test. The run exits 1 on one unhandled
+  error, the known `onTaskUpdate` worker timeout (backlog 66), which was there before.
+- `npm run build` is clean (the usual chunk-size and dynamic-import warnings).
+- `npm run sketch:songs`, `sketch:busy`, `sketch:chords` and `sketch:tunes` exit 0. `song-run.md`, `busy-run.md`,
+  `chord-sweep.md`, `tune-sweep.md`, `tune-sweep-trench.md` and `tune-sweep-polar-low.md` each against
+  `scripts/sketch/out/baseline/`: `git diff --no-index` prints nothing and exits 0.
+- The look (headless Chrome on the dev server, `?debug`, 90 s): the world powers on with 12 of 12 out; in the intro
+  the sings line reads `rest`; from bar 1 of the chorus (56 s) it reads `sings Solar Tide chorus a 1/3`, and on the
+  fuller pass `chorus A 2/3 · Azure Seeker harmony`. No console error. The HUD showed underruns and a clock at x0.82,
+  as the four sweeps were running on every core at the time; not a finding.
+- No literal 4 or 16 for a beat or a bar: the slice's added `src/` and `scripts/` lines read; every 4 and 16 is a cell,
+  a Hymn value moved to the record, or a test's.
 
 ---
 

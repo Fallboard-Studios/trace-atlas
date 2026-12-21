@@ -22,6 +22,9 @@ export type CastRole = 'verse' | 'chorus' | 'bridge' | 'elsewhere';
  *  held, or high to low. A theme weights the pick ('song.direction', bandKeys.ts). */
 export type SongDirection = 'climb' | 'level' | 'fall';
 
+/** The kind of song a song is (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): one member in this phase, and the id of
+ *  its tune style (tuneStyles.ts's `TUNE_STYLES`, keyed by it). Nothing draws one. */
+export type SongCharacter = 'hymn';
 
 /** A written progression (docs/specs/CHORD_GRAMMAR.md §1.3): a key and the roles of chordRoles.ts's table in playing
  *  order, never a letter. Its label is `verse in A · I ii7 V I` (chordWalk.ts's labelOf). */
@@ -97,12 +100,18 @@ export interface SongSection {
   /** The last chorus of a song that rolled a doubled chorus (THE_CATALOGUE §1.9): `passes` is already twice the
    *  song's. */
   doubled?: true;
+  /** Its own character (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3); absent, its song's (songSingers'
+   *  sectionCharacter). Nothing sets one in this phase. */
+  character?: SongCharacter;
 }
 
-/** A song as the world's key draws it (spec §1.6): its shape, each section's draws, and its ending (THE_CATALOGUE
- *  §1.8). It has no break of its own: the break is the same for every song (THE_CATALOGUE §1.7, gapBars). */
+/** A song as the world's key draws it (spec §1.6): its shape, its character, each section's draws, and its ending
+ *  (THE_CATALOGUE §1.8). It has no break of its own: the break is the same for every song (THE_CATALOGUE §1.7,
+ *  gapBars). */
 export interface Song {
   shapeId: string;
+  /** The kind of song it is (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): it picks its tunes' styles. */
+  character: SongCharacter;
   sections: readonly SongSection[];
   ending: SongEnding;
 }

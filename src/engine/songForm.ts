@@ -59,7 +59,15 @@ import {
   wholeBetween,
 } from './songWalks';
 import type { DialReading, SongWhere, WalkedType } from './songWalks';
-import { TUNE_TYPES, castingOf, dealtRoster, laySingers, sectionNeeds, tunesOf } from './songSingers';
+import {
+  TUNE_TYPES,
+  castingOf,
+  dealtRoster,
+  laySingers,
+  sectionNeeds,
+  songStyles,
+  tunesOf,
+} from './songSingers';
 import type { TuneType } from './songSingers';
 import { chordPlaceIn } from './tuneBars';
 import type { Robot } from '../types/Robot';
@@ -70,6 +78,7 @@ import type {
   LaidSinger,
   SectionType,
   Song,
+  SongCharacter,
   SongEnding,
   SongPin,
   SongSection,
@@ -276,8 +285,12 @@ function songFrom(
     const written = shape.sections.includes(type) ? walked.get(type)?.written : undefined;
     if (written) tuneWritten[type] = written;
   }
-  // The same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again when it sings.
-  const tunes = tunesOf(where, tuneWritten);
+  // Every song is Hymn's: nothing draws a character in this phase (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3).
+  // The tunes go in the same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again
+  // when it sings: in the styles songTunes hands, songStyles read off the plans (no connector is laid in yet, and none
+  // carries a character of its own), so each type's first section is the one songTunes reads off the song.
+  const character: SongCharacter = 'hymn';
+  const tunes = tunesOf(where, tuneWritten, songStyles({ character, sections: plans }));
   const sections: SongSection[] = plans.map((plan, i) => {
     // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
     const before = shape.sections[i - 1];
@@ -297,7 +310,7 @@ function songFrom(
       ...(plan.doubled ? { doubled: true as const } : {}),
     };
   });
-  return { shapeId: shape.id, sections: joined(where, sections, forced), ending };
+  return { shapeId: shape.id, character, sections: joined(where, sections, forced), ending };
 }
 
 /** A section of a song before its chords are built (songFrom): its type, its walk, its passes, its dial, and its song's

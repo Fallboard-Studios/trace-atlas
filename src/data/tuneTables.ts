@@ -5,22 +5,42 @@
 // is a sixteenth of a chord, whatever the tempo, spec §1.3); a form is a family's letters by pass count. Every row is
 // a first cut, Claude's (spec §7.3); Gate T strikes or adds rows. tuneMaker.ts reads the table.
 
-/** A rhythm cell (spec §1.4): one chord's note lengths in slots, in order. They add up to TUNE_SLOTS_PER_CHORD, each
- *  is 2, 4, 6 or 8, and one note starts on slot 8, so none crosses the chord's middle. */
-export type TuneCell = readonly number[];
+/** A group (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.4): note lengths in slots, in order, adding up to whole beats.
+ *  A note may run across a beat's start inside its group and may not run out of it. */
+export type TuneGroup = readonly number[];
+
+/** A rhythm cell (spec §1.4): one chord's groups in order. Their beats are the measure's groups (meterGroups in
+ *  tuneCells.ts), so a group's first note starts on a strong beat. Each note is 2, 4, 6 or 8 slots. Read a cell's
+ *  notes through cellNotes in tuneCells.ts. */
+export type TuneCell = readonly TuneGroup[];
 
 /** The ten cells (spec §1.4). At a hold of 1 a slot is a sixteenth: `walk` reads as four quarters. */
 export const TUNE_CELLS = {
-  walk: [4, 4, 4, 4],
-  'long-short-short': [8, 4, 4],
-  'short-short-long': [4, 4, 8],
-  dotted: [6, 2, 4, 4],
-  'dotted-long': [6, 2, 8],
-  'run-up': [2, 2, 4, 8],
-  turn: [4, 2, 2, 8],
-  skip: [2, 2, 4, 2, 2, 4],
-  push: [4, 2, 2, 4, 4],
-  lilt: [6, 2, 6, 2],
+  walk: [
+    [4, 4],
+    [4, 4],
+  ],
+  'long-short-short': [[8], [4, 4]],
+  'short-short-long': [[4, 4], [8]],
+  dotted: [
+    [6, 2],
+    [4, 4],
+  ],
+  'dotted-long': [[6, 2], [8]],
+  'run-up': [[2, 2, 4], [8]],
+  turn: [[4, 2, 2], [8]],
+  skip: [
+    [2, 2, 4],
+    [2, 2, 4],
+  ],
+  push: [
+    [4, 2, 2],
+    [4, 4],
+  ],
+  lilt: [
+    [6, 2],
+    [6, 2],
+  ],
 } as const satisfies Record<string, TuneCell>;
 
 /** A cell's name. */

@@ -36,14 +36,15 @@ const sec = (type: SectionType, more: Partial<SongSection> = {}): SongSection =>
  */
 function handTrace(): SongSimWorld {
   const songs: Song[] = [
-    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'opener', character: 'hymn', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
     {
       shapeId: 'two-verses',
+      character: 'hymn',
       sections: [sec('verse'), sec('chorus'), sec('chorus', { passes: 2, doubled: true }), sec('outro')],
       ending: 'outro',
     },
-    { shapeId: 'bridge', sections: [sec('verse'), sec('chorus'), sec('chorus', { passes: 4, ending: 'fade' })], ending: 'fade' },
-    { shapeId: 'back-to-verse', sections: [sec('verse')], ending: 'outro' },
+    { shapeId: 'bridge', character: 'hymn', sections: [sec('verse'), sec('chorus'), sec('chorus', { passes: 4, ending: 'fade' })], ending: 'fade' },
+    { shapeId: 'back-to-verse', character: 'hymn', sections: [sec('verse')], ending: 'outro' },
   ];
   const everyone = ['r0', 'r1', 'r2'];
   const laid = (songIndex: number, index: number, start: number, bars: number, more: Partial<SongState['section']> = {}): SongState => {
@@ -111,9 +112,9 @@ function handTrace(): SongSimWorld {
  */
 function endingsTrace(): SongSimWorld {
   const songs: Song[] = [
-    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
-    { shapeId: 'bridge', sections: [sec('verse'), sec('chorus'), sec('chorus', { passes: 3, ending: 'thin' })], ending: 'thin' },
-    { shapeId: 'back-to-verse', sections: [sec('verse')], ending: 'outro' },
+    { shapeId: 'opener', character: 'hymn', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'bridge', character: 'hymn', sections: [sec('verse'), sec('chorus'), sec('chorus', { passes: 3, ending: 'thin' })], ending: 'thin' },
+    { shapeId: 'back-to-verse', character: 'hymn', sections: [sec('verse')], ending: 'outro' },
   ];
   const A = ['r0', 'r1'];
   const B = ['r2', 'r3'];
@@ -199,8 +200,8 @@ describe("the catalogue's run: the roll and the lengths (THE_CATALOGUE Task 20)"
     // An opener of two one-bar sections (120 s), then three one-bar songs, each with a one-bar break, then a song not
     // whole.
     const songs: Song[] = [
-      { shapeId: 'opener', sections: [sec('intro'), sec('chorus')], ending: 'outro' },
-      ...[1, 2, 3, 4].map((): Song => ({ shapeId: 'back-to-verse', sections: [sec('verse')], ending: 'outro' })),
+      { shapeId: 'opener', character: 'hymn', sections: [sec('intro'), sec('chorus')], ending: 'outro' },
+      ...[1, 2, 3, 4].map((): Song => ({ shapeId: 'back-to-verse', character: 'hymn', sections: [sec('verse')], ending: 'outro' })),
     ];
     const plan: SongState[] = [];
     let start = 0;
@@ -307,7 +308,7 @@ describe("the catalogue's run: the endings in seconds, and the break (THE_CATALO
 
   it('a break of two bars is read once, its bars and seconds whole', () => {
     // One-bar songs, each followed by a two-bar break: 0 the opener, 1-2 its break, 3 song 1, 4-5 its break, 6 song 2.
-    const verse = (): Song => ({ shapeId: 'back-to-verse', sections: [sec('verse')], ending: 'outro' });
+    const verse = (): Song => ({ shapeId: 'back-to-verse', character: 'hymn', sections: [sec('verse')], ending: 'outro' });
     const songs = [verse(), verse(), verse()];
     const section = (songIndex: number, index: number, start: number, bars: number): SongState => ({
       songIndex,

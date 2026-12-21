@@ -15,11 +15,17 @@
 // - the cost (Task 40, A20): entriesForStep a step with Kryndara's twelve robots registered, on a rating that moves
 //   every bar, beside the same read with every robot held at as written. In µs a step and as a share of a step at
 //   200 BPM. No bar is set.
+// It writes Classic's report with its criteria and each theme's two tables (headed by the theme's name), less the
+// seconds line, to scripts/sketch/out/busy-run.md (the folder is ignored by git) after the last theme, so a run can be
+// compared with an earlier one (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §5.2). A run missing a theme (-t, or a case that
+// threw) writes nothing and says so. The cost stays on the console: its times move run to run.
 
 // ========================================
 // IMPORTS
 // ========================================
-import { afterEach, describe, it } from 'vitest';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { afterAll, afterEach, describe, it } from 'vitest';
 import { formatBusyReport, simPlayersOf, tallyBusyRun, type BusyPlayer, type BusyPlayersOf, type BusyRunRow } from '@/systems/busyRun';
 import { SIM_SEED_COORDS, percentile, runSongSim, simNoiseMap } from '@/systems/lifecycleSim';
 import { resolveBands, songBandsOf } from '@/data/bands/resolveBands';
@@ -32,6 +38,7 @@ import { voiceChord } from '@/engine/harmonySystem';
 import { composeRobotMelody } from '@/engine/regenerateMelody';
 import type { Part } from '@/engine/sectionGroups';
 import { generateCompanyMembership, generateCompositionSeed, generateRobotRosterBaseline } from '@/systems/spawnSystem';
+import { themeName } from '@/utils/loadingNames';
 import { worldKeyOf } from '@/utils/worldKey';
 import { DockingState, type Robot } from '@/types/Robot';
 
@@ -47,6 +54,9 @@ const RISE_SHARE_MIN = 0.7;
 
 /** Spec §5.5: at least this many places in each shape hold a song's highest rating. */
 const PLACES_MIN = 3;
+
+/** Where the busy run's report is written. */
+const OUTPUT = resolve('scripts/sketch/out/busy-run.md');
 
 /** formatBusyReport's tables, in its order. */
 const TABLES = [
@@ -112,30 +122,44 @@ function criteriaOf(r: BusyRunRow): string[] {
 // calling onTaskUpdate"). A harness's wait, not musical timing.
 describe('the busy run (spec §5.3)', () => {
   const playersOf = rememberedPlayers();
+  // Each case's part as the file holds it, in the cases' order: written once, after the last theme, and only when every
+  // theme's part is in. A run filtered with -t, or one whose case threw, would write a short file that reads as a
+  // change in the music beside the baseline, so it leaves the last whole run's file as it was.
+  const parts: string[] = [];
   afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  afterAll(() => {
+    if (parts.length !== THEME_IDS.length) {
+      console.log(`Not written: ${parts.length} of ${THEME_IDS.length} themes ran, so ${OUTPUT} is left as it was.`);
+      return;
+    }
+    mkdirSync(dirname(OUTPUT), { recursive: true });
+    writeFileSync(OUTPUT, `${parts.join('\n')}\n`);
+  });
 
   it('under Classic, with spec §5.5 measured criteria', () => {
     const started = Date.now();
     const classic = busyRun('classic', playersOf);
-    console.log(
-      [
-        '',
-        `## The busy run under Classic (${SIM_SEED_COORDS.length} worlds, the opener and one whole setlist each)`,
-        '',
-        formatBusyReport(classic),
-        '',
-        "## Spec §5.5's measured criteria, under Classic",
-        '',
-        ...classic.flatMap(criteriaOf),
-        '',
-        `(${((Date.now() - started) / 1000).toFixed(0)} s)`,
-      ].join('\n'),
-    );
+    const part = [
+      '',
+      `## The busy run under Classic (${SIM_SEED_COORDS.length} worlds, the opener and one whole setlist each)`,
+      '',
+      formatBusyReport(classic),
+      '',
+      "## Spec §5.5's measured criteria, under Classic",
+      '',
+      ...classic.flatMap(criteriaOf),
+      '',
+    ];
+    // The file is the part less the run's seconds, so two runs of the same code write the same file.
+    parts.push(part.join('\n'));
+    console.log([...part, `(${((Date.now() - started) / 1000).toFixed(0)} s)`].join('\n'));
   });
 
   it.each(THEME_IDS.filter((theme) => theme !== 'classic'))('under %s: the song maps and how thin it is', (theme) => {
     const report = formatBusyReport(busyRun(theme, playersOf));
-    console.log(['', `### ${theme}`, '', tableOf(report, 'maps'), '', tableOf(report, 'thin')].join('\n'));
+    const part = ['', `### ${themeName(theme)}`, '', tableOf(report, 'maps'), '', tableOf(report, 'thin')].join('\n');
+    parts.push(part);
+    console.log(part);
   });
 });
 

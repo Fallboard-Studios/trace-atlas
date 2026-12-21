@@ -504,8 +504,10 @@ test; its **Proof** line names the read. Nothing here is copied from a spec writ
 | An absent length is 1 | The same readers on a `Written` with no `lengths` give what `[1, 1, …]` gives |
 
 Existing tests keep their expectations. Their call sites gain a style argument where a signature gains one (Q2);
-`tuneTables.test.ts` is rewritten for the new shape; imports move with the thirteen constants. Nothing else in a test
-changes, and a test that needs more than that is a finding to stop on.
+`tuneTables.test.ts` is rewritten for the new shape; imports move with the thirteen constants; a test that reads a
+cell's notes reads them through `cellNotes` (Crawford's ruling at Task 13, 2026-12-21, so the cells' new shape leaves
+those tests as they are). Nothing else in a test changes, and a test that needs more than that is a finding to stop
+on.
 
 ### 5.2 The sweeps (a manual gate)
 
@@ -581,9 +583,28 @@ explains the ruling. Nothing here is open.
 
 - Any new style, cell, move, form or character draw; palette, shape and repeat-literalness fields; rest and
   anticipation flags: phase 3.
+- Three places that hold only for Hymn's numbers, which a second style meets (found by the review of Tasks 5 to 10,
+  2026-12-21; phase 3): the tune sweep's `breath` check reads the breath from the chord's middle
+  (`TUNE_SLOTS_PER_CHORD / 2`), not the style's `landingSlots`, so a landing longer than 8 slots fails it; `octaveShift`
+  (`tuneBars.ts`) counts on the window spanning three octave numbers at most, which Hymn's nineteen semitones do; and
+  `octaveNear` (`tuneMaker.ts`) counts on a window of twelve semitones or more.
+- The tunes memo is shared because no section carries a character yet (found by the review of Tasks 11 and 12,
+  2026-12-21; phase 3). `songFrom` works out the styles from its section plans before any section is built, and a plan
+  has no `character`. `songTunes` works them out from the finished song. Once phase 3 sets a section's character, the
+  two must read it alike. If they don't, `songFrom` writes the tunes and reserves each section's back slots
+  (`sectionNeeds`) in the song's style, while the singers sing the tunes `songTunes` writes in the section's. The
+  guard is `songSingers.test.ts`'s "songTunes after songOf writes nothing new", which catches it only once a world it
+  reads draws a character. Phase 3 also decides whether `sameSong`, the check that redraws a setlist song too like an
+  earlier one, reads the character.
 - A chord length other than 1 being drawn or sung; whether passes, the ending and the section maps count chords or
   holds; a group leaving on a chord change: phase 5.
 - Changing any existing 4 or 16; `meterGroups` beyond four; any other time signature: the meter work.
+- Two places still say "the chord's middle" where the rule is now "a strong beat" (found by the review of Tasks 13 to
+  15, 2026-12-21; the meter work). They agree with `strongBeats` in four, where the strong beats are slots 0 and 8, and
+  part from it once a meter has other groups. `tuneMaker.test.ts`'s "every note: an even slot, 2 to 8 slots, its side
+  of the middle" holds a note to its side of `TUNE_SLOTS_PER_CHORD / 2`, kept by §5.1's rule that existing tests keep
+  their expectations. The sweep's `breath` check is the other one, named above for phase 3. §7.4 maps `src/` only, so
+  neither is on it.
 - The listening board: phase 2. Moving a running world to another place: the board and the transport.
 - Retuning Hymn (the umbrella's open question 12). A theme key, band key or pin part. A permanent pin of Hymn's tunes.
 

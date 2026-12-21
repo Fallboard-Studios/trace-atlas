@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   sectionRead,
@@ -13,20 +13,57 @@ import type { TuneFault, TunePosition, TuneSweepIdea, TuneSweepSong } from './tu
 import type { TuneSweepSection, TuneSweepWorld } from './tuneSweep';
 import { formatTuneSweep, tuneTallies } from './tuneSweepReport';
 import { SIM_SEED_COORDS } from './lifecycleSim';
-import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
+import { cellNotes } from '../data/tuneCells';
+import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName } from '../data/tuneTables';
 import type { KeyName } from '../data/chordRoles';
 import { castingOf, sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
 import { openSong, setlistSize, songOf, songPlace, stepSong } from '../engine/songForm';
 import { ratingAt } from '../engine/songMap';
-import { FULLER_FROM_RATING, TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD } from '../constants';
+import { FULLER_FROM_RATING, TUNE_SLOTS_PER_CHORD } from '../constants';
 import { SWEEP_BPM } from './chordSweep';
 import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
 import type { TuneSection } from '../engine/tuneBars';
 import { frontPcs, plainName } from '../engine/harmonySystem';
 import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
-import type { BuiltChord, LaidSection, Song, SongSection, Written } from '../types/song';
+import type {
+  BuiltChord,
+  LaidSection,
+  Song,
+  SongCharacter,
+  SongSection,
+  Written,
+} from '../types/song';
+import { TUNE_STYLES } from '../data/tuneStyles';
+import type { TuneStyle } from '../data/tuneStyles';
+
+// Groundwork Task 9: a made-up style filed in the table beside Hymn, so a row of a tune written in it is checked and
+// reported by the id it names. Its half close is 8 slots (Hymn's 4), its window 4 behind and 9 ahead (Hymn's 15) with a
+// headroom of 3 (Hymn's 2), its shifts 5 or 6 steps (Hymn's 3 or 4), and every odds the report prints its own. The rest
+// of the table is the real one.
+vi.mock('../data/tuneStyles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../data/tuneStyles')>();
+  const madeUp: TuneStyle = {
+    ...actual.TUNE_STYLES.hymn,
+    // SongCharacter has one member; the made-up id is cast to it (the groundwork plan's Task 8).
+    id: 'made-up' as SongCharacter,
+    halfCloseSlots: 8,
+    window: { behind: 4, ahead: 9 },
+    aHeadroom: 3,
+    leapSteps: { fourth: 5, fifth: 6 },
+    kindOdds: [0.1, 0.2, 0.3, 0.4],
+    bSwapOdds: 0.7,
+    leapOdds: { fourth: 0.6 },
+    againSameOdds: 0.9,
+    varyOdds: { last: 0.8 },
+  };
+  const table: Record<string, TuneStyle> = { ...actual.TUNE_STYLES, [madeUp.id]: madeUp };
+  return { ...actual, TUNE_STYLES: table, styleOf: (character: string) => table[character] };
+});
+
+/** The made-up style's id (the mock above). */
+const MADE_UP = 'made-up' as SongCharacter;
 
 // The tune sweep (docs/specs/THE_SINGER.md §1.14; plan docs/tasks/THE_SINGER.md Tasks 14 to 17).
 
@@ -61,7 +98,7 @@ type Tones = readonly (readonly [degree: number, octave: number])[];
 /**
  * One statement as the maker writes it (THE_PITCH_WALK §1.4): the notes of `cell`, one for each of `tones` (the cell's
  * count at most), then, on the first phrase's last chord (`halfClose`), the half close: a note that would start in the
- * last TUNE_HALF_CLOSE_SLOTS dropped, one that would run into them cut short.
+ * last `halfCloseSlots` of Hymn dropped, one that would run into them cut short.
  */
 const statementOf = (
   chord: number,
@@ -69,18 +106,17 @@ const statementOf = (
   tones: Tones,
   halfClose: boolean
 ): TuneNote[] => {
-  const lengths: readonly number[] = TUNE_CELLS[cell];
-  const quiet = TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS;
+  const quiet = TUNE_SLOTS_PER_CHORD - TUNE_STYLES.hymn.halfCloseSlots;
   const notes: TuneNote[] = [];
-  let slot = 0;
-  lengths.slice(0, tones.length).forEach((slots, i) => {
-    const [degree, octave] = tones[i];
-    if (!halfClose || slot < quiet) {
-      const kept = halfClose ? Math.min(slots, quiet - slot) : slots;
-      notes.push({ chord, slot, slots: kept, tone: { degree, octave } });
-    }
-    slot += slots;
-  });
+  cellNotes(cell)
+    .slice(0, tones.length)
+    .forEach(({ slot, slots }, i) => {
+      const [degree, octave] = tones[i];
+      if (!halfClose || slot < quiet) {
+        const kept = halfClose ? Math.min(slots, quiet - slot) : slots;
+        notes.push({ chord, slot, slots: kept, tone: { degree, octave } });
+      }
+    });
   return notes;
 };
 
@@ -138,7 +174,7 @@ const IDEA_B: Idea = ideaOf(
   { swap: true }
 );
 
-const FIXTURE_TUNE: Tune = { family: 'sentence', A: IDEA_A, B: IDEA_B };
+const FIXTURE_TUNE: Tune = { style: 'hymn', family: 'sentence', A: IDEA_A, B: IDEA_B };
 
 /** The chorus tune's A, moved up from D in `lilt` (6 2 6 2) busy and `long-short-short` plain: D C D E, again on vi7
  *  (the half close cuts its third and drops its fourth), then G F A on IV (a shift of three from D). Its landings
@@ -168,7 +204,7 @@ const CHORUS_B: Idea = ideaOf(
   { flat: true }
 );
 
-const CHORUS_TUNE: Tune = { family: 'answer', A: CHORUS_A, B: CHORUS_B };
+const CHORUS_TUNE: Tune = { style: 'hymn', family: 'answer', A: CHORUS_A, B: CHORUS_B };
 
 /** A position as the report prints it, for short expectations: a note `E4`, a held position `–`, a rest `.`. */
 const shown = (position: TunePosition): string => {
@@ -495,7 +531,19 @@ describe('Task 15: the checks on paper', () => {
     const across = twin((s) => Object.assign(s.tunes[0].ideas.A.notes[2], { slot: 6, slots: 6 }));
     expect(checksOf(tuneChecks(odd))).toEqual(['grid']);
     expect(checksOf(tuneChecks(three))).toEqual(['grid']);
-    expect(checksOf(tuneChecks(across))).toEqual(['grid']);
+    const acrossFaults = tuneChecks(across);
+    expect(checksOf(acrossFaults)).toEqual(['grid']);
+    // Slot 8 is a strong beat (AUDIO_OVERHAUL_GROUNDWORK §1.4).
+    expect(acrossFaults[0].detail).toMatch(/crosses a strong beat$/);
+  });
+
+  // A strong beat is a group's first beat (AUDIO_OVERHAUL_GROUNDWORK §1.4): in four, beats 0 and 2, slots 0 and 8. A
+  // note may run across a beat inside its group, never across a strong beat (the case above).
+  it('grid: a note across a beat inside its group is not faulted', () => {
+    const insideGroup = twin((s) =>
+      Object.assign(s.tunes[0].ideas.A.notes[0], { slot: 2, slots: 6 })
+    );
+    expect(tuneChecks(insideGroup)).toEqual([]);
   });
 
   it('landing: a form that ends on a small letter', () => {
@@ -566,8 +614,9 @@ const songWith = (tune: Tune): TuneSweepSong => ({
 });
 /** A song of a tune whose forms never sing B (a B copy of A is then no high point to hold), for checks that read one
  *  idea: B is A's copy, so every fault of A is B's too. */
-const soloSong = (a: Idea): TuneSweepSong => songWith({ family: 'answer', A: a, B: a });
+const soloSong = (a: Idea): TuneSweepSong => songWith({ style: 'hymn', family: 'answer', A: a, B: a });
 const verseTune = (a: readonly Tones[], b: readonly Tones[]): Tune => ({
+  style: 'hymn',
   family: 'sentence',
   A: ideaOf(IDEA_A.cells, 'up', a, LAND_A),
   B: ideaOf(IDEA_A.cells, 'up', b, LAND_D, { swap: true }),
@@ -663,6 +712,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
       // A's air landing on G at the window's top (19 over C0: G5), over the 17 an own-figure A keeps to.
       const top = (b: Idea) =>
         songWith({
+          style: 'hymn',
           family: 'answer',
           A: { ...IDEA_A, landing: { home: IDEA_A.landing.home, air: at(3, 0, 8, 0, 1) } },
           B: b,
@@ -884,6 +934,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
       const keep: Tones[] = [VERSE_A[0], VERSE_A[1], [[2, 0], [1, 0], [2, 0], [3, 0]]];
       // B played as A is, the busy cell first and the plain cell second, marked a swap.
       const notTraded = songWith({
+        style: 'hymn',
         family: 'sentence',
         A: IDEA_A,
         B: { ...ideaOf(IDEA_A.cells, 'up', keep, LAND_D), swap: true },
@@ -908,13 +959,13 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
   describe('peak', () => {
     it('an own-figure B whose peak is not over A’s, in a tune whose forms sing B', () => {
       // A and B swapped: A the E walk (peak B4), B the D lilt (peak A4).
-      const swapped: Tune = { family: 'sentence', A: CHORUS_B, B: CHORUS_A };
+      const swapped: Tune = { style: 'hymn', family: 'sentence', A: CHORUS_B, B: CHORUS_A };
       const song = songWith(swapped);
       const faults = tuneChecks(song);
       expect(checksOf(faults)).toEqual(['peak']);
       expect(faults[0]).toMatchObject({ idea: 'B', type: 'verse' });
       // A tie is not a high point held.
-      const tie = tuneChecks(songWith({ family: 'sentence', A: CHORUS_A, B: CHORUS_A }));
+      const tie = tuneChecks(songWith({ style: 'hymn', family: 'sentence', A: CHORUS_A, B: CHORUS_A }));
       expect(checksOf(tie)).toEqual(['peak']);
       // A tune whose forms never sing B has no high point to hold.
       expect(tuneChecks(songWith({ ...swapped, family: 'answer' }))).toEqual([]);
@@ -923,6 +974,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
     it('a swapped B is not held over A', () => {
       // B played in A's busy cell without the variation: its peak B4 ties A's.
       const level = songWith({
+        style: 'hymn',
         family: 'sentence',
         A: IDEA_A,
         B: ideaOf(
@@ -1377,7 +1429,7 @@ const worldOfTunes = (
 });
 
 /** A tune of `a` whose B is `a` again, its own figure: both ideas read alike. */
-const twice = (a: Idea): Tune => ({ family: 'sentence', A: a, B: { ...a } });
+const twice = (a: Idea): Tune => ({ style: 'hymn', family: 'sentence', A: a, B: { ...a } });
 
 /** The ideas' lines of a world: `text`'s lines from the first heading that starts `letter · `. */
 const headingsOf = (text: string): string[] =>
@@ -1406,13 +1458,17 @@ describe('Pitch walk Task 28: the headings', () => {
 
   it('low is named beside flat', () => {
     const own: Idea = { ...CHORUS_B, low: true };
-    const text = formatTuneSweep([worldOfTunes([['chorus', { family: 'answer', A: CHORUS_A, B: own }]])]);
+    const text = formatTuneSweep([
+      worldOfTunes([['chorus', { style: 'hymn', family: 'answer', A: CHORUS_A, B: own }]]),
+    ]);
     expect(text.split('\n')).toContain(
       'B · own · walk / long-short-short · moved up +3 · flat · low'
     );
     const alone: Idea = { ...CHORUS_B, low: true };
     delete alone.flat;
-    const low = formatTuneSweep([worldOfTunes([['chorus', { family: 'answer', A: CHORUS_A, B: alone }]])]);
+    const low = formatTuneSweep([
+      worldOfTunes([['chorus', { style: 'hymn', family: 'answer', A: CHORUS_A, B: alone }]]),
+    ]);
     expect(low.split('\n')).toContain('B · own · walk / long-short-short · moved up +3 · low');
   });
 
@@ -1495,7 +1551,9 @@ describe('Pitch walk Task 28: the tallies', () => {
       ],
       LAND_A
     );
-    const world = worldOfTunes([['verse', { family: 'sentence', A: short, B: { ...short, swap: true } }]]);
+    const world = worldOfTunes([
+      ['verse', { style: 'hymn', family: 'sentence', A: short, B: { ...short, swap: true } }],
+    ]);
     const read = tuneTallies([world]);
     expect(read.shifts).toEqual({ 3: 1 });
     expect(read.heardLeaps.steps).toEqual({ 4: 2 });
@@ -1599,7 +1657,7 @@ describe('Pitch walk Task 28: the tallies', () => {
   });
 
   it('the kinds drawn count down, again and inverted, and a swapped B draws none', () => {
-    const swapOf = (a: Idea): Tune => ({ family: 'sentence', A: a, B: { ...a, swap: true } });
+    const swapOf = (a: Idea): Tune => ({ style: 'hymn', family: 'sentence', A: a, B: { ...a, swap: true } });
     const read = tuneTallies([
       worldOfTunes([
         ['verse', swapOf({ ...IDEA_A, kind: 'down' })],
@@ -1624,7 +1682,7 @@ describe('Pitch walk Task 28: the tallies', () => {
     const a: Idea = { ...CHORUS_A, redraws: 2 };
     const read = tuneTallies([
       worldOfTunes([
-        ['chorus', { family: 'answer', A: a, B: kept }],
+        ['chorus', { style: 'hymn', family: 'answer', A: a, B: kept }],
         ['verse', FIXTURE_TUNE],
       ]),
     ]);
@@ -1671,8 +1729,8 @@ describe('Pitch walk Task 28: the report', () => {
     const fifth = moved([[3, 0], [2, 0], [4, 0]]);
     const two = moved([[1, 0], [0, 0], [2, 0]]);
     const world = worldOfTunes([
-      ['verse', { family: 'sentence', A: fifth, B: { ...fifth, swap: true } }],
-      ['chorus', { family: 'sentence', A: two, B: { ...two, swap: true } }],
+      ['verse', { style: 'hymn', family: 'sentence', A: fifth, B: { ...fifth, swap: true } }],
+      ['chorus', { style: 'hymn', family: 'sentence', A: two, B: { ...two, swap: true } }],
     ]);
     expect(formatTuneSweep([world]).split('\n')).toContain(
       'Shifts of moved ideas, in steps: 3 steps 0 (0.0 %, odds 80 %), 4 steps 1 (50.0 %, odds 20 %), other 1.'
@@ -2198,5 +2256,84 @@ describe('Task 11: the reserved slots and the unsung notes', () => {
       'Reserved slots by chord (0: 3, 1: 1, 2: 0, 3: 0); 1 of 12 back slots in sung sections (8.3 %); chords with two reserved rubs 0; second colours at one colour 0.'
     );
     expect(text).toContain('Unsung written notes: 0.');
+  });
+});
+
+// ---- Groundwork Task 9 ----
+
+/** `tune` as written in the made-up style: the same notes, another style's id. */
+const madeUp = (tune: Tune): Tune => ({ ...tune, style: MADE_UP });
+/** A check's faults as idea, chord and detail, for short expectations. */
+const placesOf = (song: TuneSweepSong, check: string) =>
+  faultsOf(song, check).map((fault) => [fault.idea, fault.chord, fault.detail]);
+
+describe("Groundwork Task 9: the sweep reads the tune's own style", () => {
+  it("a tune's row carries its style", () => {
+    expect(tuneRow('verse', FIXTURE_TUNE, FIXTURE_SECTION).style).toBe('hymn');
+    expect(tuneRow('verse', madeUp(FIXTURE_TUNE), FIXTURE_SECTION).style).toBe(MADE_UP);
+  });
+
+  it("breath: a half close of the made-up style's 8 slots finds the notes Hymn's 4 leave alone", () => {
+    expect(faultsOf(songWith(FIXTURE_TUNE), 'breath')).toEqual([]);
+    // On vi7, the first phrase's last chord: A's E from slot 8 and B's D from slot 8, both ending on slot 12.
+    expect(placesOf(songWith(madeUp(FIXTURE_TUNE)), 'breath')).toEqual([
+      ['A', 1, 'E4 sounds in the half close'],
+      ['B', 1, 'D4 sounds in the half close'],
+    ]);
+  });
+
+  it("window: the made-up style's window, 9 ahead, leaves out the swapped B's air landing that Hymn's 15 holds", () => {
+    expect(faultsOf(songWith(FIXTURE_TUNE), 'window')).toEqual([]);
+    // From E4, A's first note: D5 is ten semitones up.
+    expect(placesOf(songWith(madeUp(FIXTURE_TUNE)), 'window')).toEqual([
+      ['B', 3, 'D5 is outside the window'],
+    ]);
+  });
+
+  it("window: an own-figure A keeps the made-up style's headroom of 3 under its top, not Hymn's 2", () => {
+    expect(faultsOf(songWith(CHORUS_TUNE), 'window')).toEqual([]);
+    // From D4, A's first note, the top is 9 up less 3: A4, seven up, is over it, on IV and as the air landing.
+    expect(placesOf(songWith(madeUp(CHORUS_TUNE)), 'window')).toEqual([
+      ['A', 2, 'A4 is over the headroom an own-figure A keeps'],
+      ['A', 3, 'A4 is over the headroom an own-figure A keeps'],
+    ]);
+  });
+
+  it("step: a moved idea's shift is read against the made-up style's 5 or 6 steps, not Hymn's 3 or 4", () => {
+    expect(faultsOf(songWith(FIXTURE_TUNE), 'step')).toEqual([]);
+    // Both ideas shift three steps into IV: no step of one note mends that to five or six.
+    expect(placesOf(songWith(madeUp(FIXTURE_TUNE)), 'step')).toEqual([
+      ['A', 2, "A4 starts 3 steps from the figure's first note, not 5 or 6"],
+      ['B', 2, "A4 starts 3 steps from the figure's first note, not 5 or 6"],
+    ]);
+  });
+
+  it("the report prints each drawn share against the made-up style's odds and its shift sizes", () => {
+    const lines = formatTuneSweep([
+      worldOfTunes([
+        ['verse', madeUp(FIXTURE_TUNE)],
+        ['chorus', madeUp(CHORUS_TUNE)],
+      ]),
+    ]).split('\n');
+    // The counts are Hymn's fixture's but for the variations: a variation is read through `step`, and a shift of three
+    // mended by one step is none of the made-up style's five or six, so no last statement reads as varied.
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'Kinds drawn: up 3 (100.0 %, odds 10 %), down 0 (0.0 %, odds 20 %), again 0 (0.0 %, odds 30 %), inverted 0 (0.0 %, odds 40 %).',
+        'B drawn: own 1 (50.0 %, odds 30 %), swap 1 (50.0 %, odds 70 %).',
+        'Shifts of moved ideas, in steps: 5 steps 0 (0.0 %, odds 60 %), 6 steps 0 (0.0 %, odds 40 %), other 3.',
+        'Again starts: same 0 (0.0 %, odds 90 %), core 0 (0.0 %, odds 10 %); the same note either way 0; other 0.',
+        'Variations: last 0 (0.0 %, odds 80 %), inner 0 (0.0 %, odds 20 %); under again the highest note moved up 0.',
+      ])
+    );
+  });
+
+  it("the report's odds are the first tune's style's", () => {
+    const kinds = (first: Tune, second: Tune) =>
+      formatTuneSweep([worldOfTunes([['verse', first], ['chorus', second]])])
+        .split('\n')
+        .find((line) => line.startsWith('Kinds drawn: '));
+    expect(kinds(FIXTURE_TUNE, madeUp(CHORUS_TUNE))).toContain('down 0 (0.0 %, odds 15 %)');
+    expect(kinds(madeUp(FIXTURE_TUNE), CHORUS_TUNE)).toContain('down 0 (0.0 %, odds 20 %)');
   });
 });
