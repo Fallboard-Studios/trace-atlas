@@ -956,10 +956,19 @@ export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'st
 }
 
 /**
+ * The section a break holds the last chord of: the one its `after` names (a break under the pin's `once` follows the
+ * section it records; AUDIO_OVERHAUL_LISTENING_BOARD §1.3), else the song's last. chordAt and the HUD's chord line
+ * both read it, so the chord a note in a break takes its letter from and the one the HUD names cannot drift.
+ */
+export function heldSection(sections: readonly SongSection[], gap: Pick<LaidSection, 'after'>): SongSection {
+  return sections[gap.after ?? sections.length - 1];
+}
+
+/**
  * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9): in the section it falls in, as chordInSection reads it. A
  * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
- * section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played; with
- * no song, `I` in C.
+ * section's bars never depend on who is out, so no roster is read). In a gap, the last chord of the section it holds
+ * (heldSection: the one it follows under `once`, else the song's last); with no song, `I` in C.
  */
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): BuiltChord {
   if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
@@ -967,8 +976,8 @@ export function chordAt(song: SongState | undefined, measure: number, env: SongE
   const sections = songOf(env.worldKey, at.songIndex, env.pin, env.bands).sections;
   const section = sections[at.section.index];
   if (!section) {
-    const last = sections[sections.length - 1].chords;
-    return playing(last[last.length - 1]);
+    const held = heldSection(sections, at.section).chords;
+    return playing(held[held.length - 1]);
   }
   return chordInSection(section, at.section, measure);
 }

@@ -804,6 +804,27 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
     }
   });
 
+  it('in a break laid with after (the pin s once), the chord held: that section on its last chord (Task 3b)', () => {
+    const lastSection = shape.sections[shape.sections.length - 1];
+    const lastOf = (s: SongSection) => s.chords[s.chords.length - 1];
+    const songLast = named(lastOf(lastSection));
+    // The song's first drawn section (no connector) that ends on neither the song's last chord nor its own first.
+    const after = shape.sections.findIndex(
+      (s, i) => i < shape.sections.length - 1 && s.connector === undefined && named(lastOf(s)) !== songLast && named(lastOf(s)) !== named(s.chords[0]),
+    );
+    expect(after).toBeGreaterThanOrEqual(0);
+    const followed = shape.sections[after];
+    const gap: SongState = {
+      songIndex: 1,
+      section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [], singers: [], after },
+    };
+    for (const measure of [300, 308]) {
+      expect(chordLines({ ...at00, song: gap, measure })).toEqual([
+        `chord held · ${followed.type} in ${followed.written.key} · ${named(lastOf(followed))}`,
+      ]);
+    }
+  });
+
   it('under a pin, names the pinned progression s key and chords, as chordAt under the same pin gives them', () => {
     const pin: SongPin = { progressions: { chorus: 'D:I-vi7-IV-ii7-V' }, opensOn: 'chorus' };
     const pinned = songOf('0:0', 1, pin).sections[chorus].chords;

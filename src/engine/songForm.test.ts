@@ -10,6 +10,7 @@ import {
   endingPasses,
   forecast,
   gapBars,
+  heldSection,
   holdFor,
   laySongAt,
   openingPlace,
@@ -2206,6 +2207,40 @@ describe("the pin's once: the section playing is followed by its song's break (L
       const ahead = forecast(chorus, onceAt(60), R.four);
       expect(ahead[0]).toEqual(stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four).section);
       expect(ahead[0].after).toBe(fadeChorusAt);
+    });
+  });
+
+  // Task 3b: a break holds the chord the section it follows ended on, so a note sounded in it takes its letter from
+  // the chord the listen ended on (spec §1.3).
+  describe('a break holds the chord the section it follows ended on (Task 3b)', () => {
+    const chorusChords = song1.sections[chorusAt].chords;
+    const lastChords = song1.sections[song1.sections.length - 1].chords;
+    const chorusLast = heard(chorusChords[chorusChords.length - 1]);
+    const chorusFirst = heard(chorusChords[0]);
+    const songLast = heard(lastChords[lastChords.length - 1]);
+    /** The break laid after song 1's chorus under once. */
+    const chorusBreak = (): SongState => {
+      const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+      return stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four);
+    };
+
+    it("song 1 s chorus ends on a chord that is neither the song s last nor the chorus s first, so the test tells them apart", () => {
+      expect(chorusLast).not.toBe(songLast);
+      expect(chorusLast).not.toBe(chorusFirst);
+    });
+
+    it('under once, chordAt through the break after song 1 s chorus is the chorus s last chord, on its first bar and its last', () => {
+      const gap = chorusBreak();
+      expect(gap.section.after).toBe(chorusAt);
+      for (const measure of [gap.section.start, gap.section.start + gap.section.bars - 1]) {
+        expect(heard(chordAt(gap, measure, onceAt(60))), `${measure}`).toBe(chorusLast);
+      }
+    });
+
+    it('the break s held section is the one its after names, else the song s last', () => {
+      const gap = chorusBreak().section;
+      expect(heldSection(song1.sections, gap)).toBe(song1.sections[chorusAt]);
+      expect(heldSection(song1.sections, { ...gap, after: undefined })).toBe(song1.sections[song1.sections.length - 1]);
     });
   });
 });

@@ -287,7 +287,7 @@ matching the code: "the section the world opens on", and "a section with nothing
   (the same 4 warnings). task-reviewer: APPROVE, one nit acted on (the guard said "first" but skipped song 0, the
   opener; it now checks songs 0 to 2); second pass APPROVE, no findings.
 
-- [ ] **Task 3b: `songForm.ts`, `hudLines.ts` — a break holds the chord the section it follows ended on**
+- [x] **Task 3b: `songForm.ts`, `hudLines.ts` — a break holds the chord the section it follows ended on**
 
   **Description:** One function in `src/engine/songForm.ts`, exported, gives the section a break holds the last chord
   of: the one its `after` names, else the song's last (today's rule). `chordAt` reads it for a measure in a break;
@@ -303,12 +303,12 @@ matching the code: "the section the world opens on", and "a section with nothing
   <its key> · <its last chord>`.
 
   **Acceptance criteria:**
-  - [ ] Under `once`, `chordAt` in a break gives the last chord of the section the break follows (spec §1.3).
-  - [ ] The HUD's `chord held` line in that break names that section and chord.
-  - [ ] With no `after`, both read the song's last section on its last chord; the existing break tests
+  - [x] Under `once`, `chordAt` in a break gives the last chord of the section the break follows (spec §1.3).
+  - [x] The HUD's `chord held` line in that break names that section and chord.
+  - [x] With no `after`, both read the song's last section on its last chord; the existing break tests
         (`songForm.test.ts`'s "holds the last chord the song played through its gap", `hudLines.test.ts`'s "in a
         break, the chord held") pass unchanged.
-  - [ ] `chordAt` and `chordLine` read the rule from the one function, not each their own.
+  - [x] `chordAt` and `chordLine` read the rule from the one function, not each their own.
 
   **Mutants:** `chordAt` ignores `after`; `chordLine` ignores `after`; the section's first chord and not its last.
 
@@ -321,6 +321,20 @@ matching the code: "the section the world opens on", and "a section with nothing
   `src/components/debug/hudLines.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `heldSection(sections, gap)` exported from `songForm.ts`:
+  the section `gap.after` names, else the song's last; `chordAt` in a break and `chordLine`'s `chord held` both read
+  it, and both comments say a break under `once` holds the section it follows. Three tests in a nested describe inside
+  Task 3's, on world 12:68's song 1: a guard (the chorus's last chord is neither the song's last nor the chorus's
+  first); under `once`, `chordAt` on the first and last bar of the break after the chorus is the chorus's last chord
+  (`vi7`), compared with `songOf(...).sections[chorusAt].chords`; `heldSection` gives the section `after` names, and the
+  song's last with no `after`. One HUD test: a break laid with `after` reads `chord held · <type> in <key> · <last
+  chord>` on its first and last bars, for world 0:0 song 1's first drawn section that ends on neither the song's last
+  chord nor its own first (the chorus the Proof named ends on the song's last chord there, so it would not tell them
+  apart). RED first (three failed, the guard passed); mutants killed: `chordAt` ignores `after`, `chordLine` ignores
+  `after`, the first chord and not the last (in each). Verification 1111 passed; `npm run build:types` clean; `npm run
+  lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, one nit (the HUD test does not also check `chordAt`;
+  not acted on, the songForm test covers it and both read `heldSection`).
 
 ### Checkpoint: the pin at runtime
 - [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a and 3b pass.
