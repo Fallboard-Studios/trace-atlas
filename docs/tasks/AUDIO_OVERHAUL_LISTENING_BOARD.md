@@ -474,24 +474,35 @@ pinned world's 0 with 5 out; not compared with a baseline.
   coordinates (this line); `?seed=` empty counts as a seed and opens a random world (left: spec §1.2 says "no
   `seed`", and an empty one is the address's own); and `src/main.tsx` calls `startAudioBudget()` before power-on, which
   `src/board/main.tsx` and Tasks 5 to 7 do not, so a board listen would play without the Audio Load Budget's caps.
-  That one is for Crawford before Task 5, not code here.
+  That one is for Crawford before Task 5, not code here; he ruled it into Task 5 (its note on the Audio Load Budget).
 
 - [ ] **Task 5: `boardWorld.ts`, `worldTransition.ts` — build the world, play a place**
 
   **Description:** `tearDownPausedWorld` in `src/systems/worldTransition.ts` gains `export` and nothing else.
-  `src/board/boardWorld.ts` exports `buildBoardWorld()` (calls `bootWorld(getActiveLocaleId())` once) and
-  `playAt(pin)`: the teardown; `setSongPin(pin)`; every robot and company of the active locale removed
+  `src/board/boardWorld.ts` exports `buildBoardWorld()` (calls `startAudioBudget()` and then
+  `bootWorld(getActiveLocaleId())`, once) and `playAt(pin)`: the teardown; `setSongPin(pin)`; every robot and company of the active locale removed
   (`removeRobot`, `removeCompany`); `initializeLocale(localeId, { startSystems: false })`;
   `await powerController.start()`; `startLocaleSystems(localeId)`. It returns the section laid
   (`Locale.song.section`) so a caller knows its bars. The engine is mocked in the test as
   `src/systems/powerController.world.test.ts` mocks it.
 
+  **The Audio Load Budget (his ruling, 2026-12-21, from Task 4's review: "yes, add startAudioBudget to Task 5").**
+  `src/main.tsx` calls `startAudioBudget()` before the first power-on, so the app plays under the budget's caps
+  (sounding robots, polyphony, LFOs); a board listen must too, or it is not the section as shipped. It is called in
+  `buildBoardWorld`, not in `src/board/main.tsx`: `audioBudgetSystem.ts` imports the locale, audio and attenuation
+  stores, so a static import there would load them before the address is written (Task 4). `buildBoardWorld` runs
+  after the write, by `Board`'s dynamic import, and before any `playAt` powers the world on. `startAudioBudget`
+  returns early when already started, so StrictMode's double mount is harmless.
+
   **Proof:** RED test — `src/board/boardWorld.test.ts`: after `playAt({ progressions: {}, song: '1', section: '3',
   once: true })` on a built world, the locale has `MAX_ROBOTS` robots, `Locale.song` is song 1's third section laid
   on the locale's `createdAtMeasure`, the robots `outOn` gives for that bar are `Active` and the rest `Docked`, and
-  the mocked `AudioEngine.start` and `killAll` were each called.
+  the mocked `AudioEngine.start` and `killAll` were each called; and `buildBoardWorld` called `startAudioBudget`
+  (mocked or spied) before `bootWorld`.
 
   **Acceptance criteria:**
+  - [ ] `buildBoardWorld` starts the Audio Load Budget before it boots the world, as `src/main.tsx` does before the
+        first power-on.
   - [ ] `playAt` opens the pinned section with its band out on its first bar, through `initializeLocale` (spec §1.6,
         steps 1 to 4).
   - [ ] A second `playAt` with another section leaves `MAX_ROBOTS` robots (none doubled) and the new section laid.
@@ -500,7 +511,7 @@ pinned world's 0 with 5 out; not compared with a baseline.
   - [ ] `worldTransition.test.ts` passes unchanged.
 
   **Mutants:** skip removing the robots (the roster is not rebuilt, the old section stands); set the pin after
-  `initializeLocale`; skip the teardown on a second play.
+  `initializeLocale`; skip the teardown on a second play; drop the `startAudioBudget` call.
 
   **Verification:** `npx vitest run src/board/boardWorld.test.ts src/systems/worldTransition.test.ts` passes.
 

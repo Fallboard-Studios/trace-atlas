@@ -156,7 +156,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - `src/board/main.tsx` imports `../engine/audioContextSetup` first, as `src/main.tsx` does.
 - The world is the address's: the same link parts, read by the same stores. With no `seed` on the address the entry
   writes Kryndara's parts (`seed=kr1nd4ra&x=12&y=68`) onto the address before the stores load.
-- The page renders no `Tablet`, no `OceanScene`, no console. It calls `bootWorld` itself.
+- The page renders no `Tablet`, no `OceanScene`, no console. It calls `bootWorld` itself, after
+  `startAudioBudget()`, as `src/main.tsx` starts the Audio Load Budget before the first power-on, so a listen plays
+  under the app's caps (Crawford's ruling, 2026-12-21, from plan Task 4's review; plan Task 5).
 - Crawford picks **a song** (its number, 1 by default: the first song after the opener) and **a section type** (the
   chorus by default; verse and bridge are the other two). A song that does not play the type shows nothing to play
   and says so.
