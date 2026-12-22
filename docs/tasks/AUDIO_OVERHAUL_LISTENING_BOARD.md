@@ -853,7 +853,8 @@ the dock's own silence (`isDockMuted`) is left as it is.
   from `positionAt(time)`), and has no station fade recorded (`AudioEngine.hasStationFade`) gets
   `AudioEngine.scheduleStationFade(robot.id, time, left × tick)`: from the tick to the bar line, `left` the sixteenths
   left in the bar counting this one, `tick` from `getTickSeconds`. It is the station fade system's door for a robot
-  waiting at its port on time, without the wait for `'entering'` and without the entry arc: the robot is silent on
+  waiting at its port on time, without the wait for `'entering'` and without the entry arc (Task 7f shortens the
+  fade to the bar's last sixteenth; "the whole bar" below is Task 7e as built): the robot is silent on
   the bar line after its exit, which the song form sets, and its body's trip plays no part. A recall lands on a
   measure tick, so the board's first look at a robot in its last bar is that bar's first sixteenth, and the fade
   spans the whole bar, as the app's does for a robot already waiting; `STATION_FADE_MIN_STEPS`'s hold is not needed.
@@ -917,7 +918,7 @@ section judged, where the app plays it at full volume into the next section. **R
 the bar line** — the bar at full volume, the fade on its last sixteenth, silent on the bar line. Tasks 7f to 7i are
 before Gate 1: 7f changes what Gate 1 hears.
 
-- [ ] **Task 7f: `boardWorld.ts` — the fade home is short, at the bar line**
+- [x] **Task 7f: `boardWorld.ts` — the fade home is short, at the bar line**
 
   **Description:** `fadeHome` fades a robot sent home (`Recalled`, with a hold) on its hold's last sixteenth (step 16
   of measure `hold − 1`), over one tick to the bar line; a robot it first sees past that (measure ≥ `hold`, still
@@ -932,13 +933,13 @@ before Gate 1: 7f changes what Gate 1 hears.
 
   **Proof:** RED test — `src/board/boardWorld.test.ts`, Task 7e's fade test rewritten: a robot `Recalled` with hold 20
   gets no fade on measure 19's steps 1 and 15, one on step 16 from that tick's time over one tick, and none after; a
-  robot still `Recalled` on measure 20's first tick (hold 20) is faded on it over one tick; an `Active` and a `Docked`
+  robot still `Recalled` on its hold's first tick (hold 18, measure 18) is faded on it over one tick; an `Active` and a `Docked`
   robot get none. Task 7e's other two tests keep their expectations, their ticks moved to step 16.
 
   **Acceptance criteria:**
-  - [ ] A robot sent home is heard at full volume to its hold's last sixteenth and is silent on the bar line.
-  - [ ] One fade a robot, of one tick.
-  - [ ] Spec §1.6 and §7.1 Q6 say the fade is on the bar's last sixteenth.
+  - [x] A robot sent home is heard at full volume to its hold's last sixteenth and is silent on the bar line.
+  - [x] One fade a robot, of one tick.
+  - [x] Spec §1.6 and §7.1 Q6 say the fade is on the bar's last sixteenth.
 
   **Mutants:** fade on the bar's first sixteenth (Task 7e's rule); fade a guard-case robot over what is left of its bar
   (`left × tick`); fade on the hold's measure only (a bar late); no recorded-fade guard.
@@ -948,6 +949,23 @@ before Gate 1: 7f changes what Gate 1 hears.
 
   **Dependencies:** Task 7e. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`,
   `docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md`, this file. **Scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `fadeHome` fades a `Recalled` robot with a hold when the
+  tick is on step 16 (`STEPS_PER_BAR`) of measure `hold − 1`, or on measure `hold` or later (the guard), over one tick
+  (`getTickSeconds`); `left` is gone. `BOARD_TAIL_SECONDS`'s comment says the tail is for the rooms, which the sends feed
+  after the bus (`AudioEngine.ts`: `busFilter`, after `busGain`, feeds each send). Spec §1.6 says the fade's length and
+  what the tail is for; §7.1 Q6 records the ruling; Task 7e's Description points here. Task 7e's fade test rewritten,
+  RED first (the late robot faded over 2 s, the rest of its bar, not one tick); the late robot is the guard's state
+  (`Recalled` on its hold's first tick), and the test says it is not one the lifecycle makes. The report test's tick
+  moved to step 16. Mutants killed: the first sixteenth (2 tests), the guard's robot over what is left of its bar (1),
+  the hold's measure only (2), no recorded-fade guard (1). **The Look**, a fresh Vite on :5209 and headless Chrome
+  (muted, no ear), on `?seed=kr1nd4ra&x=12&y=68&s=1.abc&debug`: song 1 section 5, measures 0 to 19; the eleven
+  `recalled/exiting` from measure 10 (as Task 7's lines read; Task 7e's Look note says 17), no `faded` on measure 19's line, all eleven `docked/exiting faded` on measure 20's;
+  robot 8 `docked/charging muted`; `listen over` after measure 21's line; a second press played again; wait 0.33 s; 0
+  errors. `npx vitest run src/board` 37 passed; `npm run build:types` clean; `npx eslint src/board` clean.
+  task-reviewer: APPROVE, one doc finding and two nits, all taken: spec §1.6's first tail line and §7.1 Q7 now say the
+  tail is for the rooms, the robots' own sound ending on the bar line; the Proof names the late robot's hold as the
+  test does; and the measure the eleven are recalled from, above.
 
 - [ ] **Task 7g: `boardWorld.ts` — `stopListen` waits for a build**
 

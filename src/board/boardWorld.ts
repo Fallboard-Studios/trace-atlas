@@ -46,8 +46,10 @@ let listen: { unsubscribe: () => void; pause: ReturnType<typeof setTimeout> | nu
 // EXPORTS
 // ========================================
 
-/** The wait from a listen's last bar line to the pause (spec §1.6, ruling 7; a first cut): long enough for the last
- *  releases, and under GAP_SECONDS, so the context is paused inside the break before any next section could start. */
+/** The wait from a listen's last bar line to the pause (spec §1.6, ruling 7; a first cut). The robots sent home are
+ *  silent on that line (fadeHome); the wait is for the rooms (reverb, delay), which each robot's sends feed after its
+ *  bus, so they ring on past the fade. Under GAP_SECONDS, so the context is paused inside the break before any next
+ *  section could start. */
 export const BOARD_TAIL_SECONDS = 4;
 
 /**
@@ -179,16 +181,18 @@ function reportLine(measure: number): string {
   return [`measure ${measure}`, ...parts].join(' · ');
 }
 
+/** The sixteenths in a bar: the last is the one the fade home runs over. */
+const STEPS_PER_BAR = BEATS_PER_MEASURE * 4;
+
 /**
- * The fade home (spec §7.1, ruling 6; plan Task 7e), the listen's '16n' tick: each robot of the active locale sent home
- * (`Recalled`, with a hold) and inside its hold's last bar or later, with no station fade recorded, has one scheduled
- * from the tick to the bar line (`left` sixteenths of `tick` seconds, this one counted). It is the station fade
- * system's door for a robot waiting at its port on time, without that system's wait for 'entering' (with no scene
- * nobody gets there) and without the entry arc: the robot is silent on the bar line after its exit, which the song form
- * sets, and its body's trip plays no part. A recall lands on a measure tick, so the first look at a robot in its last
- * bar is that bar's first sixteenth, or its second where the BeatClock's tick runs after this one on the shared time
- * (the review of plan Task 7e); either way the fade spans the bar to its line, and STATION_FADE_MIN_STEPS's hold is not
- * needed.
+ * The fade home (spec §1.6, §7.1 Q6; plan Tasks 7e and 7f), the listen's '16n' tick: each robot of the active locale
+ * sent home (`Recalled`, with a hold), with no station fade recorded, is faded over one tick on its hold's last
+ * sixteenth, to the bar line after its exit, which the song form sets. The bar plays at full volume, as the app plays
+ * it; only what would ring past the line is cut (Crawford's ruling, 2026-12-22: "short, at the bar line"). A robot
+ * first seen past that sixteenth, still Recalled on its hold's measure or later, is faded at once over one tick: a
+ * guard, since a recall lands on a measure tick a bar before its hold at the least, so this tick sees the last
+ * sixteenth first. With no scene nobody reaches 'entering', so the station fade system, which waits for it, fades
+ * nobody here, and the body's trip plays no part.
  * The fade stays until the robot's next `Active` landing cancels it, as in the app. The station fade system runs beside
  * this tick, and the recorded-fade guard means a robot that does reach 'entering' is faded once; faded here first, it is
  * skipped by that system, whose entry arc then never runs, which would leave a scene's robot at its port (silent) but
@@ -199,14 +203,13 @@ function fadeHome(time: number): void {
   const at = positionAt(time);
   const tick = getTickSeconds(time);
   if (!at || tick === undefined) return;
-  const left = BEATS_PER_MEASURE * 4 - (at.step - 1);
   const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
   for (const robot of robots) {
-    if (robot.docking !== DockingState.Recalled || robot.dockingHoldUntilMeasure === undefined)
-      continue;
-    if (at.measure < robot.dockingHoldUntilMeasure - 1 || AudioEngine.hasStationFade(robot.id))
-      continue;
-    AudioEngine.scheduleStationFade(robot.id, time, left * tick);
+    const hold = robot.dockingHoldUntilMeasure;
+    if (robot.docking !== DockingState.Recalled || hold === undefined) continue;
+    const due = at.measure >= hold || (at.measure === hold - 1 && at.step === STEPS_PER_BAR);
+    if (!due || AudioEngine.hasStationFade(robot.id)) continue;
+    AudioEngine.scheduleStationFade(robot.id, time, tick);
   }
 }
 

@@ -245,13 +245,14 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   4. the audio and the locale's systems start (`powerController.coldStart`'s two halves, without the off screen's
      fade).
 - The section plays through all its passes. On its last bar line the break begins and nobody is out. The context is
-  paused a fixed tail after that bar line, long enough for the last releases (`BOARD_TAIL_SECONDS`, 4 as a first
-  cut; §7.1, Q7). The pause is the app's power as a pause (`powerController.pause()`): the work loop's clock and the
+  paused a fixed tail after that bar line, long enough for the rooms to ring out (`BOARD_TAIL_SECONDS`, 4 as a first
+  cut; §7.1, Q7; the robots sent home are silent on the line, below). The pause is the app's power as a pause (`powerController.pause()`): the work loop's clock and the
   world's timelines freeze with the context and the world reads `paused`, so the next Play replaces a paused world
   (plan Task 7c, from the review of plan Tasks 4 to 7).
-- A robot the song form sends home is faded by the board itself, over its hold's last bar to the bar line after its
-  exit, as the app fades a robot waiting at its port on time. The board waits for no arrival: with no scene none comes
-  (§7.1, Q6; plan Task 7e).
+- A robot the song form sends home is faded by the board itself, on its hold's last sixteenth to the bar line after
+  its exit: the bar plays at full volume, as the app plays it, and only what would ring past the line is cut. The
+  board waits for no arrival: with no scene none comes (§7.1, Q6; plan Tasks 7e and 7f). The rooms (reverb, delay)
+  ring on past the fade, since each robot's sends feed them after its bus; the tail before the pause is for them.
 - **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the neighbour. Each starts from the
   top.
 - The first Play is the gesture that starts the audio context.
@@ -548,9 +549,15 @@ Q8 waits for Gate 1. Nothing else here is open.
      scene is not mounted: it would tie the board to the station code that idea removes. The dock's own silence
      (`isDockMuted`, at `'charging'`) stays as it is in the app; the rule that a robot plays until it is gone, its
      sound and body leaving together on the bar line, still stands.
+   - **The fade's length, ruled 2026-12-22 (Crawford), from the review of plan Tasks 4 to 7e: "short, at the bar
+     line".** As Task 7e built it the fade ran over the whole last bar, so under `once` the whole band, the singer
+     included, was heard fading through the last bar of the section judged, where the app plays it at full volume. Now
+     the fade is on that bar's last sixteenth, silent on the bar line (plan Task 7f).
 7. **How a listen ends (the intent's "then silence").** **Recommended: the section is followed by its song's break
    (`once`), and the context is paused four seconds after the last bar line.** Robots go home as they do at a song's
-   end, and the last notes ring out. The other way cuts the sound on the bar line.
+   end, and the last notes ring out. The other way cuts the sound on the bar line. Since Q6's fade (plan Tasks 7e and
+   7f) the robots' own sound ends on the bar line, as each is sent home; the rooms (reverb, delay) still ring out in
+   the tail.
 8. **A listen rebuilds the roster (§1.6, step 3).** It opens the section through the path a pinned world already
    takes, so the start is the same every time. Its cost in seconds is not measured. **Recommended: accept it, and
    `probe` reports the wait.** If it is long, the other way is to re-lay the section in place on the standing

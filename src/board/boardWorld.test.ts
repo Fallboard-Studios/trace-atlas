@@ -654,7 +654,8 @@ describe('the board world', () => {
         useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, id, patch);
       }
 
-      it("fades a robot sent home from its hold's last bar to the bar line, once, whatever its activity", async () => {
+      // Plan Task 7f (his ruling, 2026-12-22): the bar at full volume, the fade on its last sixteenth.
+      it("fades a robot sent home on its hold's last sixteenth to the bar line, once, whatever its activity", async () => {
         const { fade } = recordFades();
         buildBoardWorld();
         await playAt(pinAt('3'));
@@ -665,7 +666,8 @@ describe('the board world', () => {
           dockingHoldUntilMeasure: 20,
           activity: 'exiting',
         });
-        // Past its hold's last bar by the board's first look: faded on that look, over what is left of the bar.
+        // The guard's state, not one the lifecycle makes: still Recalled on its hold's own measure, past the last
+        // sixteenth (a recall lands on a measure tick, a bar before its hold at the least). Faded at once, over one tick.
         setRobot(late.id, {
           docking: DockingState.Recalled,
           dockingHoldUntilMeasure: 18,
@@ -685,18 +687,20 @@ describe('the board world', () => {
         const fadesOf = (id: string) => fade.mock.calls.filter(([robotId]) => robotId === id);
         expect(boardRepeat().interval).toBe('16n');
 
-        tickAt(18, 13, 10);
+        tickAt(18, 1, 10);
         expect(fadesOf(home.id)).toEqual([]);
-        expect(fadesOf(late.id)).toEqual([[late.id, 10, 4 * TICK]]);
+        expect(fadesOf(late.id)).toEqual([[late.id, 10, TICK]]);
 
-        tickAt(18, 16, 10.375);
+        tickAt(18, 16, 11.875);
+        tickAt(19, 1, 12);
+        tickAt(19, 15, 13.75);
         expect(fadesOf(home.id)).toEqual([]);
 
-        tickAt(19, 1, 10.5);
-        expect(fadesOf(home.id)).toEqual([[home.id, 10.5, 16 * TICK]]);
+        tickAt(19, 16, 13.875);
+        expect(fadesOf(home.id)).toEqual([[home.id, 13.875, TICK]]);
 
-        tickAt(19, 2, 10.625);
-        tickAt(20, 1, 12.5);
+        tickAt(20, 1, 14);
+        tickAt(20, 2, 14.125);
         expect(fadesOf(home.id)).toHaveLength(1);
         expect(fadesOf(late.id)).toHaveLength(1);
         expect(fadesOf(active.id)).toEqual([]);
@@ -744,7 +748,7 @@ describe('the board world', () => {
         // The faded robot is out of a non-empty sounding set too: the fade is named, as the silence the board wrote.
         useAudioStore.getState().setSoundingRobotIds(rest.map((r) => r.id));
 
-        tickAt(19, 1, 10.5);
+        tickAt(19, 16, 13.875);
         dispatch(laid.start);
 
         const parts = (report.mock.calls[0][0] as string).split(' \u00b7 ').slice(1);
