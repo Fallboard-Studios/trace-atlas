@@ -773,3 +773,33 @@ modules ([the spec's §0](../specs/AUDIO_OVERHAUL_GROUNDWORK.md#0-scope-check)):
 `style`, `character` and `cells`; then `start`; then `lengths` and `docs`. CLAUDE.md's Melody Logic sentence ("a
 progression is a key and roles") is extended by him, in his words, before the `lengths` slice merges (ruling 1).
 
+## 106. The Listening Board: One Section Played Eight Ways, Marked Keep, Bin or Love, and Exported
+
+**Raised and interviewed 2026-12-21 (`interview-me`), intent at
+[docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Spec written the same
+day ([docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md)) and its eleven
+questions ruled, each as recommended; plan approved the same day
+([docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md), 24 tasks). Nothing is
+built.** Phase 2 of [the audio overhaul](../intent/audio-overhaul.md), Stage 9 of [plan.md](plan.md) (Crawford,
+2026-12-20); [the idea](../ideas/audio-overhaul/02-listening-board.md).
+
+**What it is.** A dev-only page, `board.html`, that plays one section of one song of a world eight ways through the
+real engine, each with the singer's tune written from a style whose numbers a round file moved inside its ranges.
+Crawford marks each candidate Keep, Bin or Love with an optional note and exports the marks as a JSON file; an agent
+reads the export and writes the next round. It is proved on Hymn, and Hymn's shipped numbers do not change. Six
+modules ([the spec's §0](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md#0-scope-check)):
+
+- `probe`: a world built on a plain page with no scene, playing one pinned section of its song as shipped, once,
+  then silence.
+- `candidate`: the pin carries a candidate; the song's chosen tune type is written in it; every reader of the song's
+  tunes reads the same writing.
+- `round`: the round file's type, one round for Hymn, and the function that makes eight candidates from a round.
+- `reading`: what a tune did, as plain data, from the tune sweep's own readers.
+- `board`: the page: the picks, the eight rows, Play / Replay / Previous / Next, the marks, the export.
+- `docs`: SONG_SYSTEM.md's pin parts, a short `docs/LISTENING_BOARD.md`, CLAUDE.md's reference line, this entry and
+  plan.md's Stage 9 line.
+
+**Two PRs** (the spec's ruling 10), each closing on his listen (the spec's §5.2): `probe` and `candidate` on
+`feature/listening-board-probe`, after Gate 1 (it plays); then `round`, `reading`, `board` and `docs` on
+`feature/listening-board-board`, after Gate 2 (a round on Hymn).
+

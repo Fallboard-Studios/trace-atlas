@@ -57,8 +57,11 @@ alongside and is in before Stage 15.
 
 ## Stage 9 — The listening board
 
-- No number yet. **The listening board** — a dev-only page where Crawford marks candidate tunes Keep, Bin or Love and
-  exports the verdicts ([the idea](../ideas/audio-overhaul/02-listening-board.md)).
+- Roadmap [106](roadmap.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)
+  **The listening board** — a dev-only page where Crawford marks candidate tunes Keep, Bin or Love and exports the
+  verdicts ([the idea](../ideas/audio-overhaul/02-listening-board.md),
+  [the intent](../intent/audio-overhaul-listening-board.md), [the spec](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md),
+  [the plan](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md)).
 
 ## Stage 10 — Tune styles, the first round
 

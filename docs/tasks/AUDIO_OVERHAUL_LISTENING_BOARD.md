@@ -94,7 +94,7 @@ task. One task is one commit.
 
 ### Phase 0: The roadmap (on `docs/listening-board-intent`)
 
-- [ ] **Task 1: `roadmap.md`, `plan.md`, `backlog.md` — roadmap 106 and Stage 9's line**
+- [x] **Task 1: `roadmap.md`, `plan.md`, `backlog.md` — roadmap 106 and Stage 9's line**
 
   **Description:** Write the roadmap 106 entry in `docs/todo/roadmap.md` after 105, in the form of 105's (a status
   paragraph with the intent, the spec and this plan linked; the six modules of spec §0 a line each; the two PRs).
@@ -104,9 +104,9 @@ task. One task is one commit.
   **Proof:** Read — his review of the three edits. No test file.
 
   **Acceptance criteria:**
-  - [ ] Roadmap 106 names the six modules (spec §0) and links the three documents (ruling 11).
-  - [ ] plan.md Stage 9 says 106; no other stage's line moves.
-  - [ ] backlog.md's header says 107.
+  - [x] Roadmap 106 names the six modules (spec §0) and links the three documents (ruling 11).
+  - [x] plan.md Stage 9 says 106; no other stage's line moves.
+  - [x] backlog.md's header says 107.
 
   **Mutants:** None (no test).
 
@@ -117,6 +117,17 @@ task. One task is one commit.
   **Files:** `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/todo/backlog.md`
 
   **Estimated scope:** S (three docs)
+
+  **Done (2026-12-21), on `docs/listening-board-intent`:** roadmap 106, "The Listening Board: One Section Played
+  Eight Ways, Marked Keep, Bin or Love, and Exported", written after 105 in its form: a status paragraph (interviewed,
+  spec ruled, plan approved, nothing built) with the intent, the spec and this plan linked, a "What it is" paragraph,
+  the six modules of the spec's §0 a line each, and the two PRs with their gates (ruling 10, §5.2). plan.md Stage 9's
+  "No number yet" replaced by roadmap 106 with the idea, the intent, the spec and the plan linked; no other stage's
+  line touched. backlog.md's header moved from "the next free number is 106" to 107. Every link opened once (the six
+  files exist; the spec's `#0-scope-check` and the new 106 anchor match their headings). `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings); no test file (a Read task). task-reviewer once: APPROVE, no must fix;
+  its nits were this Done line and plan.md's line 24 still calling Stage 8 next (outside this task's criteria, left
+  for a later tidy), so it was not run a second time.
 
 ---
 
