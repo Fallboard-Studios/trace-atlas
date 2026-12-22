@@ -5,10 +5,18 @@
 // (src/systems/powerController.world.test.ts's mocks).
 // Task 6 (spec §1.6, ruling 7): the listen ends with one pause of the context, BOARD_TAIL_SECONDS after the section's
 // last bar line, with the measure driven by hand.
+// Task 7e (ruling 6): the listen's own '16n' tick fades each robot sent home on its bar line, driven by hand.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-// The measure's listeners in the order they subscribed, each removed by its unsubscribe.
-const clock = vi.hoisted(() => ({ listeners: [] as ((measure: number) => void)[] }));
+// The measure's listeners in the order they subscribed, each removed by its unsubscribe. The repeats in the order they
+// were asked for, each with its own id, for a test to drive (plan Task 7e); `position` and `tickSeconds` are what
+// positionAt and getTickSeconds read, set by a test.
+const clock = vi.hoisted(() => ({
+  listeners: [] as ((measure: number) => void)[],
+  repeats: [] as { id: string; interval: string; callback: (time: number) => void }[],
+  position: undefined as { sixteenth: number; measure: number; step: number } | undefined,
+  tickSeconds: undefined as number | undefined,
+}));
 vi.mock('../engine/beatClock', () => ({
   subscribeToMeasure: vi.fn((callback: (measure: number) => void) => {
     clock.listeners.push(callback);
@@ -18,9 +26,15 @@ vi.mock('../engine/beatClock', () => ({
     };
   }),
   getCurrentMeasure: vi.fn(() => 0),
-  scheduleRepeat: vi.fn(() => 'schedule-id'),
+  scheduleRepeat: vi.fn((interval: string, callback: (time: number) => void) => {
+    const id = `schedule-${clock.repeats.length}`;
+    clock.repeats.push({ id, interval, callback });
+    return id;
+  }),
   cancelSchedule: vi.fn(),
   getCurrentMeasurePrecise: vi.fn(() => 0),
+  positionAt: vi.fn(() => clock.position),
+  getTickSeconds: vi.fn(() => clock.tickSeconds),
 }));
 
 // The real AudioEngine, minus the three calls that need a live AudioContext.
@@ -75,6 +89,7 @@ import { outOn } from '../engine/sectionGroups';
 import { setSongPin } from '../utils/debugParams';
 import { hasHeardWorld } from '../utils/deviceFlags';
 import { getWorldState } from '../systems/worldState';
+import { cancelSchedule } from '../engine/beatClock';
 import { killTimeline, setTimeline } from '../animation/timelineMap';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../stores/localeStore';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuationStyleStore';
@@ -119,6 +134,9 @@ describe('the board world', () => {
     stopListen();
     vi.useRealTimers();
     clock.listeners.length = 0;
+    clock.repeats.length = 0;
+    clock.position = undefined;
+    clock.tickSeconds = undefined;
     robotSystemsModule.stopRobotLifecycle();
     audioSwellsModule.stopAudioSwells();
     workLoopModule.stopWorkLoop();
@@ -232,6 +250,12 @@ describe('the board world', () => {
         { listener }
       );
     }
+
+    // Every listener but the lifecycle's tick (index 0), in order, as the BeatClock tells them (the report's tests).
+    const dispatch = (measure: number) =>
+      clock.listeners.forEach((listener, i) => {
+        if (i > 0) listener(measure);
+      });
 
     it('the tail is shorter than the break, so the pause lands inside the break', () => {
       expect(BOARD_TAIL_SECONDS).toBeLessThan(GAP_SECONDS);
@@ -401,10 +425,6 @@ describe('the board world', () => {
       // The BeatClock tells its listeners by a forEach over the live list, so a listener that unsubscribes inside it
       // skips the one after it. Dispatched here the same way, past the lifecycle's tick (index 0).
       const { subscribeToMeasure } = await import('../engine/beatClock');
-      const dispatch = (measure: number) =>
-        clock.listeners.forEach((listener, i) => {
-          if (i > 0) listener(measure);
-        });
       buildBoardWorld();
       const laid = (await playAt(pinAt('3')))!;
       const watch = clock.listeners[clock.listeners.length - 1];
@@ -512,12 +532,6 @@ describe('the board world', () => {
 
     // Plan Task 7d: the report rulings 6 and 8 are answered from, moved out of Board (spec §4).
     describe('the report', () => {
-      // Every listener but the lifecycle's tick (index 0), in order, as the BeatClock tells them.
-      const dispatch = (measure: number) =>
-        clock.listeners.forEach((listener, i) => {
-          if (i > 0) listener(measure);
-        });
-
       it('hands one line a measure, each naming every robot, the dock\u2019s silence and the budget\u2019s', async () => {
         const report = vi.fn();
         buildBoardWorld();
@@ -601,6 +615,141 @@ describe('the board world', () => {
         await playAt(pinAt('3'), undefined, vi.fn());
 
         expect(clock.listeners.length).toBe(without + 1);
+      });
+    });
+
+    // Plan Task 7e (ruling 6): with no scene nobody reaches 'entering', so the board fades each robot sent home itself,
+    // on the bar line after its exit.
+    describe('the fade home', () => {
+      const TICK = 0.125;
+
+      // The engine's fade record, kept here: AudioEngine.killAll is mocked, so the real record would outlive a test.
+      function recordFades(): { fades: Set<string>; fade: ReturnType<typeof vi.spyOn> } {
+        const fades = new Set<string>();
+        const fade = vi
+          .spyOn(AudioEngine, 'scheduleStationFade')
+          .mockImplementation((robotId: string) => void fades.add(robotId));
+        vi.spyOn(AudioEngine, 'hasStationFade').mockImplementation((robotId: string) =>
+          fades.has(robotId)
+        );
+        return { fades, fade };
+      }
+
+      /** The repeat playAt asked for last: the listen's own, asked for after startLocaleSystems's. */
+      function boardRepeat() {
+        return clock.repeats[clock.repeats.length - 1];
+      }
+
+      /** Drives the board's tick at `time`, on step `step` of `measure`. */
+      function tickAt(measure: number, step: number, time: number): void {
+        clock.tickSeconds = TICK;
+        clock.position = { sixteenth: measure * 16 + step - 1, measure, step };
+        boardRepeat().callback(time);
+      }
+
+      function setRobot(
+        id: string,
+        patch: Parameters<ReturnType<typeof useLocaleStore.getState>['updateRobot']>[2]
+      ) {
+        useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, id, patch);
+      }
+
+      it("fades a robot sent home from its hold's last bar to the bar line, once, whatever its activity", async () => {
+        const { fade } = recordFades();
+        buildBoardWorld();
+        await playAt(pinAt('3'));
+        const [home, late, active, docked] = locale().robots;
+        // Still on its way out, as Task 7's lines show the eleven: the app's system, waiting for 'entering', fades none.
+        setRobot(home.id, {
+          docking: DockingState.Recalled,
+          dockingHoldUntilMeasure: 20,
+          activity: 'exiting',
+        });
+        // Past its hold's last bar by the board's first look: faded on that look, over what is left of the bar.
+        setRobot(late.id, {
+          docking: DockingState.Recalled,
+          dockingHoldUntilMeasure: 18,
+          activity: 'transit',
+        });
+        // The same hold, not sent home: never faded.
+        setRobot(active.id, {
+          docking: DockingState.Active,
+          dockingHoldUntilMeasure: 20,
+          activity: 'working',
+        });
+        setRobot(docked.id, {
+          docking: DockingState.Docked,
+          dockingHoldUntilMeasure: 20,
+          activity: 'returning',
+        });
+        const fadesOf = (id: string) => fade.mock.calls.filter(([robotId]) => robotId === id);
+        expect(boardRepeat().interval).toBe('16n');
+
+        tickAt(18, 13, 10);
+        expect(fadesOf(home.id)).toEqual([]);
+        expect(fadesOf(late.id)).toEqual([[late.id, 10, 4 * TICK]]);
+
+        tickAt(18, 16, 10.375);
+        expect(fadesOf(home.id)).toEqual([]);
+
+        tickAt(19, 1, 10.5);
+        expect(fadesOf(home.id)).toEqual([[home.id, 10.5, 16 * TICK]]);
+
+        tickAt(19, 2, 10.625);
+        tickAt(20, 1, 12.5);
+        expect(fadesOf(home.id)).toHaveLength(1);
+        expect(fadesOf(late.id)).toHaveLength(1);
+        expect(fadesOf(active.id)).toEqual([]);
+        expect(fadesOf(docked.id)).toEqual([]);
+      });
+
+      it('the tick goes with the listen: cancelled by the pause, by stopListen and by the next playAt', async () => {
+        buildBoardWorld();
+        const laid = (await playAt(pinAt('3')))!;
+        const first = boardRepeat();
+        const tick = boardListener();
+        vi.useFakeTimers();
+
+        tick(laid.start + laid.bars);
+        expect(cancelSchedule).not.toHaveBeenCalledWith(first.id);
+        vi.advanceTimersByTime(TAIL_MS);
+        expect(cancelSchedule).toHaveBeenCalledWith(first.id);
+
+        vi.useRealTimers();
+        await playAt(pinAt('3'));
+        const second = boardRepeat();
+        expect(second.id).not.toBe(first.id);
+        await playAt(pinAt('2'));
+        expect(cancelSchedule).toHaveBeenCalledWith(second.id);
+
+        const third = boardRepeat();
+        expect(third.id).not.toBe(second.id);
+        stopListen();
+        expect(cancelSchedule).toHaveBeenCalledWith(third.id);
+      });
+
+      it('the report marks a faded robot `faded`, after the dock\u2019s `muted` and before the budget\u2019s `standing by`', async () => {
+        const { fades } = recordFades();
+        const report = vi.fn();
+        buildBoardWorld();
+        const laid = (await playAt(pinAt('3'), undefined, report))!;
+        const [home, docked, ...rest] = locale().robots;
+        setRobot(home.id, {
+          docking: DockingState.Recalled,
+          dockingHoldUntilMeasure: 20,
+          activity: 'exiting',
+        });
+        setRobot(docked.id, { docking: DockingState.Docked, activity: 'charging' });
+        fades.add(docked.id);
+        // The faded robot is out of a non-empty sounding set too: the fade is named, as the silence the board wrote.
+        useAudioStore.getState().setSoundingRobotIds(rest.map((r) => r.id));
+
+        tickAt(19, 1, 10.5);
+        dispatch(laid.start);
+
+        const parts = (report.mock.calls[0][0] as string).split(' \u00b7 ').slice(1);
+        expect(parts[0]).toBe('1 recalled/exiting faded');
+        expect(parts[1]).toBe('2 docked/charging muted');
       });
     });
 

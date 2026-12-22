@@ -2,7 +2,14 @@
 // IMPORTS
 // ========================================
 import { currentSongBands } from '../data/bands/loadingContext';
-import { subscribeToMeasure } from '../engine/beatClock';
+import { AudioEngine } from '../engine/AudioEngine';
+import {
+  cancelSchedule,
+  getTickSeconds,
+  positionAt,
+  scheduleRepeat,
+  subscribeToMeasure,
+} from '../engine/beatClock';
 import { melodyWorldKey } from '../engine/regenerateMelody';
 import { songOf } from '../engine/songForm';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
@@ -18,6 +25,8 @@ import { useLocaleStore } from '../stores/localeStore';
 import { getActiveLocaleId } from '../utils/localeHelpers';
 import { setSongPin } from '../utils/debugParams';
 import { isDockMuted, isRobotSounding } from '../utils/robotAudibility';
+import { BEATS_PER_MEASURE } from '../constants';
+import { DockingState } from '../types/Robot';
 import type { LaidSection, SectionType, SongPin } from '../types/song';
 
 // ========================================
@@ -84,7 +93,8 @@ export function firstSectionOf(song: number, type: SectionType): number | undefi
  * context freeze together and the world reads `paused`, so the next listen's teardown replaces a paused world, the
  * case tearDownPausedWorld is for (the power flag it clears is already off on the board). The wait is a plain
  * timeout: AudioEngine exposes no transport scheduleOnce, and the music has ended, so this is not musical timing
- * (spec §3). The board schedules no note: past a listen's start and teardown, the pause is its only call into the audio.
+ * (spec §3). The board schedules no note: past a listen's start and teardown, its calls into the audio are the pause
+ * and the fade home (fadeHome), which its own '16n' tick writes, started with the watch and cancelled with it.
  *
  * One listen is built at a time (plan Task 7b): a call made while another is still building waits for it to settle,
  * then runs, so no teardown lands inside another's AudioEngine.start() (whose `initialized` a killAll would clear, and
@@ -146,10 +156,12 @@ export function stopListen(): void {
 /**
  * One line of the listen's report for `measure` (spec §5.2, ruling 6; plan Task 7d): each robot of the active locale by
  * its number in the roster, 1 the first, with its `docking/activity`, then `muted` where the dock's silence holds for it
- * (isDockMuted), or else `standing by` where the Audio Load Budget leaves it out of its sounding set (isRobotSounding:
- * an empty set leaves nobody out). Either is a robot the listener does not hear. The budget never counts a robot the
- * dock silences, so `standing by` names only one the dock lets through, and a docked robot does not read as the
- * budget's (the review of plan Task 7d). The board sets no audioMode, so mute and solo are not read.
+ * (isDockMuted), or else `faded` where a station fade is recorded for it (fadeHome's, or the app's system's), or else
+ * `standing by` where the Audio Load Budget leaves it out of its sounding set (isRobotSounding: an empty set leaves
+ * nobody out). Each is a robot the listener does not hear, and the line names the first that holds. The budget never
+ * counts a robot the dock silences, so `standing by` names only one the dock lets through, and a docked robot does not
+ * read as the budget's (the review of plan Task 7d); a faded robot reads as the fade's, the silence the board wrote
+ * (plan Task 7e). The board sets no audioMode, so mute and solo are not read.
  */
 function reportLine(measure: number): string {
   const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
@@ -157,15 +169,48 @@ function reportLine(measure: number): string {
   const parts = robots.map((robot, i) => {
     const mark = isDockMuted(robot.docking, robot.activity)
       ? ' muted'
-      : isRobotSounding(sounding, robot.id)
-        ? ''
-        : ' standing by';
+      : AudioEngine.hasStationFade(robot.id)
+        ? ' faded'
+        : isRobotSounding(sounding, robot.id)
+          ? ''
+          : ' standing by';
     return `${i + 1} ${robot.docking}/${robot.activity ?? '-'}${mark}`;
   });
   return [`measure ${measure}`, ...parts].join(' · ');
 }
 
-/** The running listen's watch dropped: its measure subscriptions and any pending pause. */
+/**
+ * The fade home (spec §7.1, ruling 6; plan Task 7e), the listen's '16n' tick: each robot of the active locale sent home
+ * (`Recalled`, with a hold) and inside its hold's last bar or later, with no station fade recorded, has one scheduled
+ * from the tick to the bar line (`left` sixteenths of `tick` seconds, this one counted). It is the station fade
+ * system's door for a robot waiting at its port on time, without that system's wait for 'entering' (with no scene
+ * nobody gets there) and without the entry arc: the robot is silent on the bar line after its exit, which the song form
+ * sets, and its body's trip plays no part. A recall lands on a measure tick, so the first look at a robot in its last
+ * bar is that bar's first sixteenth, or its second where the BeatClock's tick runs after this one on the shared time
+ * (the review of plan Task 7e); either way the fade spans the bar to its line, and STATION_FADE_MIN_STEPS's hold is not
+ * needed.
+ * The fade stays until the robot's next `Active` landing cancels it, as in the app. The station fade system runs beside
+ * this tick, and the recorded-fade guard means a robot that does reach 'entering' is faded once; faded here first, it is
+ * skipped by that system, whose entry arc then never runs, which would leave a scene's robot at its port (silent) but
+ * touches nothing here, as the board mounts no scene (the review of plan Task 7e). A transport callback,
+ * so it may call the engine (Strict Separation); no solo is read, as the board sets no audioMode.
+ */
+function fadeHome(time: number): void {
+  const at = positionAt(time);
+  const tick = getTickSeconds(time);
+  if (!at || tick === undefined) return;
+  const left = BEATS_PER_MEASURE * 4 - (at.step - 1);
+  const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
+  for (const robot of robots) {
+    if (robot.docking !== DockingState.Recalled || robot.dockingHoldUntilMeasure === undefined)
+      continue;
+    if (at.measure < robot.dockingHoldUntilMeasure - 1 || AudioEngine.hasStationFade(robot.id))
+      continue;
+    AudioEngine.scheduleStationFade(robot.id, time, left * tick);
+  }
+}
+
+/** The running listen's watch dropped: its measure subscriptions, its fade tick and any pending pause. */
 function dropWatch(): void {
   if (!listen) return;
   listen.unsubscribe();
@@ -181,7 +226,8 @@ function dropWatch(): void {
  *  still inside the break. Once the pause is arranged the watch ignores the measures after, and stays subscribed until
  *  the pause runs (outside the BeatClock's dispatch) or dropWatch: the BeatClock tells its listeners by a forEach over
  *  the live list, so an unsubscribe inside it would skip the listener after this one (Task 7's report missed the
- *  break's first measure that way). The report, when given, is subscribed after the watch and goes with it. */
+ *  break's first measure that way). The report, when given, is subscribed after the watch and goes with it, and so does
+ *  the fade tick (fadeHome), asked for here, after startLocaleSystems, and cancelled by the same unsubscribe. */
 function watchForEnd(
   end: number,
   onEnd: (() => void) | undefined,
@@ -206,8 +252,10 @@ function watchForEnd(
     }),
   ];
   if (report) subscriptions.push(subscribeToMeasure((measure) => report(reportLine(measure))));
+  const fadeTick = scheduleRepeat('16n', fadeHome);
   current.unsubscribe = () => {
     for (const unsubscribe of subscriptions) unsubscribe();
+    cancelSchedule(fadeTick);
   };
   listen = current;
 }

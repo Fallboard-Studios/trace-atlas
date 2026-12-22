@@ -841,7 +841,7 @@ station is to go ([robots-out-of-sight](../ideas/robots-out-of-sight.md)). Ruled
 itself, on the song form's bar line, as the app fades an on-time robot waiting at its port. No scene is mounted, and
 the dock's own silence (`isDockMuted`) is left as it is.
 
-- [ ] **Task 7e: `boardWorld.ts` — the board fades a robot sent home on its bar line**
+- [x] **Task 7e: `boardWorld.ts` — the board fades a robot sent home on its bar line**
 
   **Description:** a listen runs a `'16n'` tick of its own (`scheduleRepeat`), started with its watch and cancelled
   with it (`stopListen`, a new `playAt`, the pause). On each tick, every robot of the active locale that is
@@ -866,11 +866,11 @@ the dock's own silence (`isDockMuted`) is left as it is.
   expectations.
 
   **Acceptance criteria:**
-  - [ ] A robot sent home is faded to silence on the bar line after its exit, with no scene and whatever its
+  - [x] A robot sent home is faded to silence on the bar line after its exit, with no scene and whatever its
         `activity`.
-  - [ ] One fade a robot: none before its hold's last bar, none a second time.
-  - [ ] The tick goes with the listen.
-  - [ ] The report names a faded robot.
+  - [x] One fade a robot: none before its hold's last bar, none a second time.
+  - [x] The tick goes with the listen.
+  - [x] The report names a faded robot.
 
   **Mutants:** fade on the hold's measure (a bar late, the robot heard into the break); no recorded-fade guard (the
   ramp restarted every tick); the tick left running after the pause; wait for `activity === 'entering'`, as the app's
@@ -880,6 +880,31 @@ the dock's own silence (`isDockMuted`) is left as it is.
   `faded` from measure 19 on. Whether they are heard to stop on the bar line is Gate 1's ear.
 
   **Dependencies:** Task 7d. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `boardWorld.ts` gains `fadeHome` (not exported), the
+  listen's `'16n'` repeat, asked for in `watchForEnd` after `startLocaleSystems` and cancelled by the watch's one
+  unsubscribe (the pause, `stopListen`, a new `playAt`); it imports `AudioEngine` again, for the fade and its record.
+  `reportLine` marks `muted`, or else `faded`, or else `standing by`: the first silence that holds. The suite's
+  beatClock mock now gives each repeat its own id and hands the test its callback, with `positionAt` and
+  `getTickSeconds` read from values a test sets; two tests stub the engine's fade record (`killAll` is mocked, so the
+  real one would outlive a test). Three tests, RED first (all three: no tick, no mark): a robot `Recalled` with hold 20
+  and `exiting` gets nothing in measure 18, one fade on measure 19's first tick over sixteen ticks' seconds, none after;
+  one past its hold's last bar by the first look (`transit`, step 13) is faded over the four ticks left; an `Active` and
+  a `Docked` robot with the same hold get none; the repeat is cancelled by the pause, by the next `playAt` and by
+  `stopListen`; the report reads `faded` for the faded robot out of a non-empty sounding set and `muted` for a docked
+  one with a fade recorded. Mutants killed: the hold's measure (2 tests), no recorded-fade guard (1), the tick left
+  running after the pause (1), the wait for `'entering'` (2). The tests of Tasks 5 to 7d unchanged. **The Look**, a
+  fresh Vite on :5208 and headless Chrome (muted, no ear), on `?seed=kr1nd4ra&x=12&y=68&s=1.abc&debug`: song 1 section
+  5, measures 0 to 19; the eleven read `recalled/exiting` from measure 17 and `faded` from measure 19 on, landing
+  `docked/exiting faded` at 20; robot 8 `docked/charging muted` throughout; `listen over` after measure 21's line; a
+  second press played again from measure 0; wait 0.34 s; 0 errors. `npx vitest run src/board` 37 passed; `npm run
+  build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE twice. First review's two
+  nits taken: the comment no longer promises the bar's first sixteenth (where the BeatClock's own tick runs after the
+  board's on the shared time, the first look is the second, and the fade runs fifteen ticks to the same bar line; the
+  Look's measure 19 line already read `faded`, so the board's ran first there), which the Description above still
+  states as the whole bar; the report's `dispatch` is shared, not written out again. Second review's nit taken: the
+  comment says a robot faded here first is skipped by the station fade system, whose entry arc then never runs, which
+  would leave a scene's robot at its port, silent; nothing here, as the board mounts no scene.
 
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
