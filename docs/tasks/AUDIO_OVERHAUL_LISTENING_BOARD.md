@@ -6,7 +6,7 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
-and the checkpoint "the pin at runtime" passed; Task 4 is next.**
+and the checkpoint "the pin at runtime" passed; Task 4 is built; Task 5 is next.**
 
 ## Overview
 
@@ -423,7 +423,7 @@ pinned world's 0 with 5 out; not compared with a baseline.
 
 ### Phase 2: The probe (`probe`)
 
-- [ ] **Task 4: `board.html`, `src/board/main.tsx`, `boardAddress.ts` — the page and its world**
+- [x] **Task 4: `board.html`, `src/board/main.tsx`, `boardAddress.ts` — the page and its world**
 
   **Description:** `board.html` at the repo root, a copy of `index.html` naming `/src/board/main.tsx`.
   `src/board/boardAddress.ts` exports `boardSearch(search)`: the query unchanged when it names a `seed`
@@ -438,10 +438,10 @@ pinned world's 0 with 5 out; not compared with a baseline.
   gains Kryndara's parts.
 
   **Acceptance criteria:**
-  - [ ] With no `seed`, the address names Kryndara before any store module loads (spec §1.2).
-  - [ ] With a `seed`, the address is left as it came.
-  - [ ] `audioContextSetup` is the first import of `src/board/main.tsx` (a Read).
-  - [ ] `vite.config.ts` is not touched.
+  - [x] With no `seed`, the address names Kryndara before any store module loads (spec §1.2).
+  - [x] With a `seed`, the address is left as it came.
+  - [x] `audioContextSetup` is the first import of `src/board/main.tsx` (a Read).
+  - [x] `vite.config.ts` is not touched.
 
   **Mutants:** add Kryndara's parts over a given `seed`; drop the query's other parts; add only `seed`.
 
@@ -453,6 +453,28 @@ pinned world's 0 with 5 out; not compared with a baseline.
   `src/board/boardAddress.test.ts`
 
   **Estimated scope:** M (five small files)
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `board.html` beside `index.html` names
+  `/src/board/main.tsx`; `main.tsx` imports `audioContextSetup` first, then React and `boardAddress`, writes
+  `boardSearch`'s answer with `replaceState` when it differs, and only then loads `Board` by a dynamic import; `Board`
+  is a placeholder heading. `boardSearch` gives the query unchanged when it has a `seed`; else its own parts as written
+  (a `?pin=` stays readable, not percent-encoded) bar any `x` or `y`, then `seed=kr1nd4ra&x=12&y=68`. The `x` and `y`
+  are dropped because `URLSearchParams.get` reads the first, so a lone `?x=5` would have opened Kryndara's seed at
+  another place (the first review's nit, taken, RED first). What loads before the write, bundled alone with esbuild:
+  `boardAddress` pulls 44 modules and `audioContextSetup` 18, no store, no `sessionShareUtils` and nothing under
+  `systems/` among them; `debugParams` reads its params at load, and `boardSearch` keeps them all. Seven tests in
+  `src/board/boardAddress.test.ts`, RED first (six failed: no `boardSearch`; then the coordinates test); mutants
+  killed: Kryndara over a given seed (2 tests), the other parts dropped (2, then 3), only `seed` added (4, then 5).
+  The Look, a fresh Vite on :5203 and headless Chrome: `board.html` with no query became
+  `?seed=kr1nd4ra&x=12&y=68`, `?debug` became `?debug&seed=kr1nd4ra&x=12&y=68`, `?pin=song:1,section:3` became
+  `?pin=song:1,section:3&seed=kr1nd4ra&x=12&y=68`, `?seed=abc&x=1&y=2&theme=float` stayed; the heading on each, 0
+  console errors. `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); the new files formatted
+  by Prettier. task-reviewer: APPROVE twice. The first pass's nits: the coordinates (fixed, above), Prettier (done),
+  the heading's literal (a placeholder; `boardWords.ts` is Task 18) and these ticks. The second's: the wording of the
+  coordinates (this line); `?seed=` empty counts as a seed and opens a random world (left: spec §1.2 says "no
+  `seed`", and an empty one is the address's own); and `src/main.tsx` calls `startAudioBudget()` before power-on, which
+  `src/board/main.tsx` and Tasks 5 to 7 do not, so a board listen would play without the Audio Load Budget's caps.
+  That one is for Crawford before Task 5, not code here.
 
 - [ ] **Task 5: `boardWorld.ts`, `worldTransition.ts` — build the world, play a place**
 
