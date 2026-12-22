@@ -98,17 +98,21 @@ function dropWatch(): void {
  *  stopListen having run while the first had no watch yet, and only the last listen may pause or end. The BeatClock
  *  tells its listeners of a measure when the transport schedules that bar, a lookahead before it is heard, so the
  *  pause lands that lead (about 0.1 s, more under `?latency=`) short of BOARD_TAIL_SECONDS after the heard bar line:
- *  still inside the break. */
+ *  still inside the break. Once the pause is arranged the watch ignores the measures after, but stays subscribed until
+ *  dropWatch: the BeatClock tells its listeners by a forEach over the live list, so an unsubscribe inside it would skip
+ *  the listener after this one (Task 7's report missed the break's first measure that way). */
 function watchForEnd(end: number, onEnd: (() => void) | undefined): void {
   dropWatch();
   const current = {
     unsubscribe: () => {},
     pause: null as ReturnType<typeof setTimeout> | null,
+    ended: false,
   };
   current.unsubscribe = subscribeToMeasure((measure) => {
-    if (measure < end) return;
-    current.unsubscribe();
+    if (current.ended || measure < end) return;
+    current.ended = true;
     current.pause = setTimeout(() => {
+      current.unsubscribe();
       if (listen === current) listen = null;
       AudioEngine.pause();
       onEnd?.();

@@ -313,6 +313,38 @@ describe('the board world', () => {
       expect(onEnd).not.toHaveBeenCalled();
     });
 
+    it('a listener subscribed after the board still hears the measure the listen ends on', async () => {
+      // Found by Task 7's look: the probe's report, subscribed after playAt returns, missed the break's first measure.
+      // The BeatClock tells its listeners by a forEach over the live list, so a listener that unsubscribes inside it
+      // skips the one after it. Dispatched here the same way, past the lifecycle's tick (index 0).
+      const { subscribeToMeasure } = await import('../engine/beatClock');
+      const dispatch = (measure: number) =>
+        clock.listeners.forEach((listener, i) => {
+          if (i > 0) listener(measure);
+        });
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3')))!;
+      const watch = clock.listeners[clock.listeners.length - 1];
+      const after = vi.fn();
+      subscribeToMeasure(after);
+      vi.useFakeTimers();
+
+      dispatch(laid.start + laid.bars - 1);
+      dispatch(laid.start + laid.bars);
+      dispatch(laid.start + laid.bars + 1);
+      vi.advanceTimersByTime(TAIL_MS);
+
+      expect(after.mock.calls.map(([measure]) => measure)).toEqual([
+        laid.start + laid.bars - 1,
+        laid.start + laid.bars,
+        laid.start + laid.bars + 1,
+      ]);
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      // The watch goes with the pause, outside the dispatch.
+      expect(clock.listeners).not.toContain(watch);
+      expect(clock.listeners).toContain(after);
+    });
+
     it('two playAt calls that overlap in the start leave one watch: the first never pauses or ends the second', async () => {
       const first = vi.fn();
       const second = vi.fn();

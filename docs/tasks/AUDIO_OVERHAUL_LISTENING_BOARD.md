@@ -595,7 +595,7 @@ pinned world's 0 with 5 out; not compared with a baseline.
   loop runs on over the paused context until the next `playAt`; and a world with no `Locale.song.section` sets no
   watch, so `onEnd` never comes.
 
-- [ ] **Task 7: `Board.tsx` — the probe's button and report**
+- [x] **Task 7: `Board.tsx` — the probe's button and report**
 
   **Description:** The placeholder `Board.tsx` calls `buildBoardWorld()` on mount and shows two number boxes (song,
   default 1; section, default the song's first chorus, counted from 1 as `?debug` counts) and one Play button that
@@ -609,9 +609,9 @@ pinned world's 0 with 5 out; not compared with a baseline.
   it can, and says so if it cannot. No test: the task's behaviour is `playAt`'s, tested in Tasks 5 and 6.
 
   **Acceptance criteria:**
-  - [ ] One press plays the section through all its passes and nothing after it (spec §1.6).
-  - [ ] The console's lines name who was out and who was silenced on every measure, and the wait in seconds.
-  - [ ] No `Tablet`, `OceanScene` or console is rendered (spec §1.2).
+  - [x] One press plays the section through all its passes and nothing after it (spec §1.6).
+  - [x] The console's lines name who was out and who was silenced on every measure, and the wait in seconds.
+  - [x] No `Tablet`, `OceanScene` or console is rendered (spec §1.2).
 
   **Mutants:** None (no test).
 
@@ -620,9 +620,38 @@ pinned world's 0 with 5 out; not compared with a baseline.
 
   **Dependencies:** Tasks 5, 6.
 
-  **Files:** `src/board/Board.tsx`
+  **Files:** `src/board/Board.tsx`; and, from the look, `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+  (the end watch's fix, in the Done line)
 
   **Estimated scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `Board.tsx` calls `buildBoardWorld()` on mount and shows
+  two number boxes, song (1) and section (the song's first chorus from `songOf` under the theme's bands, counted from
+  1; 1 for a song with none), and Play, which calls `playAt` with `once` and no candidate and is disabled while the
+  listen is built (Task 5's open double press closed; a `finally` frees it if the start rejects). The report
+  subscribes to the measure after `playAt` returns (its teardown's `killAll` empties the BeatClock's listeners), so
+  each line reads the robots after that measure's lifecycle step: `[board] measure N · 1 docking/activity[ muted] ·
+  …`, a robot by its roster number, `muted` where `isDockMuted` holds; at the end, the seconds from press to
+  `playAt`'s return. **Found by the look, fixed:** the end watch unsubscribed inside the BeatClock's dispatch, a
+  `forEach` over the live list, so the listener after it (the report) missed the break's first measure; the watch
+  now ignores the measures after its end (`ended`) and unsubscribes with the fired pause. One test in
+  `boardWorld.test.ts`, RED first (`[17, 19]` for `[17, 18, 19]`), dispatching as the BeatClock does; mutants killed:
+  no `ended` guard (2 pauses), no unsubscribe with the pause (the watch left subscribed). Only the board's watch
+  unsubscribes mid-dispatch today (the lifecycle never does), so `beatClock.ts` is untouched. **The look**, a fresh
+  Vite on :5207 and headless Chrome (muted, so no ear): `board.html` became `?seed=kr1nd4ra&x=12&y=68`, the page is
+  a heading, two boxes (1, 5) and the button, no svg and no scene; one press laid song 1 section 5, measures 0 to 19,
+  a line for each of measures 0 to 21, then `listen over` 4 s after measure 20's line; a second press after the
+  pause played the same lines again; 0 errors. The lines, in short: measures 0 to 9 robots 1 to 7 and 9 to 12
+  `active/exiting`, robot 8 `docked/charging muted`; 10 to 19 the eleven `recalled/exiting`; 20 the eleven
+  `docked/exiting`; 21 robots 3, 8 and 10 `undocking` (the next song's entrance) — wait 0.35 s, 0.22 s and 0.37 s on
+  three presses. **For ruling 6:** no robot's spell ended inside this section (all eleven out to its last bar), but
+  the eleven sent home reached `docked` with `activity` still `exiting`, never `charging`, so with no scene the dock
+  never silences them and they may sound on into the break until the pause. `npx vitest run src/board` 19 passed;
+  `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE twice. The
+  first pass's nits taken: the world key now `melodyWorldKey` (it was a copy), the `finally`, and this line names the
+  out-of-scope fix. Left: spec §4's "only `boardWorld.ts` touches the stores and the engine" (`Board` reads the store,
+  `songOf` and the measure for the report; the plan scoped this task to `Board.tsx`, and Task 20 rebuilds it), and the
+  section picked by number, not type (Task 20's, as the task asks).
 
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
