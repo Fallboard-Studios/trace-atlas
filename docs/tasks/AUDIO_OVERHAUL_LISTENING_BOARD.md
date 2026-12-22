@@ -6,7 +6,8 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
-and the checkpoint "the pin at runtime" passed; Task 4 is built; Task 5 is next.**
+and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built; Tasks 7a to 7d (from the review of Tasks 4 to
+7) are next, then Gate 1.**
 
 ## Overview
 
@@ -15,7 +16,8 @@ written from a style whose numbers were moved inside a round file's ranges. 27 t
 from the review of Tasks 1 to 3; 3c from the review of Tasks 1 to 3b), each ending in Crawford's PR. **Slice A**
 proves the risky part first: the pin learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
-candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. The pure
+candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
+7d (from the review of Tasks 4 to 7) make the total 31. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -40,7 +42,9 @@ CSS and words, the round file's values and the docs are Looks and Reads.
 - **The teardown is the app's own.** `tearDownPausedWorld` (`worldTransition.ts`) gains `export`; the board does not
   keep a second list of what to stop.
 - **The board plays the untweaked world.** `bootWorld` applies a link's `s=` payload once; a rebuilt roster does not
-  have it. The board reads `seed`, `x`, `y`, `theme` and the aspect picks, and says in its doc that `s=` is ignored.
+  have it, but its global half (the tempo, the pedals, the swells, the LFO bank) would stay. So `boardSearch` drops
+  `s=` from the address before the stores read it (Task 7a), the board reads `seed`, `x`, `y`, `theme` and the aspect
+  picks, and its doc says `s=` is ignored.
 - **A type lands with its reader (spec §3).** `SongPin.candidate`, `Song.candidate` and `TuneCandidate` land in the
   task whose function reads them (Task 9), not in a types-only task.
 - **`Tune.style` still says `hymn` for a candidate's tune.** Nothing in `src/board/` calls `styleOf(tune.style)` or
@@ -67,6 +71,8 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
           Task 4 (page + address) → Task 5 (build + play) → Task 6 (the end of a listen)
                              │
                    Task 7 (the probe's button and report)
+                             │
+          Task 7a (no s=) → Task 7b (one build at a time) → Task 7c (the app's pause) → Task 7d (the report moves)
                              │
                  GATE 1: his listen; rulings 6 and 8 come back
                              │
@@ -653,6 +659,112 @@ pinned world's 0 with 5 out; not compared with a baseline.
   `songOf` and the measure for the report; the plan scoped this task to `Board.tsx`, and Task 20 rebuilds it), and the
   section picked by number, not type (Task 20's, as the task asks).
 
+**From the review of Tasks 4 to 7 (2026-12-22, a fresh session, APPROVE; its five considers taken on his word, "take
+care of the considers").** Tasks 7a to 7d are before Gate 1: 7a and 7c change what a listen plays and how it ends,
+and 7d changes the report Gate 1 is answered from.
+
+- [ ] **Task 7a: `boardAddress.ts` — the board drops a link's `s=`**
+
+  **Description:** `boardSearch` drops every `s` part (`WORLD_LINK_PARAMS.blob`) from the query, with a `seed` or
+  without, and keeps the others as written. Without it `bootWorld` applies the link's payload once: the robots'
+  tweaks go with the first `playAt`'s rebuild, but its global half (the tempo, the pedals, the swells, humanize, the
+  LFO bank and its links, in `audioStore`) stays, so a board opened on an app's share link plays the untweaked robots
+  at the link's tempo and through its pedals, neither world. A query with a `seed` and no `s` is still unchanged.
+
+  **Proof:** RED test — `src/board/boardAddress.test.ts`: `boardSearch('?seed=abc&x=1&y=2&s=1.xyz')` is
+  `?seed=abc&x=1&y=2`; `boardSearch('?s=1.xyz&debug')` is `?debug` and Kryndara's three; the existing tests pass
+  unchanged.
+
+  **Acceptance criteria:**
+  - [ ] No `s` part survives `boardSearch`, with a `seed` or without.
+  - [ ] A query with a `seed` and no `s` is left as it came.
+
+  **Mutants:** keep `s` when a `seed` is present; drop only the first `s`.
+
+  **Verification:** `npx vitest run src/board/boardAddress.test.ts` passes.
+
+  **Dependencies:** Task 4. **Files:** `src/board/boardAddress.ts`, `src/board/boardAddress.test.ts`. **Scope:** XS
+
+- [ ] **Task 7b: `boardWorld.ts` — one listen is built at a time**
+
+  **Description:** `playAt` runs its calls one after another: a call made while another is still building waits for
+  it, then runs (a module-level chain; a rejected build does not stop the next). Each call still resolves to its own
+  laid section. Today the rule lives only in `Board`'s disabled button: two overlapping calls run a second `killAll`
+  inside the first's `AudioEngine.start()`, which clears `initialized`, so both run a full start (`initBeatClock` and
+  `startMelodyPlayback` twice). Task 20's Replay, Previous, Next and eight Play buttons would each have to keep the
+  rule; in `playAt` they cannot lose it. The button stays disabled while a listen builds, as feedback.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`, with `AudioEngine.start` held on a promise the test resolves:
+  a second `playAt` made while the first awaits the start calls neither `killAll` nor `start` until the first's start
+  resolves; after both, `start` ran twice and `killAll` twice, the second's section is laid, and only its `onEnd`
+  runs. A first build that rejects still lets the second run. Task 6's overlap test keeps its expectations.
+
+  **Acceptance criteria:**
+  - [ ] No teardown or start runs while another call's build is under way.
+  - [ ] A rejected build leaves the next call free to run, and rejects its own caller.
+
+  **Mutants:** drop the chain (the second's `killAll` lands inside the first's start); chain on the raw promise, so a
+  rejection stops every later call.
+
+  **Verification:** `npx vitest run src/board/boardWorld.test.ts` passes.
+
+  **Dependencies:** Task 6. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** S
+
+- [ ] **Task 7c: `boardWorld.ts` — the end of a listen is the app's pause**
+
+  **Description:** the tail's end calls `powerController.pause()`, not `AudioEngine.pause()`. It is the app's power
+  as a pause: the work loop's clock, the world's timelines and the context freeze together and the world state reads
+  `paused`, so the next `playAt`'s `tearDownPausedWorld` replaces a paused world, the case it was written for. Today
+  the world reads `running` over a suspended context and the work loop's clock runs on until the next press (Task 6's
+  note for Task 7, not acted on). The power flag `pause()` clears is already off on the board.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`, in Task 6's describe: after the tail the world state is
+  `paused` and `AudioEngine.pause` ran once; the next `playAt` leaves it `running`; the power flag stays off and the
+  heard-a-world flag unwritten.
+
+  **Acceptance criteria:**
+  - [ ] After a listen's tail the world state is `paused`, the context paused once.
+  - [ ] A `playAt` after it starts a running world from the top.
+
+  **Mutants:** back to `AudioEngine.pause()` (the state stays `running`).
+
+  **Verification:** `npx vitest run src/board/boardWorld.test.ts` passes.
+
+  **Dependencies:** Task 6. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** XS
+
+- [ ] **Task 7d: `boardWorld.ts`, `Board.tsx` — the report moves into the world, and names the budget's silence**
+
+  **Description:** spec §4 has only `boardWorld.ts` touch the stores and the engine; Task 7's `Board` reads the
+  locale store, `songOf` and the measure. `playAt(pin, onEnd, report)` takes a third, optional argument: a function
+  handed one line a measure of the listen, from the measure the section opens on to the pause, read after that
+  measure's lifecycle step; its subscription goes with the watch's (`stopListen`, a new `playAt`, the pause). The line
+  names each robot by its roster number with its `docking/activity`, `muted` where the dock's silence holds
+  (`isDockMuted`) and `standing by` where the Audio Load Budget leaves it out of its sounding set
+  (`isRobotSounding` on `audioStore`'s `soundingRobotIds`), since spec §5.2 asks who was silenced and the budget
+  silences too. `firstSectionOf(song, type)` gives the number, counted from 1, of the song's first section of the
+  type under the theme's bands, or `undefined` when the song plays none. `Board` keeps its boxes, its button and the
+  press-to-return wait, and imports only React and `boardWorld.ts`; it falls back to section 1 as Task 7 does. The
+  wait's line says what it measures: from the press to the listen's start (the first note is a lookahead later).
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`: with a report, a listen's measures each hand it one line
+  naming all `MAX_ROBOTS` robots, a robot the dock silences `muted`, one out of a non-empty sounding set
+  `standing by`; no line after the pause or after `stopListen`; without a report nothing more subscribes.
+  `firstSectionOf(1, 'chorus')` is one past the index of song 1's first chorus under the theme's bands. `Board` is a
+  Look: the lines as Task 7's, with the new mark where it holds.
+
+  **Acceptance criteria:**
+  - [ ] `Board.tsx` imports no store, no engine module and no song function.
+  - [ ] The report's lines name who the dock and who the budget silenced, on every measure of the listen.
+  - [ ] The report stops with the listen.
+
+  **Mutants:** report every robot as sounding; leave the report subscribed after the pause; subscribe it before the
+  lifecycle's step.
+
+  **Verification:** `npx vitest run src/board` passes; the Look in a headless Chrome, as Task 7's.
+
+  **Dependencies:** Tasks 7, 7b. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`,
+  `src/board/Board.tsx`. **Scope:** S
+
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [ ] Crawford opens `board.html` and hears Kryndara's song 1 chorus as shipped, once, then silence, and compares
@@ -1053,7 +1165,10 @@ pinned world's 0 with 5 out; not compared with a baseline.
   calls the world's `playAt` with the pin (the song, the section's number, `once`, the candidate); Replay,
   Previous and Next are Play on the same row or its neighbour, wrapping at neither end; the row playing is marked
   until `onEnd`. Marks and notes go through `boardMarks.ts` on `window.localStorage`. Export builds
-  `boardExport`'s object and downloads it. Task 7's per-measure report stays, behind `isDebugEnabled()`.
+  `boardExport`'s object and downloads it. Task 7's per-measure report stays, behind `isDebugEnabled()`: since Task
+  7d it is `playAt`'s third argument, and the first section of the picked type is `firstSectionOf`'s, so `Board`
+  imports no store, engine module or song function (spec §4) and its fake world carries the two. `playAt` runs one
+  build at a time itself (Task 7b), so no button has to keep that rule.
 
   **Proof:** RED test — `src/board/Board.test.tsx`, with a fake world and a fake storage: eight rows for Kryndara's
   song 1 chorus; Play on row 3 asks the fake to play a pin whose candidate is candidate 3's and whose `once` is
