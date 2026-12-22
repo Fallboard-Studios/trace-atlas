@@ -6,6 +6,11 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
+**Status: shipped and archived, 2026-12-21.** All 24 tasks are built and merged (PRs #711, #712 and #713);
+Checkpoint C passed and he approved it; roadmap
+[105](../todo/archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)
+is archived. What is left for phase 5 stands on roadmap 105's stub. The status as it stood while building follows.
+
 **Status (2026-12-21): Tasks 1 to 24 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; the
 checkpoint "the style record" passed at b4b98878 and was reviewed with him; the checkpoint "the character" passed at
 b1f0edbb; Tasks 13 to 15 reviewed twice (APPROVE); Checkpoint A passed and Slice A merged (PR #711); Tasks 16 and 17
@@ -1400,7 +1405,8 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
 - [x] **His:** the Melody Logic sentence in CLAUDE.md ("a progression is a key and roles") extended in his words, on
       this branch, before the merge (ruling 1). Nobody else edits it.
 - [x] Every acceptance criterion across the 24 tasks met; any look not done this session flagged here.
-- [ ] His review, his PR, his merge. Then roadmap 105 to the archive, on his word.
+- [x] His review, his PR, his merge. Then roadmap 105 to the archive, on his word. (Merged via PR #713,
+      2026-12-21; archived the same day at his word.)
 
 **Checks done (2026-12-21), at dea9f45e:**
 - `npm run build:types` is clean (app and sketch), and `npm run lint` has 0 errors (the same 4 warnings).
