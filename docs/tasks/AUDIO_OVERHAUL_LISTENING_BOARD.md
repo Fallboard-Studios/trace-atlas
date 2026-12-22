@@ -541,7 +541,7 @@ pinned world's 0 with 5 out; not compared with a baseline.
   transport to 0); a world opened on a tweaked link (`s=`) has its tweaks wiped by the first `playAt`'s rebuild, as
   §1.6 step 3 asks (for the probe and Task 7 to note); and each removal runs the budget's reconcile, a small cost.
 
-- [ ] **Task 6: `boardWorld.ts` — the end of a listen**
+- [x] **Task 6: `boardWorld.ts` — the end of a listen**
 
   **Description:** `playAt` subscribes to the measure (`subscribeToMeasure`, `src/engine/beatClock.ts`). On the
   first measure at or past the laid section's `start + bars` it arranges one pause, `BOARD_TAIL_SECONDS` (4) later:
@@ -555,10 +555,10 @@ pinned world's 0 with 5 out; not compared with a baseline.
   `stopListen()` before the tail is up means no pause and no `onEnd`.
 
   **Acceptance criteria:**
-  - [ ] The context is paused once, `BOARD_TAIL_SECONDS` after the section's last bar line (spec §1.6, ruling 7).
-  - [ ] `BOARD_TAIL_SECONDS` is under `GAP_SECONDS` (the test compares the two constants).
-  - [ ] A new `playAt` during the tail cancels the old pause.
-  - [ ] No note is scheduled by the board; it calls only `pause`.
+  - [x] The context is paused once, `BOARD_TAIL_SECONDS` after the section's last bar line (spec §1.6, ruling 7).
+  - [x] `BOARD_TAIL_SECONDS` is under `GAP_SECONDS` (the test compares the two constants).
+  - [x] A new `playAt` during the tail cancels the old pause.
+  - [x] No note is scheduled by the board; it calls only `pause`.
 
   **Mutants:** pause on the section's last bar and not after it; leave the pending pause standing on
   `stopListen`; call `onEnd` at the bar line.
@@ -570,6 +570,30 @@ pinned world's 0 with 5 out; not compared with a baseline.
   **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `BOARD_TAIL_SECONDS = 4` in `src/board/boardWorld.ts`.
+  `playAt(pin, onEnd?)` calls `stopListen()` first and, once the systems are started, watches the measure
+  (`watchForEnd`): on the first measure at or past the laid section's `start + bars` it unsubscribes and arranges one
+  `AudioEngine.pause()` `BOARD_TAIL_SECONDS` on, then `onEnd`. **The wait is a plain timeout:** `AudioEngine`
+  exposes no transport `scheduleOnce` (its own voice release avoids one, `AudioEngine.ts` `scheduleVoiceRelease`),
+  and the music has ended (spec §3). `stopListen()` drops the watch (its subscription and any pending pause) and
+  runs the teardown. Five tests, RED first (no `stopListen`): the tail under `GAP_SECONDS`; one pause and one `onEnd`
+  at the tail and not a millisecond before, none inside the section, none more on later measures, no `scheduleNote`
+  and no further `killAll`; a skipped bar line still ends the listen; `stopListen` inside the tail; a new `playAt`
+  inside the tail. Two more from the review (below). The measure is driven by hand through the mocked
+  `subscribeToMeasure`, a listener reached only while subscribed. Mutants killed: pause on the last bar (1 test), the
+  pause left standing on `stopListen` (2), `onEnd` at the bar line (3). `npx vitest run src/board/boardWorld.test.ts`
+  11 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE twice.
+  The first pass's two nits, both acted on: the unsubscribe checks passed by coincidence (the end tick had already
+  unsubscribed; the `stopListen`-inside-the-section test added, and `stopListen` without its unsubscribe fails it); and
+  two `playAt` calls overlapping in `powerController.start()` left the first's watch standing, to pause the second
+  listen and call the first's `onEnd` (RED test first; `watchForEnd` now drops a standing watch; Task 5's open double
+  press is closed for the watch, while the overlapping teardown and build stay Task 7's button's). The second's nits:
+  the BeatClock tells a measure a lookahead before it is heard, so the pause lands that lead short of 4 s after the
+  heard bar line, still inside the break (a comment says so); the `scheduleNote` check sees only the board's own
+  calls, since the transport is mocked. For Task 7: after the pause the world state still reads running and the work
+  loop runs on over the paused context until the next `playAt`; and a world with no `Locale.song.section` sets no
+  watch, so `onEnd` never comes.
 
 - [ ] **Task 7: `Board.tsx` — the probe's button and report**
 

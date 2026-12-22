@@ -3,10 +3,20 @@
 // the running listen torn down, the pin set, the roster cleared and built again under it, the audio and the systems
 // started without the off screen's fade or the heard-a-world flag. The real chain, with only the audio context faked
 // (src/systems/powerController.world.test.ts's mocks).
+// Task 6 (spec §1.6, ruling 7): the listen ends with one pause of the context, BOARD_TAIL_SECONDS after the section's
+// last bar line, with the measure driven by hand.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+// The measure's listeners in the order they subscribed, each removed by its unsubscribe.
+const clock = vi.hoisted(() => ({ listeners: [] as ((measure: number) => void)[] }));
 vi.mock('../engine/beatClock', () => ({
-  subscribeToMeasure: vi.fn(() => vi.fn()),
+  subscribeToMeasure: vi.fn((callback: (measure: number) => void) => {
+    clock.listeners.push(callback);
+    return () => {
+      const at = clock.listeners.indexOf(callback);
+      if (at !== -1) clock.listeners.splice(at, 1);
+    };
+  }),
   getCurrentMeasure: vi.fn(() => 0),
   scheduleRepeat: vi.fn(() => 'schedule-id'),
   cancelSchedule: vi.fn(),
@@ -22,6 +32,7 @@ vi.mock('../engine/AudioEngine', async (importOriginal) => {
       start: vi.fn(async () => {}),
       killAll: vi.fn(),
       setBPM: vi.fn(),
+      pause: vi.fn(),
     }),
   };
 });
@@ -41,7 +52,13 @@ vi.mock('../utils/sessionShareUtils', () => ({
   mirrorWorldToUrl: vi.fn(),
 }));
 
-import { buildBoardWorld, playAt, __resetBoardWorldForTest } from './boardWorld';
+import {
+  buildBoardWorld,
+  playAt,
+  stopListen,
+  BOARD_TAIL_SECONDS,
+  __resetBoardWorldForTest,
+} from './boardWorld';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { powerController, __resetPowerControllerForTest } from '../systems/powerController';
 import * as robotSystemsModule from '../systems/robotSystems';
@@ -57,7 +74,7 @@ import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuation
 import { useUIStore } from '../stores/uiStore';
 import { DockingState } from '../types/Robot';
 import type { SongPin } from '../types/song';
-import { MAX_ROBOTS } from '../constants';
+import { MAX_ROBOTS, GAP_SECONDS } from '../constants';
 
 function locale() {
   return useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!;
@@ -88,6 +105,9 @@ describe('the board world', () => {
   });
 
   afterEach(() => {
+    stopListen();
+    vi.useRealTimers();
+    clock.listeners.length = 0;
     robotSystemsModule.stopRobotLifecycle();
     audioSwellsModule.stopAudioSwells();
     workLoopModule.stopWorkLoop();
@@ -161,5 +181,154 @@ describe('the board world', () => {
     expect(workStart).toHaveBeenCalledWith(DEFAULT_LOCALE_ID);
     expect(hasHeardWorld()).toBe(false);
     expect(useUIStore.getState().isPoweredOn).toBe(false);
+  });
+
+  describe('the end of a listen', () => {
+    const TAIL_MS = BOARD_TAIL_SECONDS * 1000;
+
+    // The board's measure listener: the one playAt subscribed last, after startLocaleSystems's lifecycle tick. Only
+    // it is driven, so the lifecycle does not run on the hand-driven measures; and, as the clock would, a measure
+    // reaches it only while it is still subscribed. `listener` is the raw one, for the subscription checks.
+    function boardListener(): ((measure: number) => void) & {
+      listener: (measure: number) => void;
+    } {
+      const listener = clock.listeners[clock.listeners.length - 1];
+      return Object.assign(
+        (measure: number) => {
+          if (clock.listeners.includes(listener)) listener(measure);
+        },
+        { listener }
+      );
+    }
+
+    it('the tail is shorter than the break, so the pause lands inside the break', () => {
+      expect(BOARD_TAIL_SECONDS).toBeLessThan(GAP_SECONDS);
+    });
+
+    it("pauses the context once, BOARD_TAIL_SECONDS after the section's last bar line, then calls onEnd once", async () => {
+      const onEnd = vi.fn();
+      const scheduleNote = vi.spyOn(AudioEngine, 'scheduleNote');
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3'), onEnd))!;
+      const tick = boardListener();
+      vi.useFakeTimers();
+      const killed = vi.mocked(AudioEngine.killAll).mock.calls.length;
+
+      for (let m = laid.start; m < laid.start + laid.bars; m++) tick(m);
+      vi.advanceTimersByTime(TAIL_MS * 3);
+      expect(AudioEngine.pause).not.toHaveBeenCalled();
+      expect(onEnd).not.toHaveBeenCalled();
+
+      tick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS - 1);
+      expect(AudioEngine.pause).not.toHaveBeenCalled();
+      expect(onEnd).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      expect(onEnd).toHaveBeenCalledTimes(1);
+
+      // The measures go on in the break; nothing more is asked for, and the board scheduled no note.
+      tick(laid.start + laid.bars + 1);
+      tick(laid.start + laid.bars + 2);
+      vi.advanceTimersByTime(TAIL_MS * 3);
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      expect(onEnd).toHaveBeenCalledTimes(1);
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(killed);
+      expect(scheduleNote).not.toHaveBeenCalled();
+    });
+
+    it('the first measure past the section arranges the pause even when the bar line itself was not seen', async () => {
+      const onEnd = vi.fn();
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3'), onEnd))!;
+      const tick = boardListener();
+      vi.useFakeTimers();
+
+      tick(laid.start);
+      tick(laid.start + laid.bars + 2);
+      vi.advanceTimersByTime(TAIL_MS);
+
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      expect(onEnd).toHaveBeenCalledTimes(1);
+    });
+
+    it('stopListen inside the tail means no pause and no onEnd, and the board stops listening to the measure', async () => {
+      const onEnd = vi.fn();
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3'), onEnd))!;
+      const tick = boardListener();
+      vi.useFakeTimers();
+      const killed = vi.mocked(AudioEngine.killAll).mock.calls.length;
+
+      tick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS - 1);
+      stopListen();
+      vi.advanceTimersByTime(TAIL_MS * 3);
+
+      expect(AudioEngine.pause).not.toHaveBeenCalled();
+      expect(onEnd).not.toHaveBeenCalled();
+      expect(clock.listeners).not.toContain(tick.listener);
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(killed + 1);
+    });
+
+    it("a new playAt during the tail cancels the old pause, and the new listen's end pauses once", async () => {
+      const first = vi.fn();
+      const second = vi.fn();
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3'), first))!;
+      const oldTick = boardListener();
+      vi.useFakeTimers();
+
+      oldTick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS - 1);
+      const next = (await playAt(pinAt('2'), second))!;
+      const newTick = boardListener();
+      vi.advanceTimersByTime(TAIL_MS * 3);
+
+      expect(AudioEngine.pause).not.toHaveBeenCalled();
+      expect(first).not.toHaveBeenCalled();
+      expect(clock.listeners).not.toContain(oldTick.listener);
+
+      newTick(next.start + next.bars);
+      vi.advanceTimersByTime(TAIL_MS);
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      expect(second).toHaveBeenCalledTimes(1);
+      expect(first).not.toHaveBeenCalled();
+    });
+
+    it('stopListen inside the section drops the watch, so the bar line after it arranges no pause', async () => {
+      const onEnd = vi.fn();
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3'), onEnd))!;
+      const tick = boardListener();
+      vi.useFakeTimers();
+
+      tick(laid.start);
+      stopListen();
+      tick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS * 3);
+
+      expect(clock.listeners).not.toContain(tick.listener);
+      expect(AudioEngine.pause).not.toHaveBeenCalled();
+      expect(onEnd).not.toHaveBeenCalled();
+    });
+
+    it('two playAt calls that overlap in the start leave one watch: the first never pauses or ends the second', async () => {
+      const first = vi.fn();
+      const second = vi.fn();
+      buildBoardWorld();
+
+      const [, laid] = await Promise.all([playAt(pinAt('3'), first), playAt(pinAt('2'), second)]);
+      // The lifecycle's tick and the board's watches: after the lifecycle, only the second listen's watch stands.
+      const watches = clock.listeners.slice(1);
+      vi.useFakeTimers();
+      for (const watch of [...watches]) watch(laid!.start + laid!.bars);
+      vi.advanceTimersByTime(TAIL_MS);
+
+      expect(watches).toHaveLength(1);
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
+    });
   });
 });

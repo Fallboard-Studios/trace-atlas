@@ -1,6 +1,8 @@
 // ========================================
 // IMPORTS
 // ========================================
+import { AudioEngine } from '../engine/AudioEngine';
+import { subscribeToMeasure } from '../engine/beatClock';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { bootWorld } from '../systems/worldBoot';
 import {
@@ -21,9 +23,16 @@ import type { LaidSection, SongPin } from '../types/song';
 /** Whether buildBoardWorld has run this page load. */
 let built = false;
 
+/** The running listen's watch on the measure, and its pending pause once the section is over; null between listens. */
+let listen: { unsubscribe: () => void; pause: ReturnType<typeof setTimeout> | null } | null = null;
+
 // ========================================
 // EXPORTS
 // ========================================
+
+/** The wait from a listen's last bar line to the pause (spec §1.6, ruling 7; a first cut): long enough for the last
+ *  releases, and under GAP_SECONDS, so the context is paused inside the break before any next section could start. */
+export const BOARD_TAIL_SECONDS = 4;
 
 /**
  * The board's world (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.2): the address's, built once a page load. The
@@ -47,9 +56,14 @@ export function buildBoardWorld(): void {
  * screen's fade, the power flag or the heard-a-world flag. The robots go before the build: their ids are a function
  * of the plot, so the new roster reuses them, and a removal after would release the new robots' voices
  * (worldTransition's retransmitCoordsOnly). Returns the section laid, so a caller knows its bars.
+ *
+ * The listen ends on its own (spec §1.6, ruling 7): on the first measure at or past the section's end (`start + bars`,
+ * the break's first bar), one pause of the context is arranged BOARD_TAIL_SECONDS on, and `onEnd` runs with it. The
+ * wait is a plain timeout: AudioEngine exposes no transport scheduleOnce, and the music has ended, so this is not
+ * musical timing (spec §3). The board schedules no note; AudioEngine.pause is its only call into the audio.
  */
-export async function playAt(pin: SongPin): Promise<LaidSection | undefined> {
-  tearDownPausedWorld();
+export async function playAt(pin: SongPin, onEnd?: () => void): Promise<LaidSection | undefined> {
+  stopListen();
   setSongPin(pin);
   const localeId = getActiveLocaleId();
   const store = useLocaleStore.getState();
@@ -59,7 +73,48 @@ export async function playAt(pin: SongPin): Promise<LaidSection | undefined> {
   initializeLocale(localeId, { startSystems: false });
   await powerController.start();
   startLocaleSystems(localeId);
-  return useLocaleStore.getState().getLocaleById(localeId)?.song?.section;
+  const section = useLocaleStore.getState().getLocaleById(localeId)?.song?.section;
+  if (section) watchForEnd(section.start + section.bars, onEnd);
+  return section;
+}
+
+/** The running listen stopped: its pending pause cancelled, its watch on the measure dropped, and the world torn down
+ *  (the four systems stopped, `killAll`). playAt calls it first; safe with no listen running. */
+export function stopListen(): void {
+  dropWatch();
+  tearDownPausedWorld();
+}
+
+/** The running listen's watch dropped: its measure subscription and any pending pause. */
+function dropWatch(): void {
+  if (!listen) return;
+  listen.unsubscribe();
+  if (listen.pause !== null) clearTimeout(listen.pause);
+  listen = null;
+}
+
+/** Watches the measure for the first one at or past `end`, and there arranges the listen's one pause. A watch already
+ *  standing is dropped first: two playAt calls that overlap in powerController.start() both reach here, the second's
+ *  stopListen having run while the first had no watch yet, and only the last listen may pause or end. The BeatClock
+ *  tells its listeners of a measure when the transport schedules that bar, a lookahead before it is heard, so the
+ *  pause lands that lead (about 0.1 s, more under `?latency=`) short of BOARD_TAIL_SECONDS after the heard bar line:
+ *  still inside the break. */
+function watchForEnd(end: number, onEnd: (() => void) | undefined): void {
+  dropWatch();
+  const current = {
+    unsubscribe: () => {},
+    pause: null as ReturnType<typeof setTimeout> | null,
+  };
+  current.unsubscribe = subscribeToMeasure((measure) => {
+    if (measure < end) return;
+    current.unsubscribe();
+    current.pause = setTimeout(() => {
+      if (listen === current) listen = null;
+      AudioEngine.pause();
+      onEnd?.();
+    }, BOARD_TAIL_SECONDS * 1000);
+  });
+  listen = current;
 }
 
 /** Test seam: back to a page load that has built nothing. Never called by the app. */
