@@ -7,7 +7,8 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
-to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, next; then Gate 1 (his listen).**
+to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i are from the review of Tasks 4
+to 7e; then Gate 1 (his listen).**
 
 ## Overview
 
@@ -17,7 +18,8 @@ from the review of Tasks 1 to 3; 3c from the review of Tasks 1 to 3b), each endi
 proves the risky part first: the pin learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
-7d (from the review of Tasks 4 to 7) and Task 7e (from ruling 6) make the total 32. The pure
+7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6) and Tasks 7f to 7i (from the review of Tasks 4 to 7e)
+make the total 36. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -75,6 +77,8 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
           Task 7a (no s=) → Task 7b (one build at a time) → Task 7c (the app's pause) → Task 7d (the report moves)
                              │
                    Task 7e (the board's bar-line fade; ruling 6)
+                             │
+          Task 7f (the fade short) → Task 7g (stopListen queued) → Task 7h (the dead guard) → Task 7i (a theme's bands)
                              │
                  GATE 1: his listen; ruling 8 comes back
                              │
@@ -905,6 +909,90 @@ the dock's own silence (`isDockMuted`) is left as it is.
   states as the whole bar; the report's `dispatch` is shared, not written out again. Second review's nit taken: the
   comment says a robot faded here first is skipped by the station fade system, whose entry arc then never runs, which
   would leave a scene's robot at its port, silent; nothing here, as the board mounts no scene.
+
+**From the review of Tasks 4 to 7e (2026-12-22, a fresh session, APPROVE; its three considers and three nits taken on
+his word, "take care of the considers and nits").** Consider 1 came to him as a question: Task 7e's fade runs over the
+whole last bar, so under `once` the whole band, the singer included, is heard fading through the last bar of the
+section judged, where the app plays it at full volume into the next section. **Ruled (Crawford, 2026-12-22): short, at
+the bar line** — the bar at full volume, the fade on its last sixteenth, silent on the bar line. Tasks 7f to 7i are
+before Gate 1: 7f changes what Gate 1 hears.
+
+- [ ] **Task 7f: `boardWorld.ts` — the fade home is short, at the bar line**
+
+  **Description:** `fadeHome` fades a robot sent home (`Recalled`, with a hold) on its hold's last sixteenth (step 16
+  of measure `hold − 1`), over one tick to the bar line; a robot it first sees past that (measure ≥ `hold`, still
+  `Recalled`) it fades at once, over one tick. The section's last bar plays at full volume, as in the app; only what
+  would ring past the bar line is cut. The second case is a guard: a recall lands on a measure tick and its hold is a
+  bar on at the least, so the board's tick sees the last sixteenth first; the test's late robot is that guard's state,
+  and says so (the review's nit: Task 7e's late robot, `Recalled` on step 13 of its hold's measure, is a state the
+  lifecycle never makes). The report reads `faded` from the measure after the fade (it is read on the measure tick).
+  `BOARD_TAIL_SECONDS`'s comment: the robots are silent on the bar line; the tail is for the rooms (reverb, delay), which
+  each robot's sends feed after its bus, so they ring on past the fade. Spec §1.6 and §7.1 Q6 say the fade's length;
+  Task 7e's Description gains a pointer here (the review's nit: it still said "the whole bar").
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`, Task 7e's fade test rewritten: a robot `Recalled` with hold 20
+  gets no fade on measure 19's steps 1 and 15, one on step 16 from that tick's time over one tick, and none after; a
+  robot still `Recalled` on measure 20's first tick (hold 20) is faded on it over one tick; an `Active` and a `Docked`
+  robot get none. Task 7e's other two tests keep their expectations, their ticks moved to step 16.
+
+  **Acceptance criteria:**
+  - [ ] A robot sent home is heard at full volume to its hold's last sixteenth and is silent on the bar line.
+  - [ ] One fade a robot, of one tick.
+  - [ ] Spec §1.6 and §7.1 Q6 say the fade is on the bar's last sixteenth.
+
+  **Mutants:** fade on the bar's first sixteenth (Task 7e's rule); fade a guard-case robot over what is left of its bar
+  (`left × tick`); fade on the hold's measure only (a bar late); no recorded-fade guard.
+
+  **Verification:** `npx vitest run src/board` passes; the Look in headless Chrome, as Task 7e's: the eleven read
+  `faded` from measure 20. How it sounds is Gate 1's ear.
+
+  **Dependencies:** Task 7e. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`,
+  `docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md`, this file. **Scope:** S
+
+- [ ] **Task 7g: `boardWorld.ts` — `stopListen` waits for a build**
+
+  **Description:** `stopListen()` made while a `playAt` build is under way waits for the last build queued to settle,
+  then stops; with none under way it stops at once, as today. It returns a promise that resolves once it has stopped.
+  Today it is exported and outside Task 7b's queue, so a call while a build awaits `AudioEngine.start()` would run
+  `killAll` inside that start, the bug Task 7b closed. Only tests call it today; a later caller (a Stop button) cannot
+  lose the rule. `buildListen` keeps its own immediate stop.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`, with `AudioEngine.start` held on a promise: a `stopListen()`
+  made while the build awaits the start calls no `killAll` until the start resolves; after it, `killAll` ran twice, no
+  watch stands and the build's `onEnd` never runs. The existing `stopListen` tests keep their expectations.
+
+  **Acceptance criteria:**
+  - [ ] No teardown runs inside a build's start.
+  - [ ] With no build under way, `stopListen` stops before it returns.
+
+  **Mutants:** stop at once whether or not a build is under way; wait for the first build queued, not the last.
+
+  **Verification:** `npx vitest run src/board` passes.
+
+  **Dependencies:** Task 7b. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** XS
+
+- [ ] **Task 7h: `boardWorld.ts` — the guard Task 7b's queue made dead, and its test**
+
+  **Description:** `watchForEnd`'s opening `dropWatch()` and its comment's account of two calls overlapping in
+  `powerController.start()` go: since Task 7b one build runs at a time and each opens with its stop, so no watch stands
+  when `watchForEnd` runs. Task 6's overlap test ("two playAt calls that overlap in the start leave one watch") goes
+  too: it passes by the queue, and Task 7b's held-start test makes the same checks.
+
+  **Proof:** a deletion, no test (CLAUDE.md). A Read of the two places; `npx vitest run src/board` passes, Task 7b's
+  held-start test among them.
+
+  **Dependencies:** Task 7g. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** XS
+
+- [ ] **Task 7i: `boardWorld.test.ts` — `firstSectionOf` under a theme's bands**
+
+  **Description:** the review's nit: `firstSectionOf`'s test runs under Classic, so a `firstSectionOf` that passed
+  Classic's bands, not the installed theme's (`currentSongBands()`), would pass it. A case under a theme whose song bands
+  move some song's first section of a type, the theme installed through the loading store as a `theme=` link installs
+  it.
+
+  **Proof:** a test of behaviour already there: it passes at once, and kills the mutant (Classic's bands passed), tried.
+
+  **Dependencies:** Task 7d. **Files:** `src/board/boardWorld.test.ts`. **Scope:** XS
 
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
