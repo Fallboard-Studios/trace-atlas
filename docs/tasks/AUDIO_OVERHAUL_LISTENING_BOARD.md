@@ -10,9 +10,9 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 ## Overview
 
 A dev-only page, `board.html`, plays one section of one song of a world eight ways, each with the singer's tune
-written from a style whose numbers were moved inside a round file's ranges. 24 tasks in two slices, each ending in
-Crawford's PR. **Slice A** proves the risky part first: the pin learns to be set at runtime and to end a listen
-(`once`), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
+written from a style whose numbers were moved inside a round file's ranges. 26 tasks in two slices (24, and 3a and
+3b from the review of Tasks 1 to 3), each ending in Crawford's PR. **Slice A** proves the risky part first: the pin
+learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
@@ -48,7 +48,8 @@ CSS and words, the round file's values and the docs are Looks and Reads.
   names no world", so it has a test and `main.tsx` stays a few lines.
 - **Order.** `probe` (Tasks 4 to 7) is before `candidate` (Tasks 8 to 11) because rulings 6 and 8 come back to
   Crawford from it and may change Slice B. Tasks 2 and 3 are before `probe` because a listen cannot end without
-  `once` or change section without `setSongPin`.
+  `once` or change section without `setSongPin`. Tasks 3a and 3b (from the review of Tasks 1 to 3) are before it too:
+  without them the tail Gate 1 listens to is cut on a fade song and played on the wrong chord on every song.
 - **Gates.** Two listens are his (spec §5.2): after Task 7 and after Task 21. Each PR waits on one.
 
 ## Dependency Graph
@@ -56,9 +57,9 @@ CSS and words, the round file's values and the docs are Looks and Reads.
 ```
 Task 1 (roadmap 106)
 
-Slice A   Task 2 (setSongPin)        Task 3 (once)
-                 │                        │
-                 └───────────┬────────────┘
+Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's after, faded) → Task 3b (the break's chord)
+                 │                                                                        │
+                 └───────────┬────────────────────────────────────────────────────────────┘
                              │
           Task 4 (page + address) → Task 5 (build + play) → Task 6 (the end of a listen)
                              │
@@ -220,8 +221,94 @@ task. One task is one commit.
   opens on" is followed by the break, the task and the code "the section playing" (so after the break song 2's first
   is followed by its break too); the board pauses inside the first break, so nothing heard differs.
 
+**From the review of Tasks 1 to 3 (2026-12-21, `checkpoint-review`, fresh session): CHANGES NEEDED.** Task 3 lets a
+song's break follow a section that is not the song's last, and two older readers of the break still assume it
+follows the last: `layFresh` lays every break of a fade-ending song `faded`, and `chordAt` (and the HUD's chord line)
+reads a break's chord from the song's last section. Both change the tail ruling 7 keeps for the last notes. A scratch
+probe on world `12:68` showed both: under `once`, song 3's chorus (a song that ends in a master fade) is followed by
+a `faded` break, the song's share `[0, 0]` from its first bar, so every bus is cut on the bar line; song 1's chorus
+ends on `vi7` and its break reads `Isus`, the outro's last chord, under robots still heard swimming home
+(`isDockMuted` waits for `'charging'`). 20 of 120 sampled songs end in a fade. Tasks 3a and 3b are the two fixes, in
+that order; spec §1.3 and §1.8 now say what they build. The review's nit (spec §1.3's two lines on `once` no longer
+matching the code: "the section the world opens on", and "a section with nothing after it") is fixed in the spec.
+
+- [ ] **Task 3a: `song.ts`, `songForm.ts` — a break under `once` records the section it follows, and is faded only
+  after a fade**
+
+  **Description:** `LaidSection` (`src/types/song.ts`) gains `after?: number`: on a break, the index of the section it
+  follows when that is not the song's last, which only `once` makes so; absent on every other break and on every
+  section. `nextPlace` (`src/engine/songForm.ts`) hands it on under `once` (the playing section's index, when that is
+  under `sections - 1`); `stepSong` and `forecast` pass it to `layOut`, whose memo key takes it; `layFresh` lays the
+  break with it, and lays `faded` only when it is absent (the break after a master fade's ending chorus, as today).
+  `laySongAt` and `openSong` are not touched: a break they lay follows the song's last section. `once` breaks of
+  other songs and the next song's first are as Task 3 left them.
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`, in Task 3's describe: on world `12:68`'s first song that ends
+  in a fade (song 3 today; a guard test says it ends in a fade and has a chorus before its ending), under `once` the
+  step from that chorus lays a break with `after` the chorus's index and no `faded`, and `songShareOn` on its first
+  bar is `[1, 1]`; the step from the song's ending chorus lays a `faded` break with no `after`; without `once` the
+  break after the ending chorus is `faded` with no `after`, as today.
+
+  **Acceptance criteria:**
+  - [ ] Under `once`, a break after a section that is not the song's last has `after` that section's index and no
+        `faded`; the song's share through it is `[1, 1]` (spec §1.3, ruling 7: the last notes ring out).
+  - [ ] Under `once`, the break after a fade song's ending chorus is `faded`, with no `after`.
+  - [ ] Without `once`, no laid section has `after`, and every existing test passes unchanged (a gap compared with
+        `toEqual` keeps its shape; spec §1.8).
+  - [ ] Two breaks laid on the same bar under one pin and roster, after two different sections, are two memo
+        entries: each has its own `after` (the test lays both, the second section started so it ends where the first
+        does).
+  - [ ] `forecast` from a section under `once` holds the same break the step lays (`after` included).
+
+  **Mutants:** lay `faded` on every break of a fade song (the old rule); set `after` on the break after the song's
+  last section; leave `after` out of `layOut`'s memo key; set `after` without `once`.
+
+  **Verification:** `npx vitest run src/engine/songForm.test.ts src/engine/songForm.pinMemo.test.ts
+  src/engine/sectionGroups.test.ts src/engine/AudioEngine.floor.test.ts` passes (the last two read a `faded` break).
+
+  **Dependencies:** Task 3.
+
+  **Files:** `src/types/song.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 3b: `songForm.ts`, `hudLines.ts` — a break holds the chord the section it follows ended on**
+
+  **Description:** One function in `src/engine/songForm.ts`, exported, gives the section a break holds the last chord
+  of: the one its `after` names, else the song's last (today's rule). `chordAt` reads it for a measure in a break;
+  `chordLine` (`src/components/debug/hudLines.ts`) reads it for the `chord held` line, so the two cannot drift, and its
+  comment says a break under `once` holds the section it follows. A note sounded in the break (a robot still swimming
+  home) then takes its letter from the chord the listen ended on (Melody Logic: a note takes its letter from the
+  chord of the measure it sounds in).
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`: under `once`, `chordAt` on the first and last bar of the
+  break after world `12:68` song 1's chorus is the chorus's last chord (`vi7` today; the test compares with
+  `songOf(...).sections[chorusAt].chords`, not the name), and not the song's last section's last chord;
+  `src/components/debug/hudLines.test.ts`: a break laid with `after` reads `chord held · <that section's type> in
+  <its key> · <its last chord>`.
+
+  **Acceptance criteria:**
+  - [ ] Under `once`, `chordAt` in a break gives the last chord of the section the break follows (spec §1.3).
+  - [ ] The HUD's `chord held` line in that break names that section and chord.
+  - [ ] With no `after`, both read the song's last section on its last chord; the existing break tests
+        (`songForm.test.ts`'s "holds the last chord the song played through its gap", `hudLines.test.ts`'s "in a
+        break, the chord held") pass unchanged.
+  - [ ] `chordAt` and `chordLine` read the rule from the one function, not each their own.
+
+  **Mutants:** `chordAt` ignores `after`; `chordLine` ignores `after`; the section's first chord and not its last.
+
+  **Verification:** `npx vitest run src/engine/songForm.test.ts src/components/debug/hudLines.test.ts
+  src/engine/AudioEngine.test.ts` passes (`stepNotes` reads `chordAt`).
+
+  **Dependencies:** Task 3a.
+
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/components/debug/hudLines.ts`,
+  `src/components/debug/hudLines.test.ts`
+
+  **Estimated scope:** S
+
 ### Checkpoint: the pin at runtime
-- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2 and 3 pass.
+- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a and 3b pass.
 - [ ] A world on the dev server with no pin, and one under `?pin=song:1,section:3`, start and sing as before (a
       short look).
 
@@ -485,7 +572,8 @@ task. One task is one commit.
 - [ ] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
       test.
 - [ ] Look: the app on a preset link starts and sings as before.
-- [ ] `checkpoint-review` run on Tasks 2 to 11 in a fresh session; its findings acted on or answered.
+- [ ] `checkpoint-review` run on Tasks 3a to 11 in a fresh session (Tasks 1 to 3 were reviewed on 2026-12-21; the
+      note above Task 3a); its findings acted on or answered.
 - [ ] Gate 1's two rulings are recorded in the spec's §7.1.
 - [ ] His PR of `feature/listening-board-probe`.
 
@@ -864,14 +952,16 @@ task. One task is one commit.
 - [ ] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
 
   **Description:** `docs/SONG_SYSTEM.md`'s section on the developer's pin gains `candidate` and `once`: what each
-  does, that the board sets them and the address cannot. `CLAUDE.md`'s reference list gains one line for
+  does, that the board sets them and the address cannot, and (Tasks 3a, 3b) that a break under `once` records the
+  section it follows, holds its last chord and is faded only after a master fade's ending chorus. `CLAUDE.md`'s reference list gains one line for
   `docs/LISTENING_BOARD.md`, and its `SONG_SYSTEM.md` line names the two parts; **the CLAUDE.md edit is ask-first
   (spec §3): Claude shows him the two lines and waits.** Roadmap 106's entry is brought up to "what shipped".
 
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] `SONG_SYSTEM.md` names `setSongPin`, `pinnedCandidate`, `pinnedOnce` and `Song.candidate` as shipped.
+  - [ ] `SONG_SYSTEM.md` names `setSongPin`, `pinnedCandidate`, `pinnedOnce`, `Song.candidate` and
+        `LaidSection.after` as shipped.
   - [ ] CLAUDE.md changes only by the lines he approved.
   - [ ] Roadmap 106 says what shipped and what waits (the room's dials, phase 4).
 

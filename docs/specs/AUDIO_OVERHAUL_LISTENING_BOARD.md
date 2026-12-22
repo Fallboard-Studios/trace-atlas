@@ -167,7 +167,8 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - `SongPin` gains two parts, each with its readers:
   - `candidate`: a tune type, a whole `TuneStyle` record, a stream name and a key (a short string that names the
     candidate's values).
-  - `once`: the section the world opens on is followed by its song's break.
+  - `once`: the section playing, whichever it is, is followed by its song's break. A listen opens on its section, so
+    that is the section opened on; the board pauses inside the break (§1.6), so what comes after it is never heard.
 - Neither is read from `?pin=`. The board sets them with a new `setSongPin(pin)` beside `getSongPin`
   (`debugParams.ts`), which does nothing unless `DEV_TUNING` is true. `pinFaults` names a candidate whose type the
   song does not play.
@@ -181,9 +182,14 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - The other two types are written in the song's own style on their own streams (§7.1, Q3). When the candidate's type
   is the verse, the chorus and the bridge avoid the candidate's busy cell, as `taken` already has it; they are not
   heard in a listen.
-- `once`: `nextPlace` after the opened section gives the song's break (one past its last section) when the pin says
-  so. The forecast then reads a section with nothing after it, and the robots' exits are written as a song's last
-  section writes them.
+- `once`: `nextPlace` after any section of the song gives the song's break (one past its last section) when the pin
+  says so; after the break, the next song's first section, as without it. The forecast then reads the break and the
+  next song's first, so nothing more of the song: every robot out has its exit written inside the section, as a
+  song's last section writes them.
+- The break under `once` records the section it follows (`LaidSection.after`, absent after a song's last section).
+  It holds that section's last chord, so a note sounded in it (a robot still swimming home) takes its letter from
+  the chord the listen ended on, and it is `faded` only after a master fade's ending chorus, so the last notes ring
+  out (§7.1, Q7). From the review of plan Tasks 1 to 3 (plan Tasks 3a, 3b).
 - A `Tune` written from a candidate still says `style: 'hymn'`. Nothing in this phase may read a candidate's numbers
   back through `styleOf(tune.style)`; the board keeps the record it made.
 
@@ -303,7 +309,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - Every stream that exists today, and the order of its draws. A world with no candidate pinned plays what it plays.
 - The room's numbers and rules.
 - `?pin=`'s grammar: no new part is read from the address.
-- Saves, links, `Locale.song`'s shape, the session store's keys.
+- Saves, links, the session store's keys.
+- `Locale.song`'s shape, but for one optional field: a break under `once` records the section it follows (§1.3). It
+  is absent in every world without `once`, and `Locale.song` is never saved or linked.
 
 ---
 
@@ -326,10 +334,12 @@ src/
 │   └── rounds/
 │       ├── index.ts               NEW   the rounds in order
 │       └── hymn-01.ts             NEW   round 1
-├── types/song.ts                  SongPin.candidate, SongPin.once; Song.candidate
+├── types/song.ts                  SongPin.candidate, SongPin.once; Song.candidate; LaidSection.after
 ├── utils/debugParams.ts           setSongPin
+├── components/debug/hudLines.ts   the break's chord line reads the section it follows (plan Task 3b)
 ├── engine/
-│   ├── songForm.ts                songFrom carries the candidate; nextPlace reads `once`; pinFaults
+│   ├── songForm.ts                songFrom carries the candidate; nextPlace reads `once`; a break's after, its
+│   │                              chord and its fade; pinFaults
 │   ├── songPin.ts                 the readers of the two new parts
 │   └── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate
 └── systems/
