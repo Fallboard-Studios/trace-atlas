@@ -232,7 +232,7 @@ ends on `vi7` and its break reads `Isus`, the outro's last chord, under robots s
 that order; spec §1.3 and §1.8 now say what they build. The review's nit (spec §1.3's two lines on `once` no longer
 matching the code: "the section the world opens on", and "a section with nothing after it") is fixed in the spec.
 
-- [ ] **Task 3a: `song.ts`, `songForm.ts` — a break under `once` records the section it follows, and is faded only
+- [x] **Task 3a: `song.ts`, `songForm.ts` — a break under `once` records the section it follows, and is faded only
   after a fade**
 
   **Description:** `LaidSection` (`src/types/song.ts`) gains `after?: number`: on a break, the index of the section it
@@ -250,15 +250,15 @@ matching the code: "the section the world opens on", and "a section with nothing
   break after the ending chorus is `faded` with no `after`, as today.
 
   **Acceptance criteria:**
-  - [ ] Under `once`, a break after a section that is not the song's last has `after` that section's index and no
+  - [x] Under `once`, a break after a section that is not the song's last has `after` that section's index and no
         `faded`; the song's share through it is `[1, 1]` (spec §1.3, ruling 7: the last notes ring out).
-  - [ ] Under `once`, the break after a fade song's ending chorus is `faded`, with no `after`.
-  - [ ] Without `once`, no laid section has `after`, and every existing test passes unchanged (a gap compared with
+  - [x] Under `once`, the break after a fade song's ending chorus is `faded`, with no `after`.
+  - [x] Without `once`, no laid section has `after`, and every existing test passes unchanged (a gap compared with
         `toEqual` keeps its shape; spec §1.8).
-  - [ ] Two breaks laid on the same bar under one pin and roster, after two different sections, are two memo
+  - [x] Two breaks laid on the same bar under one pin and roster, after two different sections, are two memo
         entries: each has its own `after` (the test lays both, the second section started so it ends where the first
         does).
-  - [ ] `forecast` from a section under `once` holds the same break the step lays (`after` included).
+  - [x] `forecast` from a section under `once` holds the same break the step lays (`after` included).
 
   **Mutants:** lay `faded` on every break of a fade song (the old rule); set `after` on the break after the song's
   last section; leave `after` out of `layOut`'s memo key; set `after` without `once`.
@@ -271,6 +271,21 @@ matching the code: "the section the world opens on", and "a section with nothing
   **Files:** `src/types/song.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `LaidSection.after?: number`; `nextPlace` hands back
+  `after` (the playing section's index) under `once` when that section is not the song's last; `stepSong` and
+  `forecast` pass it to `layOut`, whose memo key ends in it; `layFresh` lays a gap with `after` and never `faded`, and
+  lays `faded` as before when it is absent. Seven tests in a nested describe inside Task 3's, on world 12:68's song 3:
+  a guard (songs 0 to 2 end in no fade, song 3 does, its chorus comes before its ending chorus, which is its last); under
+  `once` the break after the chorus has `after` the chorus, no `faded`, and `songShareOn` `[1, 1]` on its first and
+  last bars; under `once` the break after the ending chorus is `faded` with no `after`; without `once` (no pin, and a pin
+  without it) that break is `faded` with no `after`; without `once` no section stepped to across song 3 has `after`; two
+  breaks on the same bar after the chorus and section 0 each have their own `after`; the forecast's break equals the
+  step's, `after` included. RED first (three failed; the guard and three controls passed before the change); mutants
+  killed: `faded` on every break of a fade song, `after` on the break after the song's last section, `after` out of the
+  memo key, `after` set without `once`. Verification 612 passed; `npm run build:types` clean; `npm run lint` 0 errors
+  (the same 4 warnings). task-reviewer: APPROVE, one nit acted on (the guard said "first" but skipped song 0, the
+  opener; it now checks songs 0 to 2); second pass APPROVE, no findings.
 
 - [ ] **Task 3b: `songForm.ts`, `hudLines.ts` — a break holds the chord the section it follows ended on**
 

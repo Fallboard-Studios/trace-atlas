@@ -158,6 +158,9 @@ export interface LaidSection {
   ending?: 'thin' | 'fade';
   /** A break that follows a master fade: the song's share stays at 0 through it (THE_CATALOGUE §1.12). */
   faded?: true;
+  /** On a break, the index of the section it follows when that is not the song's last, which only a pin's `once`
+   *  makes so (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3); absent on every other break and on every section. */
+  after?: number;
 }
 
 /** The three casts a song's singers take (docs/specs/THE_SINGER.md §1.10): the main singer, the chorus singer and the

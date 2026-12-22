@@ -703,15 +703,17 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
  * beside it, its groups through endingGroups, its take, and a map of its own from that section's last point, down to
  * ENDING_THIN_TO under a thinning fade (flat where the point is already lower) and flat under a master fade. It is
  * outside the song map (A12): the maps of the sections before it are the song's without it. The gap of a song with a
- * master fade is laid `faded`.
+ * master fade is laid `faded`, unless it follows a section other than the song's last: under a pin's `once`
+ * (AUDIO_OVERHAUL_LISTENING_BOARD §1.3) the gap is laid with `after`, that section's index, and is never faded, so the
+ * last notes of a listen ring out.
  *
  * Memoised on everything it reads (laidMemo); a copy each call.
  */
-function layOut(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
-  const memoKey = `${laying.key}|${songIndex}|${index}|${start}`;
+function layOut(songIndex: number, index: number, start: number, laying: Laying, after?: number): LaidSection {
+  const memoKey = `${laying.key}|${songIndex}|${index}|${start}|${after ?? ''}`;
   let laid = laidMemo.get(memoKey);
   if (!laid) {
-    laid = layFresh(songIndex, index, start, laying);
+    laid = layFresh(songIndex, index, start, laying, after);
     if (laidMemo.size >= LAID_MEMO_MAX) laidMemo.clear();
     laidMemo.set(memoKey, laid);
   }
@@ -719,7 +721,7 @@ function layOut(songIndex: number, index: number, start: number, laying: Laying)
 }
 
 /** layOut's work, unremembered. */
-function layFresh(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
+function layFresh(songIndex: number, index: number, start: number, laying: Laying, after?: number): LaidSection {
   const { env, roster } = laying;
   const song = songOf(env.worldKey, songIndex, env.pin, laying.bands);
   const hold = holdFor(env.bpm);
@@ -730,6 +732,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const section = song.sections[index];
   if (!section) {
     const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [], singers: [] };
+    if (after !== undefined) return { ...gap, after };
     return song.ending === 'fade' ? { ...gap, faded: true } : gap;
   }
   const bars = barsOf(section, hold);
@@ -786,11 +789,14 @@ function heldBefore(song: Song, songIndex: number, index: number, start: number,
 
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
  *  first after the gap. Under a pin's `once` (AUDIO_OVERHAUL_LISTENING_BOARD §1.3), the gap after any section of the
- *  song, so a listen plays its one section and stops. */
-function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
+ *  song, so a listen plays its one section and stops; with `after`, the playing section's index, when that is not the
+ *  song's last (Task 3a). */
+function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number; after?: number } {
   const sections = songOf(env.worldKey, song.songIndex, env.pin, env.bands).sections.length;
-  if (song.section.index >= sections) return { songIndex: song.songIndex + 1, index: 0 };
-  return { songIndex: song.songIndex, index: pinnedOnce(env.pin) ? sections : song.section.index + 1 };
+  const at = song.section.index;
+  if (at >= sections) return { songIndex: song.songIndex + 1, index: 0 };
+  if (!pinnedOnce(env.pin)) return { songIndex: song.songIndex, index: at + 1 };
+  return at < sections - 1 ? { songIndex: song.songIndex, index: sections, after: at } : { songIndex: song.songIndex, index: sections };
 }
 
 /**
@@ -850,8 +856,8 @@ export function stepSong(song: SongState, measure: number, env: SongEnv, roster:
   let laying: Laying | undefined;
   while (measure >= now.section.start + now.section.bars) {
     laying ??= layingOf(env, roster);
-    const { songIndex, index } = nextPlace(now, env);
-    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying) };
+    const { songIndex, index, after } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying, after) };
   }
   return now;
 }
@@ -925,8 +931,8 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
   const laying = layingOf(env, roster);
   let now = song;
   do {
-    const { songIndex, index } = nextPlace(now, env);
-    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying) };
+    const { songIndex, index, after } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying, after) };
     ahead.push(now.section);
   } while (now.section.index !== 0);
   return ahead;

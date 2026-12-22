@@ -30,7 +30,7 @@ import { worldKeyOf } from '../utils/worldKey';
 import { placeName, sectionMapsOf, songMapOf, type MapSection } from './songMap';
 import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelOf, parseWritten, sharesChord } from './chordWalk';
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
-import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn } from './sectionGroups';
+import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn, songShareOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
 import { castingOf, laySingers, sectionNeeds, sectionTune, songTunes, songWrittenByType } from './songSingers';
 import { bandOf, dialOf } from './songDial';
@@ -2133,6 +2133,80 @@ describe("the pin's once: the section playing is followed by its song's break (L
     const last = chorus.section.start + chorus.section.bars - 1;
     const sections = [chorus.section, ...forecast(chorus, envAt(60), R.four)];
     expect(outIn(chorus.section).some((id) => (runEnd(sections, id) ?? 0) > last)).toBe(true);
+  });
+
+  // Task 3a: the break under once records the section it follows, and is faded only after a master fade's ending
+  // chorus, so the last notes of a listen ring out (spec §1.3, ruling 7).
+  describe('a break under once records the section it follows, and is faded only after a fade (Task 3a)', () => {
+    /** World 12:68's first song that ends in a master fade. */
+    const FADE_SONG = 3;
+    const fadeSong = songOf(KEY, FADE_SONG);
+    const fadeChorusAt = fadeSong.sections.findIndex((s) => s.type === 'chorus' && !s.ending);
+    const endingAt = fadeSong.sections.findIndex((s) => s.ending);
+    /** The section laid after `index` of song `songIndex` laid on START, on the bar after its last. */
+    const breakAfter = (songIndex: number, index: number, env: SongEnv): LaidSection => {
+      const laid = laySongAt({ songIndex, index }, START, env, R.four);
+      return stepSong(laid, laid.section.start + laid.section.bars, env, R.four).section;
+    };
+
+    it('song 3 is the first song of 12:68 to end in a master fade, with a chorus before its ending chorus, which is its last', () => {
+      expect([0, 1, 2].map((n) => songOf(KEY, n).ending)).not.toContain('fade');
+      expect(fadeSong.ending).toBe('fade');
+      expect(fadeChorusAt).toBeGreaterThanOrEqual(0);
+      expect(fadeChorusAt).toBeLessThan(endingAt);
+      expect(endingAt).toBe(fadeSong.sections.length - 1);
+    });
+
+    it('under once, the break after song 3 s chorus records it, is not faded, and its share is whole on its first bar', () => {
+      const gap = breakAfter(FADE_SONG, fadeChorusAt, onceAt(60));
+      expect(gap.index).toBe(fadeSong.sections.length);
+      expect(gap.after).toBe(fadeChorusAt);
+      expect(gap.faded).toBeUndefined();
+      expect(songShareOn(gap, gap.start)).toEqual([1, 1]);
+      expect(songShareOn(gap, gap.start + gap.bars - 1)).toEqual([1, 1]);
+    });
+
+    it('under once, the break after song 3 s ending chorus is faded and records nothing', () => {
+      const gap = breakAfter(FADE_SONG, endingAt, onceAt(60));
+      expect(gap.index).toBe(fadeSong.sections.length);
+      expect(gap.faded).toBe(true);
+      expect(gap.after).toBeUndefined();
+    });
+
+    it('without once, the break after song 3 s ending chorus is faded and records nothing, as before', () => {
+      for (const env of [envAt(60), { ...envAt(60), pin: { progressions: {} } }]) {
+        const gap = breakAfter(FADE_SONG, endingAt, env);
+        expect(gap.faded).toBe(true);
+        expect(gap.after).toBeUndefined();
+      }
+    });
+
+    it('without once, no section stepped to across song 3 records a section it follows', () => {
+      for (let index = 0; index <= fadeSong.sections.length; index += 1) {
+        expect(breakAfter(FADE_SONG, index, envAt(60)).after, `after ${index}`).toBeUndefined();
+      }
+    });
+
+    it('two breaks on the same bar under one pin, after two different sections, each record their own', () => {
+      const other = fadeChorusAt === 0 ? 1 : 0;
+      const chorus = laySongAt({ songIndex: FADE_SONG, index: fadeChorusAt }, START, onceAt(60), R.four);
+      const end = chorus.section.start + chorus.section.bars;
+      const otherBars = laySongAt({ songIndex: FADE_SONG, index: other }, START, onceAt(60), R.four).section.bars;
+      const first = laySongAt({ songIndex: FADE_SONG, index: other }, end - otherBars, onceAt(60), R.four);
+      expect(first.section.start + first.section.bars).toBe(end);
+      const fromChorus = stepSong(chorus, end, onceAt(60), R.four).section;
+      const fromOther = stepSong(first, end, onceAt(60), R.four).section;
+      expect(fromChorus.start).toBe(fromOther.start);
+      expect(fromChorus.after).toBe(fadeChorusAt);
+      expect(fromOther.after).toBe(other);
+    });
+
+    it('the forecast from song 3 s chorus under once holds the break the step lays, its record included', () => {
+      const chorus = laySongAt({ songIndex: FADE_SONG, index: fadeChorusAt }, START, onceAt(60), R.four);
+      const ahead = forecast(chorus, onceAt(60), R.four);
+      expect(ahead[0]).toEqual(stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four).section);
+      expect(ahead[0].after).toBe(fadeChorusAt);
+    });
   });
 });
 
