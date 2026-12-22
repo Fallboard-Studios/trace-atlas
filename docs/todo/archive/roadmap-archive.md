@@ -4156,3 +4156,55 @@ room, the lift and the added parts do not move.
 slots hold a passing tone only some of the time ([HARMONY_SYSTEM.md](../../HARMONY_SYSTEM.md#the-back-slots)), so a
 scale step the chord cannot sing is dropped today. The intent's "For the spec" lists the two ways through (the tune's
 say in a back slot, or a fall-back to the nearest chord tone) and the rest of the open list.
+
+## 105. Groundwork: A Style Record, Cells in Beats, a Song Started at Any Place, and a Length on Every Chord
+
+**Merged via PRs #711 (`feature/audio-groundwork-style`), #712 (`feature/audio-groundwork-start`) and #713
+(`feature/audio-groundwork-lengths`), all 2026-12-21; archived 2026-12-21.** Checkpoint C passed: the four sweeps
+the same as the baseline, byte for byte, the Melody Logic sentence extended in his chosen words, his review passed
+([the plan's Checkpoint C](../../tasks/AUDIO_OVERHAUL_GROUNDWORK.md#checkpoint-c-complete--stop-his-sentence-his-pr)).
+The text below is the record as it stood at Checkpoint C, before the last merge. Its Open list stays on the live stub.
+
+**Raised and interviewed 2026-12-20 (`interview-me`), intent at
+[docs/intent/audio-overhaul-groundwork.md](../../intent/audio-overhaul-groundwork.md). Spec written the same day
+([docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md](../../specs/AUDIO_OVERHAUL_GROUNDWORK.md)) and its nine questions ruled, each
+as recommended; plan approved the same day ([docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md](../../tasks/AUDIO_OVERHAUL_GROUNDWORK.md),
+24 tasks). Built 2026-12-21: `baseline`, `style`, `character` and `cells` merged via PR #711
+(`feature/audio-groundwork-style`), `start` via PR #712 (`feature/audio-groundwork-start`); `lengths` and `docs`
+built on `feature/audio-groundwork-lengths`, waiting on Checkpoint C (his Melody Logic sentence, his PR).** Phase 1
+of [the audio overhaul](../../intent/audio-overhaul.md), Stage 8 of [plan.md](../plan.md) (Crawford, 2026-12-20).
+
+**What shipped.** The sweeps report the same music as before, slice by slice (the checkpoints' comparisons):
+
+- **The style record.** `TuneStyle` and `TUNE_STYLES.hymn` (`src/data/tuneStyles.ts`) hold the tune's thirteen
+  numbers that were constants; the tune maker takes a style, and a tune names its own (`Tune.style`).
+- **The character.** `Song.character` (a `SongCharacter`, only `hymn`) picks its tunes' style (`styleOf`); a section
+  may carry its own (`SongSection.character`, read through `sectionCharacter`, `songStyles`). Nothing draws one.
+- **Cells in beats.** A cell is groups of beats (`TuneGroup`); `src/data/tuneCells.ts` holds `meterGroups`,
+  `strongBeats` and `cellNotes`, which every reader of a cell goes through. "A note starts on each strong beat"
+  replaced "one note starts on slot 8".
+- **A song started at any place.** `laySongAt` (`songForm.ts`) and `generateSongStartAt` (`spawnSystem.ts`) lay any
+  section and each robot's start there; `openSong` and `generateSongStart` are them at `openingPlace`.
+- **A length on every chord.** `Written.lengths` (absent, every chord one hold), read by the bar arithmetic in
+  `tuneBars.ts` (`chordLengths`, `holdsIn`, `placeIn`). No length is drawn or sung yet: that, and what still counts
+  chords (`passChoices`, `endingPasses`, the section maps, `endingGroups` and `leaveBy`), is phase 5's.
+- **The docs.** The theme sheet's empty table for phases 3 to 6, the spec's map of 4s and 16s, and the tune sheet,
+  `MELODY_SYSTEM.md`, `SONG_SYSTEM.md` and `HARMONY_SYSTEM.md` brought up to date.
+
+**What it is.** A reshaping, with no change in sound: the tune maker, the rhythm cells, the song start and the chord
+arithmetic made ready so the listening board, the tune styles, the song character and chords of different lengths plug
+in later without rewriting them. Its proof is that the four sweeps report the same music after it as before. Seven
+modules ([the spec's §0](../../specs/AUDIO_OVERHAUL_GROUNDWORK.md#0-scope-check)):
+
+- `baseline`: the four sweeps' output kept before any change; the two that only print write a file; the tune sweep
+  also runs under Trench's and Polar Low's bands.
+- `style`: the `TuneStyle` record, Hymn (today's values), and the tune maker's functions taking a style.
+- `character`: a song carries a character, a section may carry its own, and the character picks its tunes' style.
+- `cells`: a cell written as groups of beats, the strong-beat helper, and every reader of a cell through one helper.
+- `start`: "start a song at a place", a section laid at any place and each robot's start there.
+- `lengths`: a length on every chord (every length 1), read by the bar arithmetic.
+- `docs`: the theme sheet's table, the spec's map of 4s and 16s, and the system docs brought up to date.
+
+**Three PRs** (the spec's ruling 7), each closing on the sweeps' comparison shown to him, no listen: `baseline`,
+`style`, `character` and `cells`; then `start`; then `lengths` and `docs`. CLAUDE.md's Melody Logic sentence ("a
+progression is a key and roles") is extended by him, in his words, before the `lengths` slice merges (ruling 1).

@@ -729,47 +729,44 @@ Gate W passed at his listen and his rulings on 2026-12-20, nothing struck. Moved
 
 ## 105. Groundwork: A Style Record, Cells in Beats, a Song Started at Any Place, and a Length on Every Chord
 
-**Raised and interviewed 2026-12-20 (`interview-me`), intent at
-[docs/intent/audio-overhaul-groundwork.md](../intent/audio-overhaul-groundwork.md). Spec written the same day
-([docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md](../specs/AUDIO_OVERHAUL_GROUNDWORK.md)) and its nine questions ruled, each
-as recommended; plan approved the same day ([docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md),
-24 tasks). Built 2026-12-21: `baseline`, `style`, `character` and `cells` merged via PR #711
-(`feature/audio-groundwork-style`), `start` via PR #712 (`feature/audio-groundwork-start`); `lengths` and `docs`
-built on `feature/audio-groundwork-lengths`, waiting on Checkpoint C (his Melody Logic sentence, his PR).** Phase 1
-of [the audio overhaul](../intent/audio-overhaul.md), Stage 8 of [plan.md](plan.md) (Crawford, 2026-12-20).
+**Done — merged via PRs #711 (`feature/audio-groundwork-style`), #712 (`feature/audio-groundwork-start`) and #713
+(`feature/audio-groundwork-lengths`), all 2026-12-21; Checkpoint C passed, the four sweeps the same as the baseline.
+Moved to
+[the archive](archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord).**
 
-**What shipped.** The sweeps report the same music as before, slice by slice (the checkpoints' comparisons):
+### Open
 
-- **The style record.** `TuneStyle` and `TUNE_STYLES.hymn` (`src/data/tuneStyles.ts`) hold the tune's thirteen
-  numbers that were constants; the tune maker takes a style, and a tune names its own (`Tune.style`).
-- **The character.** `Song.character` (a `SongCharacter`, only `hymn`) picks its tunes' style (`styleOf`); a section
-  may carry its own (`SongSection.character`, read through `sectionCharacter`, `songStyles`). Nothing draws one.
-- **Cells in beats.** A cell is groups of beats (`TuneGroup`); `src/data/tuneCells.ts` holds `meterGroups`,
-  `strongBeats` and `cellNotes`, which every reader of a cell goes through. "A note starts on each strong beat"
-  replaced "one note starts on slot 8".
-- **A song started at any place.** `laySongAt` (`songForm.ts`) and `generateSongStartAt` (`spawnSystem.ts`) lay any
-  section and each robot's start there; `openSong` and `generateSongStart` are them at `openingPlace`.
-- **A length on every chord.** `Written.lengths` (absent, every chord one hold), read by the bar arithmetic in
-  `tuneBars.ts` (`chordLengths`, `holdsIn`, `placeIn`). No length is drawn or sung yet: that, and what still counts
-  chords (`passChoices`, `endingPasses`, the section maps, `endingGroups` and `leaveBy`), is phase 5's.
-- **The docs.** The theme sheet's empty table for phases 3 to 6, the spec's map of 4s and 16s, and the tune sheet,
-  `MELODY_SYSTEM.md`, `SONG_SYSTEM.md` and `HARMONY_SYSTEM.md` brought up to date.
+- **Left for phase 5** (chords of different lengths): no length is drawn or sung yet, and `passChoices`,
+  `endingPasses`, the section maps, `endingGroups` and `leaveBy` still count chords, not holds
+  ([SONG_SYSTEM.md, "A length on every chord"](../SONG_SYSTEM.md#a-length-on-every-chord-roadmap-105)).
 
-**What it is.** A reshaping, with no change in sound: the tune maker, the rhythm cells, the song start and the chord
-arithmetic made ready so the listening board, the tune styles, the song character and chords of different lengths plug
-in later without rewriting them. Its proof is that the four sweeps report the same music after it as before. Seven
-modules ([the spec's §0](../specs/AUDIO_OVERHAUL_GROUNDWORK.md#0-scope-check)):
+## 106. The Listening Board: One Section Played Eight Ways, Marked Keep, Bin or Love, and Exported
 
-- `baseline`: the four sweeps' output kept before any change; the two that only print write a file; the tune sweep
-  also runs under Trench's and Polar Low's bands.
-- `style`: the `TuneStyle` record, Hymn (today's values), and the tune maker's functions taking a style.
-- `character`: a song carries a character, a section may carry its own, and the character picks its tunes' style.
-- `cells`: a cell written as groups of beats, the strong-beat helper, and every reader of a cell through one helper.
-- `start`: "start a song at a place", a section laid at any place and each robot's start there.
-- `lengths`: a length on every chord (every length 1), read by the bar arithmetic.
-- `docs`: the theme sheet's table, the spec's map of 4s and 16s, and the system docs brought up to date.
+**Raised and interviewed 2026-12-21 (`interview-me`), intent at
+[docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Spec written the same
+day ([docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md)) and its eleven
+questions ruled, each as recommended; plan approved the same day
+([docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md), 24 tasks). Nothing is
+built.** Phase 2 of [the audio overhaul](../intent/audio-overhaul.md), Stage 9 of [plan.md](plan.md) (Crawford,
+2026-12-20); [the idea](../ideas/audio-overhaul/02-listening-board.md).
 
-**Three PRs** (the spec's ruling 7), each closing on the sweeps' comparison shown to him, no listen: `baseline`,
-`style`, `character` and `cells`; then `start`; then `lengths` and `docs`. CLAUDE.md's Melody Logic sentence ("a
-progression is a key and roles") is extended by him, in his words, before the `lengths` slice merges (ruling 1).
+**What it is.** A dev-only page, `board.html`, that plays one section of one song of a world eight ways through the
+real engine, each with the singer's tune written from a style whose numbers a round file moved inside its ranges.
+Crawford marks each candidate Keep, Bin or Love with an optional note and exports the marks as a JSON file; an agent
+reads the export and writes the next round. It is proved on Hymn, and Hymn's shipped numbers do not change. Six
+modules ([the spec's §0](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md#0-scope-check)):
+
+- `probe`: a world built on a plain page with no scene, playing one pinned section of its song as shipped, once,
+  then silence.
+- `candidate`: the pin carries a candidate; the song's chosen tune type is written in it; every reader of the song's
+  tunes reads the same writing.
+- `round`: the round file's type, one round for Hymn, and the function that makes eight candidates from a round.
+- `reading`: what a tune did, as plain data, from the tune sweep's own readers.
+- `board`: the page: the picks, the eight rows, Play / Replay / Previous / Next, the marks, the export.
+- `docs`: SONG_SYSTEM.md's pin parts, a short `docs/LISTENING_BOARD.md`, CLAUDE.md's reference line, this entry and
+  plan.md's Stage 9 line.
+
+**Two PRs** (the spec's ruling 10), each closing on his listen (the spec's §5.2): `probe` and `candidate` on
+`feature/listening-board-probe`, after Gate 1 (it plays); then `round`, `reading`, `board` and `docs` on
+`feature/listening-board-board`, after Gate 2 (a round on Hymn).
 

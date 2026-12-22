@@ -1,5 +1,10 @@
 # Intent: Audio overhaul phase 1 — groundwork (roadmap 105)
 
+**Shipped 2026-12-21 as roadmap
+[105](../todo/archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord),
+now archived (PRs #711, #712 and #713); the spec and the plan's Checkpoint C are where the build moved from this
+file.**
+
 Confirmed via `interview-me` on 2026-12-20 (three questions, then the restate: "yes, write the intent file"), ahead of
 a `spec-driven-development` pass. This is phase 1 of [the audio overhaul](audio-overhaul.md), from
 [the idea file](../ideas/audio-overhaul/01-groundwork.md); the umbrella intent holds the frame, the order and the rules

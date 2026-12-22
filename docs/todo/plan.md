@@ -21,7 +21,9 @@ on 2026-12-07, and Stage 5, the chord grammar (roadmap
 [103](archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)),
 on 2026-12-17, and Stage 7, the pitch walk (roadmap
 [104](archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home)), on
-2026-12-20, so Stage 8, the overhaul's groundwork, is next. Stages 1 to 7 keep their numbers; the stages after the
+2026-12-20, and Stage 8, the overhaul's groundwork (roadmap
+[105](archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)),
+on 2026-12-21, so Stage 9, the listening board, is next. Stages 1 to 8 keep their numbers; the stages after the
 revamp moved down one on 2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, again on
 2026-12-17, when the pitch walk went in after that, and down eight on 2026-12-20, when the audio overhaul went in
 ahead of the Deck line.
@@ -47,18 +49,13 @@ Song characters, a bass seat, a band that answers and songs that never repeat
 his listen in real worlds (the intent's "How it closes"). The UI overhaul's Phase A (structure only) can run
 alongside and is in before Stage 15.
 
-## Stage 8 — Groundwork
-
-- Roadmap [105](roadmap.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)
-  **Groundwork** — a style record holding today's tune unchanged, meter-ready cells, a shared "start a song" function,
-  a length on every chord; no change in sound ([the idea](../ideas/audio-overhaul/01-groundwork.md),
-  [the intent](../intent/audio-overhaul-groundwork.md), [the spec](../specs/AUDIO_OVERHAUL_GROUNDWORK.md),
-  [the plan](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md)).
-
 ## Stage 9 — The listening board
 
-- No number yet. **The listening board** — a dev-only page where Crawford marks candidate tunes Keep, Bin or Love and
-  exports the verdicts ([the idea](../ideas/audio-overhaul/02-listening-board.md)).
+- Roadmap [106](roadmap.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)
+  **The listening board** — a dev-only page where Crawford marks candidate tunes Keep, Bin or Love and exports the
+  verdicts ([the idea](../ideas/audio-overhaul/02-listening-board.md),
+  [the intent](../intent/audio-overhaul-listening-board.md), [the spec](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md),
+  [the plan](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md)).
 
 ## Stage 10 — Tune styles, the first round
 

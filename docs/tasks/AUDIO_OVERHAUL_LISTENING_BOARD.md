@@ -1,0 +1,906 @@
+# Implementation Plan: Audio overhaul phase 2 — the listening board (roadmap 106)
+
+Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md) (approved
+2026-12-21, its eleven questions ruled as recommended, §7.1). Source intent:
+[docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Roadmap slot: 106,
+written by Task 1. [plan.md](../todo/plan.md) Stage 9.
+
+**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Nothing is built.**
+
+## Overview
+
+A dev-only page, `board.html`, plays one section of one song of a world eight ways, each with the singer's tune
+written from a style whose numbers were moved inside a round file's ranges. 24 tasks in two slices, each ending in
+Crawford's PR. **Slice A** proves the risky part first: the pin learns to be set at runtime and to end a listen
+(`once`), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
+and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
+candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. The pure
+parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
+CSS and words, the round file's values and the docs are Looks and Reads.
+
+## Architecture Decisions
+
+- **The pin carries everything (spec §1.3, §7.2).** Every reader of a song already calls `getSongPin()`
+  (`spawnInitialRoster`, `tickRobotLifecycle`, `sectionOn` and `readOn` in `AudioEngine.ts`, `hudLines.ts`), and
+  `songOf` and `layingOf` already key their memos on the pin's JSON. The board sets the pin with a new `setSongPin`;
+  nothing new is read from `?pin=`.
+- **`setSongPin` takes the dev flag as an argument,** as `readSongPin(search, dev)` and `readFloorOff` do, so its
+  "nothing outside the dev server" is testable without `import.meta.env`. Its default is `DEV_TUNING`.
+- **`once` means "the section playing is followed by its song's break"** and is read in `nextPlace`
+  (`songForm.ts`), the one place the next section is chosen. The break is five seconds at the least (`GAP_SECONDS`),
+  so a pause four seconds after the last bar line (`BOARD_TAIL_SECONDS`, ruling 7) lands inside it; a test holds the
+  tail under the gap.
+- **A listen rebuilds the roster (ruling 8).** Play removes the locale's robots and companies
+  (`removeRobot`, `removeCompany` in `localeStore.ts`, which release each robot's engine state) and calls
+  `initializeLocale(localeId, { startSystems: false })`, whose own guards build them again under the pin. Then
+  `powerController.start()` and `startLocaleSystems(localeId)`. **Not `powerController.coldStart()`:** that also
+  fades the off screen, flips the app's power flag and writes the app's heard-a-world flag to local storage, which
+  the board shares an origin with.
+- **The teardown is the app's own.** `tearDownPausedWorld` (`worldTransition.ts`) gains `export`; the board does not
+  keep a second list of what to stop.
+- **The board plays the untweaked world.** `bootWorld` applies a link's `s=` payload once; a rebuilt roster does not
+  have it. The board reads `seed`, `x`, `y`, `theme` and the aspect picks, and says in its doc that `s=` is ignored.
+- **A type lands with its reader (spec §3).** `SongPin.candidate`, `Song.candidate` and `TuneCandidate` land in the
+  task whose function reads them (Task 9), not in a types-only task.
+- **`Tune.style` still says `hymn` for a candidate's tune.** Nothing in `src/board/` calls `styleOf(tune.style)` or
+  `tuneChecks`; a reading comes from `tuneRow` and `readIdea`, which read no style (spec §1.1, §1.5).
+- **One file the spec's §2 does not list:** `src/board/boardAddress.ts`, the pure half of "Kryndara when the address
+  names no world", so it has a test and `main.tsx` stays a few lines.
+- **Order.** `probe` (Tasks 4 to 7) is before `candidate` (Tasks 8 to 11) because rulings 6 and 8 come back to
+  Crawford from it and may change Slice B. Tasks 2 and 3 are before `probe` because a listen cannot end without
+  `once` or change section without `setSongPin`.
+- **Gates.** Two listens are his (spec §5.2): after Task 7 and after Task 21. Each PR waits on one.
+
+## Dependency Graph
+
+```
+Task 1 (roadmap 106)
+
+Slice A   Task 2 (setSongPin)        Task 3 (once)
+                 │                        │
+                 └───────────┬────────────┘
+                             │
+          Task 4 (page + address) → Task 5 (build + play) → Task 6 (the end of a listen)
+                             │
+                   Task 7 (the probe's button and report)
+                             │
+                 GATE 1: his listen; rulings 6 and 8 come back
+                             │
+          Task 8 (candidate writes its type) → Task 9 (its stream, the memo's key)
+                             │                          │
+                   Task 10 (pinFaults)        Task 11 (one writing for every reader)
+                             │
+                 CHECKPOINT A: his PR
+
+Slice B   Task 12 (round types, faults) → Task 13 (candidatesOf) → Task 14 (hymn-01, index)
+          Task 15 (tuneReading)      Task 16 (marks)      Task 17 (export, needs 13 + 15 + 16)
+                             │
+          Task 18 (words, rhythm strip) → Task 19 (row) → Task 20 (board) → Task 21 (CSS)
+                             │
+                 GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
+                             │
+          Task 23 (LISTENING_BOARD.md, tune-board/) → Task 24 (SONG_SYSTEM.md, CLAUDE.md, roadmap)
+                             │
+                 CHECKPOINT B: his PR
+```
+
+## Task List
+
+Every task names its **Proof**. A RED test imports and calls or renders what it checks and fails before the change.
+A task with no behaviour (HTML, CSS, words, a round file's values, a doc) has a **Look** or a **Read** and no test
+file. **Mutants** are the breaks a reviewer makes to see the new test fail; one that survives means the test is
+fixed. **Verification** always ends with `npm run build:types` and `npm run lint` clean; it is not repeated on each
+task. One task is one commit.
+
+### Phase 0: The roadmap (on `docs/listening-board-intent`)
+
+- [x] **Task 1: `roadmap.md`, `plan.md`, `backlog.md` — roadmap 106 and Stage 9's line**
+
+  **Description:** Write the roadmap 106 entry in `docs/todo/roadmap.md` after 105, in the form of 105's (a status
+  paragraph with the intent, the spec and this plan linked; the six modules of spec §0 a line each; the two PRs).
+  Replace "No number yet" on Stage 9 of `docs/todo/plan.md` with 106 and the same links. Move
+  `docs/todo/backlog.md`'s header from "the next free number is 106" to 107.
+
+  **Proof:** Read — his review of the three edits. No test file.
+
+  **Acceptance criteria:**
+  - [x] Roadmap 106 names the six modules (spec §0) and links the three documents (ruling 11).
+  - [x] plan.md Stage 9 says 106; no other stage's line moves.
+  - [x] backlog.md's header says 107.
+
+  **Mutants:** None (no test).
+
+  **Verification:** Every link opened once.
+
+  **Dependencies:** None.
+
+  **Files:** `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/todo/backlog.md`
+
+  **Estimated scope:** S (three docs)
+
+  **Done (2026-12-21), on `docs/listening-board-intent`:** roadmap 106, "The Listening Board: One Section Played
+  Eight Ways, Marked Keep, Bin or Love, and Exported", written after 105 in its form: a status paragraph (interviewed,
+  spec ruled, plan approved, nothing built) with the intent, the spec and this plan linked, a "What it is" paragraph,
+  the six modules of the spec's §0 a line each, and the two PRs with their gates (ruling 10, §5.2). plan.md Stage 9's
+  "No number yet" replaced by roadmap 106 with the idea, the intent, the spec and the plan linked; no other stage's
+  line touched. backlog.md's header moved from "the next free number is 106" to 107. Every link opened once (the six
+  files exist; the spec's `#0-scope-check` and the new 106 anchor match their headings). `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings); no test file (a Read task). task-reviewer once: APPROVE, no must fix;
+  its nits were this Done line and plan.md's line 24 still calling Stage 8 next (outside this task's criteria, left
+  for a later tidy), so it was not run a second time.
+
+---
+
+### Phase 1: The pin at runtime (Slice A, `feature/listening-board-probe`)
+
+- [ ] **Task 2: `debugParams.ts` — `setSongPin`**
+
+  **Description:** Beside `getSongPin` in `src/utils/debugParams.ts`, add `setSongPin(pin, dev = DEV_TUNING)`: with
+  `dev` true it replaces the module's `SONG_PIN` with a copy of `pin` (or null); with `dev` false it does nothing.
+  `getSongPin` keeps handing a copy. No caller yet; Task 5 is the first.
+
+  **Proof:** RED test — `src/utils/debugParams.test.ts`: after `setSongPin(pin, true)`, `getSongPin()` equals `pin`
+  and is not the same object; after `setSongPin(other, false)`, `getSongPin()` is unchanged.
+
+  **Acceptance criteria:**
+  - [ ] `setSongPin(pin, true)` is what `getSongPin()` then hands back, a copy each call (spec §1.3).
+  - [ ] `setSongPin(pin, false)` changes nothing; `setSongPin(null, true)` clears the pin.
+  - [ ] A change to the object handed in, after the call, does not reach the next `getSongPin()`.
+
+  **Mutants:** drop the `dev` guard; store the argument itself and not a copy; make `null` a no-op.
+
+  **Verification:** `npx vitest run src/utils/debugParams.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 3: `song.ts`, `songPin.ts`, `songForm.ts` — the pin's `once`**
+
+  **Description:** `SongPin` (`src/types/song.ts`) gains `once?: true`. `src/engine/songPin.ts` gains its reader,
+  `pinnedOnce(pin)`. `nextPlace` (`src/engine/songForm.ts`) reads it: under `once`, the place after a section of a
+  song is that song's break (one past its last section), whichever section is playing; after the break it is the
+  next song's first, as today. `parsePinParam` is not touched: `once` is never read from the address.
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`: `stepSong` from a song's chorus (laid by `laySongAt`) under a
+  pin with `once`, on the bar after the section's last, hands back the song's break with no group out; the same
+  without `once` hands back the next section.
+
+  **Acceptance criteria:**
+  - [ ] Under `once`, `stepSong` on the bar after a section's last gives a section with no group and no singer out,
+        at index `sections.length` (spec §1.3).
+  - [ ] Under `once`, `forecast` from that section holds no section of the same song after it, so `runEnd` writes
+        each out robot's exit inside the section.
+  - [ ] Without `once`, `stepSong` and `forecast` give what they give today; the existing tests pass unchanged.
+  - [ ] `readSongPin('?pin=once', true)` does not set `once`.
+
+  **Mutants:** read `once` only for a song's first section; return the next song's first and not the break; ignore
+  `once` in `nextPlace`.
+
+  **Verification:** `npx vitest run src/engine/songForm.test.ts src/engine/songForm.pinMemo.test.ts
+  src/utils/debugParams.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/types/song.ts`, `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
+
+  **Estimated scope:** M (three source files, one small reader each)
+
+### Checkpoint: the pin at runtime
+- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2 and 3 pass.
+- [ ] A world on the dev server with no pin, and one under `?pin=song:1,section:3`, start and sing as before (a
+      short look).
+
+---
+
+### Phase 2: The probe (`probe`)
+
+- [ ] **Task 4: `board.html`, `src/board/main.tsx`, `boardAddress.ts` — the page and its world**
+
+  **Description:** `board.html` at the repo root, a copy of `index.html` naming `/src/board/main.tsx`.
+  `src/board/boardAddress.ts` exports `boardSearch(search)`: the query unchanged when it names a `seed`
+  (`WORLD_LINK_PARAMS.seed`), else the query with Kryndara's parts (`seed=kr1nd4ra&x=12&y=68`) added and its other
+  parts kept. `src/board/main.tsx` imports `../engine/audioContextSetup` first, writes `boardSearch`'s answer to the
+  address with `history.replaceState` when it differs, and only then loads the board (a dynamic `import('./Board')`)
+  so the stores read the address after it is written. `Board.tsx` is a placeholder heading in this task.
+
+  **Proof:** RED test — `src/board/boardAddress.test.ts`: `boardSearch('')` holds Kryndara's three parts;
+  `boardSearch('?seed=abc&x=1&y=2&theme=float')` is unchanged; `boardSearch('?debug')` keeps `debug` and adds the
+  three. The page itself is a Look: `http://localhost:5173/trace-atlas/board.html` shows the heading and the address
+  gains Kryndara's parts.
+
+  **Acceptance criteria:**
+  - [ ] With no `seed`, the address names Kryndara before any store module loads (spec §1.2).
+  - [ ] With a `seed`, the address is left as it came.
+  - [ ] `audioContextSetup` is the first import of `src/board/main.tsx` (a Read).
+  - [ ] `vite.config.ts` is not touched.
+
+  **Mutants:** add Kryndara's parts over a given `seed`; drop the query's other parts; add only `seed`.
+
+  **Verification:** `npx vitest run src/board/boardAddress.test.ts` passes; the Look above, recorded in the commit.
+
+  **Dependencies:** None.
+
+  **Files:** `board.html`, `src/board/main.tsx`, `src/board/Board.tsx`, `src/board/boardAddress.ts`,
+  `src/board/boardAddress.test.ts`
+
+  **Estimated scope:** M (five small files)
+
+- [ ] **Task 5: `boardWorld.ts`, `worldTransition.ts` — build the world, play a place**
+
+  **Description:** `tearDownPausedWorld` in `src/systems/worldTransition.ts` gains `export` and nothing else.
+  `src/board/boardWorld.ts` exports `buildBoardWorld()` (calls `bootWorld(getActiveLocaleId())` once) and
+  `playAt(pin)`: the teardown; `setSongPin(pin)`; every robot and company of the active locale removed
+  (`removeRobot`, `removeCompany`); `initializeLocale(localeId, { startSystems: false })`;
+  `await powerController.start()`; `startLocaleSystems(localeId)`. It returns the section laid
+  (`Locale.song.section`) so a caller knows its bars. The engine is mocked in the test as
+  `src/systems/powerController.world.test.ts` mocks it.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`: after `playAt({ progressions: {}, song: '1', section: '3',
+  once: true })` on a built world, the locale has `MAX_ROBOTS` robots, `Locale.song` is song 1's third section laid
+  on the locale's `createdAtMeasure`, the robots `outOn` gives for that bar are `Active` and the rest `Docked`, and
+  the mocked `AudioEngine.start` and `killAll` were each called.
+
+  **Acceptance criteria:**
+  - [ ] `playAt` opens the pinned section with its band out on its first bar, through `initializeLocale` (spec §1.6,
+        steps 1 to 4).
+  - [ ] A second `playAt` with another section leaves `MAX_ROBOTS` robots (none doubled) and the new section laid.
+  - [ ] `playAt` calls neither `powerController.coldStart` nor `powerOnSequence`, and the app's heard-a-world flag
+        is not written (the fake storage in the test stays without it).
+  - [ ] `worldTransition.test.ts` passes unchanged.
+
+  **Mutants:** skip removing the robots (the roster is not rebuilt, the old section stands); set the pin after
+  `initializeLocale`; skip the teardown on a second play.
+
+  **Verification:** `npx vitest run src/board/boardWorld.test.ts src/systems/worldTransition.test.ts` passes.
+
+  **Dependencies:** Tasks 2, 3, 4.
+
+  **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`, `src/systems/worldTransition.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 6: `boardWorld.ts` — the end of a listen**
+
+  **Description:** `playAt` subscribes to the measure (`subscribeToMeasure`, `src/engine/beatClock.ts`). On the
+  first measure at or past the laid section's `start + bars` it arranges one pause, `BOARD_TAIL_SECONDS` (4) later:
+  `AudioEngine.pause()`. The wait is the engine's transport `scheduleOnce` if `AudioEngine` exposes one the board
+  can use; if it does not, a plain timeout, since the music has ended and this is not musical timing (spec §3). The
+  commit says which. `stopListen()` cancels a pending pause, unsubscribes and runs the teardown; `playAt` calls it
+  first. `playAt` takes an `onEnd` callback, called when the pause runs.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`: with the measure driven by hand, no pause is asked for
+  inside the section; one is asked for after the bar past its last, `BOARD_TAIL_SECONDS` on; `onEnd` runs once; a
+  `stopListen()` before the tail is up means no pause and no `onEnd`.
+
+  **Acceptance criteria:**
+  - [ ] The context is paused once, `BOARD_TAIL_SECONDS` after the section's last bar line (spec §1.6, ruling 7).
+  - [ ] `BOARD_TAIL_SECONDS` is under `GAP_SECONDS` (the test compares the two constants).
+  - [ ] A new `playAt` during the tail cancels the old pause.
+  - [ ] No note is scheduled by the board; it calls only `pause`.
+
+  **Mutants:** pause on the section's last bar and not after it; leave the pending pause standing on
+  `stopListen`; call `onEnd` at the bar line.
+
+  **Verification:** `npx vitest run src/board/boardWorld.test.ts` passes.
+
+  **Dependencies:** Task 5.
+
+  **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 7: `Board.tsx` — the probe's button and report**
+
+  **Description:** The placeholder `Board.tsx` calls `buildBoardWorld()` on mount and shows two number boxes (song,
+  default 1; section, default the song's first chorus, counted from 1 as `?debug` counts) and one Play button that
+  calls `playAt` with `once` and no candidate. On each measure of a listen it logs one console line: the measure,
+  each robot's `docking` and `activity`, and whether `isDockMuted` holds for it. On the listen's end it logs the
+  seconds from the press to `playAt`'s return. This report is what rulings 6 and 8 are answered from; Task 20
+  replaces the buttons and keeps the report behind `?debug`.
+
+  **Proof:** Look — on `board.html`, press Play: Kryndara's song 1 chorus plays once with its band out from the first
+  bar and stops in silence; the console holds a line a measure and the wait. Claude does the look in a browser if
+  it can, and says so if it cannot. No test: the task's behaviour is `playAt`'s, tested in Tasks 5 and 6.
+
+  **Acceptance criteria:**
+  - [ ] One press plays the section through all its passes and nothing after it (spec §1.6).
+  - [ ] The console's lines name who was out and who was silenced on every measure, and the wait in seconds.
+  - [ ] No `Tablet`, `OceanScene` or console is rendered (spec §1.2).
+
+  **Mutants:** None (no test).
+
+  **Verification:** The Look above, with the console's lines pasted into the commit message or the task's Done
+  note.
+
+  **Dependencies:** Tasks 5, 6.
+
+  **Files:** `src/board/Board.tsx`
+
+  **Estimated scope:** S
+
+### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] Crawford opens `board.html` and hears Kryndara's song 1 chorus as shipped, once, then silence, and compares
+      it with the app under `?pin=song:1,section:<n>`.
+- [ ] **Ruling 6 comes back.** Claude reports from Task 7's lines: did any robot whose spell ended inside the
+      section fall silent (`activity` reaching `'charging'`), with no scene on the page? If not, Claude lays out the
+      two ways on (the scene mounted out of sight; the board writing the arrival itself) and he rules. Neither is
+      built before he does.
+- [ ] **Ruling 8 comes back.** The wait from press to sound, in seconds. If he finds it too long, the re-lay in
+      place is planned as a new task before Slice B.
+- [ ] Nothing after this line is started until he has listened.
+
+---
+
+### Phase 3: The candidate (`candidate`)
+
+- [ ] **Task 8: `song.ts`, `songPin.ts`, `songForm.ts`, `songSingers.ts` — a candidate writes its type**
+
+  **Description:** `src/types/song.ts` gains `TuneCandidate` (`type`, `style`, `stream`, `key`; spec §4) and the
+  optional `SongPin.candidate` and `Song.candidate`. `songPin.ts` gains `pinnedCandidate(pin)`. `songFrom`
+  (`songForm.ts`) puts the pin's candidate on the song it returns and hands it to the tunes it writes.
+  `songStyles` (`songSingers.ts`) gives the candidate's style for the candidate's type and the character's style
+  for the other two. The stream and the memo's key are Task 9's; in this task a candidate's tune is written on the
+  type's own stream.
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts`: under a pin with a chorus candidate of a made-up style (a
+  swap odds of 1, a window of `{ behind: 2, ahead: 9 }`), `sectionTune` for a chorus of `songOf(...)` gives a tune
+  whose B is a swap and whose notes keep inside that window; the verse's tune equals the unpinned song's.
+
+  **Acceptance criteria:**
+  - [ ] The candidate's type is written from the candidate's record; the other two types from the song's own style
+        (spec §1.3, ruling 3).
+  - [ ] `songOf(...).candidate` is the pin's candidate; with no candidate it is absent and the song is what it is
+        today.
+  - [ ] `sectionTune`, reading the song alone, gives the tune `songFrom` wrote (the two are deep-equal).
+  - [ ] Existing tests keep their expectations; a call site gains an argument at most.
+
+  **Mutants:** apply the candidate's style to all three types; have `songStyles` ignore `song.candidate` (so
+  `sectionTune` reads Hymn's tune while `songFrom` reserved for the candidate's); drop the candidate from the
+  returned song.
+
+  **Verification:** `npx vitest run src/engine/songSingers.test.ts src/engine/songForm.test.ts
+  src/engine/songForm.pinMemo.test.ts` passes.
+
+  **Dependencies:** None (independent of Phases 1 and 2).
+
+  **Files:** `src/types/song.ts`, `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songSingers.ts`,
+  `src/engine/songSingers.test.ts`
+
+  **Estimated scope:** M (four source files, one concern)
+
+- [ ] **Task 9: `songSingers.ts` — the candidate's stream and the memo's key**
+
+  **Description:** `tunesFor` writes the candidate's type on `candidate.stream` and the other two on their own
+  streams, the `taken` chain as it is. `tunesOf`'s memo key takes `candidate.key` for the candidate's type.
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts`: two candidates with equal styles and different streams
+  write different chorus tunes in most of fifty worlds; two with one stream and different keys and styles give two
+  writings at one world and place; a candidate whose stream is the type's own and whose style is Hymn's gives the
+  unpinned song's tune.
+
+  **Acceptance criteria:**
+  - [ ] A candidate's tune is written on its own stream (spec §1.3, §1.4).
+  - [ ] The memo never hands one candidate another's tunes, nor the unpinned song's (spec §1.1, the memo's key).
+  - [ ] The centre on the world's own stream is the world's own tune (ruling 5a).
+  - [ ] The verse and the bridge of a chorus-candidate song are on their own streams.
+
+  **Mutants:** key the memo on the style's `id` alone; write the candidate on the type's own stream; write all
+  three types on the candidate's stream.
+
+  **Verification:** `npx vitest run src/engine/songSingers.test.ts` passes.
+
+  **Dependencies:** Task 8.
+
+  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 10: `songForm.ts` — `pinFaults` names a candidate the song cannot play**
+
+  **Description:** `pinFaults(pin, world)` adds one line when the pin holds a candidate whose type the pinned song
+  (`pinnedSong`, 0 with none) does not play in that world.
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`: a bridge candidate pinned on a song with no bridge gives one
+  fault naming the type and the song; a chorus candidate on a song with a chorus gives none.
+
+  **Acceptance criteria:**
+  - [ ] The fault names the type and the song's number (spec §1.3).
+  - [ ] No fault without a candidate; the existing faults are unchanged.
+
+  **Mutants:** fault every candidate; read song 0 whatever the pin's song.
+
+  **Verification:** `npx vitest run src/engine/songForm.test.ts` passes.
+
+  **Dependencies:** Task 8.
+
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 11: `songSingers.test.ts` — every sung note is one its chord holds, under a candidate**
+
+  **Description:** The property ruling 1 rests on, tested through the readers the engine uses. Over twenty worlds
+  and three made-up styles (wide window, all skips, B always its own figure), for each bar of the candidate's
+  section, every event `tuneBarOn` hands back names a slot the section's chord on that bar holds. If the test
+  passes on first run, the task is still a commit: it is the guard that Tasks 8 and 9 kept `songFrom`'s reserve and
+  `sectionTune`'s reading on one tune, and its mutants are run to show it bites. If it fails, the fault is in Task 8
+  or 9 and is fixed there.
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts`, shown red by the first mutant below before it is
+  committed (the test is the deliverable; the code under it is Tasks 8 and 9).
+
+  **Acceptance criteria:**
+  - [ ] No sung note of a candidate's section is outside its chord (spec §1.3, ruling 1; Melody Logic).
+  - [ ] The test reads slots through `tuneBarOn` and the section's built chords, not through file text.
+
+  **Mutants:** have `songFrom` reserve for the unpinned tunes while `sectionTune` reads the candidate's; have
+  `sectionNeeds` skip the candidate's type.
+
+  **Verification:** `npx vitest run src/engine/songSingers.test.ts` passes; each mutant fails it.
+
+  **Dependencies:** Tasks 8, 9.
+
+  **Files:** `src/engine/songSingers.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint A: Slice A complete — STOP, his PR
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
+      test.
+- [ ] Look: the app on a preset link starts and sings as before.
+- [ ] `checkpoint-review` run on Tasks 2 to 11 in a fresh session; its findings acted on or answered.
+- [ ] Gate 1's two rulings are recorded in the spec's §7.1.
+- [ ] His PR of `feature/listening-board-probe`.
+
+---
+
+### Phase 4: The round (Slice B, `feature/listening-board-board`)
+
+- [ ] **Task 12: `boardRound.ts` — a round's types and `candidateFaults`**
+
+  **Description:** `src/board/boardRound.ts` exports `DialName` (the numeric fields of `TuneStyle` a round may
+  name), `DialRange`, `BoardRound` and `BoardCandidate` (a number, `centre`, the `dials` moved, the whole `style`,
+  the `stream`, the `key`, its `faults`), and `candidateFaults(style)`: a list of plain strings from
+  `boardWords.ts`'s later home (constants in this file until Task 18). Faults: a set of odds that does not add to 1
+  within a small tolerance or holds a weight under 0; a window with less room than `leapSteps.fifth` and `aHeadroom`
+  need (the room `tuneWindow` and `headroomWindow` in `tuneMaker.ts` assume; the task reads them and states the
+  rule in the function's comment); a `cells` list with fewer than two note counts (`cellNotes`,
+  `src/data/tuneCells.ts`); an empty `families`.
+
+  **Proof:** RED test — `src/board/boardRound.test.ts`: no fault on `TUNE_STYLES.hymn`; one fault each on a
+  `moveOdds` adding to 0.9, a negative weight, a window of `{ behind: 0, ahead: 3 }`, a cells list of two cells
+  with one note count.
+
+  **Acceptance criteria:**
+  - [ ] Hymn has no fault (spec §1.4).
+  - [ ] Each fault names the dial it is about.
+  - [ ] The function is pure and imports nothing from the stores or the engine's stateful modules.
+
+  **Mutants:** accept odds adding to 0.9; skip the window check; count cells and not their note counts.
+
+  **Verification:** `npx vitest run src/board/boardRound.test.ts` passes.
+
+  **Dependencies:** Task 8 (`TuneCandidate`).
+
+  **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 13: `boardRound.ts` — `candidatesOf`**
+
+  **Description:** `candidatesOf(round, where)` with `where` the world's key, the place (`songPlace`) and the tune
+  type. Eight candidates. Candidate 1: the round's centre values over `styleOf(round.style)`, on the stream
+  `<world>:song:<placeName(place)>:tune:<type>` (the one `tunesFor` uses). Candidates 2 to 8: each named dial moved
+  with `alea('board:<world>:<style>:<round>:<n>')`, their tune's stream the type's own with
+  `:board:<style>:<round>:<n>` added. Odds: each weight moved by up to the range's `spread` either way, floored at
+  0, then scaled to add to 1. A number: even inside `min` to `max`; `window`'s two fields, `aHeadroom` and `spanMin`
+  rounded to whole numbers. A round's `cells` and `families`, where given, replace the style's. Each candidate's
+  `key` is a short hash of its style record and stream; its `faults` are `candidateFaults` of its style.
+
+  **Proof:** RED test — `src/board/boardRound.test.ts`: eight candidates; the first equals the centre and is on the
+  type's own stream; every moved number is inside its range and every moved set of odds adds to 1 with no weight
+  under 0, over fifty worlds; a dial the round does not name equals Hymn's; two calls are deep-equal; another world,
+  round number or style changes candidates 2 to 8; two rounds differing in one range give different keys for
+  candidate 2.
+
+  **Acceptance criteria:**
+  - [ ] Eight candidates, the first the centre on the world's own stream (spec §1.4, ruling 5a).
+  - [ ] A candidate is a function of the round, the world, the place, the type and its number, and nothing else.
+  - [ ] The key changes when any value of the style or the stream does.
+  - [ ] Whole-number fields are whole.
+
+  **Mutants:** move candidate 1; leave the world out of the stream; skip the scaling to 1; key on the candidate's
+  number alone; draw every candidate from one stream (all seven equal).
+
+  **Verification:** `npx vitest run src/board/boardRound.test.ts` passes.
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 14: `rounds/hymn-01.ts`, `rounds/index.ts` — round 1**
+
+  **Description:** `src/board/rounds/hymn-01.ts` exports round 1: style `hymn`, centres Hymn's own values, ranges
+  for the seven sets of odds and for `window`, `aHeadroom` and `spanMin` (ruling 2), wide on purpose, each with a
+  one-line comment marking it Claude's first cut. No `cells` or `families`. `src/board/rounds/index.ts` exports
+  `ROUNDS`, the rounds in order, and `newestRound(style)`.
+
+  **Proof:** RED test — `src/board/rounds/rounds.test.ts`: for each round in `ROUNDS`, the centre has no fault, and
+  the two extreme styles a range allows (every number at its `min`, every number at its `max`) have none;
+  `newestRound('hymn')` is the highest round number. It fails before the files exist. The values themselves are a
+  Read.
+
+  **Acceptance criteria:**
+  - [ ] Round 1's centre is `TUNE_STYLES.hymn` value for value (spec §1.4; the test compares the centre candidate's
+        style with `styleOf('hymn')`).
+  - [ ] No range lets a candidate be faulty at its ends.
+  - [ ] `leapSteps`, `halfCloseSlots` and `landingSlots` are not named (ruling 2).
+
+  **Mutants:** widen `window`'s range until its `min` is under the leap's room; add a second round with a lower
+  number last in `ROUNDS` and see `newestRound` still pick the highest.
+
+  **Verification:** `npx vitest run src/board/rounds/rounds.test.ts` passes.
+
+  **Dependencies:** Task 13.
+
+  **Files:** `src/board/rounds/hymn-01.ts`, `src/board/rounds/index.ts`, `src/board/rounds/rounds.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint: the round
+- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/board` passes.
+- [ ] Claude prints round 1's eight candidates for Kryndara's song 1 chorus (their moved dials) in the checkpoint
+      note, so he can see how far apart they sit before anything is heard.
+
+---
+
+### Phase 5: The reading (`reading`)
+
+- [ ] **Task 15: `tuneReading.ts` — what a tune did**
+
+  **Description:** `src/board/tuneReading.ts` exports `TuneReading` and `tuneReading(type, tune, section)`, built
+  from `tuneRow` and `readIdea` (`src/systems/tuneSweep.ts`) and nothing else: the family; for A and B the cells,
+  the kind, the moves by size, the heard leap, the shift, an `again` idea's start, the span, the lowest and highest
+  note, `peak` (the chord and slot of the highest note, the first where two tie), both landings' tones, the
+  variation's kind, and `flat`, `low`, `redraws` and `swap` where the row has them. It also hands back each idea's
+  `chords[].positions` for the rhythm strip.
+
+  **Proof:** RED test — `src/board/tuneReading.test.ts`: on a tune written by `writeTune` from a made-up style with
+  a swap odds of 1, `B.swap` is true and B's cells are A's; on a hand-made `Tune` of known notes, the moves by size,
+  the span, the peak's chord and slot and the landings' tones are the expected ones.
+
+  **Acceptance criteria:**
+  - [ ] Every field of spec §1.5 is present, absent where the tune has no such place (as `IdeaReading` has it).
+  - [ ] The function calls neither `tuneChecks` nor `styleOf`.
+  - [ ] The result is plain JSON (it survives `JSON.parse(JSON.stringify(x))` unchanged).
+
+  **Mutants:** read the peak as the last highest note; swap A's and B's readings; drop `swap`.
+
+  **Verification:** `npx vitest run src/board/tuneReading.test.ts` passes.
+
+  **Dependencies:** Task 8.
+
+  **Files:** `src/board/tuneReading.ts`, `src/board/tuneReading.test.ts`
+
+  **Estimated scope:** S
+
+---
+
+### Phase 6: The board (`board`)
+
+- [ ] **Task 16: `boardMarks.ts` — marks and notes**
+
+  **Description:** `src/board/boardMarks.ts` exports the `Mark` type (`keep`, `bin`, `love`), `markKey(where)` (the
+  world's seed, x and y, the song, the type, the style, the round, the candidate's number), and three functions
+  over a storage handed in (an object with `getItem` and `setItem`): `readMarks`, `setMark` (the same mark again
+  clears it) and `setNote`. Everything is kept under one local storage key, `trace-atlas.tune-board.v1`.
+
+  **Proof:** RED test — `src/board/boardMarks.test.ts`, with a fake storage: a mark set is read back; set again it
+  is cleared; a different mark replaces it; a note is kept beside a mark and without one; two worlds, two rounds or
+  two candidates do not read each other's; unreadable stored text reads as no marks.
+
+  **Acceptance criteria:**
+  - [ ] A reload (a fresh `readMarks` on the same storage) shows the marks and notes (spec §1.7).
+  - [ ] Only the board's own key is written.
+  - [ ] Broken stored text never throws.
+
+  **Mutants:** leave the round out of the key; make a second press of the same mark keep it; write under the
+  session store's key.
+
+  **Verification:** `npx vitest run src/board/boardMarks.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 17: `boardExport.ts` — the export's object and file name**
+
+  **Description:** `src/board/boardExport.ts` exports `boardExport(input)` and `exportFileName(input)`. The input is
+  the world's identity and key, the song, the section (its index, type, written progression in pin form, passes and
+  hold), the round, the eight candidates, their readings and the marks, and the time. The object is spec §1.7's,
+  `version: 1`, field for field. The download itself (a Blob and a link's click) is Task 20's.
+
+  **Proof:** RED test — `src/board/boardExport.test.ts`: on eight candidates with three marked and one noted, the
+  object has the eight in order, each with `number`, `centre` on the first alone, `stream`, `dials`, `style`,
+  `reading` and `faults`; the three have their `verdict`, the other five none; the file name is
+  `tune-board-hymn-1-kr1nd4ra-12-68-song1-chorus.json`.
+
+  **Acceptance criteria:**
+  - [ ] The field names are spec §1.7's exactly.
+  - [ ] An unmarked candidate is in the export with no `verdict`.
+  - [ ] `dials` holds only the dials the round moves; `style` the whole record.
+  - [ ] The object is plain JSON.
+
+  **Mutants:** leave unmarked candidates out; put the centre's dials on every candidate; write `verdict: null`.
+
+  **Verification:** `npx vitest run src/board/boardExport.test.ts` passes.
+
+  **Dependencies:** Tasks 13, 15, 16.
+
+  **Files:** `src/board/boardExport.ts`, `src/board/boardExport.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 18: `boardWords.ts`, `RhythmStrip.tsx` — the board's words and the strip**
+
+  **Description:** `src/board/boardWords.ts` holds every string the board shows: each dial's plain name and how its
+  value is said (`moveOdds` as five named shares, `window` as "4 down, 15 up"), the marks, the buttons, the
+  faults (moved here from Task 12's constants), the empty states. Outside the content layer by ruling 4.
+  `src/board/RhythmStrip.tsx` draws one idea: a group a chord, eight positions each, a note's start, a held
+  position and a rest told apart by a class and by a text alternative for the whole strip.
+
+  **Proof:** RED test — `src/board/RhythmStrip.test.tsx`: rendered with two chords of known positions, it shows two
+  groups of eight, the starts, helds and rests in the given order, and one accessible name that says the pattern.
+  The words are a Read.
+
+  **Acceptance criteria:**
+  - [ ] The strip shows every chord of the idea, eight positions each (spec §1.5).
+  - [ ] A start, a held position and a rest are told apart without colour alone.
+  - [ ] No string is written in a component under `src/board/`; each comes from `boardWords.ts`.
+
+  **Mutants:** draw a held position as a start; drop the last chord.
+
+  **Verification:** `npx vitest run src/board/RhythmStrip.test.tsx src/board/boardRound.test.ts` passes.
+
+  **Dependencies:** Tasks 12, 15.
+
+  **Files:** `src/board/boardWords.ts`, `src/board/RhythmStrip.tsx`, `src/board/RhythmStrip.test.tsx`,
+  `src/board/boardRound.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 19: `CandidateRow.tsx` — one row**
+
+  **Description:** A stateless row: the candidate's number (the centre named as such), each moved dial's value in
+  words with the centre's beside it, the family and cells its tune drew, A's and B's strips, `flat` or `low` where
+  kept so, its faults, three mark buttons (pressed state by `aria-pressed`), a note box, and Play. Props in,
+  callbacks out; no store, no engine.
+
+  **Proof:** RED test — `src/board/CandidateRow.test.tsx`: a row shows its dial values and the centre's; pressing
+  Keep calls `onMark('keep')`; the pressed mark reads as pressed; typing calls `onNote`; a candidate with a fault
+  shows it and its Play is disabled; the playing row says it is playing.
+
+  **Acceptance criteria:**
+  - [ ] Everything spec §1.7 lists for a row is shown.
+  - [ ] A faulty candidate cannot be played (spec §1.4).
+  - [ ] Every control is reachable and operable by keyboard, and each has a name.
+
+  **Mutants:** enable Play on a faulty candidate; show the centre's values in place of the candidate's; call
+  `onMark` with the wrong mark.
+
+  **Verification:** `npx vitest run src/board/CandidateRow.test.tsx` passes.
+
+  **Dependencies:** Task 18.
+
+  **Files:** `src/board/CandidateRow.tsx`, `src/board/CandidateRow.test.tsx`
+
+  **Estimated scope:** M
+
+- [ ] **Task 20: `Board.tsx` — the picks, the eight rows, the listen, the export**
+
+  **Description:** `Board.tsx` replaces Task 7's probe. It takes its world as a prop with a default of
+  `boardWorld.ts`'s functions, so a test hands a fake. The picks: a song (default 1) and a section type (default the
+  chorus); a song that does not play the type shows the empty state. It works out the place, the round
+  (`newestRound('hymn')`), the eight candidates (`candidatesOf`), and for each the song under its pin
+  (`songOf(worldKey, song, pin, bands)`), its tune (`sectionTune`) and its reading (`tuneReading`). Play on a row
+  calls the world's `playAt` with the pin (the song, the section's number, `once`, the candidate); Replay,
+  Previous and Next are Play on the same row or its neighbour, wrapping at neither end; the row playing is marked
+  until `onEnd`. Marks and notes go through `boardMarks.ts` on `window.localStorage`. Export builds
+  `boardExport`'s object and downloads it. Task 7's per-measure report stays, behind `isDebugEnabled()`.
+
+  **Proof:** RED test — `src/board/Board.test.tsx`, with a fake world and a fake storage: eight rows for Kryndara's
+  song 1 chorus; Play on row 3 asks the fake to play a pin whose candidate is candidate 3's and whose `once` is
+  set; Next then asks for candidate 4's; Previous on row 1 and Next on row 8 ask for nothing; Keep on a row is
+  shown and survives a remount; picking a type the song does not play shows the empty state and no rows; Export
+  hands the download the object `boardExport` gives for the marks made.
+
+  **Acceptance criteria:**
+  - [ ] Eight rows, each with its own tune's reading (spec §1.7).
+  - [ ] Play, Replay, Previous and Next each start a listen from the top (spec §1.6).
+  - [ ] The pin a listen is played under holds the picked song, the first section of the picked type, `once` and
+        the candidate.
+  - [ ] Marks survive a reload; the export is spec §1.7's.
+  - [ ] Nothing is written to a store's saved state, a save or the address beyond Task 4's.
+
+  **Mutants:** play every row with the centre's candidate; leave `once` off the pin; export only marked rows; read
+  the reading from the unpinned song.
+
+  **Verification:** `npx vitest run src/board` passes.
+
+  **Dependencies:** Tasks 6, 9, 14, 17, 19.
+
+  **Files:** `src/board/Board.tsx`, `src/board/Board.test.tsx`
+
+  **Estimated scope:** M (one component, wiring only; split the export's download into its own task if the
+  component passes about 200 lines)
+
+- [ ] **Task 21: `Board.css`, `CandidateRow.css`, `RhythmStrip.css` — the page's look**
+
+  **Description:** Plain CSS for a desk-width page: the picks on one line, eight rows that each fit a screen's
+  width without scrolling sideways at 1280 px, the strips legible, the pressed mark and the playing row plain to
+  see, visible focus. The app's tokens from `src/index.css` where one fits. No phone layout (spec §7.2).
+
+  **Proof:** Look — `board.html` at 1280 px and 1920 px: eight rows read without sideways scroll; the playing row
+  and each pressed mark are obvious; tabbing shows focus on every control.
+
+  **Acceptance criteria:**
+  - [ ] The eight rows and the picks fit 1280 px.
+  - [ ] Focus is visible on every button and the note box.
+
+  **Mutants:** None (no test).
+
+  **Verification:** The Look above, done in a live browser and recorded in the commit, or flagged at Gate 2 if not
+  done this session. No test file: the test environment loads no stylesheet.
+
+  **Dependencies:** Task 20.
+
+  **Files:** `src/board/Board.css`, `src/board/CandidateRow.css`, `src/board/RhythmStrip.css` (no `*.test.ts`)
+
+  **Estimated scope:** S
+
+### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] Crawford runs round 1 on Kryndara's song 1 chorus: listens to the eight, marks them, exports.
+- [ ] **The eight differ audibly** (his call). If they do not, round 1's ranges are widened (a change to Task 14's
+      file, its test still passing) and he listens again.
+- [ ] **A reload replays each one the same** (his call, on two or three of them).
+- [ ] He hands Claude the export. Nothing after this line is started until he has.
+
+- [ ] **Task 22: `rounds/hymn-02.ts` — the next round, from his export**
+
+  **Description:** Claude reads his export (the dials, the readings and the verdicts), writes what the kept and
+  loved tunes did that the binned ones did not, and proposes `src/board/rounds/hymn-02.ts`: new centres and
+  narrower ranges, each with a one-line reason in a comment. Added to `ROUNDS`. He rules on the proposal; Hymn's
+  record in `TUNE_STYLES` does not change whatever he rules (intent, Q1).
+
+  **Proof:** Read — his review of the proposal against his own marks. Task 14's test covers the new file (its
+  centre and its ranges' ends have no fault).
+
+  **Acceptance criteria:**
+  - [ ] The proposal names, for each dial it moves, what in the export it rests on (spec §5.2, the third point).
+  - [ ] `npx vitest run src/board/rounds/rounds.test.ts` passes with round 2 in `ROUNDS`.
+  - [ ] `src/data/tuneStyles.ts` is not touched.
+
+  **Mutants:** None new (Task 14's test).
+
+  **Verification:** `npx vitest run src/board/rounds/rounds.test.ts` passes; the board shows round 2.
+
+  **Dependencies:** Gate 2.
+
+  **Files:** `src/board/rounds/hymn-02.ts`, `src/board/rounds/index.ts`
+
+  **Estimated scope:** S
+
+---
+
+### Phase 7: Docs (`docs`)
+
+- [ ] **Task 23: `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md` — how the board is used**
+
+  **Description:** `docs/LISTENING_BOARD.md`: the address and the dev server; the picks; what a round, a candidate,
+  the centre, a mark and a reading are; how a listen is played and ends; the export's fields with one real example
+  (from his Gate 2 export, trimmed); how an agent writes the next round file and where; what the board ignores (a
+  link's `s=`, phones); that its strings are outside the content layer (ruling 4); what was learned at Gate 1 about
+  the dock's silence. `docs/reference/tune-board/README.md`: one paragraph on what goes in the folder (ruling 5b).
+  His Gate 2 export is saved there if he wants it kept.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Every function, file and field named is spot-checked against the shipped source.
+  - [ ] An agent with this doc and an export, and nothing else, could write a round file.
+
+  **Mutants:** None (no test).
+
+  **Verification:** Manual review; every documented name checked against the code.
+
+  **Dependencies:** Task 22.
+
+  **Files:** `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md`
+
+  **Estimated scope:** S (docs only)
+
+- [ ] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
+
+  **Description:** `docs/SONG_SYSTEM.md`'s section on the developer's pin gains `candidate` and `once`: what each
+  does, that the board sets them and the address cannot. `CLAUDE.md`'s reference list gains one line for
+  `docs/LISTENING_BOARD.md`, and its `SONG_SYSTEM.md` line names the two parts; **the CLAUDE.md edit is ask-first
+  (spec §3): Claude shows him the two lines and waits.** Roadmap 106's entry is brought up to "what shipped".
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] `SONG_SYSTEM.md` names `setSongPin`, `pinnedCandidate`, `pinnedOnce` and `Song.candidate` as shipped.
+  - [ ] CLAUDE.md changes only by the lines he approved.
+  - [ ] Roadmap 106 says what shipped and what waits (the room's dials, phase 4).
+
+  **Mutants:** None (no test).
+
+  **Verification:** Manual review; every link opened once.
+
+  **Dependencies:** Task 23.
+
+  **Files:** `docs/SONG_SYSTEM.md`, `CLAUDE.md`, `docs/todo/roadmap.md`
+
+  **Estimated scope:** S (docs only)
+
+### Checkpoint B: Complete — STOP, his PR
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] Look: `dist/` holds no `board.html` and no chunk from `src/board/`.
+- [ ] Look: the app on a preset link starts and sings as before.
+- [ ] `checkpoint-review` run on Tasks 12 to 24 in a fresh session; its findings acted on or answered.
+- [ ] The intent's three success points are each ticked at Gate 2, or the one that is not is named here.
+- [ ] Any look not done in a live browser is named here, never skipped in silence.
+- [ ] His PR of `feature/listening-board-board`.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| With no scene mounted the work loop never marks a homebound robot `'charging'`, so it keeps playing and the board is not what a world plays | High | Task 7's per-measure report and Gate 1 exist for this; ruling 6 sends it back to Crawford before Slice B. Nothing is built on a guess |
+| A listen's rebuild (12 robots, their voices) makes each Play slow | Medium | Task 7 logs the wait; ruling 8 comes back at Gate 1 with the number |
+| `songFrom` reserves for one tune and `sectionTune` reads another, so a singer sings outside its chord | High | Task 11's property test over twenty worlds and three styles; Task 8's "deep-equal" criterion |
+| A candidate reads another's memo entry after a round file is edited (hot reload keeps the memo) | Medium | The key is a hash of the candidate's values (Task 13) and is in `tunesOf`'s key (Task 9); the pin's JSON is already in `songOf`'s |
+| A nudged style the maker writes badly from (endless redraws, every idea `flat`) | Medium | `candidateFaults` (Task 12), the ranges'-ends test (Task 14), `flat`, `low` and `redraws` shown on the row (Task 19) |
+| The eight sound alike, so a round teaches nothing | Medium | Round 1's ranges are wide on purpose; the round's checkpoint prints the eight's dials; Gate 2 widens and repeats |
+| The board writes the app's local storage (the heard-a-world flag, the session store) from the same origin | Medium | Task 5 avoids `coldStart` and tests that the flag is not written; Task 16 tests the board's own key |
+| `setSongPin` or the pin's new parts reach a production world | Low | `setSongPin` is a no-op outside `DEV_TUNING` (Task 2); `readSongPin` gives null outside it already; nothing imports `src/board/` |
+| Board code reaches the app's bundle through a shared import | Low | Nothing outside `src/board/` imports it (a Read at each checkpoint) and the `dist/` look |
+| The tail's pause lands after the break, in the next song | Low | Task 6's test holds `BOARD_TAIL_SECONDS` under `GAP_SECONDS` |
+| `tuneSweep.ts` drags harness-only code into the page | Low | Its imports were read (2026-12-21): engine and data modules only; Task 15's test runs it under jsdom |
+
+## Open Questions
+
+Carried from the spec's §7.1. All eleven are ruled; two come back by their own ruling.
+
+1. The band's notes under a candidate. **Resolved:** the song is rebuilt for each candidate (Tasks 8, 11).
+2. Which dials round 1 moves. **Resolved:** the seven sets of odds, `window`, `aHeadroom`, `spanMin`; cells and
+   families whole (Tasks 13, 14).
+3. The other two tunes. **Resolved:** the song's own style, their own streams (Tasks 8, 9).
+4. The board's strings. **Resolved:** `src/board/boardWords.ts`, outside the content layer (Task 18).
+5. Candidate 1 and where exports go. **Resolved:** the centre on the world's own stream (Task 13);
+   `docs/reference/tune-board/` (Task 23).
+6. The dock's silence with no scene. **Open by ruling** — Gate 1 reports; Crawford rules if robots are not
+   silenced.
+7. How a listen ends. **Resolved:** `once`, then a pause four seconds on (Tasks 3, 6).
+8. The rebuild's wait. **Open by ruling** — Gate 1 reports the seconds; Crawford rules if it is too long.
+9. A later, fuller pass. **Resolved:** not in this phase.
+10. Gates and PRs. **Resolved:** two PRs, Checkpoints A and B, each after its gate.
+11. The roadmap entry. **Resolved:** Task 1.
+
+New in this plan, both ruled by Crawford on 2026-12-21: **keep both tasks.**
+
+12. **Task 11 is a test with no code change of its own.** It is the guard on ruling 1, shown red by a mutant and
+    not by a missing feature. If he would rather it be acceptance criteria on Task 9, the two fold together.
+13. **Task 22 is Claude's proposal for round 2, inside this phase,** because the intent's third success point is
+    "an agent can read the export and write a sensible next round file". If he would rather the phase close at his
+    export, Task 22 leaves and Task 23's example comes from round 1 alone.

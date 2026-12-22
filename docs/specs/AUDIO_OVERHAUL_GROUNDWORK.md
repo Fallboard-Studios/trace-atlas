@@ -10,7 +10,12 @@
 > - Build check: `npm run build`
 > - Dev server: `npm run dev`
 
-**Status: written 2026-12-20 from the confirmed intent
+**Status: shipped and archived, 2026-12-21.** All three slices are merged (PRs #711, #712 and #713); Checkpoint C
+passed, the four sweeps the same as the baseline, and the Melody Logic sentence extended in his chosen words; roadmap
+[105](../todo/archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)
+is archived. What is left for phase 5 stands on roadmap 105's stub. The history follows.
+
+**Status, as it went: written 2026-12-20 from the confirmed intent
 [docs/intent/audio-overhaul-groundwork.md](../intent/audio-overhaul-groundwork.md) (`interview-me`, 2026-12-20). Its nine
 questions were ruled by Crawford on 2026-12-20, each as recommended (§7.1). Its plan,
 [docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md), was approved the same day; nothing
