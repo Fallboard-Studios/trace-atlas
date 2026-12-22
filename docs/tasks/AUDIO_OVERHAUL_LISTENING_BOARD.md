@@ -5,14 +5,15 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 [docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Roadmap slot: 106,
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
-**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Nothing is built.**
+**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3b are built;
+3c (from the review of Tasks 1 to 3b) is next.**
 
 ## Overview
 
 A dev-only page, `board.html`, plays one section of one song of a world eight ways, each with the singer's tune
-written from a style whose numbers were moved inside a round file's ranges. 26 tasks in two slices (24, and 3a and
-3b from the review of Tasks 1 to 3), each ending in Crawford's PR. **Slice A** proves the risky part first: the pin
-learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
+written from a style whose numbers were moved inside a round file's ranges. 27 tasks in two slices (24; 3a and 3b
+from the review of Tasks 1 to 3; 3c from the review of Tasks 1 to 3b), each ending in Crawford's PR. **Slice A**
+proves the risky part first: the pin learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
@@ -49,7 +50,9 @@ CSS and words, the round file's values and the docs are Looks and Reads.
 - **Order.** `probe` (Tasks 4 to 7) is before `candidate` (Tasks 8 to 11) because rulings 6 and 8 come back to
   Crawford from it and may change Slice B. Tasks 2 and 3 are before `probe` because a listen cannot end without
   `once` or change section without `setSongPin`. Tasks 3a and 3b (from the review of Tasks 1 to 3) are before it too:
-  without them the tail Gate 1 listens to is cut on a fade song and played on the wrong chord on every song.
+  without them the tail Gate 1 listens to is cut on a fade song and played on the wrong chord on every song. Task 3c
+  (from the review of Tasks 1 to 3b) is before it as well: the board is the first caller to change the pin under a
+  running world.
 - **Gates.** Two listens are his (spec §5.2): after Task 7 and after Task 21. Each PR waits on one.
 
 ## Dependency Graph
@@ -57,7 +60,7 @@ CSS and words, the round file's values and the docs are Looks and Reads.
 ```
 Task 1 (roadmap 106)
 
-Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's after, faded) → Task 3b (the break's chord)
+Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's after, faded) → Task 3b (the break's chord) → 3c
                  │                                                                        │
                  └───────────┬────────────────────────────────────────────────────────────┘
                              │
@@ -336,8 +339,54 @@ matching the code: "the section the world opens on", and "a section with nothing
   lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, one nit (the HUD test does not also check `chordAt`;
   not acted on, the songForm test covers it and both read `heldSection`).
 
+**From the review of Tasks 1 to 3b (2026-12-21, `checkpoint-review`, fresh session): APPROVE, nothing required, three
+considers, all taken on his word ("take care of the considers").** First: `heldSection` reads `sections[gap.after]`
+with no fallback, so an `after` its song has no section at leaves `chordAt` (every step's chord, in `stepNotes`) and
+the HUD's chord line reading `.chords` off nothing; the old rule (the song's last) could not fail. Before Task 2 the
+pin was fixed for the session, so a laid break always matched its song; now a break laid under one pin can be read
+under another whose song has fewer sections (a pinned progression or band changes the connectors laid between its
+sections; the review said an `end:` or `double` part, which change none). Nothing reaches it yet (spec §1.6 stops the
+running listen before it sets the pin), but the board is the first caller to change the pin under a world. Second:
+Task 3b's test reads `chordAt` on a break already laid, not the walk `stepNotes` takes one measure ahead of the tick
+(`chordAt` on the chorus at the break's first bar). Both are Task 3c. Third: `copyPin` copies only the top level and
+`progressions`, so Task 8's `SongPin.candidate` (a whole `TuneStyle` record) would be shared between `setSongPin`'s
+caller and the next read; Task 8 now copies it (its description, a criterion, a mutant, its Files). The review's two
+nits (this file's Status line, and an overlap between Task 3's and Task 3a's forecast tests, harmless) were the Status
+line, fixed, and nothing.
+
+- [ ] **Task 3c: `songForm.ts` — a break whose `after` its song does not have holds the song's last section**
+
+  **Description:** `heldSection` (`src/engine/songForm.ts`) gives the song's last section when `after` names no
+  section of the song (past its last, or below its first), as it does with no `after`, so `chordAt` and `chordLine`
+  never read a chord off nothing. Task 3b's describe also reads `chordAt` walked into the break from the chorus, the
+  way `stepNotes` reads it one measure ahead of the tick.
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`, in Task 3b's describe: `heldSection` of world `12:68` song 1
+  with `after` its section count, and with `after` -1, is the song's last section; `chordAt` in a break laid by hand
+  with `after` past the song's last gives the song's last chord and does not throw. Beside them, not RED (it passes
+  before the change): `chordAt` on the chorus laid under `once`, at the first and last bar of the break after it, is
+  the chorus's last chord.
+
+  **Acceptance criteria:**
+  - [ ] `heldSection` with an `after` its song has no section at gives the song's last section (both ends).
+  - [ ] `chordAt` in such a break gives the song's last chord, and does not throw.
+  - [ ] Under `once`, `chordAt` on the chorus at the first and last bar of the break after it gives the chorus's last
+        chord (the walk `stepNotes` takes).
+  - [ ] Task 3b's tests and the HUD's break tests pass unchanged.
+
+  **Mutants:** drop the fallback; fall back to the song's first section and not its last; `stepSong` drops `after`
+  (the walked assertion fails, with Task 3a's).
+
+  **Verification:** `npx vitest run src/engine/songForm.test.ts src/components/debug/hudLines.test.ts` passes.
+
+  **Dependencies:** Task 3b.
+
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
+
+  **Estimated scope:** XS
+
 ### Checkpoint: the pin at runtime
-- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a and 3b pass.
+- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a, 3b and 3c pass.
 - [ ] A world on the dev server with no pin, and one under `?pin=song:1,section:3`, start and sing as before (a
       short look).
 
@@ -492,11 +541,14 @@ matching the code: "the section the world opens on", and "a section with nothing
   (`songForm.ts`) puts the pin's candidate on the song it returns and hands it to the tunes it writes.
   `songStyles` (`songSingers.ts`) gives the candidate's style for the candidate's type and the character's style
   for the other two. The stream and the memo's key are Task 9's; in this task a candidate's tune is written on the
-  type's own stream.
+  type's own stream. `copyPin` (`src/utils/debugParams.ts`) copies the candidate too, its style's lists and objects
+  included, so `setSongPin`'s promise holds (Task 2's criterion 3; from the review of Tasks 1 to 3b).
 
   **Proof:** RED test — `src/engine/songSingers.test.ts`: under a pin with a chorus candidate of a made-up style (a
   swap odds of 1, a window of `{ behind: 2, ahead: 9 }`), `sectionTune` for a chorus of `songOf(...)` gives a tune
   whose B is a swap and whose notes keep inside that window; the verse's tune equals the unpinned song's.
+  `src/utils/debugParams.test.ts`: after `setSongPin` with a candidate, a change to the candidate handed in (its
+  style's odds and its window) does not reach the next `getSongPin()`, and two reads hand two candidates.
 
   **Acceptance criteria:**
   - [ ] The candidate's type is written from the candidate's record; the other two types from the song's own style
@@ -505,20 +557,22 @@ matching the code: "the section the world opens on", and "a section with nothing
         today.
   - [ ] `sectionTune`, reading the song alone, gives the tune `songFrom` wrote (the two are deep-equal).
   - [ ] Existing tests keep their expectations; a call site gains an argument at most.
+  - [ ] A change to the candidate handed to `setSongPin`, after the call, its style's lists and objects included, does
+        not reach the next `getSongPin()`; each read hands a candidate of its own (spec §1.3; Task 2's criterion 3).
 
   **Mutants:** apply the candidate's style to all three types; have `songStyles` ignore `song.candidate` (so
   `sectionTune` reads Hymn's tune while `songFrom` reserved for the candidate's); drop the candidate from the
-  returned song.
+  returned song; `copyPin` copies the candidate's top level only (its style shared).
 
   **Verification:** `npx vitest run src/engine/songSingers.test.ts src/engine/songForm.test.ts
-  src/engine/songForm.pinMemo.test.ts` passes.
+  src/engine/songForm.pinMemo.test.ts src/utils/debugParams.test.ts` passes.
 
-  **Dependencies:** None (independent of Phases 1 and 2).
+  **Dependencies:** Task 2 (`copyPin`); otherwise independent of Phases 1 and 2.
 
   **Files:** `src/types/song.ts`, `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songSingers.ts`,
-  `src/engine/songSingers.test.ts`
+  `src/engine/songSingers.test.ts`, `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
 
-  **Estimated scope:** M (four source files, one concern)
+  **Estimated scope:** M (five source files, one concern)
 
 - [ ] **Task 9: `songSingers.ts` — the candidate's stream and the memo's key**
 
@@ -601,8 +655,8 @@ matching the code: "the section the world opens on", and "a section with nothing
 - [ ] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
       test.
 - [ ] Look: the app on a preset link starts and sings as before.
-- [ ] `checkpoint-review` run on Tasks 3a to 11 in a fresh session (Tasks 1 to 3 were reviewed on 2026-12-21; the
-      note above Task 3a); its findings acted on or answered.
+- [ ] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
+      2026-12-21; the notes above Tasks 3a and 3c); its findings acted on or answered.
 - [ ] Gate 1's two rulings are recorded in the spec's §7.1.
 - [ ] His PR of `feature/listening-board-probe`.
 
