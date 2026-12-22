@@ -133,7 +133,7 @@ task. One task is one commit.
 
 ### Phase 1: The pin at runtime (Slice A, `feature/listening-board-probe`)
 
-- [ ] **Task 2: `debugParams.ts` — `setSongPin`**
+- [x] **Task 2: `debugParams.ts` — `setSongPin`**
 
   **Description:** Beside `getSongPin` in `src/utils/debugParams.ts`, add `setSongPin(pin, dev = DEV_TUNING)`: with
   `dev` true it replaces the module's `SONG_PIN` with a copy of `pin` (or null); with `dev` false it does nothing.
@@ -143,9 +143,9 @@ task. One task is one commit.
   and is not the same object; after `setSongPin(other, false)`, `getSongPin()` is unchanged.
 
   **Acceptance criteria:**
-  - [ ] `setSongPin(pin, true)` is what `getSongPin()` then hands back, a copy each call (spec §1.3).
-  - [ ] `setSongPin(pin, false)` changes nothing; `setSongPin(null, true)` clears the pin.
-  - [ ] A change to the object handed in, after the call, does not reach the next `getSongPin()`.
+  - [x] `setSongPin(pin, true)` is what `getSongPin()` then hands back, a copy each call (spec §1.3).
+  - [x] `setSongPin(pin, false)` changes nothing; `setSongPin(null, true)` clears the pin.
+  - [x] A change to the object handed in, after the call, does not reach the next `getSongPin()`.
 
   **Mutants:** drop the `dev` guard; store the argument itself and not a copy; make `null` a no-op.
 
@@ -156,6 +156,21 @@ task. One task is one commit.
   **Files:** `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `setSongPin(pin, dev = DEV_TUNING)` beside `getSongPin`:
+  with `dev` false it returns at once; otherwise `SONG_PIN` takes `copyPin(pin)` (null clears it). `copyPin`, the
+  top level and `progressions` copied, is now what `getSongPin` hands back too. Six tests in a new `setSongPin`
+  describe, each on a module loaded afresh: the pin handed back equal, never the same object, a new object (and new
+  progressions) each read; a set pin replaces one read from the address; a change to the pin handed in (top level
+  and progressions) after the call does not reach the next read; null clears a boot pin; dev false changes nothing,
+  a pin or null, pinned or not; and, from the review, the flag left out is `DEV_TUNING` (`../constants` mocked to
+  false: nothing set). `loadFreshWithQuery` moved to the file's top so both boot-time blocks share it. RED first
+  (`setSongPin is not a function`); mutants killed: the `dev` guard dropped, the argument stored and not a copy,
+  `null` a no-op, and the default flag `true` (the review's addition). `npx vitest run
+  src/utils/debugParams.test.ts` 51 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings). task-reviewer twice: APPROVE both times; the first run's two nits (the default flag untested, the
+  duplicated helper) fixed, the second's one nit carried forward: `copyPin` is shallow beyond `progressions`, so when
+  Task 8 adds `SongPin.candidate` (a whole `TuneStyle` record) it must copy that too, or criterion 3 stops holding.
 
 - [ ] **Task 3: `song.ts`, `songPin.ts`, `songForm.ts` — the pin's `once`**
 

@@ -172,8 +172,21 @@ export function isFloorOff(): boolean {
   return FLOOR_OFF;
 }
 
-/** The `?pin=` pin read at boot on the dev server, or null. A copy each call, so a caller's change never reaches the
- *  next read. Never stored, saved, linked or shown. */
+/** The `?pin=` pin read at boot on the dev server, or the one `setSongPin` last set, or null. A copy each call, so a
+ *  caller's change never reaches the next read. Never stored, saved, linked or shown. */
 export function getSongPin(): SongPin | null {
-  return SONG_PIN && { ...SONG_PIN, progressions: { ...SONG_PIN.progressions } };
+  return copyPin(SONG_PIN);
+}
+
+/** Replaces the pin with a copy of `pin` (null clears it), only when `dev` is true (DEV_TUNING: the dev server);
+ *  outside it, nothing changes. The listening board's way in (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3): a
+ *  change to `pin` after the call never reaches the next read. Never stored, saved, linked or shown. */
+export function setSongPin(pin: SongPin | null, dev: boolean = DEV_TUNING): void {
+  if (!dev) return;
+  SONG_PIN = copyPin(pin);
+}
+
+/** A pin's copy, its progressions copied too, so neither side's change reaches the other. */
+function copyPin(pin: SongPin | null): SongPin | null {
+  return pin && { ...pin, progressions: { ...pin.progressions } };
 }
