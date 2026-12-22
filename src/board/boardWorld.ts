@@ -23,6 +23,9 @@ import type { LaidSection, SongPin } from '../types/song';
 /** Whether buildBoardWorld has run this page load. */
 let built = false;
 
+/** The last playAt's build, settled either way, while it or one before it is still under way; null when none is. */
+let building: Promise<void> | null = null;
+
 /** The running listen's watch on the measure, and its pending pause once the section is over; null between listens. */
 let listen: { unsubscribe: () => void; pause: ReturnType<typeof setTimeout> | null } | null = null;
 
@@ -61,8 +64,31 @@ export function buildBoardWorld(): void {
  * the break's first bar), one pause of the context is arranged BOARD_TAIL_SECONDS on, and `onEnd` runs with it. The
  * wait is a plain timeout: AudioEngine exposes no transport scheduleOnce, and the music has ended, so this is not
  * musical timing (spec §3). The board schedules no note; AudioEngine.pause is its only call into the audio.
+ *
+ * One listen is built at a time (plan Task 7b): a call made while another is still building waits for it to settle,
+ * then runs, so no teardown lands inside another's AudioEngine.start() (whose `initialized` a killAll would clear, and
+ * both would start in full). A build that rejects rejects its own caller and leaves the next free. With none under
+ * way the build starts at once, inside the press that asked for it, where the first one wakes the audio context.
  */
-export async function playAt(pin: SongPin, onEnd?: () => void): Promise<LaidSection | undefined> {
+export function playAt(pin: SongPin, onEnd?: () => void): Promise<LaidSection | undefined> {
+  const before = building;
+  const run = before ? before.then(() => buildListen(pin, onEnd)) : buildListen(pin, onEnd);
+  const settled = run.then(
+    () => {},
+    () => {}
+  );
+  building = settled;
+  void settled.then(() => {
+    if (building === settled) building = null;
+  });
+  return run;
+}
+
+/** One listen's build, steps 1 to 4 of spec §1.6 (playAt). */
+async function buildListen(
+  pin: SongPin,
+  onEnd: (() => void) | undefined
+): Promise<LaidSection | undefined> {
   stopListen();
   setSongPin(pin);
   const localeId = getActiveLocaleId();

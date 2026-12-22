@@ -692,7 +692,7 @@ and 7d changes the report Gate 1 is answered from.
   src/board/boardAddress.test.ts` 9 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
   warnings). The address on the page is Task 7d's Look.
 
-- [ ] **Task 7b: `boardWorld.ts` — one listen is built at a time**
+- [x] **Task 7b: `boardWorld.ts` — one listen is built at a time**
 
   **Description:** `playAt` runs its calls one after another: a call made while another is still building waits for
   it, then runs (a module-level chain; a rejected build does not stop the next). Each call still resolves to its own
@@ -707,8 +707,8 @@ and 7d changes the report Gate 1 is answered from.
   runs. A first build that rejects still lets the second run. Task 6's overlap test keeps its expectations.
 
   **Acceptance criteria:**
-  - [ ] No teardown or start runs while another call's build is under way.
-  - [ ] A rejected build leaves the next call free to run, and rejects its own caller.
+  - [x] No teardown or start runs while another call's build is under way.
+  - [x] A rejected build leaves the next call free to run, and rejects its own caller.
 
   **Mutants:** drop the chain (the second's `killAll` lands inside the first's start); chain on the raw promise, so a
   rejection stops every later call.
@@ -716,6 +716,16 @@ and 7d changes the report Gate 1 is answered from.
   **Verification:** `npx vitest run src/board/boardWorld.test.ts` passes.
 
   **Dependencies:** Task 6. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `playAt` is no longer `async`: it hands its build
+  (`buildListen`, Task 5's and 6's body unchanged) to the chain. With no build under way it starts at once, so the
+  first press's `Tone.start()` is still called inside the click (a browser wakes the context only from a gesture);
+  otherwise it runs once the last build settles. `building` holds the last build settled either way, and is cleared
+  when that one settles with none after it. Two tests in Task 6's describe: the held start (RED first: `killAll` ran 2
+  times inside the first start, not 1), and a rejected start, which passed before the change (each call ran alone)
+  and is there for the second mutant. Task 6's overlap test passes unchanged. Mutants killed: no chain (1 test),
+  chaining on the raw promise (the rejection test, and the overlap test through the unhandled rejections). `npx
+  vitest run src/board` 23 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
 
 - [ ] **Task 7c: `boardWorld.ts` — the end of a listen is the app's pause**
 

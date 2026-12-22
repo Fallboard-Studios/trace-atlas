@@ -345,6 +345,54 @@ describe('the board world', () => {
       expect(clock.listeners).toContain(after);
     });
 
+    // Plan Task 7b: playAt itself runs one build at a time, so no caller has to keep the rule.
+    it('a playAt made while another awaits its start waits for it: no teardown and no start inside the first start', async () => {
+      let release!: () => void;
+      vi.mocked(AudioEngine.start).mockImplementationOnce(
+        () => new Promise<void>((resolve) => (release = resolve))
+      );
+      const first = vi.fn();
+      const second = vi.fn();
+      buildBoardWorld();
+
+      const one = playAt(pinAt('3'), first);
+      const two = playAt(pinAt('2'), second);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(1);
+      expect(AudioEngine.start).toHaveBeenCalledTimes(1);
+
+      release();
+      const [, laid] = await Promise.all([one, two]);
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(2);
+      expect(AudioEngine.start).toHaveBeenCalledTimes(2);
+      expect(locale().song!.section.index).toBe(1);
+      expect(laid).toEqual(locale().song!.section);
+
+      const watches = clock.listeners.slice(1);
+      vi.useFakeTimers();
+      for (const watch of [...watches]) watch(laid!.start + laid!.bars);
+      vi.advanceTimersByTime(TAIL_MS);
+      expect(watches).toHaveLength(1);
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
+    });
+
+    it('a build whose start rejects rejects its own caller and leaves the next playAt free to run', async () => {
+      vi.mocked(AudioEngine.start).mockImplementationOnce(async () => {
+        throw new Error('no context');
+      });
+      buildBoardWorld();
+
+      const one = playAt(pinAt('3'));
+      const two = playAt(pinAt('2'));
+
+      await expect(one).rejects.toThrow('no context');
+      const laid = await two;
+      expect(AudioEngine.start).toHaveBeenCalledTimes(2);
+      expect(laid).toEqual(locale().song!.section);
+      expect(laid!.index).toBe(1);
+    });
+
     it('two playAt calls that overlap in the start leave one watch: the first never pauses or ends the second', async () => {
       const first = vi.fn();
       const second = vi.fn();
