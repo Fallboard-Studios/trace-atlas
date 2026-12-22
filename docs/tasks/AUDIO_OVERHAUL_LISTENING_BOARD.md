@@ -476,7 +476,7 @@ pinned world's 0 with 5 out; not compared with a baseline.
   `src/board/main.tsx` and Tasks 5 to 7 do not, so a board listen would play without the Audio Load Budget's caps.
   That one is for Crawford before Task 5, not code here; he ruled it into Task 5 (its note on the Audio Load Budget).
 
-- [ ] **Task 5: `boardWorld.ts`, `worldTransition.ts` — build the world, play a place**
+- [x] **Task 5: `boardWorld.ts`, `worldTransition.ts` — build the world, play a place**
 
   **Description:** `tearDownPausedWorld` in `src/systems/worldTransition.ts` gains `export` and nothing else.
   `src/board/boardWorld.ts` exports `buildBoardWorld()` (calls `startAudioBudget()` and then
@@ -501,14 +501,14 @@ pinned world's 0 with 5 out; not compared with a baseline.
   (mocked or spied) before `bootWorld`.
 
   **Acceptance criteria:**
-  - [ ] `buildBoardWorld` starts the Audio Load Budget before it boots the world, as `src/main.tsx` does before the
+  - [x] `buildBoardWorld` starts the Audio Load Budget before it boots the world, as `src/main.tsx` does before the
         first power-on.
-  - [ ] `playAt` opens the pinned section with its band out on its first bar, through `initializeLocale` (spec §1.6,
+  - [x] `playAt` opens the pinned section with its band out on its first bar, through `initializeLocale` (spec §1.6,
         steps 1 to 4).
-  - [ ] A second `playAt` with another section leaves `MAX_ROBOTS` robots (none doubled) and the new section laid.
-  - [ ] `playAt` calls neither `powerController.coldStart` nor `powerOnSequence`, and the app's heard-a-world flag
+  - [x] A second `playAt` with another section leaves `MAX_ROBOTS` robots (none doubled) and the new section laid.
+  - [x] `playAt` calls neither `powerController.coldStart` nor `powerOnSequence`, and the app's heard-a-world flag
         is not written (the fake storage in the test stays without it).
-  - [ ] `worldTransition.test.ts` passes unchanged.
+  - [x] `worldTransition.test.ts` passes unchanged.
 
   **Mutants:** skip removing the robots (the roster is not rebuilt, the old section stands); set the pin after
   `initializeLocale`; skip the teardown on a second play; drop the `startAudioBudget` call.
@@ -520,6 +520,26 @@ pinned world's 0 with 5 out; not compared with a baseline.
   **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`, `src/systems/worldTransition.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `tearDownPausedWorld` gains `export` and nothing else.
+  `src/board/boardWorld.ts`: `buildBoardWorld()` runs once a page load (a module flag; StrictMode's second mount does
+  nothing): `startAudioBudget()`, then `bootWorld(getActiveLocaleId())`. `playAt(pin)` tears down, sets the pin,
+  removes the active locale's robots (before the build: the new roster reuses their ids, so a removal after would
+  release the new voices) and companies, runs `initializeLocale(localeId, { startSystems: false })`, awaits
+  `powerController.start()`, runs `startLocaleSystems(localeId)` and returns `Locale.song.section`. Four tests in
+  `src/board/boardWorld.test.ts`, RED first (no module), with the engine, the BeatClock and the share link mocked as
+  `powerController.world.test.ts` does, and the budget mocked to record the robots the locale held when it started
+  (`[0]`: before the boot). Mutants killed: robots not removed (2 tests), the pin set after `initializeLocale` (2),
+  no teardown on a second play (1), no `startAudioBudget` (1). `npx vitest run src/board/boardWorld.test.ts
+  src/systems/worldTransition.test.ts` 121 passed; `npm run build:types` clean (the test's first import of
+  `types/robot` failed the casing check and became `types/Robot`); `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE twice. The first pass's nits: the test's teardown comment said more than it checked (narrowed:
+  only the `killAll` is seen, since `startLocaleSystems` stops each system again); and `playAt` has no guard against a
+  second call while the first awaits `start()`. That one is left for Task 6's `stopListen` and Task 7's button: a
+  double press would run the second teardown inside the first's start. The second's: the fixture's `createdAtMeasure`
+  is 0, so the start check cannot tell it from measure 0 (left: §1.6 says measure 0, and `killAll` rewinds the
+  transport to 0); a world opened on a tweaked link (`s=`) has its tweaks wiped by the first `playAt`'s rebuild, as
+  §1.6 step 3 asks (for the probe and Task 7 to note); and each removal runs the budget's reconcile, a small cost.
 
 - [ ] **Task 6: `boardWorld.ts` — the end of a listen**
 

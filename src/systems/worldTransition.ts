@@ -184,7 +184,7 @@ export function startLocaleSystems(localeId: string): void {
  * a full start: the transport and the BeatClock from 0, every voice re-registered, every global link relinked from
  * the store. Ending the span lets the new world's timelines play behind the veil, as a fresh page's cold world's do.
  */
-function tearDownPausedWorld(): void {
+export function tearDownPausedWorld(): void {
   stopRobotLifecycle();
   stopWorkLoop();
   stopStationFades();
