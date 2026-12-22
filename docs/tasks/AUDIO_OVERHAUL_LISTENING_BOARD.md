@@ -7,7 +7,7 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
-to 7; Gate 1 (his listen) is next.**
+to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, next; then Gate 1 (his listen).**
 
 ## Overview
 
@@ -17,7 +17,7 @@ from the review of Tasks 1 to 3; 3c from the review of Tasks 1 to 3b), each endi
 proves the risky part first: the pin learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
-7d (from the review of Tasks 4 to 7) make the total 31. The pure
+7d (from the review of Tasks 4 to 7) and Task 7e (from ruling 6) make the total 32. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -74,7 +74,9 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
                              │
           Task 7a (no s=) → Task 7b (one build at a time) → Task 7c (the app's pause) → Task 7d (the report moves)
                              │
-                 GATE 1: his listen; rulings 6 and 8 come back
+                   Task 7e (the board's bar-line fade; ruling 6)
+                             │
+                 GATE 1: his listen; ruling 8 comes back
                              │
           Task 8 (candidate writes its type) → Task 9 (its stream, the memo's key)
                              │                          │
@@ -831,14 +833,63 @@ and 7d changes the report Gate 1 is answered from.
   `beforeEach`, and the stand-in timeline is killed in `afterEach`, not at the test's end. Left: the order test asks
   for the report as the last listener, which is stricter than "after the lifecycle's tick" but true.
 
+**From ruling 6 (2026-12-22, Crawford; spec §7.1, Q6).** Task 7's lines show the eleven sent home reach `docked`
+with `activity` still `exiting`: with no scene the work loop never brings a robot to its port, so the station fade
+system (`stationFadeSystem.ts`), which waits for `'entering'`, never fades one, and they play on into the break until
+the pause. Crawford: going home "shouldn't influence music at all, companies should play as they need to", and the
+station is to go ([robots-out-of-sight](../ideas/robots-out-of-sight.md)). Ruled: the board fades each robot sent home
+itself, on the song form's bar line, as the app fades an on-time robot waiting at its port. No scene is mounted, and
+the dock's own silence (`isDockMuted`) is left as it is.
+
+- [ ] **Task 7e: `boardWorld.ts` — the board fades a robot sent home on its bar line**
+
+  **Description:** a listen runs a `'16n'` tick of its own (`scheduleRepeat`), started with its watch and cancelled
+  with it (`stopListen`, a new `playAt`, the pause). On each tick, every robot of the active locale that is
+  `Recalled`, has a hold (`dockingHoldUntilMeasure`), is inside its hold's last bar or later (`measure ≥ hold − 1`,
+  from `positionAt(time)`), and has no station fade recorded (`AudioEngine.hasStationFade`) gets
+  `AudioEngine.scheduleStationFade(robot.id, time, left × tick)`: from the tick to the bar line, `left` the sixteenths
+  left in the bar counting this one, `tick` from `getTickSeconds`. It is the station fade system's door for a robot
+  waiting at its port on time, without the wait for `'entering'` and without the entry arc: the robot is silent on
+  the bar line after its exit, which the song form sets, and its body's trip plays no part. A recall lands on a
+  measure tick, so the board's first look at a robot in its last bar is that bar's first sixteenth, and the fade
+  spans the whole bar, as the app's does for a robot already waiting; `STATION_FADE_MIN_STEPS`'s hold is not needed.
+  The fade stays until the robot's next `Active` landing cancels it, as in the app. The station fade system keeps
+  running beside the tick; the recorded-fade guard means a robot that does reach `'entering'` is faded once. No solo is
+  read: the board sets no `audioMode`. The report marks `faded` where a station fade is recorded and the dock does not
+  mute the robot, before the budget's `standing by`, so the lines show who the fade silenced.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`, the beatClock mock's `scheduleRepeat` handing the test its
+  callback and `positionAt` and `getTickSeconds` given values: a robot `Recalled` with hold 20 gets no fade on a tick
+  in measure 18, one on the first tick of measure 19, from the tick's time over sixteen ticks' seconds, and none on the
+  next tick (its fade recorded); an `Active` robot and a `Docked` one get none; the repeat is cancelled after the
+  pause and after `stopListen`; the report's line marks the faded robot `faded`. The tests of Tasks 5 to 7d keep their
+  expectations.
+
+  **Acceptance criteria:**
+  - [ ] A robot sent home is faded to silence on the bar line after its exit, with no scene and whatever its
+        `activity`.
+  - [ ] One fade a robot: none before its hold's last bar, none a second time.
+  - [ ] The tick goes with the listen.
+  - [ ] The report names a faded robot.
+
+  **Mutants:** fade on the hold's measure (a bar late, the robot heard into the break); no recorded-fade guard (the
+  ramp restarted every tick); the tick left running after the pause; wait for `activity === 'entering'`, as the app's
+  system does (nobody faded on the board).
+
+  **Verification:** `npx vitest run src/board` passes; the Look in headless Chrome, as Task 7d's: the eleven read
+  `faded` from measure 19 on. Whether they are heard to stop on the bar line is Gate 1's ear.
+
+  **Dependencies:** Task 7d. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** S
+
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [ ] Crawford opens `board.html` and hears Kryndara's song 1 chorus as shipped, once, then silence, and compares
       it with the app under `?pin=song:1,section:<n>`.
-- [ ] **Ruling 6 comes back.** Claude reports from Task 7's lines: did any robot whose spell ended inside the
+- [x] **Ruling 6 comes back.** Claude reports from Task 7's lines: did any robot whose spell ended inside the
       section fall silent (`activity` reaching `'charging'`), with no scene on the page? If not, Claude lays out the
       two ways on (the scene mounted out of sight; the board writing the arrival itself) and he rules. Neither is
-      built before he does.
+      built before he does. **Came back 2026-12-22, before the listen:** no robot sent home reached `'charging'`.
+      Ruled neither way as laid out: the board writes the fade on the bar line itself, not the arrival (Task 7e).
 - [ ] **Ruling 8 comes back.** The wait from press to sound, in seconds. If he finds it too long, the re-lay in
       place is planned as a new task before Slice B.
 - [ ] Nothing after this line is started until he has listened.
@@ -1387,7 +1438,7 @@ and 7d changes the report Gate 1 is answered from.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| With no scene mounted the work loop never marks a homebound robot `'charging'`, so it keeps playing and the board is not what a world plays | High | Task 7's per-measure report and Gate 1 exist for this; ruling 6 sends it back to Crawford before Slice B. Nothing is built on a guess |
+| With no scene mounted the work loop never marks a homebound robot `'charging'`, so it keeps playing and the board is not what a world plays | High | Seen in Task 7's report; ruling 6 (2026-12-22): the board fades a robot sent home on its bar line itself (Task 7e), and Gate 1 hears it |
 | A listen's rebuild (12 robots, their voices) makes each Play slow | Medium | Task 7 logs the wait; ruling 8 comes back at Gate 1 with the number |
 | `songFrom` reserves for one tune and `sectionTune` reads another, so a singer sings outside its chord | High | Task 11's property test over twenty worlds and three styles; Task 8's "deep-equal" criterion |
 | A candidate reads another's memo entry after a round file is edited (hot reload keeps the memo) | Medium | The key is a hash of the candidate's values (Task 13) and is in `tunesOf`'s key (Task 9); the pin's JSON is already in `songOf`'s |
@@ -1410,8 +1461,8 @@ Carried from the spec's §7.1. All eleven are ruled; two come back by their own 
 4. The board's strings. **Resolved:** `src/board/boardWords.ts`, outside the content layer (Task 18).
 5. Candidate 1 and where exports go. **Resolved:** the centre on the world's own stream (Task 13);
    `docs/reference/tune-board/` (Task 23).
-6. The dock's silence with no scene. **Open by ruling** — Gate 1 reports; Crawford rules if robots are not
-   silenced.
+6. The dock's silence with no scene. **Resolved 2026-12-22:** robots sent home were not silenced; the board fades
+   each on its bar line itself, no scene mounted (Task 7e).
 7. How a listen ends. **Resolved:** `once`, then a pause four seconds on (Tasks 3, 6).
 8. The rebuild's wait. **Open by ruling** — Gate 1 reports the seconds; Crawford rules if it is too long.
 9. A later, fuller pass. **Resolved:** not in this phase.

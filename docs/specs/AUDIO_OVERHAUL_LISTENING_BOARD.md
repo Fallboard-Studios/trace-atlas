@@ -118,6 +118,8 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   robot's working life, on wall-clock time": a robot going home is `'returning'`, then `'entering'`, and becomes
   `'charging'` when the station fade system's tick calls `enterOnBar`. Whether that sequence completes with no robot
   body mounted was **not** established by reading.
+- `probe` showed it does not (plan Task 7): with no body a robot sent home reaches `Docked` with `activity` still
+  `'exiting'`, so it is neither faded nor muted. §7.1, Q6 has the ruling.
 
 **What reads a tune**
 
@@ -247,6 +249,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   cut; §7.1, Q7). The pause is the app's power as a pause (`powerController.pause()`): the work loop's clock and the
   world's timelines freeze with the context and the world reads `paused`, so the next Play replaces a paused world
   (plan Task 7c, from the review of plan Tasks 4 to 7).
+- A robot the song form sends home is faded by the board itself, over its hold's last bar to the bar line after its
+  exit, as the app fades a robot waiting at its port on time. The board waits for no arrival: with no scene none comes
+  (§7.1, Q6; plan Task 7e).
 - **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the neighbour. Each starts from the
   top.
 - The first Play is the gesture that starts the audio context.
@@ -381,7 +386,7 @@ Test files sit beside each `.ts` above that has behaviour. `vite.config.ts` is n
   - One commit a task; the focused tests, the type check and lint before each.
 - **Ask first:**
   - Any change to CLAUDE.md (the reference line).
-  - Mounting any part of the scene on the board, if `probe` shows the work loop needs it (§7.1, Q6).
+  - Mounting any part of the scene on the board. Q6 (§7.1) ruled it out: the board fades a robot sent home itself.
   - A new dependency. None is expected.
   - Touching a file outside §2.
 - **Never:**
@@ -498,7 +503,8 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
-Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Nothing else here is open.
+Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22;
+Q8 waits for Gate 1. Nothing else here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
    needs, so a different tune can change the band's notes a little.
@@ -533,6 +539,15 @@ Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Nothing
      not silenced, come back to him with what was heard and two ways on: the board mounts the scene out of sight
      (the same code, more cost), or the board writes the arrival itself (less cost, a second rule for the dock).
      Neither is chosen here.
+   - **Ruled 2026-12-22 (Crawford), after `probe`: neither way as laid out.** Task 7's lines showed the eleven sent
+     home reach `Docked` with `activity` still `'exiting'`: with no body the work loop never brings a robot to its
+     port, so the station fade system never fades it, and it plays on into the break until the pause. Crawford:
+     going home "shouldn't influence music at all, companies should play as they need to"; the station itself is to
+     go (`docs/ideas/robots-out-of-sight.md`). So the board fades each robot sent home itself, on the bar line after
+     its exit, as the app fades an on-time robot waiting at its port, and waits for no arrival (plan Task 7e). The
+     scene is not mounted: it would tie the board to the station code that idea removes. The dock's own silence
+     (`isDockMuted`, at `'charging'`) stays as it is in the app; the rule that a robot plays until it is gone, its
+     sound and body leaving together on the bar line, still stands.
 7. **How a listen ends (the intent's "then silence").** **Recommended: the section is followed by its song's break
    (`once`), and the context is paused four seconds after the last bar line.** Robots go home as they do at a song's
    end, and the last notes ring out. The other way cuts the sound on the bar line.
