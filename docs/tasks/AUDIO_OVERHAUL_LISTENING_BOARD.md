@@ -5,8 +5,8 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 [docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Roadmap slot: 106,
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
-**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built;
-the checkpoint "the pin at runtime" is next.**
+**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
+and the checkpoint "the pin at runtime" passed; Task 4 is next.**
 
 ## Overview
 
@@ -402,9 +402,22 @@ line, fixed, and nothing.
   pin is set); it is for Task 5 to keep so (stop, set the pin, rebuild, before any reader runs), not code here.
 
 ### Checkpoint: the pin at runtime
-- [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a, 3b and 3c pass.
-- [ ] A world on the dev server with no pin, and one under `?pin=song:1,section:3`, start and sing as before (a
+- [x] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a, 3b and 3c pass.
+- [x] A world on the dev server with no pin, and one under `?pin=song:1,section:3`, start and sing as before (a
       short look).
+
+**Results (2026-12-21, at `55cb435d`, on his word "run the checkpoint's dev-server look"):** `npm run build:types`
+clean; `npm run lint` 0 errors (the same 4 warnings); `npx vitest run src/utils/debugParams.test.ts
+src/engine/songForm.test.ts src/engine/songForm.pinMemo.test.ts src/engine/sectionGroups.test.ts
+src/engine/AudioEngine.floor.test.ts src/components/debug/hudLines.test.ts src/engine/AudioEngine.test.ts` 1374
+passed. The look: a fresh Vite on :5202 and a headless Chrome over `scripts/perf/powered-world.mjs` (muted, `?debug`,
+Power pressed), Kryndara (`?seed=kr1nd4ra&x=12&y=68`), the HUD's song, chord and sings lines read every 400 ms for 75
+s, one world at a time. No pin: song 0's intro 1/7, the chorus intro at 42.4 s, Solar Tide sings the chorus from
+52.9 s (the groundwork phase's Checkpoint C read 52.9 s too), out 7 then 12, 0 console errors. Under
+`?pin=song:1,section:3`: song 1's verse 3/9 in G on its first bar, out 6 then 5, Azure Seeker sings the verse from the
+first read, passes 1/3 to 3/3, 0 console errors. Both screenshots show the world drawn and the HUD live. Not a
+listen (muted); the unpinned world's HUD read 57 underruns (1216 ms) over 78 s with 12 out in headless Chrome, the
+pinned world's 0 with 5 out; not compared with a baseline.
 
 ---
 
