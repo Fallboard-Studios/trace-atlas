@@ -663,7 +663,7 @@ pinned world's 0 with 5 out; not compared with a baseline.
 care of the considers").** Tasks 7a to 7d are before Gate 1: 7a and 7c change what a listen plays and how it ends,
 and 7d changes the report Gate 1 is answered from.
 
-- [ ] **Task 7a: `boardAddress.ts` — the board drops a link's `s=`**
+- [x] **Task 7a: `boardAddress.ts` — the board drops a link's `s=`**
 
   **Description:** `boardSearch` drops every `s` part (`WORLD_LINK_PARAMS.blob`) from the query, with a `seed` or
   without, and keeps the others as written. Without it `bootWorld` applies the link's payload once: the robots'
@@ -676,14 +676,21 @@ and 7d changes the report Gate 1 is answered from.
   unchanged.
 
   **Acceptance criteria:**
-  - [ ] No `s` part survives `boardSearch`, with a `seed` or without.
-  - [ ] A query with a `seed` and no `s` is left as it came.
+  - [x] No `s` part survives `boardSearch`, with a `seed` or without.
+  - [x] A query with a `seed` and no `s` is left as it came.
 
   **Mutants:** keep `s` when a `seed` is present; drop only the first `s`.
 
   **Verification:** `npx vitest run src/board/boardAddress.test.ts` passes.
 
   **Dependencies:** Task 4. **Files:** `src/board/boardAddress.ts`, `src/board/boardAddress.test.ts`. **Scope:** XS
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `boardSearch` filters every part named `s` out of the
+  query's parts first; with a `seed` it gives the query as it came when no `s` went, else the parts left, joined; with
+  none, as before. Two tests, RED first (both failed: the `s` kept); the second case of the first holds two `s` parts.
+  Mutants killed: `s` kept beside a `seed` (1 test), only the first `s` dropped (1). `npx vitest run
+  src/board/boardAddress.test.ts` 9 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings). The address on the page is Task 7d's Look.
 
 - [ ] **Task 7b: `boardWorld.ts` — one listen is built at a time**
 

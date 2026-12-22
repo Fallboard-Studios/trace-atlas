@@ -11,16 +11,25 @@ function partName(part: string): string {
   return [...new URLSearchParams(part).keys()][0] ?? '';
 }
 
-/**
- * The board's address (spec §1.2): `search` unchanged when it names a `seed`; otherwise its own parts, kept as written
- * (a `?pin=` stays readable) bar any `x` or `y`, then Kryndara's three. `main.tsx` writes it to the address before any
- * store reads it.
- */
-export function boardSearch(search: string): string {
-  if (new URLSearchParams(search).has(WORLD_LINK_PARAMS.seed)) return search;
-  const own = search
+/** A query's own parts as written (a `?pin=` stays readable), less the empty ones. */
+function partsOf(search: string): string[] {
+  return search
     .replace(/^\?/, '')
     .split('&')
-    .filter((part) => part !== '' && !COORDINATES.has(partName(part)));
-  return `?${[...own, KRYNDARA].join('&')}`;
+    .filter((part) => part !== '');
+}
+
+/**
+ * The board's address (spec §1.2): never a link's `s=` (plan Task 7a: its tweaks' global half, the tempo and the pedals,
+ * would outlive the first listen's rebuilt roster, so the board plays the untweaked world); then `search` as it came
+ * when it names a `seed`, its parts kept as written when only an `s` went; otherwise its own parts bar any `x` or `y`,
+ * then Kryndara's three. `main.tsx` writes it to the address before any store reads it.
+ */
+export function boardSearch(search: string): string {
+  const parts = partsOf(search);
+  const own = parts.filter((part) => partName(part) !== WORLD_LINK_PARAMS.blob);
+  if (new URLSearchParams(search).has(WORLD_LINK_PARAMS.seed)) {
+    return own.length === parts.length ? search : `?${own.join('&')}`;
+  }
+  return `?${[...own.filter((part) => !COORDINATES.has(partName(part))), KRYNDARA].join('&')}`;
 }

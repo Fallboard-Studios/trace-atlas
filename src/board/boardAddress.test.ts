@@ -38,6 +38,16 @@ describe('boardSearch', () => {
     expect(search).toBe('?debug&seed=kr1nd4ra&x=12&y=68');
   });
 
+  // Plan Task 7a: a link's tweaks would leave their global half (the tempo, the pedals) under the rebuilt roster.
+  it('drops a link\u2019s s= from an address that names a seed, and keeps the rest as written', () => {
+    expect(boardSearch('?seed=abc&x=1&y=2&s=1.xyz')).toBe('?seed=abc&x=1&y=2');
+    expect(boardSearch('?s=1.xyz&seed=abc&s=1.uvw&theme=float')).toBe('?seed=abc&theme=float');
+  });
+
+  it('drops a link\u2019s s= from an address with no seed, then adds Kryndara', () => {
+    expect(boardSearch('?s=1.xyz&debug')).toBe('?debug&seed=kr1nd4ra&x=12&y=68');
+  });
+
   it('keeps a pin as it was written', () => {
     const search = boardSearch('?pin=song:1,section:3&debug');
     expect(search.startsWith('?pin=song:1,section:3&debug&')).toBe(true);
