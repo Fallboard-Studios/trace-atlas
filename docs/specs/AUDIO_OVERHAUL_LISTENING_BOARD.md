@@ -244,7 +244,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
      fade).
 - The section plays through all its passes. On its last bar line the break begins and nobody is out. The context is
   paused a fixed tail after that bar line, long enough for the last releases (`BOARD_TAIL_SECONDS`, 4 as a first
-  cut; §7.1, Q7).
+  cut; §7.1, Q7). The pause is the app's power as a pause (`powerController.pause()`): the work loop's clock and the
+  world's timelines freeze with the context and the world reads `paused`, so the next Play replaces a paused world
+  (plan Task 7c, from the review of plan Tasks 4 to 7).
 - **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the neighbour. Each starts from the
   top.
 - The first Play is the gesture that starts the audio context.

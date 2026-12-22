@@ -6,8 +6,8 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
-and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built; Tasks 7a to 7d (from the review of Tasks 4 to
-7) are next, then Gate 1.**
+and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
+to 7; Gate 1 (his listen) is next.**
 
 ## Overview
 
@@ -767,9 +767,13 @@ and 7d changes the report Gate 1 is answered from.
   heard-a-world flag unwritten; a `playAt` after it leaves the world `running`, the flags as they were. The mutant is
   the RED itself (`AudioEngine.pause()` back). Task 6's tests pass unchanged (`AudioEngine.pause` is still called once
   through `powerController.pause()`). `npx vitest run src/board` 25 passed; `npm run build:types` clean; `npm run
-  lint` 0 errors (the same 4 warnings).
+  lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, four nits, three taken in Task 7d's commit: a test
+  that a `'world'` timeline the pause froze plays again after the next `playAt` (a stand-in timeline, since gsap is
+  mocked in the suite; it kills `tearDownPausedWorld` without its `resumeWorldTimelines`, tried); `playAt`'s comment
+  no longer calls the pause the board's only call into the audio (the start and the teardown are too); spec §1.6 says
+  the pause is the app's. Left: the power-flag checks only catch a flag turned on (it starts off, as on the page).
 
-- [ ] **Task 7d: `boardWorld.ts`, `Board.tsx` — the report moves into the world, and names the budget's silence**
+- [x] **Task 7d: `boardWorld.ts`, `Board.tsx` — the report moves into the world, and names the budget's silence**
 
   **Description:** spec §4 has only `boardWorld.ts` touch the stores and the engine; Task 7's `Board` reads the
   locale store, `songOf` and the measure. `playAt(pin, onEnd, report)` takes a third, optional argument: a function
@@ -790,9 +794,9 @@ and 7d changes the report Gate 1 is answered from.
   Look: the lines as Task 7's, with the new mark where it holds.
 
   **Acceptance criteria:**
-  - [ ] `Board.tsx` imports no store, no engine module and no song function.
-  - [ ] The report's lines name who the dock and who the budget silenced, on every measure of the listen.
-  - [ ] The report stops with the listen.
+  - [x] `Board.tsx` imports no store, no engine module and no song function.
+  - [x] The report's lines name who the dock and who the budget silenced, on every measure of the listen.
+  - [x] The report stops with the listen.
 
   **Mutants:** report every robot as sounding; leave the report subscribed after the pause; subscribe it before the
   lifecycle's step.
@@ -801,6 +805,25 @@ and 7d changes the report Gate 1 is answered from.
 
   **Dependencies:** Tasks 7, 7b. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`,
   `src/board/Board.tsx`. **Scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `boardWorld.ts` gains `firstSectionOf` and `reportLine`
+  (not exported), and `playAt`'s third argument, which `watchForEnd` subscribes after the watch so one unsubscribe
+  drops both (`stopListen`, a new `playAt`, the pause). `Board.tsx` imports React and `boardWorld.ts` only: it logs
+  each line with `[board]` before it, and its wait line now reads "the wait from press to the listen's start" (the
+  review's nit: it measures `playAt`'s return, and the first note is a lookahead later). Six tests, RED first (all six:
+  no `firstSectionOf`, no line): one line a measure naming all twelve, the dock's `muted` and the budget's
+  `standing by` (the first draft also asserted the other ten unmarked; robot 5 starts in the dock, so the test now
+  reads each robot's own state); nobody `standing by` under an empty sounding set; the report subscribed after the
+  lifecycle's tick; no line after the pause or after `stopListen`; one more subscription with a report than without;
+  `firstSectionOf` over songs 0 to 5 and the three types (some type absent, so `undefined` is reached). Mutants
+  killed: every robot sounding (1 test), the report left subscribed (1), the report subscribed before
+  `startLocaleSystems` (4). **The Look**, a fresh Vite on :5208 and headless Chrome (muted, no ear), opened on
+  `?seed=kr1nd4ra&x=12&y=68&s=1.abc&debug`: the address became `?seed=kr1nd4ra&x=12&y=68&debug` (Task 7a); a heading,
+  song 1, section 5, Play, no svg; one press laid song 1 section 5, measures 0 to 19, a line for each of measures 0 to
+  21, the same states as Task 7's, then `listen over` 4.1 s after measure 20's line and no line after it; a second
+  press played again from measure 0; wait 0.35 s; 0 errors. New in the lines: robot 8 (`docked/charging`) is `muted
+  standing by`; the eleven out are all in the budget's sounding set, every measure. `npx vitest run src/board` 34
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
 
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

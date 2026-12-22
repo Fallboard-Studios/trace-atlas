@@ -1,7 +1,10 @@
 // ========================================
 // IMPORTS
 // ========================================
+import { currentSongBands } from '../data/bands/loadingContext';
 import { subscribeToMeasure } from '../engine/beatClock';
+import { melodyWorldKey } from '../engine/regenerateMelody';
+import { songOf } from '../engine/songForm';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { bootWorld } from '../systems/worldBoot';
 import {
@@ -10,10 +13,12 @@ import {
   tearDownPausedWorld,
 } from '../systems/worldTransition';
 import { powerController } from '../systems/powerController';
+import { useAudioStore } from '../stores/audioStore';
 import { useLocaleStore } from '../stores/localeStore';
 import { getActiveLocaleId } from '../utils/localeHelpers';
 import { setSongPin } from '../utils/debugParams';
-import type { LaidSection, SongPin } from '../types/song';
+import { isDockMuted, isRobotSounding } from '../utils/robotAudibility';
+import type { LaidSection, SectionType, SongPin } from '../types/song';
 
 // ========================================
 // STATE
@@ -50,6 +55,20 @@ export function buildBoardWorld(): void {
   bootWorld(getActiveLocaleId());
 }
 
+/** The number, counted from 1 as `?debug` counts sections, of song `song`'s first section of `type` in the world's
+ *  song under the installed theme's bands; undefined when the song plays none (spec §1.2; plan Task 7d). Unpinned: a
+ *  pin's `once` and candidate change no section's place. */
+export function firstSectionOf(song: number, type: SectionType): number | undefined {
+  const sections = songOf(
+    melodyWorldKey(getActiveLocaleId()),
+    song,
+    null,
+    currentSongBands()
+  ).sections;
+  const index = sections.findIndex((section) => section.type === type);
+  return index < 0 ? undefined : index + 1;
+}
+
 /**
  * A listen's start (spec §1.6, steps 1 to 4): the running listen torn down (its four systems stopped, the transport
  * rewound by `killAll`); the pin set; the active locale's robots and companies removed and built again under the pin
@@ -65,16 +84,26 @@ export function buildBoardWorld(): void {
  * context freeze together and the world reads `paused`, so the next listen's teardown replaces a paused world, the
  * case tearDownPausedWorld is for (the power flag it clears is already off on the board). The wait is a plain
  * timeout: AudioEngine exposes no transport scheduleOnce, and the music has ended, so this is not musical timing
- * (spec §3). The board schedules no note; the pause is its only call into the audio.
+ * (spec §3). The board schedules no note: past a listen's start and teardown, the pause is its only call into the audio.
  *
  * One listen is built at a time (plan Task 7b): a call made while another is still building waits for it to settle,
  * then runs, so no teardown lands inside another's AudioEngine.start() (whose `initialized` a killAll would clear, and
  * both would start in full). A build that rejects rejects its own caller and leaves the next free. With none under
  * way the build starts at once, inside the press that asked for it, where the first one wakes the audio context.
+ *
+ * `report`, when given, is handed one line a measure of the listen (reportLine), from the measure the section opens on
+ * to the pause; rulings 6 and 8 are answered from it (spec §5.2; plan Task 7d). It is told each measure after that
+ * measure's lifecycle step, and its subscription goes with the watch's.
  */
-export function playAt(pin: SongPin, onEnd?: () => void): Promise<LaidSection | undefined> {
+export function playAt(
+  pin: SongPin,
+  onEnd?: () => void,
+  report?: (line: string) => void
+): Promise<LaidSection | undefined> {
   const before = building;
-  const run = before ? before.then(() => buildListen(pin, onEnd)) : buildListen(pin, onEnd);
+  const run = before
+    ? before.then(() => buildListen(pin, onEnd, report))
+    : buildListen(pin, onEnd, report);
   const settled = run.then(
     () => {},
     () => {}
@@ -89,7 +118,8 @@ export function playAt(pin: SongPin, onEnd?: () => void): Promise<LaidSection | 
 /** One listen's build, steps 1 to 4 of spec §1.6 (playAt). */
 async function buildListen(
   pin: SongPin,
-  onEnd: (() => void) | undefined
+  onEnd: (() => void) | undefined,
+  report: ((line: string) => void) | undefined
 ): Promise<LaidSection | undefined> {
   stopListen();
   setSongPin(pin);
@@ -102,7 +132,7 @@ async function buildListen(
   await powerController.start();
   startLocaleSystems(localeId);
   const section = useLocaleStore.getState().getLocaleById(localeId)?.song?.section;
-  if (section) watchForEnd(section.start + section.bars, onEnd);
+  if (section) watchForEnd(section.start + section.bars, onEnd, report);
   return section;
 }
 
@@ -113,7 +143,24 @@ export function stopListen(): void {
   tearDownPausedWorld();
 }
 
-/** The running listen's watch dropped: its measure subscription and any pending pause. */
+/**
+ * One line of the listen's report for `measure` (spec §5.2, ruling 6; plan Task 7d): each robot of the active locale by
+ * its number in the roster, 1 the first, with its `docking/activity`, then `muted` where the dock's silence holds for it
+ * (isDockMuted) and `standing by` where the Audio Load Budget leaves it out of its sounding set (isRobotSounding: an
+ * empty set leaves nobody out). Either is a robot the listener does not hear.
+ */
+function reportLine(measure: number): string {
+  const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
+  const sounding = useAudioStore.getState().soundingRobotIds;
+  const parts = robots.map((robot, i) => {
+    const muted = isDockMuted(robot.docking, robot.activity) ? ' muted' : '';
+    const standingBy = isRobotSounding(sounding, robot.id) ? '' : ' standing by';
+    return `${i + 1} ${robot.docking}/${robot.activity ?? '-'}${muted}${standingBy}`;
+  });
+  return [`measure ${measure}`, ...parts].join(' · ');
+}
+
+/** The running listen's watch dropped: its measure subscriptions and any pending pause. */
 function dropWatch(): void {
   if (!listen) return;
   listen.unsubscribe();
@@ -129,24 +176,34 @@ function dropWatch(): void {
  *  still inside the break. Once the pause is arranged the watch ignores the measures after, and stays subscribed until
  *  the pause runs (outside the BeatClock's dispatch) or dropWatch: the BeatClock tells its listeners by a forEach over
  *  the live list, so an unsubscribe inside it would skip the listener after this one (Task 7's report missed the
- *  break's first measure that way). */
-function watchForEnd(end: number, onEnd: (() => void) | undefined): void {
+ *  break's first measure that way). The report, when given, is subscribed after the watch and goes with it. */
+function watchForEnd(
+  end: number,
+  onEnd: (() => void) | undefined,
+  report: ((line: string) => void) | undefined
+): void {
   dropWatch();
   const current = {
     unsubscribe: () => {},
     pause: null as ReturnType<typeof setTimeout> | null,
     ended: false,
   };
-  current.unsubscribe = subscribeToMeasure((measure) => {
-    if (current.ended || measure < end) return;
-    current.ended = true;
-    current.pause = setTimeout(() => {
-      current.unsubscribe();
-      if (listen === current) listen = null;
-      powerController.pause();
-      onEnd?.();
-    }, BOARD_TAIL_SECONDS * 1000);
-  });
+  const subscriptions = [
+    subscribeToMeasure((measure) => {
+      if (current.ended || measure < end) return;
+      current.ended = true;
+      current.pause = setTimeout(() => {
+        current.unsubscribe();
+        if (listen === current) listen = null;
+        powerController.pause();
+        onEnd?.();
+      }, BOARD_TAIL_SECONDS * 1000);
+    }),
+  ];
+  if (report) subscriptions.push(subscribeToMeasure((measure) => report(reportLine(measure))));
+  current.unsubscribe = () => {
+    for (const unsubscribe of subscriptions) unsubscribe();
+  };
   listen = current;
 }
 

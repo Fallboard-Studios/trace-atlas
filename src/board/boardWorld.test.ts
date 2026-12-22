@@ -54,11 +54,16 @@ vi.mock('../utils/sessionShareUtils', () => ({
 
 import {
   buildBoardWorld,
+  firstSectionOf,
   playAt,
   stopListen,
   BOARD_TAIL_SECONDS,
   __resetBoardWorldForTest,
 } from './boardWorld';
+import { songOf } from '../engine/songForm';
+import { melodyWorldKey } from '../engine/regenerateMelody';
+import { currentSongBands } from '../data/bands/loadingContext';
+import { useAudioStore } from '../stores/audioStore';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { powerController, __resetPowerControllerForTest } from '../systems/powerController';
 import * as robotSystemsModule from '../systems/robotSystems';
@@ -70,6 +75,7 @@ import { outOn } from '../engine/sectionGroups';
 import { setSongPin } from '../utils/debugParams';
 import { hasHeardWorld } from '../utils/deviceFlags';
 import { getWorldState } from '../systems/worldState';
+import { killTimeline, setTimeline } from '../animation/timelineMap';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../stores/localeStore';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuationStyleStore';
 import { useUIStore } from '../stores/uiStore';
@@ -184,6 +190,26 @@ describe('the board world', () => {
     expect(useUIStore.getState().isPoweredOn).toBe(false);
   });
 
+  // Plan Task 7d: Board picks its section through the world, not through songOf itself (spec §4).
+  it("firstSectionOf gives each song's first section of a type, counted from 1, or undefined when it plays none", () => {
+    buildBoardWorld();
+    const worldKey = melodyWorldKey(DEFAULT_LOCALE_ID);
+    let absent = 0;
+
+    for (let song = 0; song < 6; song++) {
+      const sections = songOf(worldKey, song, null, currentSongBands()).sections;
+      for (const type of ['verse', 'chorus', 'bridge'] as const) {
+        const index = sections.findIndex((s) => s.type === type);
+        if (index < 0) absent++;
+        expect(firstSectionOf(song, type), `song ${song} ${type}`).toBe(
+          index < 0 ? undefined : index + 1
+        );
+      }
+    }
+    expect(firstSectionOf(1, 'chorus')).toBeGreaterThan(1);
+    expect(absent).toBeGreaterThan(0);
+  });
+
   describe('the end of a listen', () => {
     const TAIL_MS = BOARD_TAIL_SECONDS * 1000;
 
@@ -258,6 +284,36 @@ describe('the board world', () => {
       expect(getWorldState()).toBe('running');
       expect(useUIStore.getState().isPoweredOn).toBe(false);
       expect(hasHeardWorld()).toBe(false);
+    });
+
+    // From the review of Task 7c: the next listen ends the paused span, so its world's timelines play.
+    it('a world timeline the pause froze plays again once the next playAt replaces the paused world', async () => {
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3')))!;
+      const tick = boardListener();
+      // A stand-in with the three calls timelineMap's world pause makes (gsap is mocked in the suite).
+      let paused = false;
+      const timeline = {
+        paused: () => paused,
+        pause: () => void (paused = true),
+        resume: () => void (paused = false),
+        kill: () => {},
+      };
+      setTimeline(
+        'board-test-world',
+        timeline as unknown as Parameters<typeof setTimeline>[1],
+        'world'
+      );
+      vi.useFakeTimers();
+
+      tick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS);
+      expect(timeline.paused()).toBe(true);
+
+      vi.useRealTimers();
+      await playAt(pinAt('2'));
+      expect(timeline.paused()).toBe(false);
+      killTimeline('board-test-world');
     });
 
     it('the first measure past the section arranges the pause even when the bar line itself was not seen', async () => {
@@ -448,6 +504,97 @@ describe('the board world', () => {
       expect(AudioEngine.start).toHaveBeenCalledTimes(2);
       expect(laid).toEqual(locale().song!.section);
       expect(laid!.index).toBe(1);
+    });
+
+    // Plan Task 7d: the report rulings 6 and 8 are answered from, moved out of Board (spec §4).
+    describe('the report', () => {
+      // Every listener but the lifecycle's tick (index 0), in order, as the BeatClock tells them.
+      const dispatch = (measure: number) =>
+        clock.listeners.forEach((listener, i) => {
+          if (i > 0) listener(measure);
+        });
+
+      it('hands one line a measure, each naming every robot, the dock\u2019s silence and the budget\u2019s', async () => {
+        const report = vi.fn();
+        buildBoardWorld();
+        const laid = (await playAt(pinAt('3'), undefined, report))!;
+        const [docked, left, ...rest] = locale().robots;
+        useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, docked.id, {
+          docking: DockingState.Docked,
+          activity: 'charging',
+        });
+        useAudioStore.getState().setSoundingRobotIds([docked.id, ...rest.map((r) => r.id)]);
+
+        dispatch(laid.start);
+        dispatch(laid.start + 1);
+
+        const lines = report.mock.calls.map(([line]) => line as string);
+        expect(lines).toHaveLength(2);
+        expect(lines[0].startsWith(`measure ${laid.start} \u00b7 `)).toBe(true);
+        expect(lines[1].startsWith(`measure ${laid.start + 1} \u00b7 `)).toBe(true);
+        const parts = lines[0].split(' \u00b7 ').slice(1);
+        expect(parts).toHaveLength(MAX_ROBOTS);
+        expect(parts[0]).toBe('1 docked/charging muted');
+        expect(parts[1]).toBe(`2 ${left.docking}/${left.activity} standing by`);
+        // The rest sound; a robot the roster starts in the dock (Docked, charging) is muted by the dock alone.
+        rest.forEach((robot, i) => {
+          const muted = robot.docking === DockingState.Docked && robot.activity === 'charging';
+          expect(parts[i + 2]).toBe(
+            `${i + 3} ${robot.docking}/${robot.activity}${muted ? ' muted' : ''}`
+          );
+        });
+      });
+
+      it('marks nobody standing by while the budget names no sounding set', async () => {
+        const report = vi.fn();
+        buildBoardWorld();
+        const laid = (await playAt(pinAt('3'), undefined, report))!;
+        useAudioStore.getState().setSoundingRobotIds([]);
+
+        dispatch(laid.start);
+
+        expect(report.mock.calls[0][0]).not.toMatch(/standing by/);
+      });
+
+      it('is told each measure after the lifecycle\u2019s step: subscribed after its tick', async () => {
+        const report = vi.fn();
+        buildBoardWorld();
+        await playAt(pinAt('3'), undefined, report);
+
+        const last = clock.listeners[clock.listeners.length - 1];
+        last(0);
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(clock.listeners.indexOf(last)).toBeGreaterThan(0);
+      });
+
+      it('stops with the pause, and with stopListen', async () => {
+        const report = vi.fn();
+        buildBoardWorld();
+        const laid = (await playAt(pinAt('3'), undefined, report))!;
+        vi.useFakeTimers();
+
+        dispatch(laid.start + laid.bars);
+        dispatch(laid.start + laid.bars + 1);
+        expect(report).toHaveBeenCalledTimes(2);
+        vi.advanceTimersByTime(TAIL_MS);
+        dispatch(laid.start + laid.bars + 2);
+        expect(report).toHaveBeenCalledTimes(2);
+
+        vi.useRealTimers();
+        const again = (await playAt(pinAt('3'), undefined, report))!;
+        stopListen();
+        dispatch(again.start);
+        expect(report).toHaveBeenCalledTimes(2);
+      });
+
+      it('without a report, nothing more listens to the measure than the watch', async () => {
+        buildBoardWorld();
+        await playAt(pinAt('3'));
+        const without = clock.listeners.length;
+        await playAt(pinAt('3'), undefined, vi.fn());
+
+        expect(clock.listeners.length).toBe(without + 1);
+      });
     });
 
     it('two playAt calls that overlap in the start leave one watch: the first never pauses or ends the second', async () => {
