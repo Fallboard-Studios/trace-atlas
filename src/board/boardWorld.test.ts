@@ -400,6 +400,40 @@ describe('the board world', () => {
       expect(second).toHaveBeenCalledTimes(1);
     });
 
+    it('a lone playAt tears down and starts at once, inside the press that asked for it', async () => {
+      buildBoardWorld();
+
+      const run = playAt(pinAt('3'));
+
+      // Before any await: a browser wakes the audio context only from a gesture's own call.
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(1);
+      expect(AudioEngine.start).toHaveBeenCalledTimes(1);
+      await run;
+    });
+
+    it('a third playAt made while the second still builds waits for the second, though the first is done', async () => {
+      let release!: () => void;
+      vi.mocked(AudioEngine.start)
+        .mockImplementationOnce(async () => {})
+        .mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+      buildBoardWorld();
+
+      const one = playAt(pinAt('3'));
+      const two = playAt(pinAt('2'));
+      await one;
+      // Past every microtask the first build's settling queues, its clean-up of the chain among them.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const three = playAt(pinAt('1'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(2);
+      expect(AudioEngine.start).toHaveBeenCalledTimes(2);
+
+      release();
+      const [, laid] = await Promise.all([two, three]);
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(3);
+      expect(laid!.index).toBe(0);
+    });
+
     it('a build whose start rejects rejects its own caller and leaves the next playAt free to run', async () => {
       vi.mocked(AudioEngine.start).mockImplementationOnce(async () => {
         throw new Error('no context');

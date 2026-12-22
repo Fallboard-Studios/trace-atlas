@@ -727,8 +727,15 @@ and 7d changes the report Gate 1 is answered from.
   when that one settles with none after it. Two tests in Task 6's describe: the held start (RED first: `killAll` ran 2
   times inside the first start, not 1), and a rejected start, which passed before the change (each call ran alone)
   and is there for the second mutant. Task 6's overlap test passes unchanged. Mutants killed: no chain (1 test),
-  chaining on the raw promise (the rejection test, and the overlap test through the unhandled rejections). `npx
-  vitest run src/board` 23 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  chaining on the raw promise (the rejection test; the overlap test after it failed too, a spill-over of the
+  rejection's unhandled errors in the run, not its own assertions). `npx vitest run src/board` 23 passed; `npm run
+  build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, two nits, both taken
+  after Task 7c's commit: two lines no test pinned, now each with a test that passed and kills its mutant, tried. A
+  lone `playAt` calls `killAll` and `start` before any await (kills `(before ?? Promise.resolve()).then(...)`, which
+  would move the first press's `Tone.start()` out of the click); a third call made while the second builds, the first
+  done and settled, waits for the second (kills clearing `building` whenever any build settles; it first survived,
+  since `await` resumed before the first build's clean-up ran, and the test now waits a macrotask). And this line's
+  wording on the overlap test.
 
 - [x] **Task 7c: `boardWorld.ts` — the end of a listen is the app's pause**
 
