@@ -21,7 +21,9 @@ on 2026-12-07, and Stage 5, the chord grammar (roadmap
 [103](archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)),
 on 2026-12-17, and Stage 7, the pitch walk (roadmap
 [104](archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home)), on
-2026-12-20, so Stage 8, the overhaul's groundwork, is next. Stages 1 to 7 keep their numbers; the stages after the
+2026-12-20, and Stage 8, the overhaul's groundwork (roadmap
+[105](roadmap.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord),
+not yet archived), on 2026-12-21, so Stage 9, the listening board, is next. Stages 1 to 7 keep their numbers; the stages after the
 revamp moved down one on 2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, again on
 2026-12-17, when the pitch walk went in after that, and down eight on 2026-12-20, when the audio overhaul went in
 ahead of the Deck line.
