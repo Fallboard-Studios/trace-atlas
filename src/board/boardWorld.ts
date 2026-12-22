@@ -1,7 +1,6 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { AudioEngine } from '../engine/AudioEngine';
 import { subscribeToMeasure } from '../engine/beatClock';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { bootWorld } from '../systems/worldBoot';
@@ -61,9 +60,12 @@ export function buildBoardWorld(): void {
  * (worldTransition's retransmitCoordsOnly). Returns the section laid, so a caller knows its bars.
  *
  * The listen ends on its own (spec §1.6, ruling 7): on the first measure at or past the section's end (`start + bars`,
- * the break's first bar), one pause of the context is arranged BOARD_TAIL_SECONDS on, and `onEnd` runs with it. The
- * wait is a plain timeout: AudioEngine exposes no transport scheduleOnce, and the music has ended, so this is not
- * musical timing (spec §3). The board schedules no note; AudioEngine.pause is its only call into the audio.
+ * the break's first bar), one pause is arranged BOARD_TAIL_SECONDS on, and `onEnd` runs with it. The pause is the
+ * app's power as a pause, powerController.pause() (plan Task 7c): the work loop's clock, the world's timelines and the
+ * context freeze together and the world reads `paused`, so the next listen's teardown replaces a paused world, the
+ * case tearDownPausedWorld is for (the power flag it clears is already off on the board). The wait is a plain
+ * timeout: AudioEngine exposes no transport scheduleOnce, and the music has ended, so this is not musical timing
+ * (spec §3). The board schedules no note; the pause is its only call into the audio.
  *
  * One listen is built at a time (plan Task 7b): a call made while another is still building waits for it to settle,
  * then runs, so no teardown lands inside another's AudioEngine.start() (whose `initialized` a killAll would clear, and
@@ -124,9 +126,10 @@ function dropWatch(): void {
  *  stopListen having run while the first had no watch yet, and only the last listen may pause or end. The BeatClock
  *  tells its listeners of a measure when the transport schedules that bar, a lookahead before it is heard, so the
  *  pause lands that lead (about 0.1 s, more under `?latency=`) short of BOARD_TAIL_SECONDS after the heard bar line:
- *  still inside the break. Once the pause is arranged the watch ignores the measures after, but stays subscribed until
- *  dropWatch: the BeatClock tells its listeners by a forEach over the live list, so an unsubscribe inside it would skip
- *  the listener after this one (Task 7's report missed the break's first measure that way). */
+ *  still inside the break. Once the pause is arranged the watch ignores the measures after, and stays subscribed until
+ *  the pause runs (outside the BeatClock's dispatch) or dropWatch: the BeatClock tells its listeners by a forEach over
+ *  the live list, so an unsubscribe inside it would skip the listener after this one (Task 7's report missed the
+ *  break's first measure that way). */
 function watchForEnd(end: number, onEnd: (() => void) | undefined): void {
   dropWatch();
   const current = {
@@ -140,7 +143,7 @@ function watchForEnd(end: number, onEnd: (() => void) | undefined): void {
     current.pause = setTimeout(() => {
       current.unsubscribe();
       if (listen === current) listen = null;
-      AudioEngine.pause();
+      powerController.pause();
       onEnd?.();
     }, BOARD_TAIL_SECONDS * 1000);
   });

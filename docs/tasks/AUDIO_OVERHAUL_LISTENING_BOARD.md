@@ -730,7 +730,7 @@ and 7d changes the report Gate 1 is answered from.
   chaining on the raw promise (the rejection test, and the overlap test through the unhandled rejections). `npx
   vitest run src/board` 23 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
 
-- [ ] **Task 7c: `boardWorld.ts` — the end of a listen is the app's pause**
+- [x] **Task 7c: `boardWorld.ts` — the end of a listen is the app's pause**
 
   **Description:** the tail's end calls `powerController.pause()`, not `AudioEngine.pause()`. It is the app's power
   as a pause: the work loop's clock, the world's timelines and the context freeze together and the world state reads
@@ -743,14 +743,24 @@ and 7d changes the report Gate 1 is answered from.
   heard-a-world flag unwritten.
 
   **Acceptance criteria:**
-  - [ ] After a listen's tail the world state is `paused`, the context paused once.
-  - [ ] A `playAt` after it starts a running world from the top.
+  - [x] After a listen's tail the world state is `paused`, the context paused once.
+  - [x] A `playAt` after it starts a running world from the top.
 
   **Mutants:** back to `AudioEngine.pause()` (the state stays `running`).
 
   **Verification:** `npx vitest run src/board/boardWorld.test.ts` passes.
 
   **Dependencies:** Task 6. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** XS
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** the pause timeout calls `powerController.pause()`, and
+  `boardWorld.ts` no longer imports `AudioEngine`; `playAt`'s comment says what the pause freezes and why. Its other
+  nit from the review of Tasks 4 to 7 taken here: `watchForEnd`'s comment now says the watch stays subscribed until
+  the pause runs or `dropWatch`, not until `dropWatch` alone. One test in Task 6's describe, RED first (`running` for
+  `paused`): after the tail the world is `paused`, `AudioEngine.pause` ran once, the power flag is off and the
+  heard-a-world flag unwritten; a `playAt` after it leaves the world `running`, the flags as they were. The mutant is
+  the RED itself (`AudioEngine.pause()` back). Task 6's tests pass unchanged (`AudioEngine.pause` is still called once
+  through `powerController.pause()`). `npx vitest run src/board` 25 passed; `npm run build:types` clean; `npm run
+  lint` 0 errors (the same 4 warnings).
 
 - [ ] **Task 7d: `boardWorld.ts`, `Board.tsx` — the report moves into the world, and names the budget's silence**
 

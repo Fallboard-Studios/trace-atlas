@@ -69,6 +69,7 @@ import { AudioEngine } from '../engine/AudioEngine';
 import { outOn } from '../engine/sectionGroups';
 import { setSongPin } from '../utils/debugParams';
 import { hasHeardWorld } from '../utils/deviceFlags';
+import { getWorldState } from '../systems/worldState';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../stores/localeStore';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuationStyleStore';
 import { useUIStore } from '../stores/uiStore';
@@ -235,6 +236,28 @@ describe('the board world', () => {
       expect(onEnd).toHaveBeenCalledTimes(1);
       expect(AudioEngine.killAll).toHaveBeenCalledTimes(killed);
       expect(scheduleNote).not.toHaveBeenCalled();
+    });
+
+    // Plan Task 7c: the app's power as a pause, so the next listen replaces a paused world, the case its teardown is for.
+    it('the end of a listen is the app\u2019s pause: the world reads paused, and the next playAt starts it running', async () => {
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3')))!;
+      const tick = boardListener();
+      vi.useFakeTimers();
+      expect(getWorldState()).toBe('running');
+
+      tick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS);
+      expect(getWorldState()).toBe('paused');
+      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
+      expect(useUIStore.getState().isPoweredOn).toBe(false);
+      expect(hasHeardWorld()).toBe(false);
+
+      vi.useRealTimers();
+      await playAt(pinAt('2'));
+      expect(getWorldState()).toBe('running');
+      expect(useUIStore.getState().isPoweredOn).toBe(false);
+      expect(hasHeardWorld()).toBe(false);
     });
 
     it('the first measure past the section arranges the pause even when the bar line itself was not seen', async () => {
