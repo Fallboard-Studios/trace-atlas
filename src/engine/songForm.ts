@@ -957,11 +957,13 @@ export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'st
 
 /**
  * The section a break holds the last chord of: the one its `after` names (a break under the pin's `once` follows the
- * section it records; AUDIO_OVERHAUL_LISTENING_BOARD §1.3), else the song's last. chordAt and the HUD's chord line
- * both read it, so the chord a note in a break takes its letter from and the one the HUD names cannot drift.
+ * section it records; AUDIO_OVERHAUL_LISTENING_BOARD §1.3), else the song's last. The song's last too when `after`
+ * names no section of the song: a break laid under one pin and read under another whose song has fewer sections
+ * (the board sets the pin at runtime; docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 3c). chordAt and the HUD's
+ * chord line both read it, so the chord a note in a break takes its letter from and the one the HUD names cannot drift.
  */
 export function heldSection(sections: readonly SongSection[], gap: Pick<LaidSection, 'after'>): SongSection {
-  return sections[gap.after ?? sections.length - 1];
+  return (gap.after !== undefined && sections[gap.after]) || sections[sections.length - 1];
 }
 
 /**

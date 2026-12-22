@@ -2242,6 +2242,33 @@ describe("the pin's once: the section playing is followed by its song's break (L
       expect(heldSection(song1.sections, gap)).toBe(song1.sections[chorusAt]);
       expect(heldSection(song1.sections, { ...gap, after: undefined })).toBe(song1.sections[song1.sections.length - 1]);
     });
+
+    // Task 3c (from the review of Tasks 1 to 3b): the walk stepNotes takes one measure ahead of the tick, and an
+    // `after` laid under one pin read under another whose song has fewer sections.
+    it('under once, chordAt walked from the chorus into the break after it is the chorus s last chord (Task 3c)', () => {
+      const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+      const gap = chorusBreak().section;
+      for (const measure of [gap.start, gap.start + gap.bars - 1]) {
+        expect(heard(chordAt(chorus, measure, onceAt(60))), `${measure}`).toBe(chorusLast);
+      }
+    });
+
+    it('a break whose after its song has no section at holds the song s last section, at both ends (Task 3c)', () => {
+      const last = song1.sections[song1.sections.length - 1];
+      for (const after of [song1.sections.length, song1.sections.length + 3, -1]) {
+        expect(heldSection(song1.sections, { after }), `after ${after}`).toBe(last);
+      }
+    });
+
+    it('chordAt in a break whose after its song has no section at is the song s last chord, and does not throw (Task 3c)', () => {
+      const gap: SongState = {
+        songIndex: 1,
+        section: { index: song1.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [], singers: [], after: song1.sections.length },
+      };
+      for (const measure of [300, 308]) {
+        expect(heard(chordAt(gap, measure, envAt(60))), `${measure}`).toBe(songLast);
+      }
+    });
   });
 });
 

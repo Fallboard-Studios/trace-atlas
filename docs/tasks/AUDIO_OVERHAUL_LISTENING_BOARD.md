@@ -5,8 +5,8 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 [docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Roadmap slot: 106,
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
-**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3b are built;
-3c (from the review of Tasks 1 to 3b) is next.**
+**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built;
+the checkpoint "the pin at runtime" is next.**
 
 ## Overview
 
@@ -354,7 +354,7 @@ caller and the next read; Task 8 now copies it (its description, a criterion, a 
 nits (this file's Status line, and an overlap between Task 3's and Task 3a's forecast tests, harmless) were the Status
 line, fixed, and nothing.
 
-- [ ] **Task 3c: `songForm.ts` — a break whose `after` its song does not have holds the song's last section**
+- [x] **Task 3c: `songForm.ts` — a break whose `after` its song does not have holds the song's last section**
 
   **Description:** `heldSection` (`src/engine/songForm.ts`) gives the song's last section when `after` names no
   section of the song (past its last, or below its first), as it does with no `after`, so `chordAt` and `chordLine`
@@ -368,11 +368,11 @@ line, fixed, and nothing.
   the chorus's last chord.
 
   **Acceptance criteria:**
-  - [ ] `heldSection` with an `after` its song has no section at gives the song's last section (both ends).
-  - [ ] `chordAt` in such a break gives the song's last chord, and does not throw.
-  - [ ] Under `once`, `chordAt` on the chorus at the first and last bar of the break after it gives the chorus's last
+  - [x] `heldSection` with an `after` its song has no section at gives the song's last section (both ends).
+  - [x] `chordAt` in such a break gives the song's last chord, and does not throw.
+  - [x] Under `once`, `chordAt` on the chorus at the first and last bar of the break after it gives the chorus's last
         chord (the walk `stepNotes` takes).
-  - [ ] Task 3b's tests and the HUD's break tests pass unchanged.
+  - [x] Task 3b's tests and the HUD's break tests pass unchanged.
 
   **Mutants:** drop the fallback; fall back to the song's first section and not its last; `stepSong` drops `after`
   (the walked assertion fails, with Task 3a's).
@@ -384,6 +384,22 @@ line, fixed, and nothing.
   **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `heldSection` gives `sections[after]` when that is a
+  section of the song, else the song's last (with no `after` too); its comment says why (a break laid under one pin,
+  read under another). Three tests at the end of Task 3b's describe, on world 12:68's song 1: `chordAt` walked from the
+  chorus laid under `once`, at the first and last bar of the break after it, is the chorus's last chord (not RED: it
+  passed before the change, as the Proof says); `heldSection` with `after` the section count, the count plus 3 and -1
+  is the song's last section (by identity); `chordAt` in a break laid by hand with `after` past the song's last, on its
+  first and last bars, is the song's last chord. RED first (two failed: `heldSection` gave `undefined`, `chordAt` threw
+  `Cannot read properties of undefined (reading 'chords')`); mutants killed: the fallback dropped (the RED itself),
+  the fallback to the first section (both new tests), `stepSong` drops `after` (seven tests, the walk among them).
+  `npx vitest run src/engine/songForm.test.ts src/components/debug/hudLines.test.ts src/engine/AudioEngine.test.ts`
+  1114 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, two
+  nits: the checkboxes and this line (done here), and the opposite case, not this task's: a break laid when its song
+  had N sections, read after a pin change gives the song more, has a section at its own index, so `chordAt` and the
+  HUD read it as that section and not as a break. Nothing reaches it either (spec §1.6 stops the listen before the
+  pin is set); it is for Task 5 to keep so (stop, set the pin, rebuild, before any reader runs), not code here.
 
 ### Checkpoint: the pin at runtime
 - [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2, 3, 3a, 3b and 3c pass.
