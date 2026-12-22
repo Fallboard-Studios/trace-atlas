@@ -208,6 +208,9 @@ export interface SongPin {
   /** The part every song's fuller choruses add, as written: `none`, `harmony` or `counter` (docs/tasks/THE_SINGER.md
    *  Task 60). Ignored beside a `sing`, a song of one voice. */
   join?: string;
+  /** The section playing is followed by its song's break, whichever it is (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+   *  §1.3): a listen plays one section, once. Never read from `?pin=`; the listening board sets it (setSongPin). */
+  once?: true;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

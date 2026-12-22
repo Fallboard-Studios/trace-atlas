@@ -172,7 +172,7 @@ task. One task is one commit.
   duplicated helper) fixed, the second's one nit carried forward: `copyPin` is shallow beyond `progressions`, so when
   Task 8 adds `SongPin.candidate` (a whole `TuneStyle` record) it must copy that too, or criterion 3 stops holding.
 
-- [ ] **Task 3: `song.ts`, `songPin.ts`, `songForm.ts` — the pin's `once`**
+- [x] **Task 3: `song.ts`, `songPin.ts`, `songForm.ts` — the pin's `once`**
 
   **Description:** `SongPin` (`src/types/song.ts`) gains `once?: true`. `src/engine/songPin.ts` gains its reader,
   `pinnedOnce(pin)`. `nextPlace` (`src/engine/songForm.ts`) reads it: under `once`, the place after a section of a
@@ -184,12 +184,12 @@ task. One task is one commit.
   without `once` hands back the next section.
 
   **Acceptance criteria:**
-  - [ ] Under `once`, `stepSong` on the bar after a section's last gives a section with no group and no singer out,
+  - [x] Under `once`, `stepSong` on the bar after a section's last gives a section with no group and no singer out,
         at index `sections.length` (spec §1.3).
-  - [ ] Under `once`, `forecast` from that section holds no section of the same song after it, so `runEnd` writes
+  - [x] Under `once`, `forecast` from that section holds no section of the same song after it, so `runEnd` writes
         each out robot's exit inside the section.
-  - [ ] Without `once`, `stepSong` and `forecast` give what they give today; the existing tests pass unchanged.
-  - [ ] `readSongPin('?pin=once', true)` does not set `once`.
+  - [x] Without `once`, `stepSong` and `forecast` give what they give today; the existing tests pass unchanged.
+  - [x] `readSongPin('?pin=once', true)` does not set `once`.
 
   **Mutants:** read `once` only for a song's first section; return the next song's first and not the break; ignore
   `once` in `nextPlace`.
@@ -202,6 +202,23 @@ task. One task is one commit.
   **Files:** `src/types/song.ts`, `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** M (three source files, one small reader each)
+
+  **Done (2026-12-21), on `feature/listening-board-probe`:** `SongPin.once?: true`; `pinnedOnce(pin)` in `songPin.ts`;
+  `nextPlace` gives the song's break (index `sections.length`) from any section of the song under it, and the next
+  song's first from the break, as before. Nine tests in a new describe in `songForm.test.ts` on world 12:68's song 1
+  (its chorus pinned as neither first nor last): the chorus steps to the break on the bar after its last, nobody out,
+  the gap's bars, at 60 and 150 BPM; every section of song 1 steps to the break; the break steps to song 2's first;
+  without `once` (no pin, and a pin without it) the chorus steps to the next section; a world opened by the board's
+  pin (`song:1`, the chorus's section, `once`) plays it then the break; the forecast is the break then song 2's first;
+  every out robot's `runEnd` is inside the chorus under `once`, and without it some robot runs past (the control).
+  One guard in `debugParams.test.ts` (a file the Files line leaves out, though criterion 4 and Verification need it):
+  `?pin=once` reads null and `once:true`, `once,section:3`, `section:3,once:1` set no `once`; it passed before the
+  change, as `parsePinParam` is untouched. RED first (six failed); mutants killed: `once` read only for a song's
+  first section, the next song's first and not the break, `once` ignored in `nextPlace`. Verification 453 passed;
+  `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, two nits, none
+  acted on in code: the Files line above, and a wording split for Crawford: spec §1.3 says "the section the world
+  opens on" is followed by the break, the task and the code "the section playing" (so after the break song 2's first
+  is followed by its break too); the board pauses inside the first break, so nothing heard differs.
 
 ### Checkpoint: the pin at runtime
 - [ ] `npm run build:types`, `npm run lint` clean; the focused tests of Tasks 2 and 3 pass.

@@ -39,6 +39,7 @@ import {
   pinnedBand,
   pinnedCast,
   pinnedJoin,
+  pinnedOnce,
   pinnedRoll,
   pinnedSection,
   pinnedSinger,
@@ -784,12 +785,12 @@ function heldBefore(song: Song, songIndex: number, index: number, start: number,
 }
 
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
- *  first after the gap. */
+ *  first after the gap. Under a pin's `once` (AUDIO_OVERHAUL_LISTENING_BOARD §1.3), the gap after any section of the
+ *  song, so a listen plays its one section and stops. */
 function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
   const sections = songOf(env.worldKey, song.songIndex, env.pin, env.bands).sections.length;
-  return song.section.index >= sections
-    ? { songIndex: song.songIndex + 1, index: 0 }
-    : { songIndex: song.songIndex, index: song.section.index + 1 };
+  if (song.section.index >= sections) return { songIndex: song.songIndex + 1, index: 0 };
+  return { songIndex: song.songIndex, index: pinnedOnce(env.pin) ? sections : song.section.index + 1 };
 }
 
 /**

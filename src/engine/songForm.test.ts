@@ -2055,6 +2055,88 @@ describe('forecast (spec §1.8)', () => {
 });
 
 // ========================================
+// THE PIN'S ONCE (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3; docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 3)
+// ========================================
+
+describe("the pin's once: the section playing is followed by its song's break (LISTENING_BOARD §1.3, Task 3)", () => {
+  const ONCE: SongPin = { progressions: {}, once: true };
+  const onceAt = (bpm: number): SongEnv => ({ ...envAt(bpm), pin: ONCE });
+  const song1 = songOf(KEY, 1);
+  const chorusAt = song1.sections.findIndex((s) => s.type === 'chorus');
+  const START = 40;
+  /** The ids a laid section has out: its groups' and its singers'. */
+  const outIn = (section: LaidSection): string[] => [...section.groups.flatMap((g) => g.ids), ...(section.singers ?? []).map((s) => s.id)];
+
+  it("song 1 has a chorus that is neither its first section nor its last, so the step from it is the test's point", () => {
+    expect(chorusAt).toBeGreaterThan(0);
+    expect(chorusAt).toBeLessThan(song1.sections.length - 1);
+  });
+
+  it.each([60, 150])('steps from song 1 s chorus to its break on the bar after its last, nobody out, at %i BPM', (bpm) => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(bpm), R.four);
+    const end = chorus.section.start + chorus.section.bars;
+    expect(stepSong(chorus, end - 1, onceAt(bpm), R.four)).toBe(chorus);
+    const next = stepSong(chorus, end, onceAt(bpm), R.four);
+    expect(next.songIndex).toBe(1);
+    expect(next.section).toMatchObject({ index: song1.sections.length, start: end, bars: gapBars(bpm), groups: [], singers: [] });
+  });
+
+  it('steps from every section of song 1 to its break, not only from its first', () => {
+    for (let index = 0; index < song1.sections.length; index += 1) {
+      const laid = laySongAt({ songIndex: 1, index }, START, onceAt(60), R.four);
+      const next = stepSong(laid, laid.section.start + laid.section.bars, onceAt(60), R.four);
+      expect({ songIndex: next.songIndex, index: next.section.index }, `from ${index}`).toEqual({ songIndex: 1, index: song1.sections.length });
+    }
+  });
+
+  it('after the break, the next song s first section, as without once', () => {
+    const gap = laySongAt({ songIndex: 1, index: song1.sections.length }, START, onceAt(60), R.four);
+    const next = stepSong(gap, gap.section.start + gap.section.bars, onceAt(60), R.four);
+    expect({ songIndex: next.songIndex, index: next.section.index }).toEqual({ songIndex: 2, index: 0 });
+  });
+
+  it('without once, the same chorus steps to the next section of its song', () => {
+    for (const env of [envAt(60), { ...envAt(60), pin: { progressions: {} } }]) {
+      const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, env, R.four);
+      const next = stepSong(chorus, chorus.section.start + chorus.section.bars, env, R.four);
+      expect({ songIndex: next.songIndex, index: next.section.index }).toEqual({ songIndex: 1, index: chorusAt + 1 });
+    }
+  });
+
+  it('a world opened on song 1 s chorus by the board s pin (song, section, once) plays it, then the break', () => {
+    const env: SongEnv = { ...envAt(60), pin: { progressions: {}, song: '1', section: String(chorusAt + 1), once: true } };
+    const opened = openSong(START, env, R.four);
+    expect({ songIndex: opened.songIndex, index: opened.section.index }).toEqual({ songIndex: 1, index: chorusAt });
+    const next = stepSong(opened, opened.section.start + opened.section.bars, env, R.four);
+    expect({ songIndex: next.songIndex, index: next.section.index }).toEqual({ songIndex: 1, index: song1.sections.length });
+  });
+
+  it('forecasts the break then the next song s first from the chorus: nothing more of song 1', () => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+    const ahead = forecast(chorus, onceAt(60), R.four);
+    expect(ahead.map((s) => s.index)).toEqual([song1.sections.length, 0]);
+    expect(ahead[0]).toEqual(stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four).section);
+    expect(ahead[0].groups).toEqual([]);
+  });
+
+  it("writes every out robot's run end inside the chorus under once", () => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+    const last = chorus.section.start + chorus.section.bars - 1;
+    const sections = [chorus.section, ...forecast(chorus, onceAt(60), R.four)];
+    const out = outIn(chorus.section);
+    expect(out.length).toBeGreaterThan(0);
+    for (const id of out) expect(runEnd(sections, id), id).toBeLessThanOrEqual(last);
+  });
+
+  it('without once, some robot out in the chorus runs on past its last bar (so the run end above is once s doing)', () => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, envAt(60), R.four);
+    const last = chorus.section.start + chorus.section.bars - 1;
+    const sections = [chorus.section, ...forecast(chorus, envAt(60), R.four)];
+    expect(outIn(chorus.section).some((id) => (runEnd(sections, id) ?? 0) > last)).toBe(true);
+  });
+});
+
+// ========================================
 // THE LAID SECTION'S MAP, TAKE AND GROUPS (docs/specs/HOW_BUSY.md §1.4, §1.5, A8; Task 12)
 // ========================================
 
