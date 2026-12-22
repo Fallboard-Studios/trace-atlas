@@ -146,16 +146,21 @@ export function stopListen(): void {
 /**
  * One line of the listen's report for `measure` (spec §5.2, ruling 6; plan Task 7d): each robot of the active locale by
  * its number in the roster, 1 the first, with its `docking/activity`, then `muted` where the dock's silence holds for it
- * (isDockMuted) and `standing by` where the Audio Load Budget leaves it out of its sounding set (isRobotSounding: an
- * empty set leaves nobody out). Either is a robot the listener does not hear.
+ * (isDockMuted), or else `standing by` where the Audio Load Budget leaves it out of its sounding set (isRobotSounding:
+ * an empty set leaves nobody out). Either is a robot the listener does not hear. The budget never counts a robot the
+ * dock silences, so `standing by` names only one the dock lets through, and a docked robot does not read as the
+ * budget's (the review of plan Task 7d). The board sets no audioMode, so mute and solo are not read.
  */
 function reportLine(measure: number): string {
   const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
   const sounding = useAudioStore.getState().soundingRobotIds;
   const parts = robots.map((robot, i) => {
-    const muted = isDockMuted(robot.docking, robot.activity) ? ' muted' : '';
-    const standingBy = isRobotSounding(sounding, robot.id) ? '' : ' standing by';
-    return `${i + 1} ${robot.docking}/${robot.activity ?? '-'}${muted}${standingBy}`;
+    const mark = isDockMuted(robot.docking, robot.activity)
+      ? ' muted'
+      : isRobotSounding(sounding, robot.id)
+        ? ''
+        : ' standing by';
+    return `${i + 1} ${robot.docking}/${robot.activity ?? '-'}${mark}`;
   });
   return [`measure ${measure}`, ...parts].join(' · ');
 }

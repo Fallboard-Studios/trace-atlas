@@ -823,7 +823,13 @@ and 7d changes the report Gate 1 is answered from.
   21, the same states as Task 7's, then `listen over` 4.1 s after measure 20's line and no line after it; a second
   press played again from measure 0; wait 0.35 s; 0 errors. New in the lines: robot 8 (`docked/charging`) is `muted
   standing by`; the eleven out are all in the budget's sounding set, every measure. `npx vitest run src/board` 34
-  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, four
+  nits, three taken after this commit. A robot the dock silences read `muted standing by`, since the budget never
+  counts it (`audioBudgetSystem.ts`'s eligibility), which a Gate 1 reader could take for the budget's silence: the
+  line now marks `muted`, or else `standing by` (RED first: the test's docked robot, now out of the set as the budget
+  writes it, read `muted standing by`), so robot 8 reads `muted` alone. The suite's `soundingRobotIds` is reset in
+  `beforeEach`, and the stand-in timeline is killed in `afterEach`, not at the test's end. Left: the order test asks
+  for the report as the last listener, which is stricter than "after the lifecycle's tick" but true.
 
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

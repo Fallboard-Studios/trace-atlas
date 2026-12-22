@@ -87,6 +87,9 @@ function locale() {
   return useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!;
 }
 
+/** The stand-in world timeline's id (Task 7c's review test); afterEach kills it, so a failed assertion leaves none. */
+const STAND_IN_TIMELINE = 'board-test-world';
+
 function pinAt(section: string): SongPin {
   return { progressions: {}, song: '1', section, once: true };
 }
@@ -108,6 +111,7 @@ describe('the board world', () => {
     __resetPowerControllerForTest();
     __resetBoardWorldForTest();
     budget.robotsAtStart.length = 0;
+    useAudioStore.getState().setSoundingRobotIds([]);
     vi.clearAllMocks();
   });
 
@@ -120,6 +124,7 @@ describe('the board world', () => {
     workLoopModule.stopWorkLoop();
     stationFadeModule.stopStationFades();
     setSongPin(null, true);
+    killTimeline(STAND_IN_TIMELINE);
     vi.restoreAllMocks();
   });
 
@@ -300,7 +305,7 @@ describe('the board world', () => {
         kill: () => {},
       };
       setTimeline(
-        'board-test-world',
+        STAND_IN_TIMELINE,
         timeline as unknown as Parameters<typeof setTimeline>[1],
         'world'
       );
@@ -313,7 +318,6 @@ describe('the board world', () => {
       vi.useRealTimers();
       await playAt(pinAt('2'));
       expect(timeline.paused()).toBe(false);
-      killTimeline('board-test-world');
     });
 
     it('the first measure past the section arranges the pause even when the bar line itself was not seen', async () => {
@@ -523,7 +527,8 @@ describe('the board world', () => {
           docking: DockingState.Docked,
           activity: 'charging',
         });
-        useAudioStore.getState().setSoundingRobotIds([docked.id, ...rest.map((r) => r.id)]);
+        // As the budget writes it: a robot the dock silences is never in the sounding set (it is not eligible).
+        useAudioStore.getState().setSoundingRobotIds(rest.map((r) => r.id));
 
         dispatch(laid.start);
         dispatch(laid.start + 1);
@@ -534,6 +539,8 @@ describe('the board world', () => {
         expect(lines[1].startsWith(`measure ${laid.start + 1} \u00b7 `)).toBe(true);
         const parts = lines[0].split(' \u00b7 ').slice(1);
         expect(parts).toHaveLength(MAX_ROBOTS);
+        // From the review of Task 7d: `standing by` names only a robot the dock lets through, so a dock-silenced robot
+        // out of the set does not read as the budget's.
         expect(parts[0]).toBe('1 docked/charging muted');
         expect(parts[1]).toBe(`2 ${left.docking}/${left.activity} standing by`);
         // The rest sound; a robot the roster starts in the dock (Docked, charging) is muted by the dock alone.
