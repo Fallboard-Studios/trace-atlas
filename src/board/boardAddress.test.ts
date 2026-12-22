@@ -44,6 +44,10 @@ describe('boardSearch', () => {
     expect(boardSearch('?s=1.xyz&seed=abc&s=1.uvw&theme=float')).toBe('?seed=abc&theme=float');
   });
 
+  it('drops an s= with no value, and one whose name is percent-encoded, as the link reader would read them', () => {
+    expect(boardSearch('?seed=a&s&%73=1.xyz')).toBe('?seed=a');
+  });
+
   it('drops a link\u2019s s= from an address with no seed, then adds Kryndara', () => {
     expect(boardSearch('?s=1.xyz&debug')).toBe('?debug&seed=kr1nd4ra&x=12&y=68');
   });

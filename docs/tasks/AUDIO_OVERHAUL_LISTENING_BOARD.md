@@ -690,7 +690,10 @@ and 7d changes the report Gate 1 is answered from.
   none, as before. Two tests, RED first (both failed: the `s` kept); the second case of the first holds two `s` parts.
   Mutants killed: `s` kept beside a `seed` (1 test), only the first `s` dropped (1). `npx vitest run
   src/board/boardAddress.test.ts` 9 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
-  warnings). The address on the page is Task 7d's Look.
+  warnings). The address on the page is Task 7d's Look. task-reviewer: APPROVE, three nits. Taken: spec §1.2 now
+  says the board takes `s=` off the address; a test for an `s` with no value and one named `%73` (not RED, it passed;
+  it kills a raw `startsWith('s=')` filter, tried). Left: `boardAddress.test.ts`'s `@vitest-environment node` line is
+  overridden by the project config (Task 4's, not this task's).
 
 - [x] **Task 7b: `boardWorld.ts` — one listen is built at a time**
 

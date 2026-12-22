@@ -155,7 +155,10 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   the build's input stays `index.html`, so a production build holds no board by construction (§5.3 has the look).
 - `src/board/main.tsx` imports `../engine/audioContextSetup` first, as `src/main.tsx` does.
 - The world is the address's: the same link parts, read by the same stores. With no `seed` on the address the entry
-  writes Kryndara's parts (`seed=kr1nd4ra&x=12&y=68`) onto the address before the stores load.
+  writes Kryndara's parts (`seed=kr1nd4ra&x=12&y=68`) onto the address before the stores load. A link's `s=` is
+  taken off the address there too, with a `seed` or without: its tweaks' global half (the tempo, the pedals) would
+  outlive a listen's rebuilt roster, so the board plays the untweaked world (plan Task 7a, from the review of plan
+  Tasks 4 to 7).
 - The page renders no `Tablet`, no `OceanScene`, no console. It calls `bootWorld` itself, after
   `startAudioBudget()`, as `src/main.tsx` starts the Audio Load Budget before the first power-on, so a listen plays
   under the app's caps (Crawford's ruling, 2026-12-21, from plan Task 4's review; plan Task 5).
