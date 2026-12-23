@@ -1904,7 +1904,7 @@ eight do not differ (Gate 2's own fallback).
   test built by `label` (covered by the pinned one), no lint guard under `src/board/` (ruling 4), the console lines
   (named above).
 
-- [ ] **Task 19: `CandidateRow.tsx` — one row**
+- [x] **Task 19: `CandidateRow.tsx` — one row**
 
   **Description:** A stateless row: the candidate's number (the centre named as such), each moved dial's value in
   words with the centre's beside it, the family and cells its tune drew, A's and B's strips, `flat` or `low` where
@@ -1916,9 +1916,9 @@ eight do not differ (Gate 2's own fallback).
   shows it and its Play is disabled; the playing row says it is playing.
 
   **Acceptance criteria:**
-  - [ ] Everything spec §1.7 lists for a row is shown.
-  - [ ] A faulty candidate cannot be played (spec §1.4).
-  - [ ] Every control is reachable and operable by keyboard, and each has a name.
+  - [x] Everything spec §1.7 lists for a row is shown.
+  - [x] A faulty candidate cannot be played (spec §1.4).
+  - [x] Every control is reachable and operable by keyboard, and each has a name.
 
   **Mutants:** enable Play on a faulty candidate; show the centre's values in place of the candidate's; call
   `onMark` with the wrong mark.
@@ -1930,6 +1930,36 @@ eight do not differ (Gate 2's own fallback).
   **Files:** `src/board/CandidateRow.tsx`, `src/board/CandidateRow.test.tsx`
 
   **Estimated scope:** M
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `CandidateRow.tsx`, stateless: one `<section>` named
+  `Candidate <n>` (a region Task 20 can find a row by); a heading with the number, `(the centre)` on candidate 1's;
+  Play, `disabled` where the candidate has a fault, and `playing` beside it while it plays; a list of the dials the
+  candidate holds (the round's moved ones), each its plain name, its value said by its dial's `say`, and `centre: …`
+  beside (none on the centre's own row); the family; for A and for B its cells (busy / plain), `swap`, `flat`, `low`
+  and `redrawn N×` where kept so, and its `RhythmStrip`; the faults, listed; Keep, Bin and Love, each `aria-pressed`
+  by the row's mark and calling `onMark` with its own; a text input named `Note on candidate <n>`, controlled, calling
+  `onNote` with its whole text. Play first, then the marks, then the note box: every control a native button or
+  input. Props in (`candidate`, `centreDials`, `reading?`, `mark?`, `note`, `playing`), callbacks out; every word from
+  `boardWords.ts`. **Outside the Files line:** `boardWords.ts`'s `row.redraws` (`redrawn N×`) and `row.centre` now
+  `(the centre)`, so the brackets are not a literal in the component. **The row shows `redraws`, which the
+  Description and spec §1.7 do not name:** the plan's risk table makes "`flat`, `low` and `redraws` shown on the row
+  (Task 19)" the guard against a style the maker writes badly from; B's `swap` is shown too (a word Task 18 gave the
+  row). Tests, 14, `CandidateRow.test.tsx`, round 1's candidates at a made-up world, each tune written on its own
+  stream over a hand-built chorus and read by `tuneReading`: every moved dial's value and the centre's beside it
+  (with a check that the draws differ from the centre somewhere); the number with no centre on a drawn row; the
+  centre's row named so with none beside; the family, and per idea its cells and its strip's name (A's and B's
+  rhythms checked to differ); flat, low, redraws and swap on the idea kept so and on no other; the empty reading; the
+  three marks' calls in order; the pressed mark; the note box's value, name and `onNote`; Play calls `onPlay`; a
+  fault shown and Play disabled, a click calling nothing; playing said, and not said; every control a named native
+  button or input, in order. RED first (no module). Mutants: Play enabled on a faulty candidate (1 fails); the
+  centre's values in place of the candidate's (1 fails); Bin calling `onMark('love')` (1 fails); B's strip drawn from
+  A's chords (1 fails); the redraws, RED before shown. `npx vitest run src/board/CandidateRow.test.tsx` 14 passed;
+  `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED, must
+  fix: `redraws` promised on the row by the risk table and not shown (shown, above); nits: cells and strips checked
+  across the row, not per idea (scoped); a `tabindex` check that could not fail (removed); `swap` untested (tested);
+  the region named apart from its heading (kept: a steady `Candidate <n>` name for Task 20); again: APPROVE, nits:
+  `boardWords.ts` off the Files line (named above), the Description and the risk table disagree on `redraws` (named
+  above), the brackets a literal (moved into the word), a fault keyed by its text (keyed by its place).
 
 - [ ] **Task 20: `Board.tsx` — the picks, the eight rows, the listen, the export**
 

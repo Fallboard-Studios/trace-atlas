@@ -66,7 +66,7 @@ export const BOARD_WORDS = {
   /** One row (Task 19). */
   row: {
     candidate: (number: number) => `Candidate ${number}`,
-    centre: 'the centre',
+    centre: '(the centre)',
     centreValue: (value: string) => `centre: ${value}`,
     family: 'family',
     cells: (busy: string, plain: string) => `${busy} / ${plain}`,
@@ -74,6 +74,7 @@ export const BOARD_WORDS = {
     swap: 'swap',
     flat: 'flat',
     low: 'low',
+    redraws: (tries: number) => `redrawn ${tries}\u00D7`,
     faults: 'faults',
     note: (number: number) => `Note on candidate ${number}`,
     playing: 'playing',
