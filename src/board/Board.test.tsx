@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Board, type BoardProps } from './Board';
 import type { BoardWorld } from './boardWorld';
@@ -253,6 +253,68 @@ describe('Board', () => {
       fireEvent.change(songPick(), { target: { value: '2' } });
 
       expect(stopListen).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("a superseded listen's end (plan Task 21c)", () => {
+    const playOn = async (n: number) => {
+      await act(async () => {
+        fireEvent.click(within(row(n)).getByRole('button', { name: BOARD_WORDS.buttons.play }));
+      });
+    };
+    /** The fake's next listen held: its build settles only when the test says, rejecting or laying nothing. */
+    const holdNext = (playAt: ReturnType<typeof fakeWorld>['playAt']) => {
+      let settle:
+        | { reject: (error: Error) => void; resolve: (laid: undefined) => void }
+        | undefined;
+      playAt.mockImplementationOnce(
+        () =>
+          new Promise<LaidSection | undefined>((resolve, reject) => {
+            settle = { reject, resolve };
+          })
+      );
+      return () => settle!;
+    };
+    const playingIn = (n: number) => within(row(n)).queryByText(BOARD_WORDS.row.playing) !== null;
+    // A failed build is logged (Board's catch): kept off the run's output, and restored even when a case fails.
+    let quiet: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      quiet.mockRestore();
+    });
+
+    it.each([
+      [
+        'rejects',
+        (s: ReturnType<ReturnType<typeof holdNext>>) => s.reject(new Error('build failed')),
+      ],
+      ['lays nothing', (s: ReturnType<ReturnType<typeof holdNext>>) => s.resolve(undefined)],
+    ])('on another row leaves the new row playing when the old build %s', async (_, settleOld) => {
+      const { playAt } = renderBoard();
+      const old = holdNext(playAt);
+      await playOn(3);
+      await playOn(4);
+
+      await act(async () => settleOld(old()));
+
+      expect(playingIn(4)).toBe(true);
+      expect(playingIn(3)).toBe(false);
+    });
+
+    it('on the same row of a new pick leaves the new listen playing when the old build fails', async () => {
+      const song = [2, 3, 4, 5, 6, 7].find((each) => firstOf(each, 'chorus') !== undefined)!;
+      const { playAt } = renderBoard();
+      const old = holdNext(playAt);
+      await playOn(3);
+      fireEvent.change(songPick(), { target: { value: String(song) } });
+      await playOn(3);
+      expect(playAt.mock.calls[1][0].song).toBe(String(song));
+
+      await act(async () => old().reject(new Error('build failed')));
+
+      expect(playingIn(3)).toBe(true);
     });
   });
 

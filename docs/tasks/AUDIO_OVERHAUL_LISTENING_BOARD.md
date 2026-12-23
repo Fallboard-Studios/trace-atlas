@@ -2201,13 +2201,13 @@ are fixed in the commit that writes them.
   (reworded); "leaves no row playing" passes without the change, as `setCurrent(null)` was there (kept: the Proof
   names it).
 
-- [ ] **Task 21c: `Board.tsx` — a superseded listen's end leaves the new listen playing**
+- [x] **Task 21c: `Board.tsx` — a superseded listen's end leaves the new listen playing**
 
   **Description:** Widened from tests only by Task 21b's review: the guard on a listen's `end` asks for the row's
   index, so the same row number on a new pick, played while the old pick's build is still queued, is cleared when the
-  old build rejects or lays nothing. Each Play is numbered (a counter Board keeps outside its state, as no state may
-  hold a runtime handle and a plain count needs no render), and a listen's `end` clears the playing mark only when the
-  listen marked is its own.
+  old build rejects or lays nothing. Each Play is numbered (a counter Board keeps outside its state: a number worked
+  out from `current` would start again after a pick clears it, and so meet the old listen's), and a listen's `end`
+  clears the playing mark only when the listen marked is its own.
 
   **Proof:** RED test — `src/board/Board.test.tsx`: Play on row 3 whose build is held, then a change of pick and Play
   on row 3 of the new pick; the old build then rejects: the new row 3 is still playing (fails on the index guard).
@@ -2215,8 +2215,8 @@ are fixed in the commit that writes them.
   4 is still playing, and row 3 is not.
 
   **Acceptance criteria:**
-  - [ ] Both paths (a rejected build, a build that lays nothing) are covered.
-  - [ ] The same row on a new pick is told from the old pick's.
+  - [x] Both paths (a rejected build, a build that lays nothing) are covered.
+  - [x] The same row on a new pick is told from the old pick's.
 
   **Mutants:** `end` clears whatever listen is current (the review's mutant, which survived); the guard back on the
   row's index (the new pick's case fails).
@@ -2228,6 +2228,20 @@ are fixed in the commit that writes them.
   **Files:** `src/board/Board.tsx`, `src/board/Board.test.tsx`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `current` gains `listen`, the Play's number from a
+  `useRef` count (`listens`, one a mount; a ref, not state, as nothing renders it and a number from `current` would
+  restart after a pick); a listen's `end` clears the playing mark only where `current.listen` is its own, keeping
+  `index` and `listen` (`{ ...now, playing: false }`). Every other reader of `current` (Replay, the neighbours, the
+  row's playing, Task 21b's pick guard) reads `index` or `playing` and is unchanged. Tests, 3, in `Board.test.tsx`
+  under "a superseded listen's end", the fake's first listen held until the test settles it: on another row, the old
+  build rejecting or laying nothing leaves row 4 playing and row 3 not (green before, as the task says); the same row
+  3 on a new pick (a song change, the second Play checked to be under the new song) stays playing when the old build
+  rejects (RED on the index guard). The failed build's log is silenced in a `beforeEach` and restored in an
+  `afterEach`. Mutants: `end` clearing whatever is current (3 fail); the guard back on the index (1 fails). `npx vitest
+  run src/board` 181 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE, nits: `console.error` restored after the assertions, so a failing case left it silenced
+  (moved to `beforeEach`/`afterEach`); the Description's reason for the ref (reworded: the restart after a pick).
 
 - [ ] **Task 21d: `boardWords.ts`, `Board.tsx`, `boardWorld.ts` — the review's code nits**
 

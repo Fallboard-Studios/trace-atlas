@@ -1,7 +1,7 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BOARD_WORLD, type BoardWorld } from './boardWorld';
 import { BOARD_WORDS } from './boardWords';
 import { candidatesOf, type BoardCandidate, type BoardRound } from './boardRound';
@@ -98,8 +98,16 @@ export function Board({
   const [song, setSong] = useState(1);
   const [type, setType] = useState<TuneType>('chorus');
   const [marks, setMarks] = useState(() => readMarks(storage));
-  /** The row last played (its index), and whether its listen is still going. */
-  const [current, setCurrent] = useState<{ index: number; playing: boolean } | null>(null);
+  /** The row last played (its index), whether its listen is still going, and that listen's number (`listens`). */
+  const [current, setCurrent] = useState<{
+    index: number;
+    playing: boolean;
+    listen: number;
+  } | null>(null);
+  /** Plays so far this mount, so each listen has a number of its own: a listen's end clears only its own playing mark,
+   *  never one a later Play made, on another row or on the same row of a new pick (plan Task 21c). A plain count, kept
+   *  outside the state as nothing renders it. */
+  const listens = useRef(0);
 
   useEffect(() => {
     world.build();
@@ -136,8 +144,10 @@ export function Board({
 
   const play = (index: number) => {
     if (!board) return;
-    setCurrent({ index, playing: true });
-    const end = () => setCurrent((now) => (now?.index === index ? { index, playing: false } : now));
+    const listen = ++listens.current;
+    setCurrent({ index, playing: true, listen });
+    const end = () =>
+      setCurrent((now) => (now?.listen === listen ? { ...now, playing: false } : now));
     world
       .playAt(board.pins[index], end, isDebugEnabled() ? log : undefined)
       .then((laid) => {
