@@ -804,23 +804,5 @@ describe('the board world', () => {
         expect(parts[1]).toBe('2 docked/charging muted');
       });
     });
-
-    it('two playAt calls that overlap in the start leave one watch: the first never pauses or ends the second', async () => {
-      const first = vi.fn();
-      const second = vi.fn();
-      buildBoardWorld();
-
-      const [, laid] = await Promise.all([playAt(pinAt('3'), first), playAt(pinAt('2'), second)]);
-      // The lifecycle's tick and the board's watches: after the lifecycle, only the second listen's watch stands.
-      const watches = clock.listeners.slice(1);
-      vi.useFakeTimers();
-      for (const watch of [...watches]) watch(laid!.start + laid!.bars);
-      vi.advanceTimersByTime(TAIL_MS);
-
-      expect(watches).toHaveLength(1);
-      expect(AudioEngine.pause).toHaveBeenCalledTimes(1);
-      expect(first).not.toHaveBeenCalled();
-      expect(second).toHaveBeenCalledTimes(1);
-    });
   });
 });

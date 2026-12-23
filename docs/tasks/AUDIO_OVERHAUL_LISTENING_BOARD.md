@@ -1011,7 +1011,7 @@ before Gate 1: 7f changes what Gate 1 hears.
   `building`, so a test that fails with a start held no longer leaves every later `playAt` queued behind it (its
   `afterEach` stop is queued behind it too). The fourth, `watchForEnd`'s comment, is Task 7h's.
 
-- [ ] **Task 7h: `boardWorld.ts` — the guard Task 7b's queue made dead, and its test**
+- [x] **Task 7h: `boardWorld.ts` — the guard Task 7b's queue made dead, and its test**
 
   **Description:** `watchForEnd`'s opening `dropWatch()` and its comment's account of two calls overlapping in
   `powerController.start()` go: since Task 7b one build runs at a time and each opens with its stop, so no watch stands
@@ -1022,6 +1022,13 @@ before Gate 1: 7f changes what Gate 1 hears.
   held-start test among them.
 
   **Dependencies:** Task 7g. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** XS
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `watchForEnd` no longer calls `dropWatch()`; its comment
+  says no watch stands there, since builds run one at a time and each opens with its stop (Task 7g's review's fourth nit,
+  the comment's "the second's stopListen having run", goes with it). Task 6's overlap test is removed; Task 7b's
+  held-start test still checks that one watch stands after two calls and that only the second's `onEnd` runs. The only
+  `dropWatch()` calls left are `stopNow`'s and the definition. A Read of the two places; `npx vitest run src/board` 38
+  passed (39 less the removed test); `npm run build:types` clean; `npx eslint src/board` clean.
 
 - [ ] **Task 7i: `boardWorld.test.ts` — `firstSectionOf` under a theme's bands**
 

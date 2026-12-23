@@ -229,11 +229,9 @@ function dropWatch(): void {
   listen = null;
 }
 
-/** Watches the measure for the first one at or past `end`, and there arranges the listen's one pause. A watch already
- *  standing is dropped first: two playAt calls that overlap in powerController.start() both reach here, the second's
- *  stopListen having run while the first had no watch yet, and only the last listen may pause or end. The BeatClock
- *  tells its listeners of a measure when the transport schedules that bar, a lookahead before it is heard, so the
- *  pause lands that lead (about 0.1 s, more under `?latency=`) short of BOARD_TAIL_SECONDS after the heard bar line:
+/** Watches the measure for the first one at or past `end`, and there arranges the listen's one pause. No watch stands
+ *  here: builds run one at a time (playAt's queue), each opening with its stop. The BeatClock tells its listeners of
+ *  a measure when the transport schedules that bar, a lookahead before it is heard, so the pause lands that lead (about 0.1 s, more under `?latency=`) short of BOARD_TAIL_SECONDS after the heard bar line:
  *  still inside the break. Once the pause is arranged the watch ignores the measures after, and stays subscribed until
  *  the pause runs (outside the BeatClock's dispatch) or dropWatch: the BeatClock tells its listeners by a forEach over
  *  the live list, so an unsubscribe inside it would skip the listener after this one (Task 7's report missed the
@@ -244,7 +242,6 @@ function watchForEnd(
   onEnd: (() => void) | undefined,
   report: ((line: string) => void) | undefined
 ): void {
-  dropWatch();
   const current = {
     unsubscribe: () => {},
     pause: null as ReturnType<typeof setTimeout> | null,
