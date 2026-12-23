@@ -854,14 +854,15 @@ describe('songOf (spec §1.6, the setlist)', () => {
 
   // A setlist of four deals one shape twice, and a slot that draws alike to an earlier one draws again. A match is
   // about one in 350 of those, too rare for the grid to hold one, so this reads 5,000 more keys. Each key builds a whole
-  // setlist, tunes included (THE_PITCH_WALK §1.6): about 19 s alone, so the limit leaves room for a full run's load.
+  // setlist, tunes included (THE_PITCH_WALK §1.6): about 34 s alone, so the limit leaves room for a full run's load,
+  // which about doubles it (raised from 60 s, Checkpoint A of docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md).
   it('never has two songs of a setlist alike, over 5,000 keys beyond the grid', () => {
     for (let i = 0; i < 5000; i += 1) {
       const key = `setlist-probe:${i}`;
       const slots = slotsOf(key).map((s) => JSON.stringify(s));
       expect(new Set(slots).size, key).toBe(slots.length);
     }
-  }, 60_000);
+  }, 120_000);
 
   // Tables that allow one song of a shape: a setlist of four deals that shape every slot, every walk is one written
   // progression in one key, and every slot matches the first. A fresh copy of the module on a mocked walk, tables and
@@ -3114,13 +3115,15 @@ describe("a song's ending (THE_CATALOGUE §1.8, §1.10, Task 12)", () => {
     }
   });
 
+  // About 19 s alone; a full run's load about doubles it (raised from 30 s, Checkpoint A of
+  // docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md).
   it('always ends the opener on its plain outro', () => {
     for (const key of [...WORLD_KEYS, ...ROLL_SWEEP]) {
       const opener = songOf(key, 0);
       expect(opener.ending, key).toBe('outro');
       expect(opener.sections[opener.sections.length - 1].type, key).toBe('outro');
     }
-  }, 30_000);
+  }, 60_000);
 
   it('rolls the three endings in ENDING_ODDS shares over 3,000 keys, within 0.03', () => {
     const songs = slotsOver(ROLL_SWEEP);

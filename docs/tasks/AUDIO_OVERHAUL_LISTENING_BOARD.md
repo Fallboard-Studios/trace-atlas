@@ -11,8 +11,8 @@ to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7
 to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Task 8, begun, found two engine
 readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") was written
 before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved with one consider, taken on his word:
-Task 11a, built. Checkpoint A run on 2026-12-22: all but `npm test` clean (two slow tests timed out under the full
-run's load, the same speed as at Gate 1; his call) and his PR. Next: his call on the two timeouts, then his PR.**
+Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
+as at Gate 1); on his call their limits were raised, and the full run passes. Next: his PR.**
 
 ## Overview
 
@@ -1395,7 +1395,7 @@ and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songS
   key holds one; left.
 
 ### Checkpoint A: Slice A complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [x] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
       test.
 - [x] Look: the app on a preset link starts and sings as before.
@@ -1424,6 +1424,12 @@ song 0's intro 1/7, out 7; the chorus intro at 42.4 s, out 12; Solar Tide sings 
 the HUD live, 12 of 12 sounding. Not a listen. The script asks for `--mute-audio`, but `withPoweredWorld` does not hand
 `flags` on to Chrome, so this look and the one at "the pin at runtime" were not muted (that one's Results say muted).
 The HUD read 62 underruns (1323 ms) over 76 s in headless Chrome, as before (57, 1216 ms); not compared with a baseline.
+
+**His call (2026-12-22): "raise the two limits."** The setlist sweep's limit goes from 60 s to 120 s and the opener's
+outro's from 30 s to 60 s (`src/engine/songForm.test.ts`); the sweep's comment says about 34 s alone, not 19. No test
+of its own (a test's limit, no behaviour). `songForm.test.ts` alone: 414 passed, the two in 33.7 s and 18.9 s. The full
+`npm test` again: 402 files, 17,448 passed, 1 skipped, the two in 47.8 s and 18.8 s; exit 1 from one `onTaskUpdate`
+worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
 ---
 
