@@ -10,6 +10,7 @@ import { placeName } from '../engine/songMap';
 import type { TuneType } from '../engine/songSingers';
 import type { SongWhere } from '../engine/songWalks';
 import type { SongCharacter } from '../types/song';
+import { BOARD_WORDS } from './boardWords';
 
 /** A dial a round may move (§1.4): a numeric field of `TuneStyle`, a number or a record of numbers. */
 export type DialName = Exclude<keyof TuneStyle, 'id' | 'cells' | 'families'>;
@@ -77,19 +78,8 @@ const ODDS_TOLERANCE = 1e-9;
  *  its window's end, as writeBody's figureWindow allows. */
 const STEP_SEMITONES = 2;
 
-/** The faults' words (the board's own, §7.1 Q4): constants here until boardWords.ts lands (plan Task 18). Each names
- *  its dial. */
-const FAULT_WORDS = {
-  oddsSum: (dial: DialName, sum: number) => `${dial}: the odds add to ${+sum.toFixed(4)}, not 1`,
-  oddsNegative: (dial: DialName) => `${dial}: a weight is under 0`,
-  oddsOutside: (dial: DialName, odds: number) => `${dial}: ${odds} is not between 0 and 1`,
-  window: (room: number, need: number) =>
-    `window: ahead less aHeadroom leaves ${room} semitones; a fifth's leap and a step need ${need}`,
-  windowBehind: (behind: number, headroom: number) =>
-    `window: behind ${behind} is under aHeadroom ${headroom}, so a moved-down idea's window sits below its first note`,
-  cells: 'cells: fewer than two note counts, so an idea\u2019s two cells cannot differ',
-  families: 'families: none to draw',
-} as const;
+/** The faults' words (the board's own, §7.1 Q4), each naming its dial. */
+const FAULT_WORDS = BOARD_WORDS.faults;
 
 /**
  * What is wrong with `style` as a record the maker would write from (§1.4): each fault a plain string naming its dial,

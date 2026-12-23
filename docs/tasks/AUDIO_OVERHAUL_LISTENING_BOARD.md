@@ -1850,7 +1850,7 @@ eight do not differ (Gate 2's own fallback).
   the criterion's guard), the index's count named only in a comment (named above); again: APPROVE, nit: a theme, song
   or type written into the key would pass (test added, the Trench song 2 verse; a written `'classic'` fails 1).
 
-- [ ] **Task 18: `boardWords.ts`, `RhythmStrip.tsx` — the board's words and the strip**
+- [x] **Task 18: `boardWords.ts`, `RhythmStrip.tsx` — the board's words and the strip**
 
   **Description:** `src/board/boardWords.ts` holds every string the board shows: each dial's plain name and how its
   value is said (`moveOdds` as five named shares, `window` as "4 down, 15 up"), the marks, the buttons, the
@@ -1863,9 +1863,9 @@ eight do not differ (Gate 2's own fallback).
   The words are a Read.
 
   **Acceptance criteria:**
-  - [ ] The strip shows every chord of the idea, eight positions each (spec §1.5).
-  - [ ] A start, a held position and a rest are told apart without colour alone.
-  - [ ] No string is written in a component under `src/board/`; each comes from `boardWords.ts`.
+  - [x] The strip shows every chord of the idea, eight positions each (spec §1.5).
+  - [x] A start, a held position and a rest are told apart without colour alone.
+  - [x] No string is written in a component under `src/board/`; each comes from `boardWords.ts`.
 
   **Mutants:** draw a held position as a start; drop the last chord.
 
@@ -1877,6 +1877,32 @@ eight do not differ (Gate 2's own fallback).
   `src/board/boardRound.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `boardWords.ts`'s `BOARD_WORDS`: the title; the picks
+  (song, the probe's section, section type, the round's name, the three tune types); the buttons (Play, Replay,
+  Previous, Next, Export); the marks (`satisfies Record<Mark, string>`); a row's words (the candidate's number, the
+  centre and the centre's value beside, family, cells as busy / plain, A and B, swap, flat, low, faults, the note
+  box's name, playing); each of the thirteen dials' plain name and its `say` (a set of odds as its named shares in the
+  style's order, `startOdds` third / fifth / root, `moveOdds` step down / same note / step up / skip down / skip up,
+  `kindOdds` moved up / moved down / again / inverted; a single odds a whole percent; `window` "4 down, 15 up"; the
+  rest in semitones, slots or steps), typed field by field against `TuneStyle`; the strip's glyphs (● ━ ·), its
+  kinds' words (start, held, rest) and its `label`; the faults, moved word for word from `boardRound.ts`, whose
+  `FAULT_WORDS` now reads `BOARD_WORDS.faults`; the empty states (a song that plays no type, a candidate with no
+  tune). `RhythmStrip.tsx`: one `role="img"` whose name says the pattern chord by chord (`A’s rhythm: C, start held
+  rest …`), a group a chord, a span a position with its kind's class (`rhythm-strip-note`, `-held`, `-rest`) and
+  glyph. **Outside the Files line:** `Board.tsx`'s four written strings (the heading, Song, Section, Play) read
+  `BOARD_WORDS` (criterion 3; Task 4's Done line had left the heading's literal to this task); its `[board]` console
+  report lines stay written there, a developer's log the page never shows. No ESLint line changes (ruling 4), so the
+  criterion holds under `src/board/` by the words file, not a lint rule. Tests, 5, `RhythmStrip.test.tsx`: two groups
+  of eight; the kinds by class in order; a glyph a kind, three distinct; one image whose name is the label of the
+  given kinds; the name pinned for one chord. RED first (no module). Mutants: a held position drawn as a start in the
+  class and glyph (2 fail), in the name (2 fail); the last chord dropped (2 fail); the label's kinds sorted (1 fails).
+  The words are a Read. `npx vitest run src/board/RhythmStrip.test.tsx src/board/boardRound.test.ts` 31 passed; `npm
+  run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED, must fix:
+  `Board.tsx`'s literals (moved, above); nits: the expected name built by `label` itself (a pinned name added), test
+  5 repeating test 4 (replaced by it); again: APPROVE, nits: `Board.tsx` off the Files line (named above), the name
+  test built by `label` (covered by the pinned one), no lint guard under `src/board/` (ruling 4), the console lines
+  (named above).
 
 - [ ] **Task 19: `CandidateRow.tsx` — one row**
 

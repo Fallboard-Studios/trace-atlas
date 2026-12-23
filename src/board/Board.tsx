@@ -3,6 +3,7 @@
 // ========================================
 import { useEffect, useState } from 'react';
 import { buildBoardWorld, firstSectionOf, playAt } from './boardWorld';
+import { BOARD_WORDS } from './boardWords';
 
 // ========================================
 // HELPERS
@@ -74,9 +75,9 @@ export function Board() {
 
   return (
     <main>
-      <h1>Listening board</h1>
+      <h1>{BOARD_WORDS.title}</h1>
       <label>
-        Song{' '}
+        {BOARD_WORDS.picks.song}{' '}
         <input
           type="number"
           min={0}
@@ -85,7 +86,7 @@ export function Board() {
         />
       </label>
       <label>
-        Section{' '}
+        {BOARD_WORDS.picks.section}{' '}
         <input
           type="number"
           min={1}
@@ -94,7 +95,7 @@ export function Board() {
         />
       </label>
       <button type="button" disabled={building} onClick={() => void play()}>
-        Play
+        {BOARD_WORDS.buttons.play}
       </button>
     </main>
   );
