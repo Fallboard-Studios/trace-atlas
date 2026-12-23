@@ -1746,7 +1746,7 @@ eight do not differ (Gate 2's own fallback).
 
 ### Phase 6: The board (`board`)
 
-- [ ] **Task 16: `boardMarks.ts` — marks and notes**
+- [x] **Task 16: `boardMarks.ts` — marks and notes**
 
   **Description:** `src/board/boardMarks.ts` exports the `Mark` type (`keep`, `bin`, `love`), `markKey(where)` (the
   world's seed, x and y, the song, the type, the style, the round, the candidate's number), and three functions
@@ -1758,9 +1758,9 @@ eight do not differ (Gate 2's own fallback).
   two candidates do not read each other's; unreadable stored text reads as no marks.
 
   **Acceptance criteria:**
-  - [ ] A reload (a fresh `readMarks` on the same storage) shows the marks and notes (spec §1.7).
-  - [ ] Only the board's own key is written.
-  - [ ] Broken stored text never throws.
+  - [x] A reload (a fresh `readMarks` on the same storage) shows the marks and notes (spec §1.7).
+  - [x] Only the board's own key is written.
+  - [x] Broken stored text never throws.
 
   **Mutants:** leave the round out of the key; make a second press of the same mark keep it; write under the
   session store's key.
@@ -1772,6 +1772,25 @@ eight do not differ (Gate 2's own fallback).
   **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `BOARD_MARKS_KEY` (`trace-atlas.tune-board.v1`), `Mark`,
+  `MarkEntry`, `BoardMarks` (entries by `markKey`), `MarkStorage` (`getItem` and `setItem`), `MarkWhere` (seed, x, y,
+  song, type, style, round, number) and `markKey(where)`, the eight parts as a JSON list; `readMarks(storage)` reads the
+  one key, none at all on absence, text that is not a JSON object or a throwing storage, an entry it cannot read dropped
+  (a mark it does not know, a note that is not text) and the rest kept; `setMark(storage, where, mark)` (the same mark
+  again clears it, another replaces it, the note stays) and `setNote(storage, where, note)` (an empty note clears it,
+  the mark stays) each hand back the marks as they now stand, an entry with neither dropped, and a throwing write is
+  ignored. Tests, 27, with a fake storage that records each key written: set, cleared, replaced, handed back; a note
+  without a mark, beside one and through the mark's changes, emptied; each of the eight parts changed is a key apart (a
+  style that does not exist yet stands in for the next); a reload from the stored text; only the board's key written,
+  the session store's left as it was; unreadable text, null, a number and a list read as none; bad entries dropped;
+  marking over broken text; a storage that throws on both. RED first (no module). Mutants: the round out of the key (1
+  fails), a second press keeping the mark (4 fail), the write under the session store's key (19 fail). `npx vitest run
+  src/board/boardMarks.test.ts` 27 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE, nits: a test that a `:` join would also pass (removed: with one free text part and eight
+  parts always, no input tells the two apart), a note of spaces kept (left: trimming is Task 20's box's); again:
+  APPROVE, nits: the theme is not in the key though §1.7 says "by world" and the export's `world` holds it (left for his
+  word: the task names seed, x and y), a `not.toBe` the `toEqual`s already cover (kept).
 
 - [ ] **Task 17: `boardExport.ts` — the export's object and file name**
 
