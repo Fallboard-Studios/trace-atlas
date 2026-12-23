@@ -12,7 +12,9 @@ to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §
 readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") was written
 before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved with one consider, taken on his word:
 Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
-as at Gate 1); on his call their limits were raised, and the full run passes. Next: his PR.**
+as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
+built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
+before Task 13. Next: Task 12a.**
 
 ## Overview
 
@@ -23,7 +25,8 @@ proves the risky part first: the pin learns to be set at runtime and to end a li
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
-Task 8a (found while building Task 8) and Task 11a (from the review of Tasks 3c to 11) make the total 38. The pure
+Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11) and Task 12a (from Task 12's
+review) make the total 39. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -98,7 +101,7 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
                              │
                  CHECKPOINT A: his PR
 
-Slice B   Task 12 (round types, faults) → Task 13 (candidatesOf) → Task 14 (hymn-01, index)
+Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task 13 (candidatesOf) → Task 14 (hymn-01, index)
           Task 15 (tuneReading)      Task 16 (marks)      Task 17 (export, needs 13 + 15 + 16)
                              │
           Task 18 (words, rhythm strip) → Task 19 (row) → Task 20 (board) → Task 21 (CSS)
@@ -1402,7 +1405,7 @@ and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songS
 - [x] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
       2026-12-21; the notes above Tasks 3a and 3c); its findings acted on or answered.
 - [x] Gate 1's two rulings are recorded in the spec's §7.1 (2026-12-22: the fade home a clean stop, the wait fine).
-- [ ] His PR of `feature/listening-board-probe`.
+- [x] His PR of `feature/listening-board-probe` (#715, merged).
 
 **Results (2026-12-22, at `e2fe10e2`, on his word "run the rest of Checkpoint A"):** `npm run build:types` clean;
 `npm run lint` 0 errors (the same 4 warnings); `npm run build` clean (the app's one 1,431 kB chunk, its usual size
@@ -1484,6 +1487,43 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   `aHeadroom` puts it below A's first note with no fault. Not built: the task does not name it and it would narrow
   round 1's ranges; his call.
 
+**From Task 12's review (2026-12-23).** The window rule looks at an idea moved up alone. For one moved down,
+`tuneWindow` turns the window round, so `behind` is on its high side, and `headroomWindow` takes `aHeadroom` off that
+side: the top is `first + behind - aHeadroom`. With `behind` under `aHeadroom` (`{ behind: 1, ahead: 15 }` with
+Hymn's 2) the top sits below A's own first note, and no fault is raised. **Ruled (2026-12-23): "add the behind check
+as a task before 13."** Task 12a, before Task 13.
+
+- [ ] **Task 12a: `boardRound.ts` — a window with no room behind its headroom**
+
+  **Description:** `candidateFaults` gains a second window rule: `window.behind` must be at least `aHeadroom`, so a
+  moved-down idea's own window (`headroomWindow`, top `first + behind - aHeadroom`) still holds A's first note. A
+  first move against the direction with no room turns, as `writeBody` already allows, so the rule asks for no step
+  over the first note, only the note itself. The fault is its own string in `FAULT_WORDS`, starting `window:` and
+  naming `behind` and `aHeadroom`. The function's comment states the rule beside the first, read from the same two
+  functions.
+
+  **Proof:** RED test — `src/board/boardRound.test.ts`: one fault naming `window` on `{ behind: 1, ahead: 15 }` with
+  Hymn's `aHeadroom`; none on `{ behind: 2, ahead: 15 }` (equal is enough); none on Hymn; `{ behind: 0, ahead: 3 }`
+  now two faults, one for each side. Task 12's "names a window Hymn would fill, once the headroom grows" case moves
+  its `behind` to 6, so its headroom of 5 and 6 test the ahead side alone; its expectations do not change.
+
+  **Acceptance criteria:**
+  - [ ] A window whose `behind` is under its `aHeadroom` is a fault naming `window` (spec §1.4).
+  - [ ] `behind` equal to `aHeadroom` is no fault; Hymn has none.
+  - [ ] Task 12's other tests pass unchanged.
+  - [ ] A NaN `behind` is a fault, as Task 12's checks ask that a value is sound.
+
+  **Mutants:** skip the behind check; `>` in place of `>=` (the equal case fails); compare `behind` with `ahead` (the
+  `{ behind: 1, ahead: 15 }` case fails).
+
+  **Verification:** `npx vitest run src/board/boardRound.test.ts` passes.
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
+
+  **Estimated scope:** XS
+
 - [ ] **Task 13: `boardRound.ts` — `candidatesOf`**
 
   **Description:** `candidatesOf(round, where)` with `where` the world's key, the place (`songPlace`) and the tune
@@ -1512,7 +1552,7 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Verification:** `npx vitest run src/board/boardRound.test.ts` passes.
 
-  **Dependencies:** Task 12.
+  **Dependencies:** Task 12a.
 
   **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
 

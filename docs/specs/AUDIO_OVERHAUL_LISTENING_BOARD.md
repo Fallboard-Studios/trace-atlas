@@ -233,7 +233,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
     number is drawn evenly inside its range; a whole-number field (slots, semitones) is rounded.
   - A candidate's key is worked out from its values, so an edited round file never reads another's memo entry.
 - `candidateFaults(style)` says what is wrong with a record the maker would not write well from: odds that do not add
-  to 1, a window too small for `leapSteps.fifth` and `aHeadroom`, a cells list with fewer than two note counts. The
+  to 1, a window too small for `leapSteps.fifth` and `aHeadroom`, a window whose `behind` is under its `aHeadroom` (a
+  moved-down idea's own window would sit below its first note; Crawford's ruling, 2026-12-23, plan Task 12a), a cells
+  list with fewer than two note counts. The
   board shows a faulty candidate's faults in its row and does not play it. A round file whose **centre** has a fault
   is a failing test (§5.1).
 
