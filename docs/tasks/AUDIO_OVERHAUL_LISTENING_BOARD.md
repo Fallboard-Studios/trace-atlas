@@ -1538,7 +1538,7 @@ as a task before 13."** Task 12a, before Task 13.
   APPROVE, nits: the mutant's wording (named here), and `toHaveLength(1)` on the headroom case (not built: its Proof
   keeps its expectations, and the equal case already tests behind equal to the headroom).
 
-- [ ] **Task 13: `boardRound.ts` — `candidatesOf`**
+- [x] **Task 13: `boardRound.ts` — `candidatesOf`**
 
   **Description:** `candidatesOf(round, where)` with `where` the world's key, the place (`songPlace`) and the tune
   type. Eight candidates. Candidate 1: the round's centre values over `styleOf(round.style)`, on the stream
@@ -1556,10 +1556,10 @@ as a task before 13."** Task 12a, before Task 13.
   candidate 2.
 
   **Acceptance criteria:**
-  - [ ] Eight candidates, the first the centre on the world's own stream (spec §1.4, ruling 5a).
-  - [ ] A candidate is a function of the round, the world, the place, the type and its number, and nothing else.
-  - [ ] The key changes when any value of the style or the stream does.
-  - [ ] Whole-number fields are whole.
+  - [x] Eight candidates, the first the centre on the world's own stream (spec §1.4, ruling 5a).
+  - [x] A candidate is a function of the round, the world, the place, the type and its number, and nothing else.
+  - [x] The key changes when any value of the style or the stream does.
+  - [x] Whole-number fields are whole.
 
   **Mutants:** move candidate 1; leave the world out of the stream; skip the scaling to 1; key on the candidate's
   number alone; draw every candidate from one stream (all seven equal).
@@ -1571,6 +1571,34 @@ as a task before 13."** Task 12a, before Task 13.
   **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `candidatesOf(round, where)`, `where` a `BoardWhere`
+  (`SongWhere` and the tune type). Candidate 1: the centres over `styleOf(round.style)` on
+  `<world>:song:<placeName(place)>:tune:<type>`; 2 to 8: each named dial moved, in a fixed dial order (`DIALS`, so a
+  round file's key order moves no draw), on `alea('board:<world>:<style>:<round>:<n>')`, their tunes on the type's
+  stream with `:board:<style>:<round>:<n>` added. The round's `cells` and `families` replace the style's for all
+  eight. A candidate's `dials` are the named dials' values, the centres for candidate 1. Its `key`: 32-bit FNV-1a, 8 hex
+  digits, over the style and stream as JSON with sorted keys. **Two departures, named here.** (1) A range had one shape
+  for a record, so `window`'s `behind` and `ahead` would have shared one; `BoardRound.dials` is now typed per dial
+  (`RoundDials`, `RangeOf<V>`): a number's `{ min, max }`, a set of odds' `{ spread }`, a record's range field by field
+  (`window: { behind: {...}, ahead: {...} }`). (2) A whole field is not drawn then rounded, as §1.4 says, but each whole
+  number from `min` to `max` is picked alike, since rounding gives each end half the chance. A whole range with no
+  whole number inside it (`{ min: 2.2, max: 2.8 }`) gives one outside it; round files use whole ends. Whole fields:
+  `window`, `aHeadroom`, `spanMin`, `leapSteps`, `halfCloseSlots`, `landingSlots` (the last three untested, as no round
+  names them, ruling 2). Tests, 12 new (26 in the file): eight numbered, the first alone the centre; the centre over the
+  style (centres off Hymn's in `moveOdds` and `window`) on the own stream; Hymn's own centres give Hymn; the seven
+  streams; over fifty worlds every moved value inside its range, whole fields whole, odds adding to 1 with no weight
+  under 0, unnamed dials Hymn's; odds moved weight by weight; the round's lists given to all eight; seven distinct; two
+  calls deep-equal; another world or round moves 2 to 8 and not the centre; eight distinct keys, the key changing with
+  the stream, one range and one list; a moved candidate's faults. **Another style is not tested**: `SongCharacter` is
+  `'hymn'` alone, so the style left out of the draw's stream fails no test until a second lands. RED first (11
+  failed). Mutants: candidate 1 moved (3 fail); the world left out of the draw's stream (1); the scaling skipped (1);
+  the key on the number alone (1); one stream for all seven (1); from the review, the key on the dials and stream (1),
+  faults always empty (2). `npx vitest run src/board/boardRound.test.ts` 26 passed; `npm run build:types` clean; `npm
+  run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: the key not pinned to the whole style (a
+  test added); another style (named here); the even pick (named here); the faults check repeating the code (a faulty
+  round's test added, though the fifty-worlds round does draw faults); again: APPROVE, the same nits and the untested
+  slots and steps (named here).
 
 - [ ] **Task 14: `rounds/hymn-01.ts`, `rounds/index.ts` — round 1**
 
