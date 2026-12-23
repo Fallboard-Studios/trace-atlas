@@ -1795,7 +1795,7 @@ eight do not differ (Gate 2's own fallback).
   theme (`ThemeId`) joins `MarkWhere` and the key, after x and y, nine parts; RED first (the same candidate under
   Trench read Classic's entry, 1 fails), 28 passed.
 
-- [ ] **Task 17: `boardExport.ts` — the export's object and file name**
+- [x] **Task 17: `boardExport.ts` — the export's object and file name**
 
   **Description:** `src/board/boardExport.ts` exports `boardExport(input)` and `exportFileName(input)`. The input is
   the world's identity and key, the song, the section (its index, type, written progression in pin form, passes and
@@ -1809,10 +1809,10 @@ eight do not differ (Gate 2's own fallback).
   2026-12-23, his word: the theme joins the file name, after x and y, as it joined the marks' key).
 
   **Acceptance criteria:**
-  - [ ] The field names are spec §1.7's exactly.
-  - [ ] An unmarked candidate is in the export with no `verdict`.
-  - [ ] `dials` holds only the dials the round moves; `style` the whole record.
-  - [ ] The object is plain JSON.
+  - [x] The field names are spec §1.7's exactly.
+  - [x] An unmarked candidate is in the export with no `verdict`.
+  - [x] `dials` holds only the dials the round moves; `style` the whole record.
+  - [x] The object is plain JSON.
 
   **Mutants:** leave unmarked candidates out; put the centre's dials on every candidate; write `verdict: null`;
   leave the theme out of the file name.
@@ -1824,6 +1824,31 @@ eight do not differ (Gate 2's own fallback).
   **Files:** `src/board/boardExport.ts`, `src/board/boardExport.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `BoardExportInput` (the world's seed, x, y, theme and
+  key; the song; the section's index, type, written progression, passes and hold; the round, as its `style` and
+  `round`; the candidates and their readings in the same order, a reading undefined where a tune was not written; the
+  marks as `readMarks` gives them; `exportedAt`, a `Date`), `BoardExport` and `BoardExportCandidate`;
+  `boardExport(input)` gives §1.7's object field for field, `version: 1`, `exportedAt` as ISO text, every candidate in
+  order with `number`, `centre` (on the centre alone, absent on the rest, as `verdict` is), `stream`, `dials` (the
+  candidate's own), `style` (the whole record), `reading` (the whole `TuneReading`, its `chords` and flags added as
+  §1.7 allows; absent where there is none) and `faults`, then `verdict` and `note` from the candidate's `markKey`,
+  each absent where it has none; the whole a JSON round-trip, so it shares no object with the board's.
+  `exportFileName(input)` is `tune-board-<style>-<round>-<seed>-<x>-<y>-<theme>-song<n>-<type>.json`. **For Task 20:**
+  `section.index` is passed through as given; the comment says counted from 1, as `?debug` and `firstSectionOf` count.
+  Tests, 14, on Hymn round 1's eight candidates at `kr1nd4ra-key` with made-up readings: the top-level fields and
+  their order; the eight in order; each candidate's number, stream, dials, style, reading and faults; the centre on
+  the first alone; the moved dials alone, candidate 2's its own; three marked (keep with a note, bin, love), one noted
+  without a mark, the other verdicts and notes absent; another seed, x, y, theme, song, type or round's marks not
+  read; the marks of a Trench world's song 2 verse read; a missing reading left out; plain JSON (`toStrictEqual`); the
+  file name, under Trench, and for another song, type and round. RED first (no module). Mutants: an unmarked
+  candidate left out (4 fail), the centre's dials on every candidate (2 fail), `verdict: null` (2 fail), the theme
+  out of the file name (3 fail). `npx vitest run src/board/boardExport.test.ts` 14 passed; `npm run build:types`
+  clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: a style test repeating the
+  per-candidate check (removed), the style never varied in the key's test (left: `SongCharacter` is `'hymn'` alone,
+  so no typed input tells `round.style` from a written `'hymn'`), the plain-JSON test passing by construction (kept:
+  the criterion's guard), the index's count named only in a comment (named above); again: APPROVE, nit: a theme, song
+  or type written into the key would pass (test added, the Trench song 2 verse; a written `'classic'` fails 1).
 
 - [ ] **Task 18: `boardWords.ts`, `RhythmStrip.tsx` — the board's words and the strip**
 
