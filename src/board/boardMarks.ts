@@ -77,31 +77,33 @@ export function readMarks(storage: MarkStorage): BoardMarks {
   return marks;
 }
 
-/** The marks with `where`'s entry made `entry` (dropped when it keeps neither mark nor note), written under the
- *  board's key. A storage that throws on the write (full, blocked) is ignored: the marks come back all the same. */
-function writeEntry(storage: MarkStorage, where: MarkWhere, entry: MarkEntry): BoardMarks {
+/** `marks` with `where`'s entry made `entry` (dropped when it keeps neither mark nor note), written under the board's
+ *  key. Worked out over the marks handed in, not a fresh read (plan Task 21a), so a storage that throws on the write
+ *  (full, blocked) is ignored and loses nothing: the marks come back all the same, and the next call builds on them. */
+function writeEntry(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, entry: MarkEntry): BoardMarks {
   const key = markKey(where);
-  const { [key]: _old, ...rest } = readMarks(storage);
+  const { [key]: _old, ...rest } = marks;
   const kept = entryOf(entry);
-  const marks: BoardMarks = kept === undefined ? rest : { ...rest, [key]: kept };
+  const next: BoardMarks = kept === undefined ? rest : { ...rest, [key]: kept };
   try {
-    storage.setItem(BOARD_MARKS_KEY, JSON.stringify(marks));
+    storage.setItem(BOARD_MARKS_KEY, JSON.stringify(next));
   } catch {
-    /* storage unavailable: the marks last this page's life */
+    /* storage unavailable: the marks last this page's life, in the board's own hands */
   }
-  return marks;
+  return next;
 }
 
-/** Marks the candidate at `where` with `mark` (§1.7): the same mark again clears it; another replaces it. Its note
- *  stays. Hands back the marks as they now stand. */
-export function setMark(storage: MarkStorage, where: MarkWhere, mark: Mark): BoardMarks {
-  const old = readMarks(storage)[markKey(where)];
-  return writeEntry(storage, where, { note: old?.note, mark: old?.mark === mark ? undefined : mark });
+/** `marks` (the board's, as readMarks then each call before handed them back) with the candidate at `where` marked
+ *  `mark` (§1.7): the same mark again clears it; another replaces it. Its note stays. Written to `storage`, and handed
+ *  back as the marks now stand; `marks` itself is not changed. */
+export function setMark(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, mark: Mark): BoardMarks {
+  const old = marks[markKey(where)];
+  return writeEntry(storage, marks, where, { note: old?.note, mark: old?.mark === mark ? undefined : mark });
 }
 
-/** Sets the note of the candidate at `where` (§1.7); an empty note clears it. Its mark stays. Hands back the marks as
- *  they now stand. */
-export function setNote(storage: MarkStorage, where: MarkWhere, note: string): BoardMarks {
-  const old = readMarks(storage)[markKey(where)];
-  return writeEntry(storage, where, { mark: old?.mark, note });
+/** `marks` with the note of the candidate at `where` set to `note` (§1.7); an empty note clears it. Its mark stays.
+ *  Written to `storage`, and handed back as the marks now stand; `marks` itself is not changed. */
+export function setNote(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, note: string): BoardMarks {
+  const old = marks[markKey(where)];
+  return writeEntry(storage, marks, where, { mark: old?.mark, note });
 }

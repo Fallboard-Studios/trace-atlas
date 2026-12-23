@@ -83,10 +83,11 @@ export interface BoardProps {
  * candidates (the newest Hymn round's by default), each read from its own tune under the very pin it is played under.
  * Play on a row starts a listen of it from the top; Replay, Previous and Next play the row last played or its nearest
  * neighbour with no fault, wrapping at neither end; a faulty candidate is never played nor its tune written (spec
- * §1.4). The row playing is marked until the listen ends. Marks and notes live in `storage` (boardMarks.ts), the export
- * is boardExport's. A song that plays no section of the type shows the empty state. Under `?debug` the world's report
- * of each measure is logged (plan Task 7d). Reads its world only through `world` (spec §4); playAt runs one build at a
- * time itself (plan Task 7b), so no button guards it.
+ * §1.4). The row playing is marked until the listen ends. Marks and notes live in the board's state, read from
+ * `storage` once and written to it on each change (boardMarks.ts); the export is boardExport's. A song that plays no
+ * section of the type shows the empty state. Under `?debug` the world's report of each measure is logged (plan Task
+ * 7d). Reads its world only through `world` (spec §4); playAt runs one build at a time itself (plan Task 7b), so no
+ * button guards it.
  */
 export function Board({
   world = BOARD_WORLD,
@@ -255,8 +256,10 @@ export function Board({
               mark={entry?.mark}
               note={entry?.note ?? ''}
               playing={current?.index === i && current.playing}
-              onMark={(mark: Mark) => setMarks(setMark(storage, whereOf(candidate.number), mark))}
-              onNote={(note) => setMarks(setNote(storage, whereOf(candidate.number), note))}
+              onMark={(mark: Mark) =>
+                setMarks(setMark(storage, marks, whereOf(candidate.number), mark))
+              }
+              onNote={(note) => setMarks(setNote(storage, marks, whereOf(candidate.number), note))}
               onPlay={() => play(i)}
             />
           );

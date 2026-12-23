@@ -5,13 +5,15 @@ import {
   readMarks,
   setMark,
   setNote,
+  type BoardMarks,
+  type Mark,
   type MarkStorage,
   type MarkWhere,
 } from './boardMarks';
 import { STORAGE_KEY } from '../utils/sessionStorageEngine';
 import type { SongCharacter } from '../types/song';
 
-// Marks and notes (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.7; plan Task 16), through a fake storage.
+// Marks and notes (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.7; plan Tasks 16 and 21a), through a fake storage.
 
 /** A storage that keeps its items in a map and remembers every key it was written under. */
 function fakeStorage(items: Record<string, string> = {}): MarkStorage & { written: string[] } {
@@ -24,6 +26,16 @@ function fakeStorage(items: Record<string, string> = {}): MarkStorage & { writte
       written.push(key);
       map.set(key, value);
     },
+  };
+}
+
+/** The board as it uses the marks (plan Task 21a): read once on a page load, then each mark and note worked out over
+ *  the marks the last call handed back. */
+function board(storage: MarkStorage) {
+  let marks: BoardMarks = readMarks(storage);
+  return {
+    mark: (where: MarkWhere, mark: Mark) => (marks = setMark(storage, marks, where, mark)),
+    note: (where: MarkWhere, note: string) => (marks = setNote(storage, marks, where, note)),
   };
 }
 
@@ -42,62 +54,67 @@ const WHERE: MarkWhere = {
 describe('a mark', () => {
   it('set is read back', () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'keep');
+    board(storage).mark(WHERE, 'keep');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ mark: 'keep' });
   });
 
   it('set again is cleared', () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'love');
-    setMark(storage, WHERE, 'love');
+    const page = board(storage);
+    page.mark(WHERE, 'love');
+    page.mark(WHERE, 'love');
     expect(readMarks(storage)[markKey(WHERE)]).toBeUndefined();
   });
 
   it('of a different kind replaces it', () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'keep');
-    setMark(storage, WHERE, 'bin');
+    const page = board(storage);
+    page.mark(WHERE, 'keep');
+    page.mark(WHERE, 'bin');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ mark: 'bin' });
   });
 
   it('hands back the marks as they now stand', () => {
     const storage = fakeStorage();
-    expect(setMark(storage, WHERE, 'keep')).toEqual(readMarks(storage));
-    expect(setMark(storage, WHERE, 'keep')).toEqual({});
+    const page = board(storage);
+    expect(page.mark(WHERE, 'keep')).toEqual(readMarks(storage));
+    expect(page.mark(WHERE, 'keep')).toEqual({});
   });
 });
 
 describe('a note', () => {
   it('is kept without a mark', () => {
     const storage = fakeStorage();
-    setNote(storage, WHERE, 'the second half drags');
+    board(storage).note(WHERE, 'the second half drags');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ note: 'the second half drags' });
   });
 
   it('is kept beside a mark, and the mark beside it', () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'keep');
-    setNote(storage, WHERE, 'lifts');
+    const page = board(storage);
+    page.mark(WHERE, 'keep');
+    page.note(WHERE, 'lifts');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ mark: 'keep', note: 'lifts' });
-    setMark(storage, WHERE, 'bin');
+    page.mark(WHERE, 'bin');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ mark: 'bin', note: 'lifts' });
-    setMark(storage, WHERE, 'bin');
+    page.mark(WHERE, 'bin');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ note: 'lifts' });
   });
 
   it('emptied is gone, and a candidate with neither mark nor note is gone', () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'keep');
-    setNote(storage, WHERE, 'lifts');
-    setNote(storage, WHERE, '');
+    const page = board(storage);
+    page.mark(WHERE, 'keep');
+    page.note(WHERE, 'lifts');
+    page.note(WHERE, '');
     expect(readMarks(storage)[markKey(WHERE)]).toEqual({ mark: 'keep' });
-    setMark(storage, WHERE, 'keep');
+    page.mark(WHERE, 'keep');
     expect(readMarks(storage)).toEqual({});
   });
 
   it('hands back the marks as they now stand', () => {
     const storage = fakeStorage();
-    expect(setNote(storage, WHERE, 'lifts')).toEqual(readMarks(storage));
+    expect(board(storage).note(WHERE, 'lifts')).toEqual(readMarks(storage));
   });
 });
 
@@ -117,8 +134,9 @@ describe('the key', () => {
 
   it.each(others)('of %s is not read as this one', (_, other) => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'keep');
-    setNote(storage, other, 'theirs');
+    const page = board(storage);
+    page.mark(WHERE, 'keep');
+    page.note(other, 'theirs');
     const marks = readMarks(storage);
     expect(marks[markKey(WHERE)]).toEqual({ mark: 'keep' });
     expect(marks[markKey(other)]).toEqual({ note: 'theirs' });
@@ -129,12 +147,68 @@ describe('the key', () => {
 describe('a reload', () => {
   it('shows the marks and notes', () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'love');
-    setNote(storage, WHERE, 'this one');
-    setNote(storage, { ...WHERE, number: 5 }, 'flat');
+    const page = board(storage);
+    page.mark(WHERE, 'love');
+    page.note(WHERE, 'this one');
+    page.note({ ...WHERE, number: 5 }, 'flat');
     const again = fakeStorage({ [BOARD_MARKS_KEY]: storage.getItem(BOARD_MARKS_KEY) ?? '' });
     expect(readMarks(again)).toEqual({
       [markKey(WHERE)]: { mark: 'love', note: 'this one' },
+      [markKey({ ...WHERE, number: 5 })]: { note: 'flat' },
+    });
+  });
+
+  it('a page loaded over stored marks keeps them as it marks more', () => {
+    const storage = fakeStorage();
+    board(storage).mark(WHERE, 'keep');
+    board(storage).note({ ...WHERE, number: 5 }, 'flat');
+    expect(readMarks(storage)).toEqual({
+      [markKey(WHERE)]: { mark: 'keep' },
+      [markKey({ ...WHERE, number: 5 })]: { note: 'flat' },
+    });
+  });
+});
+
+describe('the marks handed in (plan Task 21a)', () => {
+  it('are what a mark is worked out over, not the stored text', () => {
+    const other = { ...WHERE, number: 6 };
+    const storage = fakeStorage({ [BOARD_MARKS_KEY]: JSON.stringify({ [markKey(other)]: { mark: 'bin' } }) });
+    const handed: BoardMarks = { [markKey({ ...WHERE, number: 7 })]: { note: 'mine' } };
+    const marks = setMark(storage, handed, WHERE, 'keep');
+    const expected = { [markKey({ ...WHERE, number: 7 })]: { note: 'mine' }, [markKey(WHERE)]: { mark: 'keep' } };
+    expect(marks).toEqual(expected);
+    expect(readMarks(storage)).toEqual(expected);
+    expect(setNote(storage, handed, WHERE, 'lifts')).toEqual({
+      [markKey({ ...WHERE, number: 7 })]: { note: 'mine' },
+      [markKey(WHERE)]: { note: 'lifts' },
+    });
+  });
+
+  it('a mark pressed again is cleared from the marks handed in', () => {
+    const storage = fakeStorage();
+    expect(setMark(storage, { [markKey(WHERE)]: { mark: 'love', note: 'a' } }, WHERE, 'love')).toEqual({
+      [markKey(WHERE)]: { note: 'a' },
+    });
+  });
+
+  it('are not changed by the call', () => {
+    const handed: BoardMarks = { [markKey(WHERE)]: { mark: 'keep' } };
+    setMark(fakeStorage(), handed, WHERE, 'bin');
+    setNote(fakeStorage(), handed, WHERE, 'lifts');
+    expect(handed).toEqual({ [markKey(WHERE)]: { mark: 'keep' } });
+  });
+
+  it('lose nothing made earlier when the storage refuses every write', () => {
+    const refusing: MarkStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    const page = board(refusing);
+    page.mark(WHERE, 'keep');
+    expect(page.note({ ...WHERE, number: 5 }, 'flat')).toEqual({
+      [markKey(WHERE)]: { mark: 'keep' },
       [markKey({ ...WHERE, number: 5 })]: { note: 'flat' },
     });
   });
@@ -143,8 +217,9 @@ describe('a reload', () => {
 describe('the storage', () => {
   it("writes only the board's own key", () => {
     const storage = fakeStorage();
-    setMark(storage, WHERE, 'keep');
-    setNote(storage, WHERE, 'lifts');
+    const page = board(storage);
+    page.mark(WHERE, 'keep');
+    page.note(WHERE, 'lifts');
     expect(BOARD_MARKS_KEY).toBe('trace-atlas.tune-board.v1');
     expect(storage.written).toEqual([BOARD_MARKS_KEY, BOARD_MARKS_KEY]);
     expect(storage.written).not.toContain(STORAGE_KEY);
@@ -152,7 +227,7 @@ describe('the storage', () => {
 
   it('keeps the other keys it holds as they were', () => {
     const storage = fakeStorage({ [STORAGE_KEY]: '{"saves":[]}' });
-    setMark(storage, WHERE, 'keep');
+    board(storage).mark(WHERE, 'keep');
     expect(storage.getItem(STORAGE_KEY)).toBe('{"saves":[]}');
   });
 
@@ -184,7 +259,7 @@ describe('the storage', () => {
 
   it('marks over broken stored text without throwing', () => {
     const storage = fakeStorage({ [BOARD_MARKS_KEY]: '{not json' });
-    expect(() => setMark(storage, WHERE, 'keep')).not.toThrow();
+    expect(() => board(storage).mark(WHERE, 'keep')).not.toThrow();
     expect(readMarks(storage)).toEqual({ [markKey(WHERE)]: { mark: 'keep' } });
   });
 
@@ -198,7 +273,8 @@ describe('the storage', () => {
       },
     };
     expect(readMarks(broken)).toEqual({});
-    expect(setMark(broken, WHERE, 'keep')).toEqual({ [markKey(WHERE)]: { mark: 'keep' } });
-    expect(setNote(broken, WHERE, 'lifts')).toEqual({ [markKey(WHERE)]: { note: 'lifts' } });
+    const page = board(broken);
+    expect(page.mark(WHERE, 'keep')).toEqual({ [markKey(WHERE)]: { mark: 'keep' } });
+    expect(page.note(WHERE, 'lifts')).toEqual({ [markKey(WHERE)]: { mark: 'keep', note: 'lifts' } });
   });
 });

@@ -266,6 +266,25 @@ describe('Board', () => {
     ).toBe('false');
   });
 
+  it('keeps every mark made when the storage refuses its writes (plan Task 21a)', () => {
+    const refusing: MarkStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    renderBoard({ storage: refusing });
+    const markOn = (n: number, name: string) => within(row(n)).getByRole('button', { name });
+
+    fireEvent.click(markOn(2, BOARD_WORDS.marks.keep));
+    fireEvent.click(markOn(6, BOARD_WORDS.marks.love));
+    fireEvent.change(within(row(5)).getByRole('textbox'), { target: { value: 'drags' } });
+
+    expect(markOn(2, BOARD_WORDS.marks.keep).getAttribute('aria-pressed')).toBe('true');
+    expect(markOn(6, BOARD_WORDS.marks.love).getAttribute('aria-pressed')).toBe('true');
+    expect((within(row(5)).getByRole('textbox') as HTMLInputElement).value).toBe('drags');
+  });
+
   it('a type the song does not play shows the empty state and no rows', () => {
     let absent: { song: number; type: TuneType } | undefined;
     for (let song = 1; song < 8 && !absent; song++) {

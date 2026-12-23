@@ -2112,7 +2112,7 @@ listen's end from clearing the new row's playing mark (`now?.index === index`) s
 read again by `exportRound`; two routes to one world key. Written as Tasks 21a to 21d; the spec and the Status line
 are fixed in the commit that writes them.
 
-- [ ] **Task 21a: `boardMarks.ts`, `Board.tsx` — a mark is written over the board's own marks**
+- [x] **Task 21a: `boardMarks.ts`, `Board.tsx` — a mark is written over the board's own marks**
 
   **Description:** `setMark(storage, marks, where, mark)` and `setNote(storage, marks, where, note)` take the marks
   as they stand (Board's state) and work the new entry out from them, not from a fresh read of the storage; the
@@ -2126,9 +2126,9 @@ are fixed in the commit that writes them.
   brought back). The existing cases move to the new signature with their expectations.
 
   **Acceptance criteria:**
-  - [ ] A storage that throws on its write loses no mark made earlier in the page's life (spec §1.7).
-  - [ ] A reload (`readMarks` on the same sound storage) still shows every mark and note.
-  - [ ] Board's Keep still survives a remount (Task 20's test, unchanged).
+  - [x] A storage that throws on its write loses no mark made earlier in the page's life (spec §1.7).
+  - [x] A reload (`readMarks` on the same sound storage) still shows every mark and note.
+  - [x] Board's Keep still survives a remount (Task 20's test, unchanged).
 
   **Mutants:** read the storage in place of the marks handed in; drop the marks handed in on a failed write.
 
@@ -2139,6 +2139,23 @@ are fixed in the commit that writes them.
   **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`, `src/board/Board.tsx`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `setMark(storage, marks, where, mark)` and
+  `setNote(storage, marks, where, note)` work the entry out over the marks handed in, write the result under the
+  board's key, and hand it back whether the write lands or not; `marks` itself is not changed. `readMarks` is read
+  once, in Board's state's first value; Board hands its `marks` in. The tests thread the marks through a `board(storage)`
+  helper, as Board does, so Task 16's cases keep their expectations but one: "never throws when the storage itself
+  does" now keeps the mark beside the note (the fix). New: the marks handed in, not the stored text, are what a mark
+  is worked out over (a stored entry they lack is not brought back); a mark pressed again cleared from them; they are
+  not changed; a refusing storage loses nothing; a second page load over stored marks keeps them. **Outside the Files
+  line:** `Board.test.tsx` gains "keeps every mark made when the storage refuses its writes", since the Board wiring
+  mutant (a fresh `readMarks` handed in) passes every other test; and Board's comment says the marks live in its state.
+  **Named, not changed:** a second board open on the same storage no longer merges with the first's writes; each
+  writes its own marks over the key (the spec's "not a fresh read"). RED first (21 failed, the old arity). Mutants:
+  the storage read in place of the marks handed in (4 fail); a failed write handing back only the new entry (2 fail);
+  Board handing `readMarks(storage)` in (1 fails). `npx vitest run src/board` 173 passed; `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: `Board.test.tsx` off the Files line
+  (named above), the second tab (named above), Board's comment (reworded).
 
 - [ ] **Task 21b: `boardWorld.ts`, `Board.tsx` — a change of pick stops the listen**
 
