@@ -2293,7 +2293,7 @@ same storage loses the first's marks on its next write. `boardMarks.ts` and its 
 `pinOf`'s field order matches what `copyPin` hands back; a candidate written before `once` would make the live listen
 build its song again. Written as Tasks 21e to 21g.
 
-- [ ] **Task 21e: `boardMarks.ts`, `boardMarks.test.ts` — Prettier's shape**
+- [x] **Task 21e: `boardMarks.ts`, `boardMarks.test.ts` — Prettier's shape**
 
   **Description:** `prettier --write` on the two files; nothing else. A separate commit so Task 21f's diff shows only
   its change.
@@ -2304,6 +2304,11 @@ build its song again. Written as Tasks 21e to 21g.
   **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** line wraps only (39 lines in, 9 out: the three
+  functions' signatures, `setMark`'s entry, five long test lines). `npx prettier --check` on both passes; `npx vitest
+  run src/board/boardMarks.test.ts` 33 passed; `npm run lint` 0 errors (the same 4 warnings). No task-reviewer: no
+  behaviour, and the diff is wraps alone.
 
 - [ ] **Task 21f: `boardMarks.ts` — a write keeps what another board stored**
 

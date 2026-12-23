@@ -172,10 +172,15 @@ describe('a reload', () => {
 describe('the marks handed in (plan Task 21a)', () => {
   it('are what a mark is worked out over, not the stored text', () => {
     const other = { ...WHERE, number: 6 };
-    const storage = fakeStorage({ [BOARD_MARKS_KEY]: JSON.stringify({ [markKey(other)]: { mark: 'bin' } }) });
+    const storage = fakeStorage({
+      [BOARD_MARKS_KEY]: JSON.stringify({ [markKey(other)]: { mark: 'bin' } }),
+    });
     const handed: BoardMarks = { [markKey({ ...WHERE, number: 7 })]: { note: 'mine' } };
     const marks = setMark(storage, handed, WHERE, 'keep');
-    const expected = { [markKey({ ...WHERE, number: 7 })]: { note: 'mine' }, [markKey(WHERE)]: { mark: 'keep' } };
+    const expected = {
+      [markKey({ ...WHERE, number: 7 })]: { note: 'mine' },
+      [markKey(WHERE)]: { mark: 'keep' },
+    };
     expect(marks).toEqual(expected);
     expect(readMarks(storage)).toEqual(expected);
     expect(setNote(storage, handed, WHERE, 'lifts')).toEqual({
@@ -186,7 +191,9 @@ describe('the marks handed in (plan Task 21a)', () => {
 
   it('a mark pressed again is cleared from the marks handed in', () => {
     const storage = fakeStorage();
-    expect(setMark(storage, { [markKey(WHERE)]: { mark: 'love', note: 'a' } }, WHERE, 'love')).toEqual({
+    expect(
+      setMark(storage, { [markKey(WHERE)]: { mark: 'love', note: 'a' } }, WHERE, 'love')
+    ).toEqual({
       [markKey(WHERE)]: { note: 'a' },
     });
   });
@@ -254,7 +261,10 @@ describe('the storage', () => {
         e: { mark: 'bin', note: 9 },
       }),
     });
-    expect(readMarks(storage)).toEqual({ [good]: { mark: 'keep', note: 'lifts' }, e: { mark: 'bin' } });
+    expect(readMarks(storage)).toEqual({
+      [good]: { mark: 'keep', note: 'lifts' },
+      e: { mark: 'bin' },
+    });
   });
 
   it('marks over broken stored text without throwing', () => {
@@ -275,6 +285,8 @@ describe('the storage', () => {
     expect(readMarks(broken)).toEqual({});
     const page = board(broken);
     expect(page.mark(WHERE, 'keep')).toEqual({ [markKey(WHERE)]: { mark: 'keep' } });
-    expect(page.note(WHERE, 'lifts')).toEqual({ [markKey(WHERE)]: { mark: 'keep', note: 'lifts' } });
+    expect(page.note(WHERE, 'lifts')).toEqual({
+      [markKey(WHERE)]: { mark: 'keep', note: 'lifts' },
+    });
   });
 });

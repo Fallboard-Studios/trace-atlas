@@ -80,7 +80,12 @@ export function readMarks(storage: MarkStorage): BoardMarks {
 /** `marks` with `where`'s entry made `entry` (dropped when it keeps neither mark nor note), written under the board's
  *  key. Worked out over the marks handed in, not a fresh read (plan Task 21a), so a storage that throws on the write
  *  (full, blocked) is ignored and loses nothing: the marks come back all the same, and the next call builds on them. */
-function writeEntry(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, entry: MarkEntry): BoardMarks {
+function writeEntry(
+  storage: MarkStorage,
+  marks: BoardMarks,
+  where: MarkWhere,
+  entry: MarkEntry
+): BoardMarks {
   const key = markKey(where);
   const { [key]: _old, ...rest } = marks;
   const kept = entryOf(entry);
@@ -96,14 +101,27 @@ function writeEntry(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, e
 /** `marks` (the board's, as readMarks then each call before handed them back) with the candidate at `where` marked
  *  `mark` (§1.7): the same mark again clears it; another replaces it. Its note stays. Written to `storage`, and handed
  *  back as the marks now stand; `marks` itself is not changed. */
-export function setMark(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, mark: Mark): BoardMarks {
+export function setMark(
+  storage: MarkStorage,
+  marks: BoardMarks,
+  where: MarkWhere,
+  mark: Mark
+): BoardMarks {
   const old = marks[markKey(where)];
-  return writeEntry(storage, marks, where, { note: old?.note, mark: old?.mark === mark ? undefined : mark });
+  return writeEntry(storage, marks, where, {
+    note: old?.note,
+    mark: old?.mark === mark ? undefined : mark,
+  });
 }
 
 /** `marks` with the note of the candidate at `where` set to `note` (§1.7); an empty note clears it. Its mark stays.
  *  Written to `storage`, and handed back as the marks now stand; `marks` itself is not changed. */
-export function setNote(storage: MarkStorage, marks: BoardMarks, where: MarkWhere, note: string): BoardMarks {
+export function setNote(
+  storage: MarkStorage,
+  marks: BoardMarks,
+  where: MarkWhere,
+  note: string
+): BoardMarks {
   const old = marks[markKey(where)];
   return writeEntry(storage, marks, where, { mark: old?.mark, note });
 }
