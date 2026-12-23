@@ -8,7 +8,9 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
 to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i, from the review of Tasks 4
-to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Next: Task 8.**
+to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Task 8, begun, found two engine
+readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") is written
+before it, and Task 8's work so far is stashed. Next: Task 8a.**
 
 ## Overview
 
@@ -18,8 +20,8 @@ from the review of Tasks 1 to 3; 3c from the review of Tasks 1 to 3b), each endi
 proves the risky part first: the pin learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
-7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6) and Tasks 7f to 7i (from the review of Tasks 4 to 7e)
-make the total 36. The pure
+7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e) and
+Task 8a (found while building Task 8) make the total 37. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -50,7 +52,9 @@ CSS and words, the round file's values and the docs are Looks and Reads.
 - **A type lands with its reader (spec §3).** `SongPin.candidate`, `Song.candidate` and `TuneCandidate` land in the
   task whose function reads them (Task 9), not in a types-only task.
 - **`Tune.style` still says `hymn` for a candidate's tune.** Nothing in `src/board/` calls `styleOf(tune.style)` or
-  `tuneChecks`; a reading comes from `tuneRow` and `readIdea`, which read no style (spec §1.1, §1.5).
+  `tuneChecks`; a reading comes from `tuneRow` and `readIdea`, which read no style (spec §1.1, §1.5). Nor, from Task 8a,
+  does anything in `src/engine/`: `relanded` and the octave placement (`tuneWindowOf`, read by `octaveShift`) take the
+  style the song wrote the tune in (spec §1.3).
 - **One file the spec's §2 does not list:** `src/board/boardAddress.ts`, the pure half of "Kryndara when the address
   names no world", so it has a test and `main.tsx` stays a few lines.
 - **Order.** `probe` (Tasks 4 to 7) is before `candidate` (Tasks 8 to 11) because rulings 6 and 8 come back to
@@ -81,6 +85,8 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
           Task 7f (the fade short) → Task 7g (stopListen queued) → Task 7h (the dead guard) → Task 7i (a theme's bands)
                              │
                  GATE 1: his listen; ruling 8 comes back
+                             │
+                   Task 8a (a tune's style reaches its readers from the song)
                              │
           Task 8 (candidate writes its type) → Task 9 (its stream, the memo's key)
                              │                          │
@@ -1068,15 +1074,85 @@ before Gate 1: 7f changes what Gate 1 hears.
 
 ### Phase 3: The candidate (`candidate`)
 
+**Found while building Task 8 (2026-12-22).** Task 8's setlist cases threw in `relanded`, reached from `sectionNeeds`
+inside `songFrom`: two engine readers of a written tune look its style up by its id (`styleOf(tune.style)`), which
+the spec's §1.1 missed. Under a candidate named `hymn` they would read Hymn's window, unseen; under an id the table
+lacks they throw. Laid out to Crawford, two ways on; **ruled (2026-12-22): "the first fix"** — the style reaches
+the readers from the song (spec §1.1, §1.3). Task 8a is built before Task 8. Task 8's work so far (the types,
+`pinnedCandidate`, `songFrom` and `songAt` carrying the candidate, `songStyles` reading it, `copyPin`'s whole copy, and
+its tests, all but two of them passing) is in `git stash` as "Task 8 in progress (listening board), waits on Task 8a";
+Task 8 starts from it.
+
+- [ ] **Task 8a: `tuneMaker.ts`, `tuneBars.ts`, `songSingers.ts`, `songForm.ts` — a tune's style reaches its readers
+  from the song**
+
+  **Description:** Two engine readers of a written tune take its style as an argument and read no table:
+  - `relanded(tune, style, written, from?)` (`tuneMaker.ts`), which works an outro's landings out again on its own
+    last chord;
+  - `tuneWindowOf(tune, style, frames)` (`tuneMaker.ts`), which `octaveShift` (`tuneBars.ts`) reads to place a tune
+    in a singer's range.
+
+  The style comes from the song, as its writer had it:
+  - `SectionTune` gains `style`, the style its tune was written in: `sectionTune` gives `songStyles(song)[type]` for
+    the type it sings (an outro that plays the section before, the borrowed type's) and hands it to `relanded`.
+  - `tuneBar(tune, style, …)` and `counterBar(tune, style, …)` (`tuneBars.ts`) take it and hand it to `octaveShift`;
+    `tuneBarOn` and `counterBarOn` pass `sung.style`.
+  - `sectionNeeds` takes the styles (`TuneStyles`) `songFrom` handed `tunesOf`, and hands the borrowed type's to
+    `relanded`; `songFrom` passes them.
+
+  After it no reader in `src/engine/` calls `styleOf(tune.style)`. The sweep's own reads by id (`tuneSweep.ts`,
+  `tuneSweepReport.ts`) stay (spec §1.3): it reads shipped songs only. Hand-made `SectionTune` fixtures in the tests
+  gain the field.
+
+  **Proof:** RED test —
+  - `src/engine/tuneMaker.test.ts`: on a tune written in a style no table holds (a made-up id, a window other than
+    Hymn's), `relanded` gives the landings `landingsOf` gives in that style, and `tuneWindowOf` the window
+    `tuneWindow` gives in it; neither throws.
+  - `src/engine/tuneBars.test.ts`: `tuneBar` with a singer, and `counterBar`, on one tune and one range, place it by
+    the style handed in: a case where a style's window and Hymn's give different octave shifts (a wide window against
+    a narrow range, say) gives different bars for the two styles, each the one its window asks for.
+  - `src/engine/songSingers.test.ts`: `sectionTune`'s `style` is `songStyles(song)[type]` (a section of the made-up
+    character gives the made-up style; an outro that plays it gives the same); a hand-made `SectionTune` in a style
+    no table holds reads through `tuneBarOn` and `counterBarOn` without a throw, equal to `tuneBar` and `counterBar`
+    handed that style; `sectionNeeds` of an outro that plays a chorus written in such a style, handed styles that
+    hold it, equals `tuneNeeds` of the tune relanded in it.
+
+  **Acceptance criteria:**
+  - [ ] The window a tune is placed by and an outro's landings are worked out in are those of the style its song
+        wrote it in, whatever its id says (spec §1.3).
+  - [ ] A tune whose style's id no table holds is read by every engine reader without a throw.
+  - [ ] A song with no candidate sings and builds as today: existing tests keep their expectations; a call site gains
+        an argument at most, a hand-made `SectionTune` a field.
+  - [ ] No reader in `src/engine/` calls `styleOf(tune.style)` (a Read; not a test of source text).
+
+  **Mutants:** `relanded` reads `styleOf(tune.style)` again, ignoring the style handed in; `octaveShift` reads
+  `styleOf(tune.style)`; `sectionTune` gives `styleOf(song.character)` as its style, ignoring its sections'
+  characters; `songFrom` hands `sectionNeeds` Hymn's style for every type.
+
+  **Verification:** `npx vitest run src/engine/tuneMaker.test.ts src/engine/tuneBars.test.ts
+  src/engine/songSingers.test.ts src/engine/songForm.test.ts src/systems/tuneSweep.test.ts src/engine/AudioEngine.test.ts`
+  passes.
+
+  **Dependencies:** none (Gate 1 passed). Built on a clean tree, Task 8's stash left as it is.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/engine/tuneBars.ts`,
+  `src/engine/tuneBars.test.ts`, `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`,
+  `src/engine/songForm.ts`; the test fixtures of `src/systems/tuneSweep.test.ts` and `src/engine/AudioEngine.test.ts`
+  where they build a `SectionTune` by hand
+
+  **Estimated scope:** M (four source files, one concern)
+
 - [ ] **Task 8: `song.ts`, `songPin.ts`, `songForm.ts`, `songSingers.ts` — a candidate writes its type**
 
   **Description:** `src/types/song.ts` gains `TuneCandidate` (`type`, `style`, `stream`, `key`; spec §4) and the
   optional `SongPin.candidate` and `Song.candidate`. `songPin.ts` gains `pinnedCandidate(pin)`. `songFrom`
   (`songForm.ts`) puts the pin's candidate on the song it returns and hands it to the tunes it writes.
   `songStyles` (`songSingers.ts`) gives the candidate's style for the candidate's type and the character's style
-  for the other two. The stream and the memo's key are Task 9's; in this task a candidate's tune is written on the
-  type's own stream. `copyPin` (`src/utils/debugParams.ts`) copies the candidate too, its style's lists and objects
-  included, so `setSongPin`'s promise holds (Task 2's criterion 3; from the review of Tasks 1 to 3b).
+  for the other two. `songAt` counts a candidate among what a pin lays over a song, or it hands back the song its draw
+  built, with no candidate (found while building it). The stream and the memo's key are Task 9's; in this task a
+  candidate's tune is written on the type's own stream. `copyPin` (`src/utils/debugParams.ts`) copies the candidate
+  too, its style's lists and objects included, so `setSongPin`'s promise holds (Task 2's criterion 3; from the review
+  of Tasks 1 to 3b).
 
   **Proof:** RED test — `src/engine/songSingers.test.ts`: under a pin with a chorus candidate of a made-up style (a
   swap odds of 1, a window of `{ behind: 2, ahead: 9 }`), `sectionTune` for a chorus of `songOf(...)` gives a tune
@@ -1101,7 +1177,8 @@ before Gate 1: 7f changes what Gate 1 hears.
   **Verification:** `npx vitest run src/engine/songSingers.test.ts src/engine/songForm.test.ts
   src/engine/songForm.pinMemo.test.ts src/utils/debugParams.test.ts` passes.
 
-  **Dependencies:** Task 2 (`copyPin`); otherwise independent of Phases 1 and 2.
+  **Dependencies:** Task 2 (`copyPin`); Task 8a (its setlist cases reach `relanded` with a style no table holds);
+  otherwise independent of Phases 1 and 2. Starts from the stash named above.
 
   **Files:** `src/types/song.ts`, `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songSingers.ts`,
   `src/engine/songSingers.test.ts`, `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
@@ -1610,6 +1687,7 @@ before Gate 1: 7f changes what Gate 1 hears.
 |---|---|---|
 | With no scene mounted the work loop never marks a homebound robot `'charging'`, so it keeps playing and the board is not what a world plays | High | Seen in Task 7's report; ruling 6 (2026-12-22): the board fades a robot sent home on its bar line itself (Task 7e); Gate 1 (2026-12-22) heard a clean stop on the bar line |
 | A listen's rebuild (12 robots, their voices) makes each Play slow | Medium | Task 7 logs the wait; Gate 1 (2026-12-22) ruled 0.33 to 0.37 s fine |
+| An engine reader looks a candidate's style up by its id (`relanded`, the octave placement), so it reads Hymn's numbers or throws | High | Found while building Task 8; Task 8a hands the style from the song (spec §1.3) |
 | `songFrom` reserves for one tune and `sectionTune` reads another, so a singer sings outside its chord | High | Task 11's property test over twenty worlds and three styles; Task 8's "deep-equal" criterion |
 | A candidate reads another's memo entry after a round file is edited (hot reload keeps the memo) | Medium | The key is a hash of the candidate's values (Task 13) and is in `tunesOf`'s key (Task 9); the pin's JSON is already in `songOf`'s |
 | A nudged style the maker writes badly from (endless redraws, every idea `flat`) | Medium | `candidateFaults` (Task 12), the ranges'-ends test (Task 14), `flat`, `low` and `redraws` shown on the row (Task 19) |

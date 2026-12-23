@@ -130,6 +130,12 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   the shift, an `again` idea's start, and the variation's kind.
 - `tuneChecks` reads `styleOf(tune.style)`: a tune's style **by its id**. A candidate with the id `hymn` and other
   numbers would be checked against Hymn's shipped ones. `tuneRow` and `readIdea` read no style.
+- Two engine readers look the style up by its id too, which the first reading of this section missed (found while
+  building plan Task 8, 2026-12-22): `relanded` (`tuneMaker.ts`), which works an outro's landings out again on its own
+  last chord, reached from `sectionTune` and from `sectionNeeds` inside `songFrom`; and `tuneWindowOf`
+  (`tuneMaker.ts`), which `octaveShift` (`tuneBars.ts`) reads to place a tune in a singer's range, on every sung bar
+  (`tuneBar` with a singer) and in the counter-melody (`counterBar`). Under a candidate named `hymn` both would read
+  Hymn's window; under an id the table lacks both throw. §1.3 has them take the style from the song (plan Task 8a).
 
 **The page and the rules on strings**
 
@@ -199,6 +205,12 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   out (§7.1, Q7). From the review of plan Tasks 1 to 3 (plan Tasks 3a, 3b).
 - A `Tune` written from a candidate still says `style: 'hymn'`. Nothing in this phase may read a candidate's numbers
   back through `styleOf(tune.style)`; the board keeps the record it made.
+- So the engine's readers of a written tune take its style from the song, as its writer did (§1.1; Crawford's ruling,
+  2026-12-22, "the first fix"): `relanded` and `tuneWindowOf` take the style as an argument; what a section sings
+  (`SectionTune`) carries the style its tune was written in, `songStyles(song)` for the type it sings; `tuneBar` and
+  `counterBar` take it from there; `sectionNeeds` takes the styles `songFrom` wrote the tunes in. A song with no
+  candidate reads the styles it reads today, so it sings and builds as it does. The sweep's own reads by id
+  (`tuneSweep.ts`, `tuneSweepReport.ts`) stay: it reads shipped songs only. Plan Task 8a, before Task 8.
 
 ### 1.4 A round and its candidates (`round`)
 
@@ -354,7 +366,10 @@ src/
 │   ├── songForm.ts                songFrom carries the candidate; nextPlace reads `once`; a break's after, its
 │   │                              chord and its fade; pinFaults
 │   ├── songPin.ts                 the readers of the two new parts
-│   └── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate
+│   ├── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate; SectionTune carries
+│   │                              its style, and sectionNeeds takes the styles (plan Task 8a)
+│   ├── tuneMaker.ts               relanded and tuneWindowOf take the style, not its id (plan Task 8a)
+│   └── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
 └── systems/
     └── worldTransition.ts         the teardown the board calls, exported (only if §1.6 step 1 needs it)
 docs/
