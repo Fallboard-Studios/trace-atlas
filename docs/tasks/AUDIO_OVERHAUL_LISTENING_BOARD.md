@@ -14,7 +14,8 @@ before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved
 Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
 as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
 built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
-before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Next: Task 15.**
+before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Task 15 is built. Next: Task
+16.**
 
 ## Overview
 
@@ -1689,7 +1690,7 @@ eight do not differ (Gate 2's own fallback).
 
 ### Phase 5: The reading (`reading`)
 
-- [ ] **Task 15: `tuneReading.ts` — what a tune did**
+- [x] **Task 15: `tuneReading.ts` — what a tune did**
 
   **Description:** `src/board/tuneReading.ts` exports `TuneReading` and `tuneReading(type, tune, section)`, built
   from `tuneRow` and `readIdea` (`src/systems/tuneSweep.ts`) and nothing else: the family; for A and B the cells,
@@ -1703,9 +1704,9 @@ eight do not differ (Gate 2's own fallback).
   the span, the peak's chord and slot and the landings' tones are the expected ones.
 
   **Acceptance criteria:**
-  - [ ] Every field of spec §1.5 is present, absent where the tune has no such place (as `IdeaReading` has it).
-  - [ ] The function calls neither `tuneChecks` nor `styleOf`.
-  - [ ] The result is plain JSON (it survives `JSON.parse(JSON.stringify(x))` unchanged).
+  - [x] Every field of spec §1.5 is present, absent where the tune has no such place (as `IdeaReading` has it).
+  - [x] The function calls neither `tuneChecks` nor `styleOf`.
+  - [x] The result is plain JSON (it survives `JSON.parse(JSON.stringify(x))` unchanged).
 
   **Mutants:** read the peak as the last highest note; swap A's and B's readings; drop `swap`.
 
@@ -1716,6 +1717,30 @@ eight do not differ (Gate 2's own fallback).
   **Files:** `src/board/tuneReading.ts`, `src/board/tuneReading.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `tuneReading(type, tune, section)` gives `{ family, A,
+  B }`, each a `TuneIdeaReading` (it extends `IdeaReading`): the row's cells and kind, `readIdea`'s reading spread in
+  (moves, and `heardLeap`, `shift`, `againStart`, `variation` only where it sets them), the row's span, lowest and
+  highest, `peak` (the chord and slot of the first highest note, over the body, the home landing, then the air, as
+  tuneRow's own `>` reduce, so it is always the note `highest` names), the landings' tones, `flat`, `low`, `redraws`,
+  `swap` by conditional spread, and the row's `chords` for the strip. It imports `tuneRow` and `readIdea` alone (the
+  second criterion, met by its imports: no test may scan source). **Found, named here, not fixed:** `readIdea` reaches
+  `styleOf` itself, `variationOf` → `stepProblems` → `startProblem` → `bareStartProblem`, which reads `styleOf(tune
+  .style).leapSteps` (`tuneSweep.ts`), so a candidate's variation is read against Hymn's `leapSteps`; right while a round
+  moves no `leapSteps` (§1.4, ruling 2), and the spec's §1.1 line "`tuneRow` and `readIdea` read no style" is not so;
+  left for his word. Tests, 16, under jsdom (the risk table's cover): on a hand-made tune on C: I vi7 IV V (A moved up,
+  C5 twice on IV; B played again, peaking on its air landing): the family, A's cells, kind and moves (4 steps, 1 repeat,
+  4 skips), span 10, D4 to C5, the peak at chord 2 slot 4, both ideas' landings' tones, the heard leap (1 step, 2
+  semitones) and the shift (3), B's cells, moves, peak and highest, the chords as the row's, `readIdea`'s whole reading
+  carried (B's `againStart` there), the absent keys, plain JSON; `flat`, `low`, `redraws` carried; an idea with no body
+  reads no leap, shift or variation; on a tune `writeTune` wrote at `bSwapOdds` 1: B the swap with A's cells, A not,
+  `readIdea`'s reading carried (B's `variation` there), plain JSON. RED first (no module). Mutants: the peak by `>=`
+  (1 fails), A's and B's readings swapped (10 fail), `swap` dropped (1 fails), `variation` and `againStart` stripped from
+  the spread (2 fail, once the review's nit made those checks bite). `npx vitest run src/board/tuneReading.test.ts` 16
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: the
+  test's `@vitest-environment node` against the risk table (removed), `variation` and `againStart` shown only absent
+  (checks added, B made an `again` idea), the chords checked against the row (kept, a pass-through); again: APPROVE,
+  nits: the `styleOf` chain (named above), B's `variation` resting on the seed (kept: it is what makes the check bite).
 
 ---
 
