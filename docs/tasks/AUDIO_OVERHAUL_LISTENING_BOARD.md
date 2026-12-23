@@ -14,7 +14,7 @@ before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved
 Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
 as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
 built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
-before Task 13. Next: Task 12a.**
+before Task 13. Tasks 12a, 13 and 14 are built. Next: the checkpoint "the round".**
 
 ## Overview
 
@@ -1600,7 +1600,7 @@ as a task before 13."** Task 12a, before Task 13.
   round's test added, though the fifty-worlds round does draw faults); again: APPROVE, the same nits and the untested
   slots and steps (named here).
 
-- [ ] **Task 14: `rounds/hymn-01.ts`, `rounds/index.ts` — round 1**
+- [x] **Task 14: `rounds/hymn-01.ts`, `rounds/index.ts` — round 1**
 
   **Description:** `src/board/rounds/hymn-01.ts` exports round 1: style `hymn`, centres Hymn's own values, ranges
   for the seven sets of odds and for `window`, `aHeadroom` and `spanMin` (ruling 2), wide on purpose, each with a
@@ -1613,10 +1613,10 @@ as a task before 13."** Task 12a, before Task 13.
   Read.
 
   **Acceptance criteria:**
-  - [ ] Round 1's centre is `TUNE_STYLES.hymn` value for value (spec §1.4; the test compares the centre candidate's
+  - [x] Round 1's centre is `TUNE_STYLES.hymn` value for value (spec §1.4; the test compares the centre candidate's
         style with `styleOf('hymn')`).
-  - [ ] No range lets a candidate be faulty at its ends.
-  - [ ] `leapSteps`, `halfCloseSlots` and `landingSlots` are not named (ruling 2).
+  - [x] No range lets a candidate be faulty at its ends.
+  - [x] `leapSteps`, `halfCloseSlots` and `landingSlots` are not named (ruling 2).
 
   **Mutants:** widen `window`'s range until its `min` is under the leap's room; add a second round with a lower
   number last in `ROUNDS` and see `newestRound` still pick the highest.
@@ -1628,6 +1628,31 @@ as a task before 13."** Task 12a, before Task 13.
   **Files:** `src/board/rounds/hymn-01.ts`, `src/board/rounds/index.ts`, `src/board/rounds/rounds.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `HYMN_01` (`as const satisfies BoardRound`): centres
+  Hymn's own, written out as a record; ranges, each a one-line comment marking it Claude's first cut: the three laid-out
+  sets a spread of 0.15; `leapOdds.fourth` 0.4 to 1; `againSameOdds` and `varyOdds.last` 0.1 to 0.9; `bSwapOdds` 0.1 to
+  0.7; `window` behind 3 to 7 and ahead 13 to 19; `aHeadroom` 1 to 3; `spanMin` 3 to 7. No cells or families. The
+  window's ends sit on both rules' edges at their tightest mix: ahead 13 less headroom 3 leaves the 10 needed, behind 3
+  holds headroom 3. `ROUNDS` is `[HYMN_01]`; `newestRound(style)` is `newestOf(ROUNDS, style)`, a pure helper exported
+  past the Description so a test can give it a list (the review's must fix: with one Hymn round, a "take the last"
+  `newestRound` failed no test). A style with no round throws, naming it. **One departure, named here:** past the
+  Proof's two extremes (every number at its min, every number at its max), a test checks every mix of the ends (2^11
+  corners, a set of odds' end every weight at its low or its high, then scaled), as a candidate's dials are drawn apart;
+  the task's own window mutant at ahead 12 passes the two extremes (12 less a headroom of 1) and fails only the mix
+  (12 less 3). The two-extremes test is kept, as the Proof names it. Tests, 13: at least one round; per round, the
+  centre no fault, the two extremes none, no mix any; round 1 first in `ROUNDS`, centred on `styleOf('hymn')`, its
+  dials the ten exactly, no cells or families; `newestRound('hymn')` the highest, a style with no round throws;
+  `newestOf` by number (the higher first, last, between), the style's own alone, an empty list throws. RED first (no
+  module; then `newestOf` not a function). Mutants: ahead's min 12 (the mix fails), 10 (both fail); a round 2 first
+  and `HYMN_01` last in `ROUNDS` (`newestRound` still picks 2), with it "take the last" (fails); on the shipped list,
+  `newestOf` taking the last own round (2 fail) or the first (1 fails); a centre off Hymn and `leapSteps` named (each
+  fails). `npx vitest run src/board/rounds/rounds.test.ts` 13 passed; `npx vitest run src/board` 78 passed; `npm run
+  build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED, the `newestRound`
+  must fix (built, test first), nits: the repeated two-extremes test (kept, the Proof's), `moveOdds` 0.15 against the
+  spec's sample 0.12 (a first cut), comments saying "First cut" (reworded "Claude's first cut"); again: APPROVE, nits:
+  `newestOf` exported (named here), the repeated test, a comment on why a shared move covers a set of odds' ends
+  (added), the Status line (updated).
 
 ### Checkpoint: the round
 - [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/board` passes.
