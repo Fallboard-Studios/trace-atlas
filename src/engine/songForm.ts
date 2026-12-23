@@ -37,6 +37,7 @@ import {
   openingOrder,
   openingParts,
   pinnedBand,
+  pinnedCandidate,
   pinnedCast,
   pinnedJoin,
   pinnedOnce,
@@ -85,6 +86,7 @@ import type {
   SongSection,
   SongShape,
   SongState,
+  TuneCandidate,
   Written,
 } from '../types/song';
 
@@ -241,6 +243,7 @@ function songFrom(
   over: PinnedRoll = {},
   pinned: ReadonlyMap<SectionType, Written> = NONE_PINNED,
   band?: DialBand,
+  candidate?: TuneCandidate,
 ): Song {
   const dials: DialReading[] = shape.sections.map((_, i) => {
     const dial = dialOf(where.worldKey, where.place, shape, i, bands);
@@ -290,10 +293,12 @@ function songFrom(
   // Every song is Hymn's: nothing draws a character in this phase (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3).
   // The tunes go in the same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again
   // when it sings: in the styles songTunes hands, songStyles read off the plans (no connector is laid in yet, and none
-  // carries a character of its own), so each type's first section is the one songTunes reads off the song.
-  // sectionNeeds is handed the same styles, so an outro relands its borrowed tune in the style it was written in.
+  // carries a character of its own), so each type's first section is the one songTunes reads off the song. The pin's
+  // candidate goes to songStyles here and on the song returned, so the two read one style for its type
+  // (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). sectionNeeds is handed the same styles, so an outro relands
+  // its borrowed tune in the style it was written in.
   const character: SongCharacter = 'hymn';
-  const styles = songStyles({ character, sections: plans });
+  const styles = songStyles({ character, candidate, sections: plans });
   const tunes = tunesOf(where, tuneWritten, styles);
   const sections: SongSection[] = plans.map((plan, i) => {
     // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
@@ -314,7 +319,13 @@ function songFrom(
       ...(plan.doubled ? { doubled: true as const } : {}),
     };
   });
-  return { shapeId: shape.id, character, sections: joined(where, sections, forced), ending };
+  return {
+    shapeId: shape.id,
+    character,
+    sections: joined(where, sections, forced),
+    ending,
+    ...(candidate ? { candidate } : {}),
+  };
 }
 
 /** A section of a song before its chords are built (songFrom): its type, its walk, its passes, its dial, and its song's
@@ -439,15 +450,22 @@ const CLASSIC_BANDS_KEY = bandsKeyOf(CLASSIC_SONG_BANDS);
 
 /** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`, with every
  *  section in its place. In bands of Classic's values with nothing of the pin laid over it (no ending, double, written
- *  progression or band the form reads), the song its draw built for the alike check (drawSong), not built again. */
+ *  progression, band or tune candidate the form reads), the song its draw built for the alike check (drawSong), not
+ *  built again. */
 function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
   const over = pinnedRoll(pin);
   const pinned = pinnedWritten(pin);
   const band = pinnedBand(pin);
-  const laidOver = over.ending !== undefined || over.doubled !== undefined || pinned.size > 0 || band !== undefined;
+  const candidate = pinnedCandidate(pin);
+  const laidOver =
+    over.ending !== undefined ||
+    over.doubled !== undefined ||
+    pinned.size > 0 ||
+    band !== undefined ||
+    candidate !== undefined;
   if (!laidOver && bandsKeyOf(bands) === CLASSIC_BANDS_KEY) return drawn.song;
-  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band);
+  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band, candidate);
 }
 
 /** Song 0 of `worldKey` in `shape`: the opener as drawn, or for another shape the opener's own stream drawn for it on

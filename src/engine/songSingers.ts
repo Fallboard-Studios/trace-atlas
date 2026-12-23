@@ -81,15 +81,18 @@ export function sectionCharacter(
 /**
  * The style each tune type of `song` is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): the style of the
  * character of the type's first section that is no connector (as its tune is written from that section), and the
- * song's for a type it does not play. Takes a song's sections before their connectors are laid in, too: songFrom hands
- * its plans, so a song and songTunes' reading of it key the tunes memo alike.
+ * song's for a type it does not play. With a candidate on the song (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3)
+ * its type takes the candidate's style, whatever its sections' characters. Takes a song's sections before their
+ * connectors are laid in, too: songFrom hands its plans and the pin's candidate, so a song and songTunes' reading of it
+ * key the tunes memo alike.
  */
 export function songStyles(
-  song: Pick<Song, 'character'> & {
+  song: Pick<Song, 'character' | 'candidate'> & {
     sections: readonly Pick<SongSection, 'type' | 'connector' | 'character'>[];
   }
 ): TuneStyles {
   const styleFor = (type: TuneType) => {
+    if (song.candidate?.type === type) return song.candidate.style;
     const first = firstOf(song, type);
     return styleOf(first ? sectionCharacter(song, first) : song.character);
   };

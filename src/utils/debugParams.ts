@@ -186,7 +186,14 @@ export function setSongPin(pin: SongPin | null, dev: boolean = DEV_TUNING): void
   SONG_PIN = copyPin(pin);
 }
 
-/** A pin's copy, its progressions copied too, so neither side's change reaches the other. */
+/** A pin's copy, its progressions copied too, and its candidate whole (its style's lists and objects included), so
+ *  neither side's change reaches the other. */
 function copyPin(pin: SongPin | null): SongPin | null {
-  return pin && { ...pin, progressions: { ...pin.progressions } };
+  if (!pin) return null;
+  const { candidate, ...rest } = pin;
+  return {
+    ...rest,
+    progressions: { ...pin.progressions },
+    ...(candidate ? { candidate: structuredClone(candidate) } : {}),
+  };
 }

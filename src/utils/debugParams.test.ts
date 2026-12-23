@@ -13,6 +13,7 @@ import {
   readSongPin,
 } from './debugParams';
 import { parseWritten } from '../engine/chordWalk';
+import { TUNE_STYLES, type TuneStyle } from '../data/tuneStyles';
 import type { SongPin } from '../types/song';
 
 // ========================================
@@ -562,6 +563,40 @@ describe('setSongPin (the board sets the pin, on the dev server only; docs/specs
     pin.song = '4';
     pin.ending = 'fade';
     expect(fresh.getSongPin()).toEqual({ progressions: { chorus: 'lift' }, song: '1' });
+  });
+
+  it("does not let a change to the candidate handed in, its style's lists and objects included, reach the next read", async () => {
+    const fresh = await loadFreshWithQuery('');
+    // The style's lists and window are the test's own, so changing them leaves the shipped Hymn table alone.
+    const moveOdds: [number, number, number, number, number] = [...TUNE_STYLES.hymn.moveOdds];
+    const cells = [...TUNE_STYLES.hymn.cells];
+    const window = { behind: 2, ahead: 9 };
+    const style: TuneStyle = { ...TUNE_STYLES.hymn, moveOdds, cells, window };
+    const candidate = { type: 'chorus' as const, style, stream: 'board:s', key: 'k1' };
+    const pin: SongPin = { progressions: {}, candidate };
+    const before = structuredClone(pin);
+    fresh.setSongPin(pin, true);
+    moveOdds[0] = 0.9;
+    window.behind = 7;
+    cells.push(cells[0]);
+    candidate.key = 'k2';
+    expect(fresh.getSongPin()).toEqual(before);
+  });
+
+  it('hands a candidate of its own on each read, its style and its lists too', async () => {
+    const fresh = await loadFreshWithQuery('');
+    const style: TuneStyle = { ...TUNE_STYLES.hymn, window: { behind: 2, ahead: 9 } };
+    fresh.setSongPin({ progressions: {}, candidate: { type: 'verse', style, stream: 'board:s', key: 'k1' } }, true);
+    const first = fresh.getSongPin()?.candidate;
+    const second = fresh.getSongPin()?.candidate;
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(second?.style).not.toBe(first?.style);
+    expect(second?.style.window).not.toBe(first?.style.window);
+    expect(second?.style.moveOdds).not.toBe(first?.style.moveOdds);
+    expect(second?.style.cells).not.toBe(first?.style.cells);
+    // Nor is the record handed in shared with a read.
+    expect(first?.style).not.toBe(style);
   });
 
   it('clears the pin when handed null', async () => {

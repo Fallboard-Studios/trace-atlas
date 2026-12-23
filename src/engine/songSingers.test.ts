@@ -90,6 +90,7 @@ import type {
   SongCharacter,
   SongPin,
   SongSection,
+  TuneCandidate,
   Written,
 } from '../types/song';
 
@@ -2580,5 +2581,111 @@ describe("Groundwork Task 20: the singers' pass and bar read a long chord", () =
       expect(tuneBarOn(sung, section, { start: START, hold: 2 }, START - 1, MID)).toEqual([]);
       expect(tuneBarOn(sung, section, { start: START, hold: 2 }, START + 2 * 4 * 2, MID)).toEqual([]);
     });
+  });
+});
+
+// ---- Listening board Task 8: a candidate writes its type (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3) ----
+
+describe('Listening board Task 8: a candidate on the pin writes its type', () => {
+  // Kryndara's song 1: a verse, a chorus and a bridge.
+  const worldKey = '12:68';
+  const place = songPlace(worldKey, 1);
+  // A made-up style, filed nowhere: B always the swap, a window of eleven semitones (Hymn's is nineteen). Its id is its
+  // own, so the tunes memo (keyed on the style's id until Task 9) cannot hand it Hymn's tune.
+  const STYLE: TuneStyle = {
+    ...TUNE_STYLES.hymn,
+    id: 'board-task-8' as SongCharacter,
+    bSwapOdds: 1,
+    window: { behind: 2, ahead: 9 },
+  };
+  // On the chorus's own stream, so this case holds whichever stream the candidate is written on.
+  const CANDIDATE: TuneCandidate = {
+    type: 'chorus',
+    style: STYLE,
+    stream: `${worldKey}:song:${placeName(place)}:tune:chorus`,
+    key: 'board-task-8',
+  };
+  const PIN: SongPin = { progressions: {}, candidate: CANDIDATE };
+  const firstIndexOf = (song: Song, type: TuneType) =>
+    song.sections.findIndex((section) => section.type === type && !section.connector);
+
+  it("the chorus sings the candidate's tune: written in its style, B the swap, every note inside its window", () => {
+    const song = songOf(worldKey, 1, PIN);
+    const index = firstIndexOf(song, 'chorus');
+    expect(index).toBeGreaterThanOrEqual(0);
+    const { tune } = sectionTune(worldKey, place, song, index)!;
+    expect(tune.style).toBe(STYLE.id);
+    expect(tune.B.swap).toBe(true);
+    const { written } = song.sections[index];
+    const frames = written.roles.map((role) => stepScale(role, written.key));
+    const first = tune.A.notes[0];
+    const window = tuneWindow(heightOf(first, frames[first.chord]), STYLE, directionOf(tune.A.kind));
+    const notes = (['A', 'B'] as const).flatMap((idea) => [
+      ...tune[idea].notes,
+      tune[idea].landing.home,
+      tune[idea].landing.air,
+    ]);
+    for (const note of notes) {
+      const height = heightOf(note, frames[note.chord]);
+      expect(height).toBeGreaterThanOrEqual(window.low);
+      expect(height).toBeLessThanOrEqual(window.high);
+    }
+  });
+
+  it("the verse sings the unpinned song's verse tune, in Hymn", () => {
+    const plain = songOf(worldKey, 1);
+    const pinned = songOf(worldKey, 1, PIN);
+    const verse = sectionTune(worldKey, place, pinned, firstIndexOf(pinned, 'verse'));
+    expect(verse).toBeDefined();
+    expect(verse).toEqual(sectionTune(worldKey, place, plain, firstIndexOf(plain, 'verse')));
+    expect(verse?.tune.style).toBe('hymn');
+  });
+
+  it("the bridge is written in the song's own style, not the candidate's, in every song of the setlist that has one", () => {
+    let bridges = 0;
+    for (let n = 0; n <= setlistSize(worldKey); n += 1) {
+      const pinned = songOf(worldKey, n, PIN);
+      const index = firstIndexOf(pinned, 'bridge');
+      if (index < 0) continue;
+      bridges += 1;
+      expect(sectionTune(worldKey, songPlace(worldKey, n), pinned, index)?.tune.style, `song ${n}`).toBe('hymn');
+    }
+    expect(bridges).toBeGreaterThan(0);
+  });
+
+  it("songOf puts the pin's candidate on the song; with none the song has no candidate", () => {
+    expect(songOf(worldKey, 1, PIN).candidate).toEqual(CANDIDATE);
+    expect(songOf(worldKey, 1)).not.toHaveProperty('candidate');
+    expect(songOf(worldKey, 1, { progressions: {}, song: '1' })).not.toHaveProperty('candidate');
+  });
+
+  it("songStyles gives the candidate's style for its type and the character's for the other two", () => {
+    const song = songWith(sectionOf('verse', VERSE, 2), sectionOf('chorus', CHORUS, 2), sectionOf('bridge', BRIDGE, 1));
+    expect(songStyles({ ...song, candidate: CANDIDATE })).toEqual({
+      verse: TUNE_STYLES.hymn,
+      chorus: STYLE,
+      bridge: TUNE_STYLES.hymn,
+    });
+    expect(songStyles({ ...song, candidate: { ...CANDIDATE, type: 'bridge' } })).toEqual({
+      verse: TUNE_STYLES.hymn,
+      chorus: TUNE_STYLES.hymn,
+      bridge: STYLE,
+    });
+  });
+
+  it('songTunes after a candidate song writes nothing new: sectionTune reads the tune songOf wrote and reserved for', () => {
+    // A world no other case reads, so songOf writes its tunes; songTunes straight after, so no emptying falls between.
+    const fresh = 'board:task8';
+    const pin: SongPin = { progressions: {}, candidate: { ...CANDIDATE, stream: 'board:task8:stream' } };
+    const calls = () => vi.mocked(writeTune).mock.calls.length;
+    vi.mocked(writeTune).mockClear();
+    for (let n = 0; n <= setlistSize(fresh); n += 1) {
+      const song = songOf(fresh, n, pin);
+      const written = calls();
+      const tunes = songTunes(fresh, songPlace(fresh, n), song);
+      expect(calls(), `song ${n}`).toBe(written);
+      if (tunes.chorus) expect(tunes.chorus.style, `song ${n}`).toBe(STYLE.id);
+    }
+    expect(calls()).toBeGreaterThan(0);
   });
 });

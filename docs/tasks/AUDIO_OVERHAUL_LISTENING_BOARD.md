@@ -1163,7 +1163,7 @@ Task 8 starts from it.
   `counterBar` without the style. Verification files plus `songForm.worlds.test.ts` 1,598 passed; `npm run lint` 0
   errors; `npm run build:types` clean.
 
-- [ ] **Task 8: `song.ts`, `songPin.ts`, `songForm.ts`, `songSingers.ts` — a candidate writes its type**
+- [x] **Task 8: `song.ts`, `songPin.ts`, `songForm.ts`, `songSingers.ts` — a candidate writes its type**
 
   **Description:** `src/types/song.ts` gains `TuneCandidate` (`type`, `style`, `stream`, `key`; spec §4) and the
   optional `SongPin.candidate` and `Song.candidate`. `songPin.ts` gains `pinnedCandidate(pin)`. `songFrom`
@@ -1182,13 +1182,13 @@ Task 8 starts from it.
   style's odds and its window) does not reach the next `getSongPin()`, and two reads hand two candidates.
 
   **Acceptance criteria:**
-  - [ ] The candidate's type is written from the candidate's record; the other two types from the song's own style
+  - [x] The candidate's type is written from the candidate's record; the other two types from the song's own style
         (spec §1.3, ruling 3).
-  - [ ] `songOf(...).candidate` is the pin's candidate; with no candidate it is absent and the song is what it is
+  - [x] `songOf(...).candidate` is the pin's candidate; with no candidate it is absent and the song is what it is
         today.
-  - [ ] `sectionTune`, reading the song alone, gives the tune `songFrom` wrote (the two are deep-equal).
-  - [ ] Existing tests keep their expectations; a call site gains an argument at most.
-  - [ ] A change to the candidate handed to `setSongPin`, after the call, its style's lists and objects included, does
+  - [x] `sectionTune`, reading the song alone, gives the tune `songFrom` wrote (the two are deep-equal).
+  - [x] Existing tests keep their expectations; a call site gains an argument at most.
+  - [x] A change to the candidate handed to `setSongPin`, after the call, its style's lists and objects included, does
         not reach the next `getSongPin()`; each read hands a candidate of its own (spec §1.3; Task 2's criterion 3).
 
   **Mutants:** apply the candidate's style to all three types; have `songStyles` ignore `song.candidate` (so
@@ -1205,6 +1205,22 @@ Task 8 starts from it.
   `src/engine/songSingers.test.ts`, `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
 
   **Estimated scope:** M (five source files, one concern)
+
+  **Done (2026-12-22), on `feature/listening-board-probe`, from the stash:** `TuneCandidate` (`type`, `style`,
+  `stream`, `key`) and the optional `SongPin.candidate` and `Song.candidate` (`song.ts`); `pinnedCandidate(pin)`
+  (`songPin.ts`); `songFrom` hands the candidate to `songStyles` (whose styles also reach `sectionNeeds`, as Task 8a
+  left them) and puts it on the song it returns; `songAt` counts it in `laidOver`; `songStyles` gives the candidate's
+  style for its type, the character's for the other two; `copyPin` `structuredClone`s the candidate. New tests: a
+  chorus candidate of a made-up style (B always the swap, a window of `{ behind: 2, ahead: 9 }`) sings its tune inside
+  that window, the verse is the unpinned song's, every bridge of the setlist stays Hymn's, `songOf`'s candidate, the
+  `songStyles` table, and `songTunes` after a candidate song writing nothing new (`songSingers.test.ts`); the copy on
+  the way in and each read's own candidate, its style's lists and window too (`debugParams.test.ts`). The stash's
+  copy test shared `moveOdds` with the shipped Hymn table and wrote to it (and failed `build:types`); it now builds its
+  own lists. The made-up style id stands in for Task 9's memo key: until Task 9 a candidate that keeps the id `hymn`
+  would be handed the unpinned song's tunes, so Task 9 lands before the board is wired in. Mutants: the candidate's
+  style on all three types, `songStyles` ignoring the candidate, the candidate dropped from the returned song and
+  `copyPin` copying the top level only each fail a new test. Verification 656 passed; `npm run lint` 0 errors;
+  `npm run build:types` clean.
 
 - [ ] **Task 9: `songSingers.ts` — the candidate's stream and the memo's key**
 
