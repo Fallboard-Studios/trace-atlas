@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BEHIND_VOLUME,
   LOUDNESS_LIFT_MAX_DB,
@@ -10,6 +10,7 @@ import {
 } from './headroom';
 import {
   clearBusLifts,
+  deepenSingerRoom,
   dropGroupLevels,
   dropSingerLifts,
   groupLevelOf,
@@ -493,6 +494,59 @@ describe("takeSingerRoom and singerRoomOf: every robot but the tune's singer, wh
     expect(liftOf('l')).toBe(1);
     clearBusLifts();
     expect(singerRoomOf('l')).toBe(1);
+  });
+});
+
+// docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 21h (spec §7.1, ruling 12): the listening board's band cut, a
+// further dB on the room's dip, kept under the dev flag only, for the page and not the world.
+describe("deepenSingerRoom: a further dip on the robots the singer's room dips, dev only (listening board Task 21h)", () => {
+  const ALL = ['s', 't', 'l', 'u', 'v'];
+
+  afterEach(() => {
+    deepenSingerRoom(0, true);
+  });
+
+  it("takes the room's dip for the band out a further dB down, for one robot out and for three", () => {
+    deepenSingerRoom(-2, true);
+    takeSingerRoom('s', ALL, [], ['s', 't']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1) - 2, 10);
+    takeSingerRoom('s', ALL, [], ['s', 't', 'l', 'v']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(3) - 2, 10);
+    expect(dbOf(singerRoomOf('anyone else, out or not'))).toBeCloseTo(singerRoomDipDb(3) - 2, 10);
+  });
+
+  it('leaves the singer, an added part, and everyone while nobody sings, at 1', () => {
+    deepenSingerRoom(-2, true);
+    expect(singerRoomOf('t'), 'nobody sings yet').toBe(1);
+    takeSingerRoom('s', ALL, ['u'], ['s', 't', 'u']);
+    expect(singerRoomOf('s'), 'the singer').toBe(1);
+    expect(singerRoomOf('u'), 'the added part').toBe(1);
+    takeSingerRoom(undefined, ALL);
+    expect(singerRoomOf('t'), 'nobody sings').toBe(1);
+  });
+
+  it('changes nothing with the dev flag off', () => {
+    deepenSingerRoom(-2, false);
+    takeSingerRoom('s', ALL, [], ['s', 't']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1), 10);
+  });
+
+  it('reads a dB over 0 or not finite as 0: it never lifts the band, nor silences it', () => {
+    takeSingerRoom('s', ALL, [], ['s', 't']);
+    for (const db of [3, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      deepenSingerRoom(-2, true);
+      deepenSingerRoom(db, true);
+      expect(dbOf(singerRoomOf('t')), String(db)).toBeCloseTo(singerRoomDipDb(1), 10);
+    }
+  });
+
+  it("is the page's, not the world's: clearBusLifts keeps it, and 0 sets it back", () => {
+    deepenSingerRoom(-2, true);
+    clearBusLifts();
+    takeSingerRoom('s', ALL, [], ['s', 't']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1) - 2, 10);
+    deepenSingerRoom(0, true);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1), 10);
   });
 });
 

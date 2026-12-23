@@ -3,6 +3,7 @@
 // ========================================
 import { currentSongBands } from '../data/bands/loadingContext';
 import { AudioEngine } from '../engine/AudioEngine';
+import { deepenSingerRoom } from '../engine/audioEngine/busLifts';
 import {
   cancelSchedule,
   getTickSeconds,
@@ -55,6 +56,11 @@ let listen: { unsubscribe: () => void; pause: ReturnType<typeof setTimeout> | nu
  *  section could start. */
 export const BOARD_TAIL_SECONDS = 4;
 
+/** The board's band cut (spec §7.1, ruling 12; Crawford, 2026-12-23: "one of the backing companies is really piercing",
+ *  the band 15% quieter, to the ear, on the board only): about −2.34 dB, loudness doubling every 10 dB. Every robot the
+ *  singer's room dips sits this much further down while the tune sounds; the app's room is unchanged. */
+export const BOARD_BAND_CUT_DB = 10 * Math.log2(0.85);
+
 /**
  * The board's world (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.2): the address's, built once a page load. The
  * Audio Load Budget starts first, as src/main.tsx starts it before the first power-on, so a listen plays under the
@@ -65,6 +71,7 @@ export const BOARD_TAIL_SECONDS = 4;
 export function buildBoardWorld(): void {
   if (built) return;
   built = true;
+  deepenSingerRoom(BOARD_BAND_CUT_DB);
   startAudioBudget();
   bootWorld(getActiveLocaleId());
 }
@@ -342,9 +349,10 @@ export const BOARD_WORLD: BoardWorld = {
   stopListen,
 };
 
-/** Test seam: back to a page load that has built nothing and queued no build, so a test that fails with a start held
- *  leaves no queue for the next to wait on. Never called by the app. */
+/** Test seam: back to a page load that has built nothing, queued no build and cut no band, so a test that fails with a
+ *  start held leaves no queue for the next to wait on. Never called by the app. */
 export function __resetBoardWorldForTest(): void {
   built = false;
   building = null;
+  deepenSingerRoom(0, true);
 }

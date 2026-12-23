@@ -17,8 +17,8 @@ built; its review found a moved-down idea's window unchecked, and Task 12a (his 
 before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
-built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is written. Next:
-Task 21h, then Gate 2.**
+built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Next:
+Gate 2.**
 
 ## Overview
 
@@ -2395,7 +2395,7 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nit: the comment named one copy where `getSongPin`
   copies again (reworded); not traced by it, the memo key's world key (traced here, above).
 
-- [ ] **Task 21h: the board's band cut — the band 15% quieter under the tune, on the board only (spec §7.1, ruling 12)**
+- [x] **Task 21h: the board's band cut — the band 15% quieter under the tune, on the board only (spec §7.1, ruling 12)**
 
   **Description:** Crawford, 2026-12-23: "one of the backing companies is really piercing. Can we reduce non-melodies
   by 15%"; on the board only, 15% quieter to the ear. `busLifts.ts` gains `deepenSingerRoom(db, dev = DEV_TUNING)`:
@@ -2413,9 +2413,9 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   one robot out, a band robot reads −3 dB plus `BOARD_BAND_CUT_DB`.
 
   **Acceptance criteria:**
-  - [ ] On the board, every robot the room dips sits `BOARD_BAND_CUT_DB` further down while the tune sounds.
-  - [ ] The app's room is unchanged: no caller outside `src/board/`, and nothing outside the dev flag.
-  - [ ] The cut survives a listen's teardown (`clearBusLifts`).
+  - [x] On the board, every robot the room dips sits `BOARD_BAND_CUT_DB` further down while the tune sounds.
+  - [x] The app's room is unchanged: no caller outside `src/board/`, and nothing outside the dev flag.
+  - [x] The cut survives a listen's teardown (`clearBusLifts`).
 
   **Mutants:** the cut added for the singer too; `clearBusLifts` resetting it; the dev flag not read; a positive dB
   kept; `buildBoardWorld` not setting it.
@@ -2429,6 +2429,20 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described. `singerRoomOf` adds the kept dB after its
+  early return of 1, so only the dipped robots take it; `buildBoardWorld` sets it after the `built` guard, before the
+  budget and the boot, while no singer is taken (every share 1, so no bus is missed: `takeSingerRoom` reads the cut
+  before and after). Tests: busLifts, five (one and three out, the untouched three, dev off, over 0 / NaN / ±Infinity
+  each from a cut of −2, kept by `clearBusLifts` and set back by 0); boardWorld, one (the constant about −2.34, and
+  after the build a band robot at −3 dB plus the cut, the singer at 1). RED first (5 failed on the missing export, 1 on
+  the missing constant). Mutants, each failing: the cut on the singer too (2 fail); `clearBusLifts` resetting it (1);
+  the dev flag not read (1); a positive dB kept (1); `buildBoardWorld` not setting it (1). `npx vitest run
+  src/engine/audioEngine/busLifts.test.ts src/board src/engine/AudioEngine` 1790 passed; `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE; nits taken: the bad-dB case starts each value
+  from a cut of −2 (a mutant keeping the last value now fails), `clearBusLifts` moved to the board test's afterEach,
+  busLifts' header and `clearBusLifts` comments name the kept cut; left: a check restating the constant's definition.
+  Not done: a listen by ear (his, at Gate 2).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

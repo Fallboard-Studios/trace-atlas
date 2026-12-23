@@ -72,9 +72,12 @@ import {
   playAt,
   stopListen,
   BOARD_TAIL_SECONDS,
+  BOARD_BAND_CUT_DB,
   __resetBoardWorldForTest,
   BOARD_WORLD,
 } from './boardWorld';
+import { clearBusLifts, singerRoomOf, takeSingerRoom } from '../engine/audioEngine/busLifts';
+import { singerRoomDipDb } from '../engine/audioEngine/headroom';
 import { holdFor, songOf, songPlace } from '../engine/songForm';
 import { sectionTune } from '../engine/songSingers';
 import { melodyWorldKey } from '../engine/regenerateMelody';
@@ -147,6 +150,7 @@ describe('the board world', () => {
     stationFadeModule.stopStationFades();
     setSongPin(null, true);
     killTimeline(STAND_IN_TIMELINE);
+    clearBusLifts();
     vi.restoreAllMocks();
   });
 
@@ -157,6 +161,18 @@ describe('the board world', () => {
     expect(startAudioBudget).toHaveBeenCalledTimes(1);
     expect(budget.robotsAtStart).toEqual([0]);
     expect(locale().robots).toHaveLength(MAX_ROBOTS);
+  });
+
+  // Task 21h (spec §7.1, ruling 12): 15% quieter to the ear, loudness doubling every 10 dB.
+  it("BOARD_BAND_CUT_DB is 15% quieter to the ear, and buildBoardWorld takes the room's dip that much further down", () => {
+    expect(BOARD_BAND_CUT_DB).toBeCloseTo(-2.34, 2);
+    expect(2 ** (BOARD_BAND_CUT_DB / 10)).toBeCloseTo(0.85, 10);
+
+    buildBoardWorld();
+    takeSingerRoom('s', ['s', 't'], [], ['s', 't']);
+
+    expect(20 * Math.log10(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1) + BOARD_BAND_CUT_DB, 10);
+    expect(singerRoomOf('s'), 'the singer is not cut').toBe(1);
   });
 
   it("playAt opens song 1's third section on the locale's first measure, its band out on that bar and the rest home", async () => {

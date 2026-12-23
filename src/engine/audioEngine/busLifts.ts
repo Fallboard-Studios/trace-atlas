@@ -14,10 +14,10 @@
  *
  * The engine (AudioEngine.ts) decides when a lift is taken (a voice, a melody registered, `?floor=off`, the step's one
  * store read) and writes the moved buses; this module works the lifts out and keeps them. killAll drops them with the
- * world (`clearBusLifts`).
+ * world (`clearBusLifts`); the listening board's band cut (`deepenSingerRoom`) is the page's and stays.
  */
 import type { Robot } from '../../types/Robot';
-import { BEATS_PER_MEASURE, DEFAULT_NOTE_OCTAVE } from '../../constants';
+import { BEATS_PER_MEASURE, DEFAULT_NOTE_OCTAVE, DEV_TUNING } from '../../constants';
 import { devWarn } from '../../utils/helpers';
 import type { MusicPosition } from '../beatClock';
 import type { Seat } from '../companySeats';
@@ -278,12 +278,24 @@ let roomBandOut = 0;
 // The robots on an added part (a harmony or a counter-melody) beside that singer: the voice that goes with the tune, so
 // it is let off the dip (Crawford, 2026-12-17: "let's try 1", the added part was a little quiet).
 let roomAdded: ReadonlySet<string> = new Set();
+// The listening board's band cut (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §7.1, ruling 12; Crawford, 2026-12-23):
+// a further dB on the room's dip, 0 in the app. The page's, not the world's, so clearBusLifts keeps it.
+let roomDeeperDb = 0;
 
-/** A robot's share of the singer's room: the dip for the band out (singerRoomDipDb) as a gain for every robot but the one
- *  that sings the tune and the ones on an added part beside it, 1 for them and for everyone while nobody sings it. */
+/** Take the singer's room `db` further down on every robot it dips (the listening board's band cut, ruling 12). Under the
+ *  dev flag only; a finite dB at or under 0 is kept, anything else reads as 0, so it never lifts the band. Set it before
+ *  a singer is taken: the buses it reaches are written as the room next moves. */
+export function deepenSingerRoom(db: number, dev: boolean = DEV_TUNING): void {
+  if (!dev) return;
+  roomDeeperDb = Number.isFinite(db) ? Math.min(0, db) : 0;
+}
+
+/** A robot's share of the singer's room: the dip for the band out (singerRoomDipDb), taken further down by the board's
+ *  band cut where one is set, as a gain for every robot but the one that sings the tune and the ones on an added part
+ *  beside it, 1 for them and for everyone while nobody sings it. */
 export function singerRoomOf(robotId: string): number {
   if (roomSinger === undefined || roomSinger === robotId || roomAdded.has(robotId)) return 1;
-  return 10 ** (singerRoomDipDb(roomBandOut) / 20);
+  return 10 ** ((singerRoomDipDb(roomBandOut) + roomDeeperDb) / 20);
 }
 
 /** Take the singer's room for the step: `singerId`, the laid section's singer that sings the tune on the bar (none where
@@ -417,7 +429,7 @@ export function takeSongShare(at: Pick<MusicPosition, 'step'>, share: readonly [
 
 /** Drop every lift, the floor's and the lead's, every group level and the song's share, with the world and the
  *  transport's position (killAll): measure numbers start again, and the new world starts at a share of 1
- *  (THE_CATALOGUE §1.13). */
+ *  (THE_CATALOGUE §1.13). The board's band cut (`deepenSingerRoom`) is kept: it is the page's, not the world's. */
 export function clearBusLifts(): void {
   floorLifts.clear();
   seatLifts.clear();
