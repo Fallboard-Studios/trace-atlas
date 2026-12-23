@@ -1,0 +1,35 @@
+/* One idea's rhythm (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.5; plan Task 21): a group a chord, its eight
+   positions each one glyph wide, so the beats line up row under row. A start, a held position and a rest differ by
+   glyph first; their shades only help. */
+
+.rhythm-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--spacing-md);
+  margin-top: 2px;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.rhythm-strip-chord {
+  display: inline-flex;
+  padding: 0 4px;
+  border-left: 2px solid var(--color-border);
+}
+
+.rhythm-strip-position {
+  width: 1em;
+  text-align: center;
+}
+
+.rhythm-strip-note {
+  color: var(--color-accent-b);
+}
+
+.rhythm-strip-held {
+  color: var(--color-text-primary-fixed);
+}
+
+.rhythm-strip-rest {
+  color: var(--color-text-muted);
+}

@@ -2046,7 +2046,7 @@ eight do not differ (Gate 2's own fallback).
   readings written for faulty candidates (not any more); a test hold of 2 (now 4); notes kept untrimmed (left);
   `TuneType` a type-only import from an engine module (kept: erased at build).
 
-- [ ] **Task 21: `Board.css`, `CandidateRow.css`, `RhythmStrip.css` — the page's look**
+- [x] **Task 21: `Board.css`, `CandidateRow.css`, `RhythmStrip.css` — the page's look**
 
   **Description:** Plain CSS for a desk-width page: the picks on one line, eight rows that each fit a screen's
   width without scrolling sideways at 1280 px, the strips legible, the pressed mark and the playing row plain to
@@ -2056,8 +2056,8 @@ eight do not differ (Gate 2's own fallback).
   and each pressed mark are obvious; tabbing shows focus on every control.
 
   **Acceptance criteria:**
-  - [ ] The eight rows and the picks fit 1280 px.
-  - [ ] Focus is visible on every button and the note box.
+  - [x] The eight rows and the picks fit 1280 px.
+  - [x] Focus is visible on every button and the note box.
 
   **Mutants:** None (no test).
 
@@ -2069,6 +2069,33 @@ eight do not differ (Gate 2's own fallback).
   **Files:** `src/board/Board.css`, `src/board/CandidateRow.css`, `src/board/RhythmStrip.css` (no `*.test.ts`)
 
   **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `Board.css`: the page scrolls (the app's body is a
+  fixed, unscrolled frame), a desk page up to 1600 px wide, the picks on one sticky line with the round's name and
+  the board's buttons at its right, plain native controls on the app's surface, a disabled one dimmed, a 2 px accent
+  ring on `:focus-visible` for every button, input and select (none on a mouse click). `CandidateRow.css`: a row is a
+  grid of three columns, its name, Play and the playing tag on the left; its dials (flowed in 17rem columns, the
+  centre's value muted beside each) and its reading in the middle; its marks and note on the right. The row playing
+  has an accent border, a tinted ground and a bar down its left; a pressed mark is filled with the accent. Faults in a
+  warm warning shade. `RhythmStrip.css`: each position one glyph wide so beats line up row under row, a chord a
+  group with a rule on its left, a start in the accent, held in the text colour, a rest muted. Tokens from
+  `src/index.css` throughout but two colours it has no token for (a control's border at a stronger alpha, the
+  warning shade), each with a comment. **Outside the Files line:** `Board.tsx`, `CandidateRow.tsx` and
+  `RhythmStrip.tsx` each import their sheet, and `src/board/main.tsx` loads `../index.css` (the tokens) and the
+  faces the sheets use (Rajdhani 700, Titillium Web 400, 600, 700), after `audioContextSetup`, still first; without
+  them no sheet loads. **Look, in a live browser** (headless Chrome over the repo's `cdp-lib.mjs`, the dev server,
+  `board.html` on Kryndara): at 1280 px and 1920 px, eight rows, the page's and every row's `scrollWidth` equal to
+  its `clientWidth` (no sideways scroll), the picks on one line, each strip's five chords on one line; a Keep and a
+  Love pressed and Play on row 2 show the filled marks and the playing row plainly; Tab walks the song box, the type
+  select, Export, then each row's Play, three marks and note box, each with the 2 px accent ring (Replay, Previous
+  and Next disabled on a fresh load, so skipped). Not seen: a row with faults (round 1 has none). First look fixed
+  three things: the marks stretched to the dials' height, the dial grid left holes beside a long dial, and at
+  1280 px a strip's fifth chord wrapped. No test (the test environment loads no stylesheet). `npx vitest run
+  src/board` 167 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer:
+  APPROVE, nits: the four files outside the Files line (named above); Titillium loaded without 700, so the pressed
+  mark's bold fell to 600 (700 added); two colours with no token (each now has a comment). Again: APPROVE, nits: the
+  four files (named); the centre's label asked Rajdhani for 500, which is not loaded, so it rendered bold (moved to
+  the controls face at its own weight); the warning shade (commented).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

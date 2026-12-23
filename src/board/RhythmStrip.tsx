@@ -3,6 +3,7 @@
 // ========================================
 import type { TuneIdeaReading } from './tuneReading';
 import { BOARD_WORDS } from './boardWords';
+import './RhythmStrip.css';
 
 // ========================================
 // COMPONENT

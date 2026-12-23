@@ -21,6 +21,7 @@ import { CandidateRow } from './CandidateRow';
 import { isDebugEnabled } from '../utils/debugParams';
 import type { TuneType } from '../engine/songSingers';
 import type { SongPin } from '../types/song';
+import './Board.css';
 
 // ========================================
 // HELPERS

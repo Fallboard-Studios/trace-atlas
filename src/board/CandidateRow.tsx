@@ -6,6 +6,7 @@ import type { Mark } from './boardMarks';
 import type { TuneReading } from './tuneReading';
 import { BOARD_WORDS } from './boardWords';
 import { RhythmStrip } from './RhythmStrip';
+import './CandidateRow.css';
 
 // ========================================
 // HELPERS

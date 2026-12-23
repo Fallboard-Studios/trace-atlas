@@ -1,0 +1,182 @@
+/* One candidate's row (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.7; plan Task 21): its name and Play on the
+   left, its dials and its tune's reading in the middle, its marks and note on the right, the whole row inside a
+   desk's width. The row playing and a pressed mark are each plain to see. */
+
+.candidate-row {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) 14rem;
+  grid-template-areas:
+    'head dials marks'
+    'head dials note'
+    'head reading .'
+    'head faults .';
+  grid-template-rows: auto 1fr auto auto;
+  column-gap: var(--spacing-xl);
+  margin-bottom: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 6px;
+  background-color: var(--color-surface);
+  font-size: 0.875rem;
+}
+
+.candidate-row-playing {
+  border-color: var(--color-accent-b);
+  background-color: color-mix(in srgb, var(--color-accent-b) 12%, var(--color-surface));
+  box-shadow: inset 6px 0 0 var(--color-accent-b);
+}
+
+/* The head: the candidate's name, Play, and the playing tag. */
+.candidate-row-head {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+}
+
+.candidate-row-number {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-heading-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+}
+
+.candidate-row-centre-name {
+  display: block;
+  color: var(--color-text-muted);
+  font-family: var(--font-controls);
+  font-size: var(--font-size-label-lore);
+  font-weight: var(--font-weight-control);
+}
+
+.board .candidate-row-play {
+  min-width: 5rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.candidate-row-status {
+  padding: 0 var(--spacing-sm);
+  border-radius: 4px;
+  background-color: var(--color-accent-b);
+  color: var(--color-bg);
+  font-size: var(--font-size-label-lore);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* The dials the round moves: this candidate's value, the centre's beside it, flowed in columns so a long one leaves
+   no hole beside it. */
+.candidate-row-dials {
+  grid-area: dials;
+  column-width: 17rem;
+  column-gap: var(--spacing-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.candidate-row-dial {
+  margin-bottom: 2px;
+  break-inside: avoid;
+}
+
+.candidate-row-dial-name {
+  color: var(--color-text-muted);
+}
+
+.candidate-row-dial-centre {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* The tune's reading: its family, then A and B each with its cells, its flags and its rhythm strip. */
+.candidate-row-reading,
+.candidate-row-empty {
+  grid-area: reading;
+  margin: var(--spacing-md) 0 0;
+}
+
+.candidate-row-empty {
+  color: var(--color-text-muted);
+}
+
+.candidate-row-family {
+  margin: 0 0 4px;
+}
+
+.candidate-row-family,
+.candidate-row-cells {
+  color: var(--color-text-muted);
+}
+
+.candidate-row-family span {
+  color: var(--color-text-primary-fixed);
+}
+
+.candidate-row-idea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--spacing-sm);
+  margin-top: 4px;
+}
+
+.candidate-row-idea-name {
+  min-width: 1.25rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.candidate-row-flag {
+  padding: 0 6px;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 4px;
+  font-size: var(--font-size-label-lore);
+}
+
+.candidate-row-idea .rhythm-strip {
+  flex-basis: 100%;
+}
+
+/* A candidate with a fault is never played: its faults say why, in a warm warning shade (index.css has no warning
+   token). */
+.candidate-row-faults {
+  grid-area: faults;
+  margin-top: var(--spacing-md);
+  color: #f0a58a;
+}
+
+.candidate-row-faults ul {
+  margin: 2px 0 0;
+  padding-left: var(--spacing-lg);
+}
+
+/* The marks: the pressed one filled. */
+.candidate-row-marks {
+  grid-area: marks;
+  align-self: start;
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.board .candidate-row-mark {
+  flex: 1;
+}
+
+.board .candidate-row-mark[aria-pressed='true'] {
+  border-color: var(--color-accent-b);
+  background-color: var(--color-accent-b);
+  color: var(--color-bg);
+  font-weight: var(--font-weight-bold);
+}
+
+.board .candidate-row-note {
+  grid-area: note;
+  align-self: start;
+  width: 100%;
+  margin-top: var(--spacing-sm);
+}
