@@ -33,7 +33,8 @@ import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelO
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn, songShareOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
-import { castingOf, laySingers, sectionNeeds, sectionTune, songStyles, songTunes, songWrittenByType } from './songSingers';
+import { castingOf, laySingers, sectionNeeds, sectionTune, songStyles, songTunes, songWrittenByType, type TuneType } from './songSingers';
+import { TUNE_STYLES } from '../data/tuneStyles';
 import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -63,6 +64,7 @@ import type {
   SongSection,
   SongShape,
   SongState,
+  TuneCandidate,
   BuiltChord,
   Written,
 } from '../types/song';
@@ -4716,6 +4718,51 @@ describe('pinFaults: the pin s band, song and section (CHORD_GRAMMAR Task 40a)',
       expect(pinFaults(pin, { worldKey: KEY }), band).toEqual([]);
     }
     expect(pinFaults(placePin({ song: '0', section: '1' }), { worldKey: KEY })).toEqual([]);
+  });
+});
+
+describe("pinFaults: a candidate whose type the pinned song does not play (listening board Task 10, the board's spec §1.3)", () => {
+  /** A candidate of `type` in Hymn's style: only its type is read here. */
+  const candidateOf = (type: TuneType): TuneCandidate => ({ type, style: TUNE_STYLES.hymn, stream: 'board:task10', key: 'task10' });
+  const SONGS = [0, 1, 2, 3, 4];
+  const plays = (n: number, type: TuneType) => songWrittenByType(songOf(KEY, n))[type] !== undefined;
+  const withBridge = SONGS.filter((n) => plays(n, 'bridge'));
+  const noBridge = SONGS.filter((n) => !plays(n, 'bridge'));
+
+  it('names a bridge candidate pinned on a song with no bridge, by its type and the song s number', () => {
+    expect(noBridge.length).toBeGreaterThan(0);
+    for (const n of noBridge) {
+      const pin = placePin({ song: String(n), candidate: candidateOf('bridge') });
+      expect(pinFaults(pin, { worldKey: KEY }), `song ${n}`).toEqual([`pin: song ${n} has no bridge; the bridge candidate is not heard`]);
+    }
+  });
+
+  it('names nothing for a candidate whose type the song plays, nor without a candidate', () => {
+    expect(withBridge.length).toBeGreaterThan(0);
+    for (const n of withBridge) {
+      expect(pinFaults(placePin({ song: String(n), candidate: candidateOf('bridge') }), { worldKey: KEY }), `song ${n}`).toEqual([]);
+    }
+    for (const n of SONGS.filter((n) => plays(n, 'chorus'))) {
+      expect(pinFaults(placePin({ song: String(n), candidate: candidateOf('chorus') }), { worldKey: KEY }), `song ${n}`).toEqual([]);
+      expect(pinFaults(placePin({ song: String(n) }), { worldKey: KEY }), `song ${n}`).toEqual([]);
+    }
+  });
+
+  it('reads song 0 when the pin names none, and the world only when handed it', () => {
+    const fault = ['pin: song 0 has no bridge; the bridge candidate is not heard'];
+    expect(pinFaults(placePin({ candidate: candidateOf('bridge') }), { worldKey: KEY })).toEqual(plays(0, 'bridge') ? [] : fault);
+    for (const n of noBridge) expect(pinFaults(placePin({ song: String(n), candidate: candidateOf('bridge') })), `song ${n}`).toEqual([]);
+  });
+
+  it('adds its line after the faults the pin already had, which are unchanged', () => {
+    const [n] = noBridge;
+    const bad = placePin({ song: String(n), band: 'loud', sing: '13' });
+    const before = pinFaults(bad, { worldKey: KEY });
+    expect(before).toHaveLength(2);
+    expect(pinFaults({ ...bad, candidate: candidateOf('bridge') }, { worldKey: KEY })).toEqual([
+      ...before,
+      `pin: song ${n} has no bridge; the bridge candidate is not heard`,
+    ]);
   });
 });
 

@@ -1267,7 +1267,7 @@ Task 8 starts from it.
   differ by `n`, and so do its values). Verification plus `songForm.test.ts` and `songForm.pinMemo.test.ts` 608
   passed; `npm run lint` 0 errors; `npm run build:types` clean.
 
-- [ ] **Task 10: `songForm.ts` — `pinFaults` names a candidate the song cannot play**
+- [x] **Task 10: `songForm.ts` — `pinFaults` names a candidate the song cannot play**
 
   **Description:** `pinFaults(pin, world)` adds one line when the pin holds a candidate whose type the pinned song
   (`pinnedSong`, 0 with none) does not play in that world.
@@ -1276,8 +1276,8 @@ Task 8 starts from it.
   fault naming the type and the song; a chorus candidate on a song with a chorus gives none.
 
   **Acceptance criteria:**
-  - [ ] The fault names the type and the song's number (spec §1.3).
-  - [ ] No fault without a candidate; the existing faults are unchanged.
+  - [x] The fault names the type and the song's number (spec §1.3).
+  - [x] No fault without a candidate; the existing faults are unchanged.
 
   **Mutants:** fault every candidate; read song 0 whatever the pin's song.
 
@@ -1288,6 +1288,18 @@ Task 8 starts from it.
   **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `pinFaults`, handed the world, lays the pinned song (song
+  0 with none) as the section check does, with the pin and the theme's bands, and adds
+  `pin: song N has no <type>; the <type> candidate is not heard` when `songWrittenByType` gives that song no
+  progression for the candidate's type; the line comes last, after the faults the pin already had. No world, no line.
+  New tests (`songForm.test.ts`): a bridge candidate on each of Kryndara's songs 0 to 4 with no bridge (the opener among
+  them) gives the one line; on each with a bridge, and a chorus candidate on each with a chorus, none; no candidate,
+  none; song 0 read when the pin names none; nothing without the world; a pin with a bad band and a bad singer keeps
+  its two faults and gains the line after them. Mutants: fault every candidate, and read song 0 whatever the pin's
+  song, each fail a new test. Review APPROVE, two nits answered (song 0 of Kryndara has no bridge, so the unpinned case
+  does read it; the test's unpinned `songOf` lays the same sections as the pinned one). Verification 414 passed;
+  `npm run lint` 0 errors; `npm run build:types` clean.
 
 - [ ] **Task 11: `songSingers.test.ts` — every sung note is one its chord holds, under a candidate**
 

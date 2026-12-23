@@ -68,6 +68,7 @@ import {
   laySingers,
   sectionNeeds,
   songStyles,
+  songWrittenByType,
   tunesOf,
 } from './songSingers';
 import type { TuneType } from './songSingers';
@@ -492,7 +493,9 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
  * it (`pin: song 2 has 7 sections; "section:9" is ignored`). And (docs/tasks/THE_SINGER.md Task 19) a singer that is
  * not a whole number from 1 to MAX_ROBOTS, a cast (Task 33) that is none of one, two and three, and a good cast beside a
  * good sing, which plays one voice and ignores it; and a join (Task 60) that is none of none, harmony and counter, and a
- * good join beside a good sing, likewise. Pure; the start hands each to devWarn, once a world.
+ * good join beside a good sing, likewise. And (docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 10), handed the
+ * world, a candidate whose type the pinned song (song 0 with none) has no section of, so its tune is never heard
+ * (`pin: song 0 has no bridge; the bridge candidate is not heard`). Pure; the start hands each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv, 'worldKey' | 'bands'>): string[] {
   const faults: string[] = [];
@@ -540,6 +543,14 @@ export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv,
     faults.push(`pin: "${pin.join}" is not a join (none, harmony or counter); "join:${pin.join}" is ignored`);
   } else if (pin?.join !== undefined && pinnedSinger(pin) !== undefined) {
     faults.push(`pin: "join:${pin.join}" is ignored beside "sing:${pin.sing}", which casts one singer`);
+  }
+  const candidate = pinnedCandidate(pin);
+  if (world && candidate) {
+    const songIndex = pinnedSong(pin) ?? 0;
+    const song = songOf(world.worldKey, songIndex, pin, world.bands);
+    if (!songWrittenByType(song)[candidate.type]) {
+      faults.push(`pin: song ${songIndex} has no ${candidate.type}; the ${candidate.type} candidate is not heard`);
+    }
   }
   return faults;
 }
