@@ -1961,7 +1961,7 @@ eight do not differ (Gate 2's own fallback).
   `boardWords.ts` off the Files line (named above), the Description and the risk table disagree on `redraws` (named
   above), the brackets a literal (moved into the word), a fault keyed by its text (keyed by its place).
 
-- [ ] **Task 20: `Board.tsx` — the picks, the eight rows, the listen, the export**
+- [x] **Task 20: `Board.tsx` — the picks, the eight rows, the listen, the export**
 
   **Description:** `Board.tsx` replaces Task 7's probe. It takes its world as a prop with a default of
   `boardWorld.ts`'s functions, so a test hands a fake. The picks: a song (default 1) and a section type (default the
@@ -1983,12 +1983,12 @@ eight do not differ (Gate 2's own fallback).
   hands the download the object `boardExport` gives for the marks made.
 
   **Acceptance criteria:**
-  - [ ] Eight rows, each with its own tune's reading (spec §1.7).
-  - [ ] Play, Replay, Previous and Next each start a listen from the top (spec §1.6).
-  - [ ] The pin a listen is played under holds the picked song, the first section of the picked type, `once` and
+  - [x] Eight rows, each with its own tune's reading (spec §1.7).
+  - [x] Play, Replay, Previous and Next each start a listen from the top (spec §1.6).
+  - [x] The pin a listen is played under holds the picked song, the first section of the picked type, `once` and
         the candidate.
-  - [ ] Marks survive a reload; the export is spec §1.7's.
-  - [ ] Nothing is written to a store's saved state, a save or the address beyond Task 4's.
+  - [x] Marks survive a reload; the export is spec §1.7's.
+  - [x] Nothing is written to a store's saved state, a save or the address beyond Task 4's.
 
   **Mutants:** play every row with the centre's candidate; leave `once` off the pin; export only marked rows; read
   the reading from the unpinned song.
@@ -2001,6 +2001,50 @@ eight do not differ (Gate 2's own fallback).
 
   **Estimated scope:** M (one component, wiring only; split the export's download into its own task if the
   component passes about 200 lines)
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `Board.tsx` replaces the probe. Props, each with its
+  default: `world` (`BOARD_WORLD`), `round` (`newestRound('hymn')`), `storage` (`window.localStorage`) and `download`
+  (a Blob and a link's click). The picks: a song number box (1) and a section type select (chorus), the round named
+  beside them, then Replay, Previous, Next and Export. For the song's first section of the type (`firstSectionOf`),
+  the round's eight candidates (`candidatesOf` at the song's place), each with its pin (the song, that section, `once`,
+  the candidate as a `TuneCandidate`) and its reading worked out under that same pin (`songOf`, `sectionTune`,
+  `tuneReading`), so a row reads the tune it plays; a faulty candidate gets no reading, so the maker is never handed
+  its style. Play on a row calls `playAt` with its pin, and the row is marked playing until `onEnd`, a listen that
+  lays nothing, or one that fails (logged). Replay plays the row last played; Previous and Next play the nearest row
+  in their direction with no fault (spec §1.4: a faulty candidate is never played), wrapping at neither end, and are
+  disabled where there is none. Marks and notes go through `boardMarks.ts`. Export builds `boardExport`'s object over
+  all eight (the section's written progression as `key:roles`, its passes, and `hold` from the world) and names it by
+  `exportFileName`. A song with no section of the type shows `empty.noSection` and no rows. Under `?debug` the world's
+  per-measure report goes to the console. Task 7's press-to-start wait and its "playing song n" line are gone: the
+  Description keeps only the per-measure report, and Gate 1, which they served, has passed. **Outside the Files line:**
+  `boardWorld.ts` gains `BoardIdentity`, `BoardWorld` and `BOARD_WORLD`: `identity` (the seed, x, y and theme from
+  `currentWorldIdentity`, and the key), `hold` (`holdFor` at the store's tempo), `songPlace`, `songOf` (in the
+  installed theme's bands) and `sectionTune` (at the song's place), beside `build`, `firstSectionOf` and `playAt`.
+  Without them `Board` would have to import the stores and the song functions, which spec §4 rules out; the
+  Description's fake world carrying "the two" undercounts. `boardWorld.test.ts` gains 3 tests: the identity and the
+  hold under Trench, at two tempos; the song and every section's tune equal to `songOf` and `sectionTune` under
+  Trench's bands (with a check that Trench lays some song otherwise than Classic); and the three functions it already
+  had. **Not split:** `Board.tsx` is 270 lines; the component is about 180 of them, and the download a 10-line
+  helper, so a task of its own would move little. Tests, 9, `Board.test.tsx`, a fake world whose song and tune are the
+  engine's own at Kryndara's key, a `playAt` spy laying a made-up section, a fake storage: eight rows, each row's two
+  strips named by its own candidate's pinned reading (with a check that the readings differ); Play on row 3 asks for
+  candidate 3's pin, the row marked playing until `onEnd`; Next, Replay and Previous from row 3 ask for 4, 4 and 3;
+  Previous on row 1 and Next on row 8 ask for nothing; with a round whose A's headroom makes some candidates faulty,
+  Next and Previous skip a faulty row and that row has no reading, and Next past the last playable row is disabled; a
+  Keep shown and kept across a remount; a song with no section of a type shows the empty state; Export hands the
+  download `boardExport`'s object and `exportFileName`'s name (hold 4, not the usual 2). RED first (no `BOARD_WORLD`,
+  then no faulty-row skip). Mutants, each killed: every row the centre's candidate, `once` left off, only marked rows
+  exported, readings from the unpinned song (2, 1, 1 and 2 of the first 7 tests fail, run before the faulty-row
+  pair was written); the theme's bands dropped from `BOARD_WORLD` (1 fails); no faulty-row skip (2 fail); a
+  hardcoded hold of 2 (1 fails); readings written for faulty candidates (1 fails). `npx vitest run src/board` 167 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings). task-reviewer: APPROVE, nits: `boardWorld.ts` off the Files line (named above); Previous and Next
+  disabled on a faulty neighbour, untested (removed, then put back as a skip, below); Task 7's two lines dropped
+  (named above); a running listen outlives a change of pick (kept: its end is ignored by the row's index); not split
+  (named above); a test of the three old functions proves little (kept, it pins the default's wiring). Again: CHANGES
+  NEEDED, must fix: with the check removed, Next, Previous and Replay could play a faulty candidate (Crawford's call:
+  skip faulty rows; a `round` prop lets a test hand a faulty round; Replay reaches only a row already played); nits:
+  readings written for faulty candidates (not any more); a test hold of 2 (now 4); notes kept untrimmed (left);
+  `TuneType` a type-only import from an engine module (kept: erased at build).
 
 - [ ] **Task 21: `Board.css`, `CandidateRow.css`, `RhythmStrip.css` — the page's look**
 

@@ -73,8 +73,10 @@ import {
   stopListen,
   BOARD_TAIL_SECONDS,
   __resetBoardWorldForTest,
+  BOARD_WORLD,
 } from './boardWorld';
-import { songOf } from '../engine/songForm';
+import { holdFor, songOf, songPlace } from '../engine/songForm';
+import { sectionTune } from '../engine/songSingers';
 import { melodyWorldKey } from '../engine/regenerateMelody';
 import { currentSongBands } from '../data/bands/loadingContext';
 import { useAudioStore } from '../stores/audioStore';
@@ -258,6 +260,65 @@ describe('the board world', () => {
     } finally {
       useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
     }
+  });
+
+  // Plan Task 20: Board reads the world, its song and its tunes through BOARD_WORLD, never the stores or songOf itself
+  // (spec §4).
+  it("BOARD_WORLD names the address's world, its key and its hold", () => {
+    buildBoardWorld();
+    useLoadingStore.getState().setLoading({ theme: 'trench', aspects: {} });
+    try {
+      const { coordinates } = locale();
+      expect(BOARD_WORLD.identity()).toEqual({
+        seed: DEFAULT_PELAGOS.name,
+        x: coordinates.x,
+        y: coordinates.y,
+        theme: 'trench',
+        worldKey: melodyWorldKey(DEFAULT_LOCALE_ID),
+      });
+      useAudioStore.setState({ bpm: 150 });
+      expect(BOARD_WORLD.hold()).toBe(holdFor(150));
+      useAudioStore.setState({ bpm: 70 });
+      expect(BOARD_WORLD.hold()).toBe(holdFor(70));
+      expect(holdFor(150)).not.toBe(holdFor(70));
+    } finally {
+      useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
+    }
+  });
+
+  it("BOARD_WORLD's song is songOf's under the pin and the installed theme's bands, and its tune sectionTune's at the song's place", () => {
+    buildBoardWorld();
+    const worldKey = melodyWorldKey(DEFAULT_LOCALE_ID);
+    useLoadingStore.getState().setLoading({ theme: 'trench', aspects: {} });
+    try {
+      for (const song of [1, 2, 3]) {
+        const pin: SongPin = { progressions: {}, song: String(song), section: '2', once: true };
+        const sung = BOARD_WORLD.songOf(song, pin);
+        expect(sung).toEqual(songOf(worldKey, song, pin, currentSongBands()));
+        expect(BOARD_WORLD.songPlace(song)).toBe(songPlace(worldKey, song));
+        sung.sections.forEach((_, index) => {
+          expect(
+            BOARD_WORLD.sectionTune(song, sung, index),
+            `song ${song} section ${index}`
+          ).toEqual(sectionTune(worldKey, songPlace(worldKey, song), sung, index));
+        });
+      }
+      // Trench's bands lay some song otherwise than Classic's, so the case can tell the bands were handed.
+      const moved = [1, 2, 3].some(
+        (song) =>
+          JSON.stringify(BOARD_WORLD.songOf(song, pinAt('2'))) !==
+          JSON.stringify(songOf(worldKey, song, pinAt('2')))
+      );
+      expect(moved).toBe(true);
+    } finally {
+      useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
+    }
+  });
+
+  it('BOARD_WORLD plays, builds and picks through the functions the board already had', () => {
+    expect(BOARD_WORLD.build).toBe(buildBoardWorld);
+    expect(BOARD_WORLD.playAt).toBe(playAt);
+    expect(BOARD_WORLD.firstSectionOf).toBe(firstSectionOf);
   });
 
   describe('the end of a listen', () => {

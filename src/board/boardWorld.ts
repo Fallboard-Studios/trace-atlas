@@ -11,7 +11,11 @@ import {
   subscribeToMeasure,
 } from '../engine/beatClock';
 import { melodyWorldKey } from '../engine/regenerateMelody';
-import { songOf } from '../engine/songForm';
+import { holdFor, songOf, songPlace } from '../engine/songForm';
+import { sectionTune, type SectionTune } from '../engine/songSingers';
+import type { ThemeId } from '../data/bands/themes';
+import { currentWorldIdentity } from '../utils/worldIdentity';
+import { worldKeyOf } from '../utils/worldKey';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { bootWorld } from '../systems/worldBoot';
 import {
@@ -27,7 +31,7 @@ import { setSongPin } from '../utils/debugParams';
 import { isDockMuted, isRobotSounding } from '../utils/robotAudibility';
 import { BEATS_PER_MEASURE } from '../constants';
 import { DockingState } from '../types/Robot';
-import type { LaidSection, SectionType, SongPin } from '../types/song';
+import type { LaidSection, SectionType, Song, SongPin } from '../types/song';
 
 // ========================================
 // STATE
@@ -267,6 +271,72 @@ function watchForEnd(
   };
   listen = current;
 }
+
+// ========================================
+// THE BOARD'S WORLD, AS THE PAGE READS IT (spec §1.7, §4; plan Task 20)
+// ========================================
+
+/** The world a listen is heard in (§1.7): its seed (the Attenuation Style's name), its coordinates, its theme, and its
+ *  key, `x:y`, the one its songs are drawn on. */
+export interface BoardIdentity {
+  readonly seed: string;
+  readonly x: number;
+  readonly y: number;
+  readonly theme: ThemeId;
+  readonly worldKey: string;
+}
+
+/** Everything the board's page asks of its world (spec §4): only this module reads the stores, the engine and the
+ *  song, so Board takes one of these, BOARD_WORLD by default and a fake in a test. */
+export interface BoardWorld {
+  /** buildBoardWorld. */
+  readonly build: () => void;
+  /** The address's world (BoardIdentity). */
+  readonly identity: () => BoardIdentity;
+  /** Bars a chord holds at the world's tempo, as a section is laid (songForm's holdFor). */
+  readonly hold: () => 1 | 2 | 4;
+  /** Song `song`'s place in the world's setlist (songPlace). */
+  readonly songPlace: (song: number) => number;
+  /** Song `song` under `pin`, in the installed theme's song bands (songOf). */
+  readonly songOf: (song: number, pin: SongPin) => Song;
+  /** What section `index` (from 0) of `sung`, song `song` of the world, sings (sectionTune at the song's place). */
+  readonly sectionTune: (song: number, sung: Song, index: number) => SectionTune | undefined;
+  /** firstSectionOf. */
+  readonly firstSectionOf: typeof firstSectionOf;
+  /** playAt. */
+  readonly playAt: typeof playAt;
+}
+
+/** The address's world: the loaded identity (worldIdentity's), its key the locale's coordinates. A board always has a
+ *  world: the stores roll one at module load, and the address names it. */
+function identity(): BoardIdentity {
+  const loaded = currentWorldIdentity();
+  if (!loaded) throw new Error('the board has no world loaded');
+  const { x, y } = loaded.coordinates;
+  return {
+    seed: loaded.attenuationStyleName,
+    x,
+    y,
+    theme: loaded.theme,
+    worldKey: worldKeyOf({ x, y }),
+  };
+}
+
+/** The board's world (BoardWorld): this module's functions, the song read at the address's key in the installed
+ *  theme's bands. */
+export const BOARD_WORLD: BoardWorld = {
+  build: buildBoardWorld,
+  identity,
+  hold: () => holdFor(useAudioStore.getState().bpm),
+  songPlace: (song) => songPlace(melodyWorldKey(getActiveLocaleId()), song),
+  songOf: (song, pin) => songOf(melodyWorldKey(getActiveLocaleId()), song, pin, currentSongBands()),
+  sectionTune: (song, sung, index) => {
+    const worldKey = melodyWorldKey(getActiveLocaleId());
+    return sectionTune(worldKey, songPlace(worldKey, song), sung, index);
+  },
+  firstSectionOf,
+  playAt,
+};
 
 /** Test seam: back to a page load that has built nothing and queued no build, so a test that fails with a start held
  *  leaves no queue for the next to wait on. Never called by the app. */

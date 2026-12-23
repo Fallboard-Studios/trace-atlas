@@ -1,102 +1,270 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { useEffect, useState } from 'react';
-import { buildBoardWorld, firstSectionOf, playAt } from './boardWorld';
+import { useEffect, useMemo, useState } from 'react';
+import { BOARD_WORLD, type BoardWorld } from './boardWorld';
 import { BOARD_WORDS } from './boardWords';
+import { candidatesOf, type BoardCandidate, type BoardRound } from './boardRound';
+import { boardExport, exportFileName, type BoardExport } from './boardExport';
+import {
+  markKey,
+  readMarks,
+  setMark,
+  setNote,
+  type Mark,
+  type MarkStorage,
+  type MarkWhere,
+} from './boardMarks';
+import { tuneReading, type TuneReading } from './tuneReading';
+import { newestRound } from './rounds';
+import { CandidateRow } from './CandidateRow';
+import { isDebugEnabled } from '../utils/debugParams';
+import type { TuneType } from '../engine/songSingers';
+import type { SongPin } from '../types/song';
 
 // ========================================
 // HELPERS
 // ========================================
 
-/** Song `n`'s first chorus, counted from 1 as `?debug` counts its sections; 1 when the song plays none. */
-function firstChorusOf(n: number): number {
-  return firstSectionOf(n, 'chorus') ?? 1;
-}
+/** The section types a tune is written for, in the order the pick lists them. */
+const TYPES = Object.keys(BOARD_WORDS.picks.types) as TuneType[];
 
-/** One console line of the listen's report (spec §7.1, rulings 6 and 8). */
+/** The round the board plays by default (spec §1.4): Hymn's newest. */
+const HYMN = newestRound('hymn');
+
+/** One console line of a listen's report, under `?debug` (spec §7.1, rulings 6 and 8). */
 function log(line: string): void {
   console.log(`[board] ${line}`);
+}
+
+/** The export written to a file the browser downloads (spec §1.7). */
+function downloadJson(name: string, data: BoardExport): void {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** The pin a listen of `candidate` is played under (spec §1.6, step 2), and its reading worked out under. */
+function pinOf(song: number, section: number, type: TuneType, candidate: BoardCandidate): SongPin {
+  const { style, stream, key } = candidate;
+  return {
+    progressions: {},
+    song: String(song),
+    section: String(section),
+    once: true,
+    candidate: { type, style, stream, key },
+  };
 }
 
 // ========================================
 // COMPONENT
 // ========================================
 
+export interface BoardProps {
+  /** The world the board reads and plays (boardWorld.ts's); a fake in a test. */
+  readonly world?: BoardWorld;
+  /** The round heard (spec §1.4): the newest round of Hymn, the style the board's rounds are on; another in a test. */
+  readonly round?: BoardRound;
+  /** Where the marks and notes are kept (spec §1.7): the page's local storage. */
+  readonly storage?: MarkStorage;
+  /** Hands the export to the listener: a file the browser downloads. */
+  readonly download?: (name: string, data: BoardExport) => void;
+}
+
 /**
- * The listening board's probe (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.2, §1.6; plan Tasks 7 and 7d): builds
- * the world once, and plays one section of a song once from its top under the pin's `once`, with no candidate. The
- * song is 1 by default (the first after the opener) and the section the song's first chorus. The button is disabled
- * while a listen is built, as feedback; playAt itself runs one build at a time (plan Task 7b).
- *
- * The report rulings 6 and 8 are answered from (spec §7.1): playAt's line a measure of the listen (who is out, who the
- * dock and who the Audio Load Budget silences), logged here, and at its end the seconds from the press to the listen's
- * start (playAt's return; its first note sounds a lookahead later). Only boardWorld.ts reads the stores, the engine and
- * the song (spec §4). Task 20 replaces the boxes and the button and keeps the report behind `?debug`.
+ * The listening board (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.6, §1.7; plan Task 20): the picks (a song, 1 by
+ * default, and a section type, the chorus by default), and for the song's first section of that type the round's eight
+ * candidates (the newest Hymn round's by default), each read from its own tune under the very pin it is played under.
+ * Play on a row starts a listen of it from the top; Replay, Previous and Next play the row last played or its nearest
+ * neighbour with no fault, wrapping at neither end; a faulty candidate is never played nor its tune written (spec
+ * §1.4). The row playing is marked until the listen ends. Marks and notes live in `storage` (boardMarks.ts), the export
+ * is boardExport's. A song that plays no section of the type shows the empty state. Under `?debug` the world's report
+ * of each measure is logged (plan Task 7d). Reads its world only through `world` (spec §4); playAt runs one build at a
+ * time itself (plan Task 7b), so no button guards it.
  */
-export function Board() {
+export function Board({
+  world = BOARD_WORLD,
+  round = HYMN,
+  storage = window.localStorage,
+  download = downloadJson,
+}: BoardProps) {
   const [song, setSong] = useState(1);
-  const [section, setSection] = useState(() => firstChorusOf(1));
-  const [building, setBuilding] = useState(false);
+  const [type, setType] = useState<TuneType>('chorus');
+  const [marks, setMarks] = useState(() => readMarks(storage));
+  /** The row last played (its index), and whether its listen is still going. */
+  const [current, setCurrent] = useState<{ index: number; playing: boolean } | null>(null);
 
   useEffect(() => {
-    buildBoardWorld();
-  }, []);
+    world.build();
+  }, [world]);
 
-  const pickSong = (n: number) => {
-    setSong(n);
-    setSection(firstChorusOf(n));
+  const identity = useMemo(() => world.identity(), [world]);
+  const board = useMemo(() => {
+    const number = world.firstSectionOf(song, type);
+    if (number === undefined) return undefined;
+    const candidates = candidatesOf(round, {
+      worldKey: identity.worldKey,
+      place: world.songPlace(song),
+      type,
+    });
+    const pins = candidates.map((candidate) => pinOf(song, number, type, candidate));
+    // A faulty candidate is never played (spec §1.4), so its tune is never written: the maker is not handed its style.
+    const readings = pins.map((pin, i): TuneReading | undefined => {
+      if (candidates[i].faults.length > 0) return undefined;
+      const sung = world.songOf(song, pin);
+      const sings = world.sectionTune(song, sung, number - 1);
+      return sings && tuneReading(sings.type, sings.tune, sung.sections[number - 1]);
+    });
+    return { number, candidates, pins, readings };
+  }, [world, round, identity, song, type]);
+
+  const pick = (nextSong: number, nextType: TuneType) => {
+    setSong(nextSong);
+    setType(nextType);
+    setCurrent(null);
   };
 
-  const play = async () => {
-    setBuilding(true);
-    const pressed = performance.now();
-    let wait = 0;
-    let laid;
-    try {
-      laid = await playAt(
-        { progressions: {}, song: String(song), section: String(section), once: true },
-        () => log(`listen over · the wait from press to the listen's start ${wait.toFixed(2)} s`),
-        log
-      );
-    } finally {
-      // A start that rejects (its error reaches the console) leaves Play pressable, not stuck disabled.
-      setBuilding(false);
-    }
-    wait = (performance.now() - pressed) / 1000;
-    if (!laid) {
-      log(`no section laid · the wait from press to the listen's start ${wait.toFixed(2)} s`);
-      return;
-    }
-    log(
-      `playing song ${song}, section ${section}: measures ${laid.start} to ${laid.start + laid.bars - 1}`
-    );
+  const play = (index: number) => {
+    if (!board) return;
+    setCurrent({ index, playing: true });
+    const end = () => setCurrent((now) => (now?.index === index ? { index, playing: false } : now));
+    world
+      .playAt(board.pins[index], end, isDebugEnabled() ? log : undefined)
+      .then((laid) => {
+        if (!laid) end();
+      })
+      .catch((error: unknown) => {
+        end();
+        console.error(error);
+      });
   };
+
+  const { seed, x, y, theme } = identity;
+  const whereOf = (number: number): MarkWhere => ({
+    seed,
+    x,
+    y,
+    theme,
+    song,
+    type,
+    style: round.style,
+    round: round.round,
+    number,
+  });
+
+  const exportRound = () => {
+    if (!board) return;
+    const section = world.songOf(song, board.pins[0]).sections[board.number - 1];
+    const input = {
+      world: identity,
+      song,
+      section: {
+        index: board.number,
+        type,
+        written: `${section.written.key}:${section.written.roles.join('-')}`,
+        passes: section.passes,
+        hold: world.hold(),
+      },
+      round,
+      candidates: board.candidates,
+      readings: board.readings,
+      marks,
+      exportedAt: new Date(),
+    };
+    download(exportFileName(input), boardExport(input));
+  };
+
+  /** The nearest row past the one last played, `step` a row at a time, that has no fault (spec §1.4); none past either
+   *  end, which never wraps. */
+  const neighbour = (step: number) => {
+    if (!board || current === null) return undefined;
+    for (let i = current.index + step; i >= 0 && i < board.candidates.length; i += step) {
+      if (board.candidates[i].faults.length === 0) return i;
+    }
+    return undefined;
+  };
+  const previous = neighbour(-1);
+  const next = neighbour(1);
+  const buttons = BOARD_WORDS.buttons;
 
   return (
-    <main>
+    <main className="board">
       <h1>{BOARD_WORDS.title}</h1>
-      <label>
-        {BOARD_WORDS.picks.song}{' '}
-        <input
-          type="number"
-          min={0}
-          value={song}
-          onChange={(e) => pickSong(Math.max(0, Math.floor(Number(e.target.value))))}
-        />
-      </label>
-      <label>
-        {BOARD_WORDS.picks.section}{' '}
-        <input
-          type="number"
-          min={1}
-          value={section}
-          onChange={(e) => setSection(Math.max(1, Math.floor(Number(e.target.value))))}
-        />
-      </label>
-      <button type="button" disabled={building} onClick={() => void play()}>
-        {BOARD_WORDS.buttons.play}
-      </button>
+      <div className="board-picks">
+        <label>
+          {BOARD_WORDS.picks.song}{' '}
+          <input
+            type="number"
+            min={0}
+            value={song}
+            onChange={(e) => pick(Math.max(0, Math.floor(Number(e.target.value))), type)}
+          />
+        </label>
+        <label>
+          {BOARD_WORDS.picks.type}{' '}
+          <select value={type} onChange={(e) => pick(song, e.target.value as TuneType)}>
+            {TYPES.map((each) => (
+              <option key={each} value={each}>
+                {BOARD_WORDS.picks.types[each]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="board-round">{BOARD_WORDS.picks.round(round.style, round.round)}</span>
+        <button
+          type="button"
+          disabled={current === null}
+          onClick={() => current && play(current.index)}
+        >
+          {buttons.replay}
+        </button>
+        <button
+          type="button"
+          disabled={previous === undefined}
+          onClick={() => previous !== undefined && play(previous)}
+        >
+          {buttons.previous}
+        </button>
+        <button
+          type="button"
+          disabled={next === undefined}
+          onClick={() => next !== undefined && play(next)}
+        >
+          {buttons.next}
+        </button>
+        <button type="button" disabled={!board} onClick={exportRound}>
+          {buttons.export}
+        </button>
+      </div>
+
+      {board ? (
+        board.candidates.map((candidate, i) => {
+          const entry = marks[markKey(whereOf(candidate.number))];
+          return (
+            <CandidateRow
+              key={candidate.number}
+              candidate={candidate}
+              centreDials={board.candidates[0].dials}
+              reading={board.readings[i]}
+              mark={entry?.mark}
+              note={entry?.note ?? ''}
+              playing={current?.index === i && current.playing}
+              onMark={(mark: Mark) => setMarks(setMark(storage, whereOf(candidate.number), mark))}
+              onNote={(note) => setMarks(setNote(storage, whereOf(candidate.number), note))}
+              onPlay={() => play(i)}
+            />
+          );
+        })
+      ) : (
+        <p className="board-empty">
+          {BOARD_WORDS.empty.noSection(song, BOARD_WORDS.picks.types[type])}
+        </p>
+      )}
     </main>
   );
 }
