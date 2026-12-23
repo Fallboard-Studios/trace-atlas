@@ -77,9 +77,12 @@ export function readMarks(storage: MarkStorage): BoardMarks {
   return marks;
 }
 
-/** `marks` with `where`'s entry made `entry` (dropped when it keeps neither mark nor note), written under the board's
- *  key. Worked out over the marks handed in, not a fresh read (plan Task 21a), so a storage that throws on the write
- *  (full, blocked) is ignored and loses nothing: the marks come back all the same, and the next call builds on them. */
+/** `marks` with `where`'s entry made `entry` (dropped when it keeps neither mark nor note), handed back. Worked out over
+ *  the marks handed in, not a fresh read (plan Task 21a), so a storage that throws on the write (full, blocked) is
+ *  ignored and loses nothing: the marks come back all the same, and the next call builds on them. What is written
+ *  under the board's key is the stored marks with that one entry changed (spec §1.7; plan Task 21f), so whatever
+ *  another board on the same storage wrote under any other key stays as it wrote it, and this board's stale copy of
+ *  that key never undoes it. A mark made while the storage refused is the page's until it is next touched. */
 function writeEntry(
   storage: MarkStorage,
   marks: BoardMarks,
@@ -90,8 +93,10 @@ function writeEntry(
   const { [key]: _old, ...rest } = marks;
   const kept = entryOf(entry);
   const next: BoardMarks = kept === undefined ? rest : { ...rest, [key]: kept };
+  const { [key]: _stored, ...stored } = readMarks(storage);
+  const written: BoardMarks = kept === undefined ? stored : { ...stored, [key]: kept };
   try {
-    storage.setItem(BOARD_MARKS_KEY, JSON.stringify(next));
+    storage.setItem(BOARD_MARKS_KEY, JSON.stringify(written));
   } catch {
     /* storage unavailable: the marks last this page's life, in the board's own hands */
   }

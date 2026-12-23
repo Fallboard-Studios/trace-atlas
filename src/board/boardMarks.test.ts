@@ -182,7 +182,12 @@ describe('the marks handed in (plan Task 21a)', () => {
       [markKey(WHERE)]: { mark: 'keep' },
     };
     expect(marks).toEqual(expected);
-    expect(readMarks(storage)).toEqual(expected);
+    // What is handed back is the board's own; what is stored is the stored marks with the one entry changed (plan Task
+    // 21f), so another board's entry stays and the board's other entries are not written by this call.
+    expect(readMarks(storage)).toEqual({
+      [markKey(other)]: { mark: 'bin' },
+      [markKey(WHERE)]: { mark: 'keep' },
+    });
     expect(setNote(storage, handed, WHERE, 'lifts')).toEqual({
       [markKey({ ...WHERE, number: 7 })]: { note: 'mine' },
       [markKey(WHERE)]: { note: 'lifts' },
@@ -218,6 +223,79 @@ describe('the marks handed in (plan Task 21a)', () => {
       [markKey(WHERE)]: { mark: 'keep' },
       [markKey({ ...WHERE, number: 5 })]: { note: 'flat' },
     });
+  });
+});
+
+describe('two boards on one storage (plan Task 21f)', () => {
+  const second = { ...WHERE, number: 2 };
+  const fifth = { ...WHERE, number: 5 };
+
+  it("keep each other's marks, each handed back its own", () => {
+    const storage = fakeStorage();
+    const first = board(storage);
+    const other = board(storage);
+
+    first.mark(second, 'keep');
+    expect(other.mark(fifth, 'love')).toEqual({ [markKey(fifth)]: { mark: 'love' } });
+
+    expect(readMarks(storage)).toEqual({
+      [markKey(second)]: { mark: 'keep' },
+      [markKey(fifth)]: { mark: 'love' },
+    });
+  });
+
+  it("a board clearing its own entry leaves the other's", () => {
+    const storage = fakeStorage();
+    const first = board(storage);
+    const other = board(storage);
+
+    first.mark(second, 'keep');
+    other.note(fifth, 'flat');
+    first.mark(second, 'keep');
+
+    expect(readMarks(storage)).toEqual({ [markKey(fifth)]: { note: 'flat' } });
+  });
+
+  it("a board's stale copy of another key never undoes the other board's change to it", () => {
+    const storage = fakeStorage({
+      [BOARD_MARKS_KEY]: JSON.stringify({ [markKey(second)]: { mark: 'keep' } }),
+    });
+    const first = board(storage);
+    const other = board(storage);
+
+    first.mark(second, 'bin');
+    other.note(fifth, 'flat');
+    expect(readMarks(storage)).toEqual({
+      [markKey(second)]: { mark: 'bin' },
+      [markKey(fifth)]: { note: 'flat' },
+    });
+
+    first.mark(second, 'bin');
+    other.note(fifth, 'flatter');
+    expect(readMarks(storage)).toEqual({ [markKey(fifth)]: { note: 'flatter' } });
+  });
+
+  it("a write lays only its own entry over the stored marks: one made while the storage refused stays the page's", () => {
+    const map = new Map<string, string>();
+    let refuse = true;
+    const storage: MarkStorage = {
+      getItem: (key) => map.get(key) ?? null,
+      setItem: (key, value) => {
+        if (refuse) throw new Error('full');
+        map.set(key, value);
+      },
+    };
+    const page = board(storage);
+
+    page.mark(second, 'keep');
+    refuse = false;
+    // The page keeps both (plan Task 21a); the storage takes the entry written, as the stored marks with that one
+    // entry changed (spec §1.7), so the refused one is kept there when it is next touched.
+    expect(page.mark(fifth, 'bin')).toEqual({
+      [markKey(second)]: { mark: 'keep' },
+      [markKey(fifth)]: { mark: 'bin' },
+    });
+    expect(readMarks(storage)).toEqual({ [markKey(fifth)]: { mark: 'bin' } });
   });
 });
 

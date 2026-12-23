@@ -293,7 +293,7 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   section type, style, round and candidate number. A reload shows them. A storage that refuses a write loses none
   made earlier in the page's life: a mark is worked out over the board's own marks, not a fresh read (plan Task 21a).
   What is written is the stored marks with that one entry changed, so a second board on the same storage keeps the
-  first's (plan Task 21f).
+  first's (plan Task 21f); a mark made while the storage refused is saved when that entry is next touched.
 - **Export** downloads one JSON file for the picked world, song, type and round:
   `tune-board-<style>-<round>-<seed>-<x>-<y>-<theme>-song<n>-<type>.json`. Unmarked candidates are in it, with no
   verdict. (The theme in both, Crawford's word, 2026-12-23: under another theme the same place plays its songs in

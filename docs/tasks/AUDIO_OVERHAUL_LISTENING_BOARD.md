@@ -2310,22 +2310,25 @@ build its song again. Written as Tasks 21e to 21g.
   run src/board/boardMarks.test.ts` 33 passed; `npm run lint` 0 errors (the same 4 warnings). No task-reviewer: no
   behaviour, and the diff is wraps alone.
 
-- [ ] **Task 21f: `boardMarks.ts` — a write keeps what another board stored**
+- [x] **Task 21f: `boardMarks.ts` — a write keeps what another board stored**
 
   **Description:** `setMark` and `setNote` still hand back the marks handed in with the one entry changed (Task 21a:
-  a refused write loses nothing). What they write is the stored marks (`readMarks`) with that one entry changed, so
-  an entry another board wrote under another key stays in the storage. The board's own marks are not given the other
-  board's entries until a reload.
+  a refused write loses nothing). What they write is the stored marks (`readMarks`) with that one entry changed
+  (spec §1.7), so whatever another board wrote under any other key stays as it wrote it, and a board's stale copy of
+  that key never undoes it. A mark made while the storage refused stays the page's until it is next touched. The
+  board's own marks are not given the other board's entries until a reload.
 
   **Proof:** RED test — `src/board/boardMarks.test.ts`: two boards on one storage, each read on an empty storage; the
-  first marks candidate 2, the second candidate 5: the storage holds both. A board clearing its own entry leaves
-  the other's. Task 21a's "are what a mark is worked out over" case keeps its handed-back expectation; its storage
-  expectation now holds the stored entry too.
+  first marks candidate 2, the second candidate 5: the storage holds both, and the second's marks only its own. A
+  board clearing its own entry leaves the other's. Two boards read over a stored Keep: the first changes it, then
+  clears it, and the second's notes on another key never bring the old Keep back. A storage that refuses one write
+  then takes the next holds only the entry written, while the page keeps both. Task 21a's "are what a mark is worked
+  out over" case keeps its handed-back expectation; its storage expectation is the stored entry and the one written.
 
   **Acceptance criteria:**
-  - [ ] Two boards on one storage keep each other's marks under different keys (spec §1.7).
-  - [ ] A refused write still loses nothing (Task 21a's cases).
-  - [ ] The marks handed back are the board's own with the one entry changed.
+  - [x] Two boards on one storage keep each other's marks under different keys (spec §1.7).
+  - [x] A refused write still loses nothing (Task 21a's cases).
+  - [x] The marks handed back are the board's own with the one entry changed.
 
   **Mutants:** write the handed-back marks (Task 21a's way); hand back the merged stored marks.
 
@@ -2336,6 +2339,25 @@ build its song again. Written as Tasks 21e to 21g.
   **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `writeEntry` hands back the board's marks with the entry
+  changed, as Task 21a has it, and writes `readMarks(storage)` less that key, with the entry set where it is kept.
+  `readMarks` sits outside the `try` (it never throws). **First built otherwise:** the first cut wrote the board's
+  whole marks over the stored ones, so marks made while the storage refused would land on the next write; its review
+  (CHANGES NEEDED) found that disagreed with spec §1.7 and let a stale second board write back an entry the first had
+  changed or cleared under another key. Rebuilt as the spec says; the trade-off, a mark made while the storage refused
+  saved only when its entry is next touched, is now in the code's comment, this Description and spec §1.7. Tests:
+  Task 21a's "are what a mark is worked out over" stores the stored entry and the one written; "two boards on one
+  storage", four: both kept, the second handed back only its own; one clearing its own leaves the other's; over a
+  stored Keep, the first's Bin and then its clear survive the second's notes on another key; a storage refusing one
+  write then taking the next holds only the entry written, the page both. RED first (3 failed, then the stale-copy and
+  refused cases failed on the first cut). Mutants: the board's marks alone written (5 fail); the first cut's
+  whole-marks merge (3 fail); `written` handed back (4 fail); the changed key kept in `stored`, so a clear is not
+  written (4 fail). `npx vitest run src/board` 186 passed; `npm run build:types` clean; `npm run lint` 0 errors (the
+  same 4 warnings). task-reviewer: CHANGES NEEDED (above); again: APPROVE, nits: `Board.test.tsx` in the working tree
+  is Task 21g's (staged apart); the spec's clause on the trade-off (added); a `getItem` that throws while `setItem`
+  works writes the one entry over nothing, wiping the stored rest (named, not changed: real storages throw on both or
+  neither); a curly apostrophe in a title (straightened).
 
 - [ ] **Task 21g: `Board.test.tsx` — the pin a listen plays reads back with the same JSON**
 
