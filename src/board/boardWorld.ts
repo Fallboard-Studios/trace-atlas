@@ -3,7 +3,7 @@
 // ========================================
 import { currentSongBands } from '../data/bands/loadingContext';
 import { AudioEngine } from '../engine/AudioEngine';
-import { deepenSingerRoom } from '../engine/audioEngine/busLifts';
+import { deepenSingerRoom, liftAddedAsSinger } from '../engine/audioEngine/busLifts';
 import {
   cancelSchedule,
   getTickSeconds,
@@ -72,6 +72,8 @@ export function buildBoardWorld(): void {
   if (built) return;
   built = true;
   deepenSingerRoom(BOARD_BAND_CUT_DB);
+  // Singer B lifted as singer A is (spec §7.1, ruling 13): both singers heard over the band.
+  liftAddedAsSinger(true);
   startAudioBudget();
   bootWorld(getActiveLocaleId());
 }
@@ -349,10 +351,11 @@ export const BOARD_WORLD: BoardWorld = {
   stopListen,
 };
 
-/** Test seam: back to a page load that has built nothing, queued no build and cut no band, so a test that fails with a
- *  start held leaves no queue for the next to wait on. Never called by the app. */
+/** Test seam: back to a page load that has built nothing, queued no build, cut no band and lifted no singer B, so a
+ *  test that fails with a start held leaves no queue for the next to wait on. Never called by the app. */
 export function __resetBoardWorldForTest(): void {
   built = false;
   building = null;
   deepenSingerRoom(0, true);
+  liftAddedAsSinger(false, true);
 }

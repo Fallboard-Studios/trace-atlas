@@ -14,7 +14,8 @@
  *
  * The engine (AudioEngine.ts) decides when a lift is taken (a voice, a melody registered, `?floor=off`, the step's one
  * store read) and writes the moved buses; this module works the lifts out and keeps them. killAll drops them with the
- * world (`clearBusLifts`); the listening board's band cut (`deepenSingerRoom`) is the page's and stays.
+ * world (`clearBusLifts`); the listening board's band cut (`deepenSingerRoom`) and its singer B (`liftAddedAsSinger`)
+ * are the page's and stay.
  */
 import type { Robot } from '../../types/Robot';
 import { BEATS_PER_MEASURE, DEFAULT_NOTE_OCTAVE, DEV_TUNING } from '../../constants';
@@ -52,6 +53,18 @@ let seatLiftsMeasure: number | undefined;
 const singerLifts = new Map<string, number>();
 /** The measure the singer's lift was last taken on: it is taken once a measure, after the leads'. */
 let singerLiftsMeasure: number | undefined;
+// The listening board's singer B (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §7.1, ruling 13; Crawford, 2026-12-23):
+// whether the added part is lifted as the singer is, over the band, in place of half the singer's lift. False in the
+// app. The page's, not the world's, so clearBusLifts keeps it.
+let addedLiftedAsSinger = false;
+
+/** Lift the added part (a harmony or a counter-melody beside the tune) as the singer is lifted, `SINGER_MARGIN_DB` over
+ *  the loudest robot of the band out, in place of half the singer's lift (the listening board's singer B, ruling 13).
+ *  Under the dev flag only. Taken from the next measure's lifts. */
+export function liftAddedAsSinger(on: boolean, dev: boolean = DEV_TUNING): void {
+  if (!dev) return;
+  addedLiftedAsSinger = on;
+}
 
 /** A robot's lift as a gain: the tune's singer's while it sings the tune, else the lead's while it leads with a chair,
  *  else the floor's, else 1. */
@@ -211,7 +224,9 @@ function replaceLifts(lifts: Map<string, number>, next: ReadonlyMap<string, numb
  * Volume is not read, so a Volume edit or swell stands across the bar line. `addedIds` are the singers on an added part
  * beside it (a harmony or a counter-melody with a bar on the measure): each gets half the singer's lift, in dB, never
  * under its own floor lift and never closer to the singer than half the margin (carried: its voice level and its lift),
- * so the singer stays on top (Crawford, 2026-12-17: the added part was close, "half that boost"). A singer on its own
+ * so the singer stays on top (Crawford, 2026-12-17: the added part was close, "half that boost"). On the listening
+ * board (`liftAddedAsSinger`, ruling 13) each is lifted as the singer is instead: `singerLiftDb` from its own voice over
+ * the band out (the robots out but for the singer and the added parts), with no hold under the singer. A singer on its own
  * melody is not handed in, so it keeps its floor lift alone; a robot no longer singing, or no longer on the added
  * part, loses the lift, so its floor lift stands again: take the floor's lifts for the step first.
  *
@@ -241,10 +256,24 @@ export function takeSingerLifts(
         }
         const lifted = singerLiftDb(singer.own, others, singer.floor);
         next.set(singerId, 10 ** (lifted / 20));
-        // The added part: half the lift, under the singer by half the margin at the least, over its own floor lift.
+        // On the listening board (liftAddedAsSinger): the band out, the robots out but for the singer and every added
+        // part, each with the lift it has without the last singer's, that the added part is lifted over as the singer is.
+        const band: number[] = [];
+        if (addedLiftedAsSinger) {
+          for (const id of new Set(outIds)) {
+            const other = id === singerId || addedIds.includes(id) ? undefined : seatLevelOf(id, roster, voiced);
+            if (other) band.push(other.own + 20 * Math.log10(liftBelowSinger(id)));
+          }
+        }
+        // The added part: half the lift, under the singer by half the margin at the least, over its own floor lift; on
+        // the board, the singer's lift worked out from its own voice over the band.
         for (const id of new Set(addedIds)) {
           const added = id === singerId ? undefined : seatLevelOf(id, roster, voiced);
           if (!added || Number.isNaN(added.own)) continue;
+          if (addedLiftedAsSinger) {
+            next.set(id, 10 ** (singerLiftDb(added.own, band, added.floor) / 20));
+            continue;
+          }
           const half = Math.min(lifted / 2, singer.own + lifted - SINGER_MARGIN_DB / 2 - added.own);
           next.set(id, 10 ** (Math.max(added.floor, half) / 20));
         }
@@ -429,7 +458,8 @@ export function takeSongShare(at: Pick<MusicPosition, 'step'>, share: readonly [
 
 /** Drop every lift, the floor's and the lead's, every group level and the song's share, with the world and the
  *  transport's position (killAll): measure numbers start again, and the new world starts at a share of 1
- *  (THE_CATALOGUE §1.13). The board's band cut (`deepenSingerRoom`) is kept: it is the page's, not the world's. */
+ *  (THE_CATALOGUE §1.13). The board's band cut (`deepenSingerRoom`) and singer B's lift (`liftAddedAsSinger`) are
+ *  kept: they are the page's, not the world's. */
 export function clearBusLifts(): void {
   floorLifts.clear();
   seatLifts.clear();

@@ -14,6 +14,7 @@ import {
   dropGroupLevels,
   dropSingerLifts,
   groupLevelOf,
+  liftAddedAsSinger,
   liftOf,
   singerRoomOf,
   songShareOf,
@@ -435,6 +436,81 @@ describe("takeSingerLifts and liftOf: the tune's singer over the loudest other r
       takeAdded(0, ['m']);
       expect(dropSingerLifts()).toEqual(new Set(['s', 'm']));
       expect(liftOf('m')).toBe(10 ** (floorOf(mid) / 20));
+    });
+
+    // docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 21i (spec §7.1, ruling 13): on the listening board, singer B
+    // (the added part) takes singer A's raise, over the band out: not half of it, and not held under singer A.
+    describe('liftAddedAsSinger: singer A’s raise for the added part, dev only (listening board Task 21i)', () => {
+      afterEach(() => {
+        liftAddedAsSinger(false, true);
+      });
+
+      const carriedOf = (robot: Robot) => levelOf(robot) + dbOf(liftOf(robot.id));
+
+      it('lifts the added part SINGER_MARGIN_DB over the loudest robot of the band out, as the singer is', () => {
+        liftAddedAsSinger(true, true);
+        takeAdded(0, ['m']);
+        expect(dbOf(liftOf('m')), 'precondition: a real lift, over its floor lift').toBeGreaterThan(floorOf(mid) + 0.5);
+        expect(dbOf(liftOf('m')), 'precondition: short of the cap').toBeLessThan(LOUDNESS_LIFT_MAX_DB);
+        expect(carriedOf(mid)).toBeCloseTo(carriedOf(loud) + SINGER_MARGIN_DB, 10);
+      });
+
+      it('does not count the singer among the band: beside a loud singer it sits over the band, not over the singer', () => {
+        const roar = voiced('r', [sawLayer(0.9), sawLayer(0.9)]);
+        const band = voiced('b', [sawLayer(0.45)]);
+        const pool = [roar, band, mid];
+        liftAddedAsSinger(true, true);
+        takeAdded(0, ['m'], 'r', pool, ['r', 'b', 'm']);
+        expect(dbOf(liftOf('m')), 'precondition: a real lift, over its floor lift').toBeGreaterThan(floorOf(mid) + 0.5);
+        expect(carriedOf(mid)).toBeCloseTo(carriedOf(band) + SINGER_MARGIN_DB, 10);
+      });
+
+      it('is not held under the singer: a voice as loud as the band sits level with singer A', () => {
+        const added = voiced('a', [sawLayer(0.7)]);
+        const pool = [singer, loud, added];
+        liftAddedAsSinger(true, true);
+        takeAdded(0, ['a'], 's', pool, ['s', 'l', 'a']);
+        expect(carriedOf(added)).toBeCloseTo(carriedOf(loud) + SINGER_MARGIN_DB, 10);
+        expect(carriedOf(added), 'the app would hold it half the margin under').toBeGreaterThan(carriedOf(singer) - SINGER_MARGIN_DB / 2 + 0.5);
+      });
+
+      it('leaves singer A’s lift as it is without it', () => {
+        takeAdded(0, ['m']);
+        const half = liftOf('s');
+        clearBusLifts();
+        liftAddedAsSinger(true, true);
+        takeAdded(0, ['m']);
+        expect(liftOf('s')).toBe(half);
+      });
+
+      it('keeps the floor lift for an added voice already SINGER_MARGIN_DB over the band', () => {
+        const roar = voiced('r', [sawLayer(0.9), sawLayer(0.9)]);
+        const hush = voiced('h', [sawLayer(0.05)]);
+        liftAddedAsSinger(true, true);
+        takeAdded(0, ['r'], 's', [singer, roar, hush], ['s', 'r', 'h']);
+        expect(liftOf('r')).toBe(10 ** (floorLiftDb(levelOf(roar)) / 20));
+      });
+
+      it('turned off, or set with the dev flag off, the half lift stands', () => {
+        takeAdded(0, ['m']);
+        const half = liftOf('m');
+        clearBusLifts();
+        liftAddedAsSinger(true, false);
+        takeAdded(0, ['m']);
+        expect(liftOf('m'), 'dev flag off').toBe(half);
+        clearBusLifts();
+        liftAddedAsSinger(true, true);
+        liftAddedAsSinger(false, true);
+        takeAdded(0, ['m']);
+        expect(liftOf('m'), 'turned off again').toBe(half);
+      });
+
+      it('is the page’s, not the world’s: clearBusLifts keeps it on', () => {
+        liftAddedAsSinger(true, true);
+        clearBusLifts();
+        takeAdded(0, ['m']);
+        expect(carriedOf(mid)).toBeCloseTo(carriedOf(loud) + SINGER_MARGIN_DB, 10);
+      });
     });
   });
 });

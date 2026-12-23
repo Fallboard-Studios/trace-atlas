@@ -76,8 +76,16 @@ import {
   __resetBoardWorldForTest,
   BOARD_WORLD,
 } from './boardWorld';
-import { clearBusLifts, singerRoomOf, takeSingerRoom } from '../engine/audioEngine/busLifts';
-import { singerRoomDipDb } from '../engine/audioEngine/headroom';
+import {
+  clearBusLifts,
+  liftOf,
+  singerRoomOf,
+  takeFloorLifts,
+  takeSingerLifts,
+  takeSingerRoom,
+} from '../engine/audioEngine/busLifts';
+import { SINGER_MARGIN_DB, singerRoomDipDb } from '../engine/audioEngine/headroom';
+import { ownVoiceLevel } from '../engine/voiceLevel';
 import { holdFor, songOf, songPlace } from '../engine/songForm';
 import { sectionTune } from '../engine/songSingers';
 import { melodyWorldKey } from '../engine/regenerateMelody';
@@ -100,7 +108,7 @@ import { killTimeline, setTimeline } from '../animation/timelineMap';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../stores/localeStore';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuationStyleStore';
 import { useUIStore } from '../stores/uiStore';
-import { DockingState } from '../types/Robot';
+import { DockingState, type Robot } from '../types/Robot';
 import type { SongBands } from '../data/bands/bandKeys';
 import type { SongPin } from '../types/song';
 import { MAX_ROBOTS, GAP_SECONDS } from '../constants';
@@ -173,6 +181,43 @@ describe('the board world', () => {
 
     expect(20 * Math.log10(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1) + BOARD_BAND_CUT_DB, 10);
     expect(singerRoomOf('s'), 'the singer is not cut').toBe(1);
+  });
+
+  // Task 21i (spec §7.1, ruling 13): singer B (the added part) takes singer A's raise over the band, not half of it.
+  it('buildBoardWorld lifts the added part SINGER_MARGIN_DB over the loudest band robot, as the singer is lifted', () => {
+    const saw = (gain: number) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 });
+    const voice = (id: string, gain: number): Robot =>
+      ({
+        id,
+        octaveRange: [3, 5],
+        audioAttributes: {
+          adsr: { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 },
+          waveform: 'sine',
+          filterFreq: 0,
+          filterType: 'lowpass',
+          layers: [saw(gain)],
+        },
+      }) as unknown as Robot;
+    const levelOf = (robot: Robot) => {
+      const audio = robot.audioAttributes!;
+      return ownVoiceLevel({
+        layers: audio.layers!.map((l) => ({ type: l.type, gain: l.gain ?? 1, pulseWidth: l.pulseWidth })),
+        adsr: audio.adsr,
+        filterFreq: audio.filterFreq,
+        filterQ: audio.filterQ,
+        filterType: audio.filterType,
+        octaveRange: robot.octaveRange ?? [3, 5],
+      });
+    };
+    const roster = [voice('s', 0.4), voice('l', 0.7), voice('m', 0.5)];
+    const [, loud, mid] = roster;
+    const carried = (robot: Robot) => levelOf(robot) + 20 * Math.log10(liftOf(robot.id));
+
+    buildBoardWorld();
+    takeFloorLifts(['s', 'l', 'm'], roster);
+    takeSingerLifts(0, roster, 's', ['s', 'l', 'm'], () => true, ['m']);
+
+    expect(carried(mid)).toBeCloseTo(carried(loud) + SINGER_MARGIN_DB, 10);
   });
 
   it("playAt opens song 1's third section on the locale's first measure, its band out on that bar and the rest home", async () => {

@@ -18,7 +18,7 @@ before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" p
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
-singer B's raise (ruling 13, the same day), is written. Next: Task 21i, then Gate 2.**
+singer B's raise (ruling 13, the same day), is built. Next: Gate 2.**
 
 ## Overview
 
@@ -2444,7 +2444,7 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   busLifts' header and `clearBusLifts` comments name the kept cut; left: a check restating the constant's definition.
   Not done: a listen by ear (his, at Gate 2).
 
-- [ ] **Task 21i: singer B's raise — the added part lifted as singer A is, on the board only (spec §7.1, ruling 13)**
+- [x] **Task 21i: singer B's raise — the added part lifted as singer A is, on the board only (spec §7.1, ruling 13)**
 
   **Description:** Crawford, 2026-12-23: "I want to hear both singer a and singer b, this is for the board"; asked,
   the same raise as A. `busLifts.ts` gains `liftAddedAsSinger(on, dev = DEV_TUNING)`, kept under the dev flag only,
@@ -2462,9 +2462,9 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   dB over the loudest band robot.
 
   **Acceptance criteria:**
-  - [ ] On the board, singer B sits `SINGER_MARGIN_DB` over the loudest band robot, as singer A does.
-  - [ ] Singer A's lift and the app's half lift are unchanged.
-  - [ ] The raise survives a listen's teardown (`clearBusLifts`).
+  - [x] On the board, singer B sits `SINGER_MARGIN_DB` over the loudest band robot, as singer A does.
+  - [x] Singer A's lift and the app's half lift are unchanged.
+  - [x] The raise survives a listen's teardown (`clearBusLifts`).
 
   **Mutants:** singer A counted among singer B's others; the hold under the singer kept; the dev flag not read;
   `clearBusLifts` turning it off; `buildBoardWorld` not turning it on.
@@ -2478,6 +2478,23 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described. Found first, by a throwaway probe (not
+  kept): on Kryndara's song 1 chorus Drift Tide sings the tune and Tidal Rover, a freelancer, the harmony on all ten
+  bars, so the added part is what he could not hear; it was never dipped (and is not cut by Task 21h) but took only
+  half the singer's lift. In `takeSingerLifts`, with the flag on, the band is the robots out but for the singer and
+  every added part, each read with `liftBelowSinger` as singer A's others are, and each added part takes
+  `singerLiftDb(own, band, floor)`; singer A's `lifted` is worked out before, unchanged. In the plain test world (a
+  0.5 harmony beside a 0.4 singer and a 0.7 band robot) the half lift's hold bound too: singer B now sits level with
+  singer A. Tests: busLifts, seven (over the band; the singer not counted; not held under the singer; singer A
+  unchanged; a voice already over the band keeps its floor lift; off and dev-off the half lift; kept by
+  `clearBusLifts`); boardWorld, one (after the build, three hand-made voices, singer B at the band plus 3 dB). RED
+  first (7 on the missing export; the board case 2 dB short on the half lift). Mutants, each failing: the singer in
+  the band (1); the hold kept (3); the dev flag not read (1); `clearBusLifts` turning it off (1); `buildBoardWorld`
+  not turning it on (1). `npx vitest run src/engine/audioEngine/busLifts.test.ts src/board src/engine/AudioEngine`
+  1798 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE;
+  nits taken: `takeSingerLifts`' docstring names the board path, a test title reworded; left: the board test's voice
+  helpers repeat busLifts.test.ts's. Not done: a listen by ear (his, at Gate 2).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
