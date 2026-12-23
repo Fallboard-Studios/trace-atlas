@@ -14,8 +14,9 @@ before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved
 Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
 as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
 built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
-before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Task 15 is built. Next: Task
-16.**
+before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
+The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d.
+Next: Task 21a, then Gate 2.**
 
 ## Overview
 
@@ -26,8 +27,8 @@ proves the risky part first: the pin learns to be set at runtime and to end a li
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
-Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11) and Task 12a (from Task 12's
-review) make the total 39. The pure
+Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
+review) and Tasks 21a to 21d (from the review of Tasks 15 to 21) make the total 43. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -106,6 +107,8 @@ Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task
           Task 15 (tuneReading)      Task 16 (marks)      Task 17 (export, needs 13 + 15 + 16)
                              │
           Task 18 (words, rhythm strip) → Task 19 (row) → Task 20 (board) → Task 21 (CSS)
+                             │
+          Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -2096,6 +2099,120 @@ eight do not differ (Gate 2's own fallback).
   mark's bold fell to 600 (700 added); two colours with no token (each now has a comment). Again: APPROVE, nits: the
   four files (named); the centre's label asked Rajdhani for 500, which is not loaded, so it rendered bold (moved to
   the controls face at its own weight); the warning shade (commented).
+
+**From the review of Tasks 15 to 21 (2026-12-23, `checkpoint-review`, fresh session): APPROVE, nothing required,
+three considers and five nits, all taken on his word ("fix the considers and nits").** Consider 1: a storage that
+throws on its write loses the marks made before, since `setMark` and `setNote` read the storage again on each press
+(the Task 16 test shows it: the note's call hands back no mark), though the comment says they last the page's life.
+Consider 2: a change of pick during a listen leaves it playing with no row marked and Replay off, and the new pick's
+eight pinned songs are built on the main thread under the playing audio. Consider 3: the guard that keeps a superseded
+listen's end from clearing the new row's playing mark (`now?.index === index`) survives its mutant. Nits: the dead
+`picks.section` word; spec §1.6 and §5.1 not saying Previous and Next skip a faulty row; the Status line; the
+`written` text built the same way in `Board.tsx` and its test (so the test passes by construction) and the section
+read again by `exportRound`; two routes to one world key. Written as Tasks 21a to 21d; the spec and the Status line
+are fixed in the commit that writes them.
+
+- [ ] **Task 21a: `boardMarks.ts`, `Board.tsx` — a mark is written over the board's own marks**
+
+  **Description:** `setMark(storage, marks, where, mark)` and `setNote(storage, marks, where, note)` take the marks
+  as they stand (Board's state) and work the new entry out from them, not from a fresh read of the storage; the
+  result is written under the board's key as before, and handed back whether the write lands or not. `readMarks`
+  stays the one read, on a page load. `Board` hands its `marks` in. The comment on a failed write says what is now so:
+  the marks last the page's life.
+
+  **Proof:** RED test — `src/board/boardMarks.test.ts`: with a storage whose write throws, a Keep on one candidate
+  then a note on another, each handed the marks the last call gave, hand back both; on a sound storage the marks
+  handed in, not the stored text, are what the new marks start from (a stored entry the board's marks lack is not
+  brought back). The existing cases move to the new signature with their expectations.
+
+  **Acceptance criteria:**
+  - [ ] A storage that throws on its write loses no mark made earlier in the page's life (spec §1.7).
+  - [ ] A reload (`readMarks` on the same sound storage) still shows every mark and note.
+  - [ ] Board's Keep still survives a remount (Task 20's test, unchanged).
+
+  **Mutants:** read the storage in place of the marks handed in; drop the marks handed in on a failed write.
+
+  **Verification:** `npx vitest run src/board/boardMarks.test.ts src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 20.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`, `src/board/Board.tsx`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 21b: `boardWorld.ts`, `Board.tsx` — a change of pick stops the listen**
+
+  **Description:** `BoardWorld` gains `stopListen` (boardWorld.ts's, its first caller). Changing the song or the
+  section type while a listen is playing (a row marked playing, its tail included) calls `world.stopListen()` before
+  the new pick is worked out, so no candidate of the old pick sounds unmarked and the new pick's eight songs are not
+  built under playing audio. With no listen playing (none played, or the last one ended) a pick stops nothing.
+
+  **Proof:** RED test — `src/board/Board.test.tsx`: Play on row 3, then a change of section type calls the fake's
+  `stopListen` once and leaves no row playing; a change of song likewise; a pick with nothing played, or after the
+  listen's `onEnd`, calls it not at all. `src/board/boardWorld.test.ts`: `BOARD_WORLD.stopListen` is `stopListen`.
+
+  **Acceptance criteria:**
+  - [ ] A pick during a listen stops it (spec §1.6).
+  - [ ] A pick with no listen playing stops nothing.
+
+  **Mutants:** never stop on a pick; stop on every pick; leave `stopListen` off `BOARD_WORLD`.
+
+  **Verification:** `npx vitest run src/board/Board.test.tsx src/board/boardWorld.test.ts` passes.
+
+  **Dependencies:** Task 21a.
+
+  **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`, `src/board/Board.tsx`,
+  `src/board/Board.test.tsx`
+
+  **Estimated scope:** S
+
+- [ ] **Task 21c: `Board.test.tsx` — a superseded listen's end leaves the new row playing**
+
+  **Description:** Tests only. Play on row 3 whose build is held, then Play on row 4; row 3's build then rejects, or
+  lays nothing: row 4 is still marked playing, and row 3 is not. The guard is already there (Task 20); this gives it
+  a test.
+
+  **Proof:** Test — `src/board/Board.test.tsx`, green on its first run (the guard exists); the mutant below is the
+  proof it bites.
+
+  **Acceptance criteria:**
+  - [ ] Both paths (a rejected build, a build that lays nothing) are covered.
+
+  **Mutants:** `end` clears whatever row is current (the review's mutant, which survived).
+
+  **Verification:** `npx vitest run src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 21b.
+
+  **Files:** `src/board/Board.test.tsx`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 21d: `boardWords.ts`, `Board.tsx`, `boardWorld.ts` — the review's code nits**
+
+  **Description:** The dead `picks.section` word goes. `Board` keeps the picked section from its own reading of the
+  song (the centre's pinned song) and `exportRound` reads it from there, not from a second `songOf`. The Board test's
+  export case checks `written` against the pin grammar's own writer (`pinFormOf`, chordWalk.ts) in place of the same
+  template Board uses. `identity()`'s `worldKey` is `melodyWorldKey(getActiveLocaleId())`, the key the board's songs
+  are read on, so the two cannot part.
+
+  **Proof:** No new behaviour: a deletion, a move and a test made independent. Task 20's tests pass; the export case
+  fails if Board's `written` leaves pin form (a mutant: roles joined by spaces).
+
+  **Acceptance criteria:**
+  - [ ] Nothing reads `BOARD_WORDS.picks.section`, and it is gone.
+  - [ ] `exportRound` calls no `songOf`.
+  - [ ] One key for the world under `src/board/`.
+
+  **Mutants:** `written`'s roles joined by spaces (the export case fails).
+
+  **Verification:** `npx vitest run src/board` passes.
+
+  **Dependencies:** Task 21c.
+
+  **Files:** `src/board/boardWords.ts`, `src/board/Board.tsx`, `src/board/Board.test.tsx`, `src/board/boardWorld.ts`
+
+  **Estimated scope:** XS
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

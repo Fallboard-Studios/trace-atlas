@@ -273,8 +273,11 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   its exit: the bar plays at full volume, as the app plays it, and only what would ring past the line is cut. The
   board waits for no arrival: with no scene none comes (§7.1, Q6; plan Tasks 7e and 7f). The rooms (reverb, delay)
   ring on past the fade, since each robot's sends feed them after its bus; the tail before the pause is for them.
-- **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the neighbour. Each starts from the
-  top.
+- **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the nearest neighbour in their
+  direction with no fault, wrapping at neither end, since a faulty candidate is never played (§1.4; Crawford's call,
+  plan Task 20). Each starts from the top.
+- A change of the song or section type while a listen plays stops it, so nothing of the old pick sounds and the new
+  pick's songs are not worked out under playing audio (the review of plan Tasks 15 to 21; plan Task 21b).
 - The first Play is the gesture that starts the audio context.
 - A listen is the same every time for the notes: the same pin, the same world, measure 0. Wall-clock things (the
   swells' timing, an LFO's phase) are as repeatable as they are in a reloaded world, no more.
@@ -287,7 +290,8 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   kept so, and any fault.
 - Each row takes one mark (Keep, Bin, Love; pressing the same mark again clears it) and a note.
 - Marks and notes are kept in local storage under the board's own key, by world (its seed, x, y and theme), song,
-  section type, style, round and candidate number. A reload shows them.
+  section type, style, round and candidate number. A reload shows them. A storage that refuses a write loses none
+  made earlier in the page's life: a mark is worked out over the board's own marks, not a fresh read (plan Task 21a).
 - **Export** downloads one JSON file for the picked world, song, type and round:
   `tune-board-<style>-<round>-<seed>-<x>-<y>-<theme>-song<n>-<type>.json`. Unmarked candidates are in it, with no
   verdict. (The theme in both, Crawford's word, 2026-12-23: under another theme the same place plays its songs in
@@ -493,7 +497,7 @@ board's words) gets no test; its **Proof** line names the read or the look.
 | A reading | `tuneReading` on a hand-made tune and section: the moves by size, the span, the peak's chord and slot, the landings' tones, `swap` |
 | Marks | Setting, changing and clearing a mark and a note; keys by world, song, type, style, round and number; read back through a fake storage |
 | The export | `boardExport` on eight candidates, three marked: the shape of §1.7, unmarked ones with no verdict, the file name |
-| The board | `Board` rendered with a fake world: eight rows; pressing Keep marks a row and pressing it again clears it; Next asks the fake to play the neighbour; a faulty candidate's Play is disabled |
+| The board | `Board` rendered with a fake world: eight rows; pressing Keep marks a row and pressing it again clears it; Next asks the fake to play the nearest neighbour with no fault; a faulty candidate's Play is disabled; a change of pick during a listen stops it |
 
 Existing tests keep their expectations. Where `songStyles`, `tunesFor` or `tunesOf` gain an argument, call sites gain
 it and nothing else changes; more than that is a finding to stop on.
