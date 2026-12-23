@@ -129,7 +129,13 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   `flat`, `low`, `redraws` and `swap`. A reading holds its moves by size (step, repeat, skip, wider), the heard leap,
   the shift, an `again` idea's start, and the variation's kind.
 - `tuneChecks` reads `styleOf(tune.style)`: a tune's style **by its id**. A candidate with the id `hymn` and other
-  numbers would be checked against Hymn's shipped ones. `tuneRow` and `readIdea` read no style.
+  numbers would be checked against Hymn's shipped ones. `tuneRow` reads no style. `readIdea` reads one number of it
+  by its id, which the first reading of this section missed (found while building plan Task 15, 2026-12-23): its
+  variation is found by asking whether one note moved a step makes the last statement clean, and that asks where a
+  moved idea's second phrase may start, `styleOf(tune.style).leapSteps` (`bareStartProblem`, reached through
+  `variationOf`, `stepProblems` and `startProblem`). A candidate's variation is so read against Hymn's `leapSteps`,
+  which is its own while a round moves no `leapSteps` (§7.1, Q2). A round that moved them would first have this read
+  take the style handed in, as Task 8a did for the engine's two readers.
 - Two engine readers look the style up by its id too, which the first reading of this section missed (found while
   building plan Task 8, 2026-12-22): `relanded` (`tuneMaker.ts`), which works an outro's landings out again on its own
   last chord, reached from `sectionTune` and from `sectionNeeds` inside `songFrom`; and `tuneWindowOf`
@@ -537,7 +543,8 @@ and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
 2. **Which dials round 1 moves (the intent's question 2).**
    - **Recommended: the seven sets of odds, and `window`, `aHeadroom` and `spanMin`.** Not `leapSteps`,
      `halfCloseSlots` or `landingSlots`: other code reads those as structure (the sweep's checks, the singer's
-     shortest note, the half close), and moving them is a design change, not a tuning.
+     shortest note, the half close), and moving them is a design change, not a tuning. The board's own reading leans
+     on this too: `readIdea` reads Hymn's `leapSteps` by the tune's id to find a variation (§1.1, What reads a tune).
    - **Recommended: cells and families are a list the round file gives whole,** not a subset drawn per candidate.
      Each tune already draws from the list and its reading says what it drew, so the verdicts still speak about
      cells.
