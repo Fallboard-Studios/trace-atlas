@@ -17,7 +17,7 @@ built; its review found a moved-down idea's window unchecked, and Task 12a (his 
 before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
-written on his word. Next: Task 21e, then Gate 2.**
+built on his word. Next: Gate 2.**
 
 ## Overview
 
@@ -2359,7 +2359,7 @@ build its song again. Written as Tasks 21e to 21g.
   works writes the one entry over nothing, wiping the stored rest (named, not changed: real storages throw on both or
   neither); a curly apostrophe in a title (straightened).
 
-- [ ] **Task 21g: `Board.test.tsx` — the pin a listen plays reads back with the same JSON**
+- [x] **Task 21g: `Board.test.tsx` — the pin a listen plays reads back with the same JSON**
 
   **Description:** Tests only. The engine keys its song memo on the pin's JSON (`songOf`), and `setSongPin` stores a
   copy (`copyPin`, which writes the candidate last). For every row, the pin Board hands `playAt`, set with
@@ -2369,7 +2369,7 @@ build its song again. Written as Tasks 21e to 21g.
   **Proof:** Test — green on its first run; the mutant is the proof it bites.
 
   **Acceptance criteria:**
-  - [ ] Every row's pin round-trips with the same JSON.
+  - [x] Every row's pin round-trips with the same JSON.
 
   **Mutants:** `pinOf` writes `candidate` before `once` (the case fails).
 
@@ -2380,6 +2380,17 @@ build its song again. Written as Tasks 21e to 21g.
   **Files:** `src/board/Board.test.tsx`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** one case, "hands playAt a pin that reads back from the
+  engine as the same JSON, on every row": Play on all eight rows, then each pin handed to the fake `playAt`, set with
+  `setSongPin(pin, true)`, reads back from `getSongPin()` as the same JSON; the pin cleared in a `finally`. Only
+  `candidate` moved off last changes `copyPin`'s order (its rest keeps the others' order), so the case fails only on a
+  reorder that would really miss the memo. The memo key's other parts agree too: the engine's `worldKey` is
+  `worldKeyOf(locale.coordinates)` (AudioEngine's active world), as `melodyWorldKey` is, and both read
+  `currentSongBands()` (named in the test's comment). Green on its first run, as the task says. Mutant: `candidate`
+  before `once` in `pinOf` (1 fails). `npx vitest run src/board` 187 passed; `npm run build:types` clean; `npm run
+  lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nit: the comment named one copy where `getSongPin`
+  copies again (reworded); not traced by it, the memo key's world key (traced here, above).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

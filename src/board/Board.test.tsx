@@ -11,6 +11,7 @@ import { newestRound } from './rounds';
 import { songOf, songPlace } from '../engine/songForm';
 import { pinFormOf } from '../engine/chordWalk';
 import { sectionTune, type TuneType } from '../engine/songSingers';
+import { getSongPin, setSongPin } from '../utils/debugParams';
 import type { LaidSection, SectionType, SongPin, TuneCandidate } from '../types/song';
 
 // The board (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.6, §1.7; plan Task 20): Kryndara's songs read through a
@@ -183,6 +184,28 @@ describe('Board', () => {
     );
     expect(within(row(3)).getByText(BOARD_WORDS.row.playing)).toBeTruthy();
     expect(within(row(4)).queryByText(BOARD_WORDS.row.playing)).toBeNull();
+  });
+
+  // Plan Task 21g: the engine keys its song memo on the pin's JSON (songOf), and setSongPin and each getSongPin copy
+  // the pin (copyPin, which writes the candidate last), so the live listen's first read hits the song Board read only
+  // if the pin reads back as the same JSON. (The memo's other parts, the world key and the bands, are the same on both
+  // sides: melodyWorldKey and the engine's worldKey are worldKeyOf of the locale's coordinates.)
+  it('hands playAt a pin that reads back from the engine as the same JSON, on every row', async () => {
+    const { playAt } = renderBoard();
+    for (let n = 1; n <= 8; n++) {
+      await act(async () => {
+        fireEvent.click(within(row(n)).getByRole('button', { name: BOARD_WORDS.buttons.play }));
+      });
+    }
+    expect(playAt).toHaveBeenCalledTimes(8);
+    try {
+      playAt.mock.calls.forEach(([pin], i) => {
+        setSongPin(pin, true);
+        expect(JSON.stringify(getSongPin()), `row ${i + 1}`).toBe(JSON.stringify(pin));
+      });
+    } finally {
+      setSongPin(null, true);
+    }
   });
 
   it('Previous on row 1 and Next on row 8 ask for nothing, as neither end wraps', async () => {
