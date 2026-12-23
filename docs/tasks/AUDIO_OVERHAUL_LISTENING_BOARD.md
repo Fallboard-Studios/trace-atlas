@@ -16,7 +16,8 @@ as at Gate 1); on his call their limits were raised, and the full run passes. Sl
 built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
 before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
-built (21c widened by 21b's review to number each listen). Next: Gate 2.**
+built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
+written on his word. Next: Task 21e, then Gate 2.**
 
 ## Overview
 
@@ -28,7 +29,8 @@ and then the pin learns to carry a candidate. **Slice B** is the board itself: t
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
 Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
-review) and Tasks 21a to 21d (from the review of Tasks 15 to 21) make the total 43. The pure
+review), Tasks 21a to 21d (from the review of Tasks 15 to 21) and Tasks 21e to 21g (left open after them) make the
+total 46. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -109,6 +111,7 @@ Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task
           Task 18 (words, rhythm strip) → Task 19 (row) → Task 20 (board) → Task 21 (CSS)
                              │
           Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
+          Task 21e (Prettier) → Task 21f (a write keeps another board's marks) → Task 21g (the pin's JSON round-trips)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -2282,6 +2285,74 @@ are fixed in the commit that writes them.
   it too: the gain is a check tied to the pin grammar, not to a copy of Board's template). `npx vitest run
   src/board` 181 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer:
   APPROVE, nit: `BoardIdentity`'s comment on the key (now names `melodyWorldKey`).
+
+**After Tasks 21a to 21d (2026-12-23), on his word ("take care of the concerns and nits"):** three items left open in
+the report on them. Task 21a's write puts the board's own marks over the key whole, so a second board open on the
+same storage loses the first's marks on its next write. `boardMarks.ts` and its test are not Prettier's shape (Task
+16's and 21a's lines). And the review's FYI: the engine's song memo hits the song the board read only because
+`pinOf`'s field order matches what `copyPin` hands back; a candidate written before `once` would make the live listen
+build its song again. Written as Tasks 21e to 21g.
+
+- [ ] **Task 21e: `boardMarks.ts`, `boardMarks.test.ts` — Prettier's shape**
+
+  **Description:** `prettier --write` on the two files; nothing else. A separate commit so Task 21f's diff shows only
+  its change.
+
+  **Proof:** No behaviour: `npx prettier --check` on both passes, and `npx vitest run src/board/boardMarks.test.ts`
+  passes unchanged.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 21f: `boardMarks.ts` — a write keeps what another board stored**
+
+  **Description:** `setMark` and `setNote` still hand back the marks handed in with the one entry changed (Task 21a:
+  a refused write loses nothing). What they write is the stored marks (`readMarks`) with that one entry changed, so
+  an entry another board wrote under another key stays in the storage. The board's own marks are not given the other
+  board's entries until a reload.
+
+  **Proof:** RED test — `src/board/boardMarks.test.ts`: two boards on one storage, each read on an empty storage; the
+  first marks candidate 2, the second candidate 5: the storage holds both. A board clearing its own entry leaves
+  the other's. Task 21a's "are what a mark is worked out over" case keeps its handed-back expectation; its storage
+  expectation now holds the stored entry too.
+
+  **Acceptance criteria:**
+  - [ ] Two boards on one storage keep each other's marks under different keys (spec §1.7).
+  - [ ] A refused write still loses nothing (Task 21a's cases).
+  - [ ] The marks handed back are the board's own with the one entry changed.
+
+  **Mutants:** write the handed-back marks (Task 21a's way); hand back the merged stored marks.
+
+  **Verification:** `npx vitest run src/board/boardMarks.test.ts src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 21e.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 21g: `Board.test.tsx` — the pin a listen plays reads back with the same JSON**
+
+  **Description:** Tests only. The engine keys its song memo on the pin's JSON (`songOf`), and `setSongPin` stores a
+  copy (`copyPin`, which writes the candidate last). For every row, the pin Board hands `playAt`, set with
+  `setSongPin(pin, true)`, reads back from `getSongPin()` as the same JSON, so the live listen's first read hits the
+  song Board already worked out. The pin is cleared after.
+
+  **Proof:** Test — green on its first run; the mutant is the proof it bites.
+
+  **Acceptance criteria:**
+  - [ ] Every row's pin round-trips with the same JSON.
+
+  **Mutants:** `pinOf` writes `candidate` before `once` (the case fails).
+
+  **Verification:** `npx vitest run src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 21f.
+
+  **Files:** `src/board/Board.test.tsx`
+
+  **Estimated scope:** XS
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
