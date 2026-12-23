@@ -123,6 +123,9 @@ export function Board({
       type,
     });
     const pins = candidates.map((candidate) => pinOf(song, number, type, candidate));
+    // The picked section as the centre's pinned song lays it, for the export: a candidate changes no section's written
+    // progression or passes, and the centre is never faulty (Task 14's round test).
+    const section = world.songOf(song, pins[0]).sections[number - 1];
     // A faulty candidate is never played (spec §1.4), so its tune is never written: the maker is not handed its style.
     const readings = pins.map((pin, i): TuneReading | undefined => {
       if (candidates[i].faults.length > 0) return undefined;
@@ -130,7 +133,7 @@ export function Board({
       const sings = world.sectionTune(song, sung, number - 1);
       return sings && tuneReading(sings.type, sings.tune, sung.sections[number - 1]);
     });
-    return { number, candidates, pins, readings };
+    return { number, section, candidates, pins, readings };
   }, [world, round, identity, song, type]);
 
   /** A new pick (spec §1.6; plan Task 21b): a listen still playing, its tail included, is stopped first, so nothing of
@@ -174,7 +177,7 @@ export function Board({
 
   const exportRound = () => {
     if (!board) return;
-    const section = world.songOf(song, board.pins[0]).sections[board.number - 1];
+    const { section } = board;
     const input = {
       world: identity,
       song,

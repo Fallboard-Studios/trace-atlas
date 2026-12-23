@@ -15,7 +15,6 @@ import { holdFor, songOf, songPlace } from '../engine/songForm';
 import { sectionTune, type SectionTune } from '../engine/songSingers';
 import type { ThemeId } from '../data/bands/themes';
 import { currentWorldIdentity } from '../utils/worldIdentity';
-import { worldKeyOf } from '../utils/worldKey';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { bootWorld } from '../systems/worldBoot';
 import {
@@ -277,7 +276,7 @@ function watchForEnd(
 // ========================================
 
 /** The world a listen is heard in (§1.7): its seed (the Attenuation Style's name), its coordinates, its theme, and its
- *  key, `x:y`, the one its songs are drawn on. */
+ *  key, the one its songs are drawn on (melodyWorldKey of the active locale, `x:y`). */
 export interface BoardIdentity {
   readonly seed: string;
   readonly x: number;
@@ -309,8 +308,10 @@ export interface BoardWorld {
   readonly stopListen: typeof stopListen;
 }
 
-/** The address's world: the loaded identity (worldIdentity's), its key the locale's coordinates. A board always has a
- *  world: the stores roll one at module load, and the address names it. */
+/** The address's world: the loaded identity (worldIdentity's), its key the one the board's songs are read on
+ *  (melodyWorldKey of the active locale, as BOARD_WORLD's songOf reads it), so a candidate's stream and the song's
+ *  can never part (plan Task 21d). A board always has a world: the stores roll one at module load, and the address
+ *  names it. */
 function identity(): BoardIdentity {
   const loaded = currentWorldIdentity();
   if (!loaded) throw new Error('the board has no world loaded');
@@ -320,7 +321,7 @@ function identity(): BoardIdentity {
     x,
     y,
     theme: loaded.theme,
-    worldKey: worldKeyOf({ x, y }),
+    worldKey: melodyWorldKey(getActiveLocaleId()),
   };
 }
 

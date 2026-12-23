@@ -41,8 +41,6 @@ export const BOARD_WORDS = {
   /** The picks (Task 20). */
   picks: {
     song: 'Song',
-    /** The probe's section number (Task 7); Task 20's picks take a section type in its place. */
-    section: 'Section',
     type: 'Section type',
     round: (style: string, round: number) => `${style} round ${round}`,
     types: { verse: 'verse', chorus: 'chorus', bridge: 'bridge' } satisfies Record<

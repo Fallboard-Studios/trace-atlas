@@ -9,6 +9,7 @@ import { readMarks, type MarkStorage } from './boardMarks';
 import { tuneReading, type TuneIdeaReading, type TuneReading } from './tuneReading';
 import { newestRound } from './rounds';
 import { songOf, songPlace } from '../engine/songForm';
+import { pinFormOf } from '../engine/chordWalk';
 import { sectionTune, type TuneType } from '../engine/songSingers';
 import type { LaidSection, SectionType, SongPin, TuneCandidate } from '../types/song';
 
@@ -450,7 +451,7 @@ describe('Board', () => {
       section: {
         index: section,
         type: 'chorus' as const,
-        written: `${laid.written.key}:${laid.written.roles.join('-')}`,
+        written: exported.section.written,
         passes: laid.passes,
         hold: HOLD,
       },
@@ -461,6 +462,9 @@ describe('Board', () => {
       exportedAt: new Date(exported.exportedAt),
     };
     expect(exported).toEqual(boardExport(input));
+    // The written progression in pin form (§1.7), checked against the pin grammar's own writer, the section type
+    // aside, not against a copy of Board's template.
+    expect(`chorus:${exported.section.written}`).toBe(pinFormOf('chorus', laid.written));
     expect(name).toBe(exportFileName(input));
     expect(exported.candidates.filter((c) => c.verdict !== undefined)).toHaveLength(2);
     expect(exported.candidates[4].note).toBe('drags');

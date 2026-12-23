@@ -15,8 +15,8 @@ Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under 
 as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
 built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
 before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
-The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d.
-Next: Task 21a, then Gate 2.**
+The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
+built (21c widened by 21b's review to number each listen). Next: Gate 2.**
 
 ## Overview
 
@@ -2243,7 +2243,7 @@ are fixed in the commit that writes them.
   task-reviewer: APPROVE, nits: `console.error` restored after the assertions, so a failing case left it silenced
   (moved to `beforeEach`/`afterEach`); the Description's reason for the ref (reworded: the restart after a pick).
 
-- [ ] **Task 21d: `boardWords.ts`, `Board.tsx`, `boardWorld.ts` — the review's code nits**
+- [x] **Task 21d: `boardWords.ts`, `Board.tsx`, `boardWorld.ts` — the review's code nits**
 
   **Description:** The dead `picks.section` word goes. `Board` keeps the picked section from its own reading of the
   song (the centre's pinned song) and `exportRound` reads it from there, not from a second `songOf`. The Board test's
@@ -2255,9 +2255,9 @@ are fixed in the commit that writes them.
   fails if Board's `written` leaves pin form (a mutant: roles joined by spaces).
 
   **Acceptance criteria:**
-  - [ ] Nothing reads `BOARD_WORDS.picks.section`, and it is gone.
-  - [ ] `exportRound` calls no `songOf`.
-  - [ ] One key for the world under `src/board/`.
+  - [x] Nothing reads `BOARD_WORDS.picks.section`, and it is gone.
+  - [x] `exportRound` calls no `songOf`.
+  - [x] One key for the world under `src/board/`.
 
   **Mutants:** `written`'s roles joined by spaces (the export case fails).
 
@@ -2268,6 +2268,20 @@ are fixed in the commit that writes them.
   **Files:** `src/board/boardWords.ts`, `src/board/Board.tsx`, `src/board/Board.test.tsx`, `src/board/boardWorld.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `picks.section` gone (nothing read it). Board's memo
+  keeps `section`, the picked section of the centre's pinned song (`songOf(pins[0])`, a memo hit beside the readings'
+  own call for candidate 1, the centre never faulty); `exportRound` reads it. A candidate changes no section's
+  `written` or `passes` (`songFrom` takes them from the walks, the draws, the ending and the double; the candidate
+  reaches only the styles, the tunes and the reserves), as the memo's comment says. The export case takes the
+  exported `written` into `boardExport`'s input and checks `chorus:<written>` against `pinFormOf('chorus', …)`
+  (chordWalk.ts), the pin grammar's own writer. `identity()`'s key is `melodyWorldKey(getActiveLocaleId())`, the key
+  BOARD_WORLD reads the songs on; `worldKeyOf` leaves `src/board/`. Both routes read the current style's locale, so the
+  key's value cannot change and boardWorld.test.ts's identity test passes either way (no behaviour, as the Proof
+  says). Mutant: `written`'s roles joined by spaces (the export case fails; the old test, writing `-` itself, caught
+  it too: the gain is a check tied to the pin grammar, not to a copy of Board's template). `npx vitest run
+  src/board` 181 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer:
+  APPROVE, nit: `BoardIdentity`'s comment on the key (now names `melodyWorldKey`).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
