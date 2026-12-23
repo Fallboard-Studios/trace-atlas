@@ -7,8 +7,8 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
-to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i are from the review of Tasks 4
-to 7e; then Gate 1 (his listen).**
+to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i, from the review of Tasks 4
+to 7e, are built. Next: Gate 1 (his listen).**
 
 ## Overview
 
