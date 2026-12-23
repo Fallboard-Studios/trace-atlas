@@ -1435,7 +1435,7 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
 ### Phase 4: The round (Slice B, `feature/listening-board-board`)
 
-- [ ] **Task 12: `boardRound.ts` — a round's types and `candidateFaults`**
+- [x] **Task 12: `boardRound.ts` — a round's types and `candidateFaults`**
 
   **Description:** `src/board/boardRound.ts` exports `DialName` (the numeric fields of `TuneStyle` a round may
   name), `DialRange`, `BoardRound` and `BoardCandidate` (a number, `centre`, the `dials` moved, the whole `style`,
@@ -1451,9 +1451,9 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   with one note count.
 
   **Acceptance criteria:**
-  - [ ] Hymn has no fault (spec §1.4).
-  - [ ] Each fault names the dial it is about.
-  - [ ] The function is pure and imports nothing from the stores or the engine's stateful modules.
+  - [x] Hymn has no fault (spec §1.4).
+  - [x] Each fault names the dial it is about.
+  - [x] The function is pure and imports nothing from the stores or the engine's stateful modules.
 
   **Mutants:** accept odds adding to 0.9; skip the window check; count cells and not their note counts.
 
@@ -1464,6 +1464,25 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-board`:** `boardRound.ts` exports `DialName` (`TuneStyle`'s fields
+  less `id`, `cells` and `families`), `DialValue`, `DialRange`, `BoardRound`, `BoardCandidate` and
+  `candidateFaults(style)`, its words in `FAULT_WORDS` until Task 18, each starting with its dial. The window rule, in
+  the function's comment: an idea moved up has `window.ahead - aHeadroom` semitones over its first note
+  (`tuneWindow`, `headroomWindow`), and the figure keeps `leapSteps.fifth + 1` steps under the window's end
+  (`figureWindow`), so counted at a whole tone a step the room must be at least `2 * (leapSteps.fifth + 1)` (Hymn's 13
+  against 10). Past the four faults listed: a single odds (`leapOdds.fourth`, `againSameOdds`, `varyOdds.last`,
+  `bSwapOdds`) outside 0 to 1 is a fault, and each check asks that the value is sound, so a NaN (a set scaled to 1 from
+  all zeros, which Task 13 could make) is a fault. Eleven tests: none on Hymn; one each on `moveOdds` adding to 0.9, a
+  negative weight in a set adding to 1, `bSwapOdds` 1.2, a window of `{ behind: 0, ahead: 3 }`, `aHeadroom` 6 (5
+  passes), two cells of 3 notes, no families, NaN; odds off 1 by a float's slip pass; two faults at once. RED first
+  (no module). Mutants: odds within 0.11 taken (the 0.9 case fails); the window check skipped (both window cases fail);
+  cells counted, not their note counts (the cells case fails). `npx vitest run src/board/boardRound.test.ts` 11
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED,
+  the NaN must fix (built, test first) and three nits; again: APPROVE, nits: the step's wording (reworded); the extra
+  checks (named here); and a moved-down idea's window, whose top is `first + behind - aHeadroom`, so `behind` under
+  `aHeadroom` puts it below A's first note with no fault. Not built: the task does not name it and it would narrow
+  round 1's ranges; his call.
 
 - [ ] **Task 13: `boardRound.ts` — `candidatesOf`**
 
