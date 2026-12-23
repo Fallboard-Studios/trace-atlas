@@ -78,6 +78,7 @@ import { songOf } from '../engine/songForm';
 import { melodyWorldKey } from '../engine/regenerateMelody';
 import { currentSongBands } from '../data/bands/loadingContext';
 import { useAudioStore } from '../stores/audioStore';
+import { useLoadingStore, DEFAULT_LOADING } from '../stores/loadingStore';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { powerController, __resetPowerControllerForTest } from '../systems/powerController';
 import * as robotSystemsModule from '../systems/robotSystems';
@@ -95,6 +96,7 @@ import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../stores/loc
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuationStyleStore';
 import { useUIStore } from '../stores/uiStore';
 import { DockingState } from '../types/Robot';
+import type { SongBands } from '../data/bands/bandKeys';
 import type { SongPin } from '../types/song';
 import { MAX_ROBOTS, GAP_SECONDS } from '../constants';
 
@@ -231,6 +233,31 @@ describe('the board world', () => {
     }
     expect(firstSectionOf(1, 'chorus')).toBeGreaterThan(1);
     expect(absent).toBeGreaterThan(0);
+  });
+
+  // Plan Task 7i: under the installed theme's bands, not Classic's; Trench moves some song's first section of a type.
+  it("firstSectionOf reads the installed theme's song bands, as a theme= link installs them", () => {
+    buildBoardWorld();
+    const worldKey = melodyWorldKey(DEFAULT_LOCALE_ID);
+    const firstOf = (song: number, type: 'verse' | 'chorus' | 'bridge', bands?: SongBands) => {
+      const index = songOf(worldKey, song, null, bands).sections.findIndex((s) => s.type === type);
+      return index < 0 ? undefined : index + 1;
+    };
+    useLoadingStore.getState().setLoading({ theme: 'trench', aspects: {} });
+    try {
+      let moved = 0;
+      for (let song = 0; song < 6; song++) {
+        for (const type of ['verse', 'chorus', 'bridge'] as const) {
+          const own = firstOf(song, type, currentSongBands());
+          if (own !== firstOf(song, type)) moved++;
+          expect(firstSectionOf(song, type), `song ${song} ${type}`).toBe(own);
+        }
+      }
+      // Trench's bands move at least one first section from where Classic's put it, so the case can tell them apart.
+      expect(moved).toBeGreaterThan(0);
+    } finally {
+      useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
+    }
   });
 
   describe('the end of a listen', () => {

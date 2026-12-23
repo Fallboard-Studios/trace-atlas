@@ -1030,7 +1030,7 @@ before Gate 1: 7f changes what Gate 1 hears.
   `dropWatch()` calls left are `stopNow`'s and the definition. A Read of the two places; `npx vitest run src/board` 38
   passed (39 less the removed test); `npm run build:types` clean; `npx eslint src/board` clean.
 
-- [ ] **Task 7i: `boardWorld.test.ts` — `firstSectionOf` under a theme's bands**
+- [x] **Task 7i: `boardWorld.test.ts` — `firstSectionOf` under a theme's bands**
 
   **Description:** the review's nit: `firstSectionOf`'s test runs under Classic, so a `firstSectionOf` that passed
   Classic's bands, not the installed theme's (`currentSongBands()`), would pass it. A case under a theme whose song bands
@@ -1040,6 +1040,16 @@ before Gate 1: 7f changes what Gate 1 hears.
   **Proof:** a test of behaviour already there: it passes at once, and kills the mutant (Classic's bands passed), tried.
 
   **Dependencies:** Task 7d. **Files:** `src/board/boardWorld.test.ts`. **Scope:** XS
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** one test: with Trench installed through
+  `useLoadingStore.getState().setLoading` (as a `theme=` link installs it, the loading store's subscription installing
+  its bands), `firstSectionOf` over songs 0 to 5 and the three types gives the first section `songOf` lays in
+  `currentSongBands()`, and at least one of those differs from where Classic's bands put it, so the case can tell the two
+  apart; Classic is installed again in a `finally`. Trench was picked by a throwaway probe over all fourteen themes
+  (deleted): in this test's locale Trench, Float, Undertow, Floe, Wreck, Open Water and Polar Low move song 1's first
+  chorus from section 5 to 4 (Trench and Polar Low move more); the other seven move nothing in songs 0 to 5. It passed at
+  once, and kills the mutant, tried: `firstSectionOf` handing `songOf` no bands (Classic's) fails it (song 1's chorus 5,
+  not 4). `npx vitest run src/board` 39 passed; `npm run build:types` clean; `npx eslint src/board` clean.
 
 ### GATE 1: it plays — STOP, his listen (spec §5.2, gate 1)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
