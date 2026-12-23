@@ -11,7 +11,8 @@ to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7
 to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Task 8, begun, found two engine
 readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") was written
 before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved with one consider, taken on his word:
-Task 11a, built. Next: the rest of Checkpoint A.**
+Task 11a, built. Checkpoint A run on 2026-12-22: all but `npm test` clean (two slow tests timed out under the full
+run's load, the same speed as at Gate 1; his call) and his PR. Next: his call on the two timeouts, then his PR.**
 
 ## Overview
 
@@ -1395,13 +1396,34 @@ and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songS
 
 ### Checkpoint A: Slice A complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
+- [x] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
       test.
-- [ ] Look: the app on a preset link starts and sings as before.
+- [x] Look: the app on a preset link starts and sings as before.
 - [x] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
       2026-12-21; the notes above Tasks 3a and 3c); its findings acted on or answered.
 - [x] Gate 1's two rulings are recorded in the spec's §7.1 (2026-12-22: the fade home a clean stop, the wait fine).
 - [ ] His PR of `feature/listening-board-probe`.
+
+**Results (2026-12-22, at `e2fe10e2`, on his word "run the rest of Checkpoint A"):** `npm run build:types` clean;
+`npm run lint` 0 errors (the same 4 warnings); `npm run build` clean (the app's one 1,431 kB chunk, its usual size
+warning). **`npm test` not clean, so its box is left open:** 402 files, 17,446 passed, 1 skipped, 2 failed, both
+timeouts in `src/engine/songForm.test.ts` and not wrong answers: "never has two songs of a setlist alike, over 5,000
+keys beyond the grid" (over its 60 s) and "always ends the opener on its plain outro" (over its 30 s); and the two
+`onTaskUpdate` worker timeouts of backlog 66. Alone, at `e2fe10e2`, the two take 33.6 s and 18.9 s; at Gate 1's
+`59b5c8b7` (its `src/` checked out for the run, then HEAD's restored) 34.2 s and 18.9 s. So Tasks 8a to 11a did not slow
+them: each runs at half its limit or more alone, and the full run's load (about twice as slow) took them past it. Gate
+1's full run passed them. The first test's comment says "about 19 s alone"; it is 34 s now, at Gate 1 too. His call:
+raise the two limits, trim the sweeps, or leave them. The `dist/` look: `dist/` holds `index.html`, `favicon.svg` and
+`assets/` (one script, one stylesheet, the fonts); no `board.html`, nothing named for the board, and none of the
+board's names (`buildBoardWorld`, `boardSearch`, `BOARD_TAIL`, "Listening board") in the script; its three "board"
+matches are the app's own (`clipboard`, `roster-board`). Nothing outside `src/board/` imports from it (a grep). The app
+look: a fresh Vite on :5211 and headless Chrome over `scripts/perf/powered-world.mjs` (`?debug`, Power pressed),
+Kryndara's preset link (`?seed=kr1nd4ra&x=12&y=68`), the HUD's song, chord and sings lines read every 400 ms for 75 s:
+song 0's intro 1/7, out 7; the chorus intro at 42.4 s, out 12; Solar Tide sings the chorus from 53.1 s (the checkpoint
+"the pin at runtime" read 52.9 s, at the same 400 ms grain); 0 console errors; the screenshot shows the world drawn and
+the HUD live, 12 of 12 sounding. Not a listen. The script asks for `--mute-audio`, but `withPoweredWorld` does not hand
+`flags` on to Chrome, so this look and the one at "the pin at runtime" were not muted (that one's Results say muted).
+The HUD read 62 underruns (1323 ms) over 76 s in headless Chrome, as before (57, 1216 ms); not compared with a baseline.
 
 ---
 
