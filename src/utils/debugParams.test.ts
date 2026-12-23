@@ -416,6 +416,12 @@ describe('readSongPin (?pin=, on the dev server only)', () => {
     }
   });
 
+  it('never reads develop from the query: only the board sets it (AUDIO_OVERHAUL_LISTENING_BOARD Task 21k)', () => {
+    for (const query of ['?pin=develop:busiest', '?pin=develop:plain,section:3', '?pin=section:3,develop']) {
+      expect(readSongPin(query, true)?.develop, query).toBeUndefined();
+    }
+  });
+
   it('reads no pin with the dev flag off, whatever the query says', () => {
     for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double', '?pin=sing:4', '?pin=section:3,sing:4', '?pin=cast:two', '?pin=join:counter']) {
       expect(readSongPin(query, false), query).toBeNull();

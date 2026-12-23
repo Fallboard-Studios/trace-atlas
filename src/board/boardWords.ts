@@ -52,6 +52,10 @@ export const BOARD_WORDS = {
   /** The buttons. */
   buttons: {
     play: 'Play',
+    /** The tune as written, on every bar (Task 21k, ruling 15). */
+    undeveloped: 'Undeveloped',
+    /** The tune as busy as development makes it, on every bar (Task 21k, ruling 15). */
+    developed: 'Developed',
     replay: 'Replay',
     previous: 'Previous',
     next: 'Next',
@@ -76,6 +80,8 @@ export const BOARD_WORDS = {
     faults: 'faults',
     note: (number: number) => `Note on candidate ${number}`,
     playing: 'playing',
+    /** The status of a listen played another way than the song's (Task 21k). */
+    playingWays: { plain: 'playing undeveloped', busiest: 'playing developed' },
   },
 
   /** Each dial's plain name and how its value is said (§1.7). */

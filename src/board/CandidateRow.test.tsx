@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { CandidateRow, type CandidateRowProps } from './CandidateRow';
 import { BOARD_WORDS } from './boardWords';
 import { candidatesOf, type BoardCandidate, type DialName, type DialValue } from './boardRound';
@@ -182,7 +182,39 @@ describe('CandidateRow', () => {
     expect((play as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(play);
     expect(props.onPlay).toHaveBeenCalledTimes(1);
+    expect(props.onPlay).toHaveBeenCalledWith('song');
     expect(within(row).queryByText(BOARD_WORDS.row.faults)).toBeNull();
+  });
+
+  // Task 21k (spec §7.1, ruling 15): the tune undeveloped and developed, beside Play.
+  it('plays the tune undeveloped and developed from their own buttons', () => {
+    const { row, props } = renderRow();
+    fireEvent.click(within(row).getByRole('button', { name: BOARD_WORDS.buttons.undeveloped }));
+    fireEvent.click(within(row).getByRole('button', { name: BOARD_WORDS.buttons.developed }));
+    expect(vi.mocked(props.onPlay).mock.calls).toEqual([['plain'], ['busiest']]);
+  });
+
+  it('disables Undeveloped and Developed on a faulty candidate, as Play', () => {
+    const { row, props } = renderRow({
+      candidate: { ...SECOND, faults: [BOARD_WORDS.faults.cells] },
+    });
+    for (const name of [BOARD_WORDS.buttons.undeveloped, BOARD_WORDS.buttons.developed]) {
+      const each = within(row).getByRole('button', { name });
+      expect((each as HTMLButtonElement).disabled, name).toBe(true);
+      fireEvent.click(each);
+    }
+    expect(props.onPlay).not.toHaveBeenCalled();
+  });
+
+  it('names the way it is playing when it is not the song\u2019s', () => {
+    for (const way of ['plain', 'busiest'] as const) {
+      const { row } = renderRow({ playing: true, way });
+      expect(within(row).getByText(BOARD_WORDS.row.playingWays[way]), way).toBeTruthy();
+      expect(within(row).queryByText(BOARD_WORDS.row.playing), way).toBeNull();
+      cleanup();
+    }
+    renderRow({ playing: true, way: 'song' });
+    expect(screen.getByText(BOARD_WORDS.row.playing)).toBeTruthy();
   });
 
   it('shows a faulty candidate\u2019s faults and disables its Play', () => {
@@ -210,6 +242,8 @@ describe('CandidateRow', () => {
     const buttons = within(row).getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual([
       BOARD_WORDS.buttons.play,
+      BOARD_WORDS.buttons.undeveloped,
+      BOARD_WORDS.buttons.developed,
       BOARD_WORDS.marks.keep,
       BOARD_WORDS.marks.bin,
       BOARD_WORDS.marks.love,

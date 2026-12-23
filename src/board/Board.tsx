@@ -17,7 +17,7 @@ import {
 } from './boardMarks';
 import { tuneReading, type TuneReading } from './tuneReading';
 import { newestRound } from './rounds';
-import { CandidateRow } from './CandidateRow';
+import { CandidateRow, type PlayWay } from './CandidateRow';
 import { isDebugEnabled } from '../utils/debugParams';
 import type { TuneType } from '../engine/songSingers';
 import type { SongPin } from '../types/song';
@@ -71,6 +71,14 @@ function pinOf(
   };
 }
 
+/** `pin` played `way` (spec §7.1, ruling 15): as it is for the song's way; else with its `develop`, put before the
+ *  candidate so the pin still reads back as the same JSON (plan Task 21g). Readings are never worked out under it. */
+function wayPin(pin: SongPin, way: PlayWay): SongPin {
+  if (way === 'song') return pin;
+  const { candidate, ...head } = pin;
+  return { ...head, develop: way, ...(candidate ? { candidate } : {}) };
+}
+
 // ========================================
 // COMPONENT
 // ========================================
@@ -90,8 +98,9 @@ export interface BoardProps {
  * The listening board (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.6, §1.7; plan Task 20): the picks (a song, 1 by
  * default, and a section type, the chorus by default), and for the song's first section of that type the round's eight
  * candidates (the newest Hymn round's by default), each read from its own tune under the very pin it is played under.
- * Play on a row starts a listen of it from the top; Replay, Previous and Next play the row last played or its nearest
- * neighbour with no fault, wrapping at neither end; a faulty candidate is never played nor its tune written (spec
+ * Play on a row starts a listen of it from the top, and Undeveloped and Developed the same listen with the tune as written
+ * or as busy as development makes it (ruling 15); Replay, Previous and Next play the row last played or its nearest
+ * neighbour with no fault, in the way it was played, wrapping at neither end; a faulty candidate is never played nor its tune written (spec
  * §1.4). The row playing is marked until the listen ends. Marks and notes live in the board's state, read from
  * `storage` once and written to it on each change (boardMarks.ts); the export is boardExport's. A song that plays no
  * section of the type shows the empty state. Under `?debug` the world's report of each measure is logged (plan Task
@@ -107,9 +116,11 @@ export function Board({
   const [song, setSong] = useState(1);
   const [type, setType] = useState<TuneType>('chorus');
   const [marks, setMarks] = useState(() => readMarks(storage));
-  /** The row last played (its index), whether its listen is still going, and that listen's number (`listens`). */
+  /** The row last played (its index), the way it was played, whether its listen is still going, and that listen's
+   *  number (`listens`). */
   const [current, setCurrent] = useState<{
     index: number;
+    way: PlayWay;
     playing: boolean;
     listen: number;
   } | null>(null);
@@ -155,14 +166,14 @@ export function Board({
     setCurrent(null);
   };
 
-  const play = (index: number) => {
+  const play = (index: number, way: PlayWay) => {
     if (!board) return;
     const listen = ++listens.current;
-    setCurrent({ index, playing: true, listen });
+    setCurrent({ index, way, playing: true, listen });
     const end = () =>
       setCurrent((now) => (now?.listen === listen ? { ...now, playing: false } : now));
     world
-      .playAt(board.pins[index], end, isDebugEnabled() ? log : undefined)
+      .playAt(wayPin(board.pins[index], way), end, isDebugEnabled() ? log : undefined)
       .then((laid) => {
         if (!laid) end();
       })
@@ -247,21 +258,21 @@ export function Board({
         <button
           type="button"
           disabled={current === null}
-          onClick={() => current && play(current.index)}
+          onClick={() => current && play(current.index, current.way)}
         >
           {buttons.replay}
         </button>
         <button
           type="button"
           disabled={previous === undefined}
-          onClick={() => previous !== undefined && play(previous)}
+          onClick={() => current && previous !== undefined && play(previous, current.way)}
         >
           {buttons.previous}
         </button>
         <button
           type="button"
           disabled={next === undefined}
-          onClick={() => next !== undefined && play(next)}
+          onClick={() => current && next !== undefined && play(next, current.way)}
         >
           {buttons.next}
         </button>
@@ -282,11 +293,12 @@ export function Board({
               mark={entry?.mark}
               note={entry?.note ?? ''}
               playing={current?.index === i && current.playing}
+              way={current?.index === i ? current.way : undefined}
               onMark={(mark: Mark) =>
                 setMarks(setMark(storage, marks, whereOf(candidate.number), mark))
               }
               onNote={(note) => setMarks(setNote(storage, marks, whereOf(candidate.number), note))}
-              onPlay={() => play(i)}
+              onPlay={(way) => play(i, way)}
             />
           );
         })

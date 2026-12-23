@@ -1013,7 +1013,8 @@ const NO_SUNG: ReadonlyMap<string, SungBar> = new Map();
  * laid section's singers, the measure's `parts` (the group in front's fullness, which develops the tune) and the roster
  * in order, each robot with its development floor (a singer sings in TUNE_OCTAVES, whatever its own range) and the
  * measure's `seats`, which find the lead that sings in a world with no singer laid (spec §1.19); each bar through
- * sungBarOf. The pin only decides who the singers are, when the section is laid. A bar is known by its events,
+ * sungBarOf. The pin decides who the singers are, when the section is laid, and, on the listening board alone, may fix
+ * the tune's position for a listen (its `develop`; docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §7.1, ruling 15). A bar is known by its events,
  * so two different bars never share a key (a chair keeps its moved bar under it) and the same bar sung again is the
  * same key.
  */
@@ -1032,7 +1033,8 @@ function sungOnMeasure(
     id: robot.id,
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
-  const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, parts, roster, seats);
+  const develop = getSongPin()?.develop;
+  const bars = sungBarsOn({ worldKey: world.worldKey, place, song, develop }, at.section, measure, parts, roster, seats);
   if (bars.size === 0) return NO_SUNG;
   const sung = new Map<string, SungBar>();
   bars.forEach((events, robotId) => sung.set(robotId, sungBarOf(robotId, events, JSON.stringify(events))));

@@ -235,6 +235,62 @@ describe('Board', () => {
     }
   });
 
+  // Task 21k (spec §7.1, ruling 15): the tune undeveloped and developed, on the pin as develop.
+  describe('the tune undeveloped and developed (plan Task 21k)', () => {
+    const press = async (n: number, name: string) => {
+      await act(async () => {
+        fireEvent.click(within(row(n)).getByRole('button', { name }));
+      });
+    };
+
+    it('Developed plays the row under its pin with develop busiest, Undeveloped plain, Play none', async () => {
+      const { playAt } = renderBoard();
+      const { candidates } = picked(1, 'chorus');
+      await press(3, BOARD_WORDS.buttons.developed);
+      await press(3, BOARD_WORDS.buttons.undeveloped);
+      await press(3, BOARD_WORDS.buttons.play);
+      const base = pinOf(1, 'chorus', candidates[2]);
+      const { candidate, ...head } = base;
+      expect(playAt.mock.calls.map(([pin]) => pin)).toStrictEqual([
+        { ...head, develop: 'busiest', candidate },
+        { ...head, develop: 'plain', candidate },
+        base,
+      ]);
+      expect(within(row(3)).queryByText(BOARD_WORDS.row.playing)).toBeTruthy();
+    });
+
+    it('puts develop after cast and join and before the candidate, so the pin reads back as the same JSON', async () => {
+      const { playAt } = renderBoard({}, { cast: 'two', join: 'harmony' });
+      await press(3, BOARD_WORDS.buttons.developed);
+      const [pin] = playAt.mock.calls[0];
+      expect(Object.keys(pin).slice(-4)).toEqual(['cast', 'join', 'develop', 'candidate']);
+      try {
+        setSongPin(pin, true);
+        expect(JSON.stringify(getSongPin())).toBe(JSON.stringify(pin));
+      } finally {
+        setSongPin(null, true);
+      }
+    });
+
+    it('Replay and Next keep the way the row was played, and the row names it', async () => {
+      const { playAt } = renderBoard();
+      await press(3, BOARD_WORDS.buttons.developed);
+      expect(within(row(3)).getByText(BOARD_WORDS.row.playingWays.busiest)).toBeTruthy();
+      await act(async () => fireEvent.click(button(BOARD_WORDS.buttons.replay)));
+      await act(async () => fireEvent.click(button(BOARD_WORDS.buttons.next)));
+      await press(4, BOARD_WORDS.buttons.undeveloped);
+      await act(async () => fireEvent.click(button(BOARD_WORDS.buttons.previous)));
+      expect(playAt.mock.calls.map(([pin]) => pin.develop)).toEqual([
+        'busiest',
+        'busiest',
+        'busiest',
+        'plain',
+        'plain',
+      ]);
+      expect(within(row(3)).getByText(BOARD_WORDS.row.playingWays.plain)).toBeTruthy();
+    });
+  });
+
   it('with no cast or join, hands playAt the pin as before', async () => {
     const { playAt } = renderBoard();
     const { candidates } = picked(1, 'chorus');

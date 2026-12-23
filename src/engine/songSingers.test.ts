@@ -862,6 +862,54 @@ describe('Task 40: singerPartOn and sungBarsOn on the laid singers', () => {
     expect(moved, "precondition: the floor changes a bar").toBeGreaterThan(0);
   });
 
+  describe("Listening board Task 21k: the world's develop sets the tune's position, whatever the fullness", () => {
+    /** The tune's bar on `measure` at `position` exactly, at the singer's floor of 1. */
+    const tuneAtPosition = (measure: number, position: (busy: number) => number) => {
+      const section = song.sections[2];
+      const letter = chorusSung.form[Math.floor((measure - CHORUS_TWO.start) / (section.chords.length * CHORUS_TWO.hold))];
+      const { busy } = letter ? tuneChanges(chorusSung.tune, letter) : { busy: 0 };
+      return tuneBarOn(chorusSung, section, CHORUS_TWO, measure, { range: TUNE_OCTAVES, position: position(busy), floor: 1 });
+    };
+    const sungUnder = (develop: 'plain' | 'busiest', fullness: number, measure: number) =>
+      sungBarsOn({ ...world, develop }, CHORUS_TWO, measure, heldAt(fullness, 'r1', 'r2'), ROSTER).get('r2')!;
+
+    it('under plain the tune is at position 0 on every bar of the chorus, at a fullness of 0, 25 and 100', () => {
+      let differs = 0;
+      for (let k = 0; k < CHORUS_BARS; k++) {
+        const measure = START + k;
+        const written = tuneAtPosition(measure, () => 0);
+        for (const fullness of [0, FULLNESS_AS_WRITTEN, 100]) {
+          expect(sungUnder('plain', fullness, measure), `${fullness} on bar ${k}`).toEqual(written);
+        }
+        if (JSON.stringify(written) !== JSON.stringify(tuneAt(CHORUS_TWO, measure, 100))) differs++;
+      }
+      // Not vacuous: at 100 the fullness would have made some bar busier.
+      expect(differs).toBeGreaterThan(0);
+    });
+
+    it("under busiest the tune is at the pass's whole busy count on every bar, at a fullness of 0, 25 and 100", () => {
+      let differs = 0;
+      for (let k = 0; k < CHORUS_BARS; k++) {
+        const measure = START + k;
+        const busiest = tuneAtPosition(measure, (busy) => busy);
+        for (const fullness of [0, FULLNESS_AS_WRITTEN, 100]) {
+          expect(sungUnder('busiest', fullness, measure), `${fullness} on bar ${k}`).toEqual(busiest);
+        }
+        if (JSON.stringify(busiest) !== JSON.stringify(tuneAt(CHORUS_TWO, measure, FULLNESS_AS_WRITTEN))) differs++;
+      }
+      // Not vacuous: at 25 the fullness would have left some bar as written.
+      expect(differs).toBeGreaterThan(0);
+    });
+
+    it('with none the fullness leads, as before', () => {
+      for (let k = 0; k < CHORUS_BARS; k++) {
+        const measure = START + k;
+        const bars = sungBarsOn({ ...world, develop: undefined }, CHORUS_TWO, measure, heldAt(60, 'r1', 'r2'), ROSTER);
+        expect(bars.get('r2'), `bar ${k}`).toEqual(tuneAt(CHORUS_TWO, measure, 60));
+      }
+    });
+  });
+
   it('every singer sings in octaves 3 to 6, its own range not read', () => {
     for (let k = 0; k < CHORUS_BARS; k++) {
       for (const e of sungBarsOn(world, CHORUS_TWO, START + k, heldAt(100, 'r2'), ROSTER).get('r2')!) {
@@ -1961,6 +2009,27 @@ describe('Task 62: the harmony', () => {
     }
     // Not vacuous: the harmony is no copy of the tune.
     expect(differs).toBeGreaterThan(0);
+  });
+
+  it("Listening board Task 21k: under busiest the harmony is moved from the busiest tune's bar, as the tune singer sings it", () => {
+    let busier = 0;
+    for (let k = 2 * PASS_BARS; k < CHORUS_BARS; k++) {
+      const measure = START + k;
+      const sung = bars({ ...worldOf(), develop: 'busiest' }, CHORUS_TWO, measure);
+      const section = song.sections[1];
+      const tuneOf = sectionTune(WORLD, PLACE, song, 1)!;
+      const letter = tuneOf.form[Math.floor((measure - START) / (section.chords.length * HOLD))];
+      const { busy } = tuneChanges(tuneOf.tune, letter!);
+      const tune = tuneBarOn(tuneOf, section, CHORUS_TWO, measure, { range: TUNE_OCTAVES, position: busy, floor: 1 });
+      const chord = chordOn(measure);
+      expect(sung.get('r2'), `tune on bar ${k}`).toEqual(tune);
+      expect(sung.get('r1'), `harmony on bar ${k}`).toEqual(
+        chairEvents(chord.notes, tune, 'second', seatChair(WORLD, 'r1'), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)
+      );
+      if (JSON.stringify(tune) !== JSON.stringify(tuneAt(CHORUS_TWO, measure))) busier++;
+    }
+    // Not vacuous: the busiest tune differs from the tune at 25 on some bar of the fuller pass.
+    expect(busier).toBeGreaterThan(0);
   });
 
   it('on any other pass of the chorus the main singer has no bar and plays its own melody', () => {

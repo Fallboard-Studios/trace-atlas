@@ -19,8 +19,7 @@ The review of Tasks 15 to 21 approved with three considers and five nits, all ta
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
 singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
-is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is written. Next: Task 21k, then
-Gate 2.**
+is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Next: Gate 2.**
 
 ## Overview
 
@@ -2544,7 +2543,7 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   board's pin and rebuilds the roster); nits taken: the readings' call count checked exactly, the spec's "once a page
   load" now "once a mount". Not done: a listen by ear (his, at Gate 2).
 
-- [ ] **Task 21k: each tune undeveloped and developed (spec §7.1, ruling 15)**
+- [x] **Task 21k: each tune undeveloped and developed (spec §7.1, ruling 15)**
 
   **Description:** Crawford, 2026-12-23: "is it possible to add a developed version of each melody example for me to
   hear? perhaps an undeveloped one as well?"; asked, the tune's own development, busier against plain.
@@ -2570,13 +2569,13 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   CandidateRow.test.tsx`: the two buttons call `onPlay` with their ways, Play with `'song'`; disabled with a fault; the
   status names the way. `src/board/Board.test.tsx`: Developed hands `playAt` the candidate's pin with `develop:
   'busiest'` before the candidate (the JSON round-trip, as Task 21g's case); Undeveloped `plain`; Play none; Replay
-  and Next keep the way; the readings' pins carry none.
+  and Next keep the way. `src/utils/debugParams.test.ts`: `?pin=` never sets `develop`.
 
   **Acceptance criteria:**
-  - [ ] Each row plays its tune three ways: as the song plays it, undeveloped (as written) and developed (busiest).
-  - [ ] Nothing else in a listen changes with the way: the band, the room, the casting, the readings, the export.
-  - [ ] `?pin=` on the app or the board never sets `develop`.
-  - [ ] The pin still round-trips as the same JSON.
+  - [x] Each row plays its tune three ways: as the song plays it, undeveloped (as written) and developed (busiest).
+  - [x] Nothing else in a listen changes with the way: the band, the room, the casting, the readings, the export.
+  - [x] `?pin=` on the app or the board never sets `develop`.
+  - [x] The pin still round-trips as the same JSON.
 
   **Mutants:** `plain` read as the fullness's position; `busiest` read as `busy − 1` or the fullness's; the engine not
   handing the pin's `develop` in; `pinOf` dropping it; `develop` after the candidate; Replay forgetting the way.
@@ -2588,9 +2587,32 @@ Task 21f's count too); `npm run build:types` clean; `npm run
 
   **Files:** `src/types/song.ts`, `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`,
   `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/board/boardWords.ts`,
-  `src/board/CandidateRow.tsx`, `src/board/CandidateRow.test.tsx`, `src/board/Board.tsx`, `src/board/Board.test.tsx`
+  `src/board/CandidateRow.tsx`, `src/board/CandidateRow.test.tsx`, `src/board/Board.tsx`, `src/board/Board.test.tsx`,
+  `src/utils/debugParams.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described. `sungBarsOn` reads the world's `develop`
+  through one `positionOf(fullness)` for every tune voice; `wayPin` in `Board.tsx` puts `develop` on a played pin
+  only, so the readings and the export are worked out under the song's pins as before. Tests: songSingers, four (plain
+  and busiest each at a fullness of 0, 25 and 100 on all 24 chorus bars, each not vacuous; none, the fullness leads;
+  the harmony moved from the busiest bar on the fuller pass); AudioEngine, one (under `setupSung`, `busiest` heard as
+  the tune at 100 and `plain` at 25 on bars 12 to 43, each differing from the chorus's own fullness on some bar);
+  CandidateRow, three new and two widened (the ways, disabled with a fault, the status naming the way; Play calls
+  `'song'`; the button order); Board, three (the three pins, exact; `develop` between `join` and the candidate and the
+  JSON round-trip; Replay, Next and Previous keep the way and the row names it); debugParams, one. RED first (sung
+  bars 3 on behaviour; the engine case on a missing strike; row and board 9 on the missing buttons). The debugParams
+  case passed on its first run, since the parser never knew the part: a guard, not a RED. Mutants, each failing:
+  `plain` dropped (1); `busiest` as `busy − 1` (2); the engine not handing `develop` in (1); `develop` dropped from the
+  pin (3); `develop` after the candidate (1); Replay as the song's way (1); Next as the song's way (1); the status
+  always the song's (1); Play's pin carrying `develop: undefined` (2, after the review's nit). `npx vitest run src/board
+  src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts src/utils/debugParams.test.ts
+  src/systems/busyRun.test.ts` 1096 passed (1095 after the review); `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). task-reviewer: APPROVE; nits taken: this file added to the Files line, Play's pin
+  checked with `toStrictEqual`, a readings case dropped (worked out before any press, it could not fail); left: line
+  lengths over Prettier's width in `songSingers.ts`, `AudioEngine.ts` and a `Board.tsx` comment (lint passes; those
+  files already hold such lines). Not done: a look at the row's three buttons in the browser and a listen by ear (his,
+  at Gate 2).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

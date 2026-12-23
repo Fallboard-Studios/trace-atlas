@@ -235,6 +235,10 @@ export interface SongPin {
    *  every song, the other two types in the song's own style. Never read from `?pin=`; the listening board sets it
    *  (setSongPin). */
   candidate?: TuneCandidate;
+  /** The singer's tune at a fixed position for a listen (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §7.1, ruling 15):
+   *  `plain` as written, `busiest` its pass's whole busy count, on every bar; none, the group in front's fullness
+   *  develops it. Never read from `?pin=`; the listening board sets it (setSongPin). */
+  develop?: 'plain' | 'busiest';
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

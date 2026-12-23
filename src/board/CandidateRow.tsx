@@ -4,6 +4,7 @@
 import type { BoardCandidate, DialName, DialValue } from './boardRound';
 import type { Mark } from './boardMarks';
 import type { TuneReading } from './tuneReading';
+import type { SongPin } from '../types/song';
 import { BOARD_WORDS } from './boardWords';
 import { RhythmStrip } from './RhythmStrip';
 import './CandidateRow.css';
@@ -14,6 +15,17 @@ import './CandidateRow.css';
 
 /** The marks in the order their buttons stand. */
 const MARK_ORDER: readonly Mark[] = ['keep', 'bin', 'love'];
+
+/** How a listen plays the candidate's tune (spec §7.1, ruling 15): as the song develops it (Play), as written
+ *  (Undeveloped) or as busy as development makes it (Developed). */
+export type PlayWay = 'song' | NonNullable<SongPin['develop']>;
+
+/** The play buttons in the order they stand, each with its way. */
+const PLAY_BUTTONS: readonly { way: PlayWay; word: string }[] = [
+  { way: 'song', word: BOARD_WORDS.buttons.play },
+  { way: 'plain', word: BOARD_WORDS.buttons.undeveloped },
+  { way: 'busiest', word: BOARD_WORDS.buttons.developed },
+];
 
 /** `value` of `dial` as the board says it (boardWords.ts). */
 function sayDial(dial: DialName, value: DialValue): string {
@@ -37,17 +49,20 @@ export interface CandidateRowProps {
   readonly note: string;
   /** Whether this candidate is the one playing. */
   readonly playing: boolean;
+  /** The way it is playing, while it plays: the song's when none is given. */
+  readonly way?: PlayWay;
   /** A mark button pressed, with its mark (the board clears a mark pressed again). */
   readonly onMark: (mark: Mark) => void;
   /** The note box typed in, with its whole text. */
   readonly onNote: (note: string) => void;
-  /** Play pressed. */
-  readonly onPlay: () => void;
+  /** Play, Undeveloped or Developed pressed, with its way. */
+  readonly onPlay: (way: PlayWay) => void;
 }
 
 /**
  * One candidate's row (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.7, §1.4; plan Task 19): its number, the centre
- * named as such; Play, disabled where the candidate has a fault, and whether it is playing; each dial the round moves
+ * named as such; Play, Undeveloped and Developed (ruling 15), disabled where the candidate has a fault, and whether it
+ * is playing, in which way when not the song's; each dial the round moves
  * with this candidate's value in words and the centre's beside it (none beside on the centre's own row); the family
  * and, for A and B, the cells its tune drew, `flat`, `low`, the redraws and B's swap where kept so (the plan's guard on a
  * style the maker writes badly from), and the rhythm strip; its
@@ -61,6 +76,7 @@ export function CandidateRow({
   mark,
   note,
   playing,
+  way = 'song',
   onMark,
   onNote,
   onPlay,
@@ -79,10 +95,22 @@ export function CandidateRow({
           {words.candidate(candidate.number)}
           {candidate.centre && <span className="candidate-row-centre-name"> {words.centre}</span>}
         </h2>
-        <button type="button" className="candidate-row-play" disabled={faulty} onClick={onPlay}>
-          {BOARD_WORDS.buttons.play}
-        </button>
-        {playing && <span className="candidate-row-status">{words.playing}</span>}
+        {PLAY_BUTTONS.map((each) => (
+          <button
+            type="button"
+            key={each.way}
+            className="candidate-row-play"
+            disabled={faulty}
+            onClick={() => onPlay(each.way)}
+          >
+            {each.word}
+          </button>
+        ))}
+        {playing && (
+          <span className="candidate-row-status">
+            {way === 'song' ? words.playing : words.playingWays[way]}
+          </span>
+        )}
       </div>
 
       <ul className="candidate-row-dials">
