@@ -17,7 +17,8 @@ built; its review found a moved-down idea's window unchecked, and Task 12a (his 
 before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
-built on his word. Next: Gate 2.**
+built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is written. Next:
+Task 21h, then Gate 2.**
 
 ## Overview
 
@@ -29,8 +30,8 @@ and then the pin learns to carry a candidate. **Slice B** is the board itself: t
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
 Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
-review), Tasks 21a to 21d (from the review of Tasks 15 to 21) and Tasks 21e to 21g (left open after them) make the
-total 46. The pure
+review), Tasks 21a to 21d (from the review of Tasks 15 to 21), Tasks 21e to 21g (left open after them) and Task 21h
+(ruling 12) make the total 47. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -112,6 +113,7 @@ Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task
                              │
           Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
           Task 21e (Prettier) → Task 21f (a write keeps another board's marks) → Task 21g (the pin's JSON round-trips)
+          Task 21h (the board's band cut; ruling 12)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -2392,6 +2394,41 @@ build its song again. Written as Tasks 21e to 21g.
 Task 21f's count too); `npm run build:types` clean; `npm run
   lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nit: the comment named one copy where `getSongPin`
   copies again (reworded); not traced by it, the memo key's world key (traced here, above).
+
+- [ ] **Task 21h: the board's band cut — the band 15% quieter under the tune, on the board only (spec §7.1, ruling 12)**
+
+  **Description:** Crawford, 2026-12-23: "one of the backing companies is really piercing. Can we reduce non-melodies
+  by 15%"; on the board only, 15% quieter to the ear. `busLifts.ts` gains `deepenSingerRoom(db, dev = DEV_TUNING)`:
+  under the dev flag, a finite dB at or under 0 is kept, anything else (over 0, not finite) reads as 0, and outside
+  it nothing changes. `singerRoomOf` adds the kept dB to `singerRoomDipDb(bandOut)`, so it reaches exactly the robots
+  the room dips (not the singer, not an added part, nobody while nobody sings). It is the page's, not the world's:
+  `clearBusLifts` keeps it. `boardWorld.ts` gains `BOARD_BAND_CUT_DB = 10 × log₂ 0.85` (about −2.34 dB) and
+  `buildBoardWorld` sets it once, before the boot; `__resetBoardWorldForTest` sets it back to 0. A file outside the
+  spec's §2 until ruling 12 (now listed there).
+
+  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts`: deepened by −2 dB, a band robot reads the room's
+  dip less 2 dB for one and for three robots out; the singer, an added part and everyone with nobody singing read 1;
+  with the dev flag off nothing changes; over 0, NaN and ±Infinity read as 0; `clearBusLifts` keeps it; 0 sets it
+  back. `src/board/boardWorld.test.ts`: `BOARD_BAND_CUT_DB` is about −2.34; after `buildBoardWorld`, with a singer and
+  one robot out, a band robot reads −3 dB plus `BOARD_BAND_CUT_DB`.
+
+  **Acceptance criteria:**
+  - [ ] On the board, every robot the room dips sits `BOARD_BAND_CUT_DB` further down while the tune sounds.
+  - [ ] The app's room is unchanged: no caller outside `src/board/`, and nothing outside the dev flag.
+  - [ ] The cut survives a listen's teardown (`clearBusLifts`).
+
+  **Mutants:** the cut added for the singer too; `clearBusLifts` resetting it; the dev flag not read; a positive dB
+  kept; `buildBoardWorld` not setting it.
+
+  **Verification:** `npx vitest run src/engine/audioEngine/busLifts.test.ts src/board` passes; `npm run
+  build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21g.
+
+  **Files:** `src/engine/audioEngine/busLifts.ts`, `src/engine/audioEngine/busLifts.test.ts`,
+  `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+
+  **Estimated scope:** XS
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

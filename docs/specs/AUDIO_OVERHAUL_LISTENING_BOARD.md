@@ -348,7 +348,8 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 
 - `TUNE_STYLES`: no number in it changes.
 - Every stream that exists today, and the order of its draws. A world with no candidate pinned plays what it plays.
-- The room's numbers and rules.
+- The room's numbers and rules in the app. On the board alone, the band sits a further `BOARD_BAND_CUT_DB` down while
+  the tune sounds (§7.1, ruling 12; plan Task 21h).
 - `?pin=`'s grammar: no new part is read from the address.
 - Saves, links, the session store's keys.
 - `Locale.song`'s shape, but for one optional field: a break under `once` records the section it follows (§1.3). It
@@ -385,7 +386,8 @@ src/
 │   ├── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate; SectionTune carries
 │   │                              its style, and sectionNeeds takes the styles (plan Task 8a)
 │   ├── tuneMaker.ts               relanded and tuneWindowOf take the style, not its id (plan Task 8a)
-│   └── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
+│   ├── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
+│   └── audioEngine/busLifts.ts    deepenSingerRoom: the board's band cut, dev only (§7.1, ruling 12; plan Task 21h)
 └── systems/
     └── worldTransition.ts         the teardown the board calls, exported (only if §1.6 step 1 needs it)
 docs/
@@ -422,7 +424,8 @@ Test files sit beside each `.ts` above that has behaviour. `vite.config.ts` is n
   - A new dependency. None is expected.
   - Touching a file outside §2.
 - **Never:**
-  - Change a number in `TUNE_STYLES`, a room number, or any existing stream.
+  - Change a number in `TUNE_STYLES`, a room number the app plays, or any existing stream. The board's band cut
+    (§7.1, ruling 12) is the board's alone.
   - Read a new part from `?pin=`, or write anything the board does to a save, a link or the session store.
   - A test that reads a source, doc, CSS or built file's text. "No board in a build" is a look (§5.3).
   - A permanent test that pins a candidate's notes.
@@ -540,7 +543,8 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
 Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22,
-and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
+and Gate 1 (2026-12-22) heard it and ruled Q8. A twelfth, the board's band cut, was ruled before Gate 2's listen.
+Nothing here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
    needs, so a different tune can change the band's notes a little.
@@ -608,6 +612,15 @@ and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
     (a) `probe` and `candidate`; (b) `round`, `reading`, `board` and `docs`.
 11. **The roadmap entry (the intent's question 8).** **Recommended: the plan's first task writes roadmap 106** and
     replaces plan.md Stage 9's "No number yet", as the groundwork's did.
+12. **The band under the tune on the board (Crawford, 2026-12-23, before Gate 2's listen).** "One of the backing
+    companies is really piercing. Can we reduce non-melodies by 15%." Asked where, he chose **the board only**, not the
+    app and not phase 4's notes; asked how much, **15% quieter to the ear**: about −2.3 dB (`BOARD_BAND_CUT_DB`,
+    `10 × log₂ 0.85`, loudness doubling every 10 dB). So while the tune sounds, every robot the singer's room dips
+    sits that much further down on the board; the singer and an added part are not touched, and with nobody singing
+    nobody is. The app's room is unchanged. This departs from the intent's "the board plays the room exactly as
+    shipped" (the intent's Q3) by his choice: the board's mix is now one no world plays, a little in the tune's favour.
+    The cut is the board's, set once a page load through a dev-only engine setter (`deepenSingerRoom`, plan Task 21h);
+    the room's dials stay phase 4's.
 
 ### 7.2 What Claude assumed
 
