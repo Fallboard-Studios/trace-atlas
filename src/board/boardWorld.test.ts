@@ -315,9 +315,10 @@ describe('the board world', () => {
     }
   });
 
-  it('BOARD_WORLD plays, builds and picks through the functions the board already had', () => {
+  it('BOARD_WORLD plays, stops, builds and picks through the functions the board already had', () => {
     expect(BOARD_WORLD.build).toBe(buildBoardWorld);
     expect(BOARD_WORLD.playAt).toBe(playAt);
+    expect(BOARD_WORLD.stopListen).toBe(stopListen);
     expect(BOARD_WORLD.firstSectionOf).toBe(firstSectionOf);
   });
 

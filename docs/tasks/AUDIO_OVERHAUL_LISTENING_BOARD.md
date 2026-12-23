@@ -2157,7 +2157,7 @@ are fixed in the commit that writes them.
   `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: `Board.test.tsx` off the Files line
   (named above), the second tab (named above), Board's comment (reworded).
 
-- [ ] **Task 21b: `boardWorld.ts`, `Board.tsx` — a change of pick stops the listen**
+- [x] **Task 21b: `boardWorld.ts`, `Board.tsx` — a change of pick stops the listen**
 
   **Description:** `BoardWorld` gains `stopListen` (boardWorld.ts's, its first caller). Changing the song or the
   section type while a listen is playing (a row marked playing, its tail included) calls `world.stopListen()` before
@@ -2169,8 +2169,8 @@ are fixed in the commit that writes them.
   listen's `onEnd`, calls it not at all. `src/board/boardWorld.test.ts`: `BOARD_WORLD.stopListen` is `stopListen`.
 
   **Acceptance criteria:**
-  - [ ] A pick during a listen stops it (spec §1.6).
-  - [ ] A pick with no listen playing stops nothing.
+  - [x] A pick during a listen stops it (spec §1.6).
+  - [x] A pick with no listen playing stops nothing.
 
   **Mutants:** never stop on a pick; stop on every pick; leave `stopListen` off `BOARD_WORLD`.
 
@@ -2183,25 +2183,49 @@ are fixed in the commit that writes them.
 
   **Estimated scope:** S
 
-- [ ] **Task 21c: `Board.test.tsx` — a superseded listen's end leaves the new row playing**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `BoardWorld.stopListen` and `BOARD_WORLD.stopListen`
+  (boardWorld.ts's own, its first caller). `pick` calls `world.stopListen()` when `current?.playing` (a rejection
+  logged), before the new song and type are set; `playing` holds through the tail until `onEnd`, so a pick in the tail
+  stops too, and `dropWatch` clears the pending pause, so neither the pause nor the old `onEnd` runs after. A pick
+  while a build is queued stops once that build has laid its watch (`stopListen`'s `building.then(stopNow)`); a Play
+  at once after the pick chains its build on the same settled promise after the stop, so the stop never lands on the
+  new listen. Tests, 5 in `Board.test.tsx` (the fake world gains a `stopListen` spy): a type change during a listen
+  stops it once and leaves no row playing; a song change likewise; nothing played, nothing stopped; after `onEnd`,
+  nothing stopped; two picks in a row stop once. `boardWorld.test.ts`'s wiring test names `stopListen`. RED first (4
+  failed; the two "stops nothing" cases pass before and after). Mutants: never stop (the RED); stop on every pick (3
+  fail); `current !== null` for `current?.playing` (1 fails, the after-`onEnd` case); `stopListen` off `BOARD_WORLD`
+  (the wiring test's RED). `npx vitest run src/board` 178 passed; `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). task-reviewer: APPROVE, nits: the guard on `end` is the row's index, so the same row
+  number on a new pick, played while the old pick's build is still queued, has its playing mark cleared if that old
+  build fails or lays nothing (before this task too; **taken into Task 21c**, below); the `BoardWorld` comment
+  (reworded); "leaves no row playing" passes without the change, as `setCurrent(null)` was there (kept: the Proof
+  names it).
 
-  **Description:** Tests only. Play on row 3 whose build is held, then Play on row 4; row 3's build then rejects, or
-  lays nothing: row 4 is still marked playing, and row 3 is not. The guard is already there (Task 20); this gives it
-  a test.
+- [ ] **Task 21c: `Board.tsx` — a superseded listen's end leaves the new listen playing**
 
-  **Proof:** Test — `src/board/Board.test.tsx`, green on its first run (the guard exists); the mutant below is the
-  proof it bites.
+  **Description:** Widened from tests only by Task 21b's review: the guard on a listen's `end` asks for the row's
+  index, so the same row number on a new pick, played while the old pick's build is still queued, is cleared when the
+  old build rejects or lays nothing. Each Play is numbered (a counter Board keeps outside its state, as no state may
+  hold a runtime handle and a plain count needs no render), and a listen's `end` clears the playing mark only when the
+  listen marked is its own.
+
+  **Proof:** RED test — `src/board/Board.test.tsx`: Play on row 3 whose build is held, then a change of pick and Play
+  on row 3 of the new pick; the old build then rejects: the new row 3 is still playing (fails on the index guard).
+  Green from the start, and kept: Play on row 3 held, then Play on row 4; row 3's build rejects, or lays nothing: row
+  4 is still playing, and row 3 is not.
 
   **Acceptance criteria:**
   - [ ] Both paths (a rejected build, a build that lays nothing) are covered.
+  - [ ] The same row on a new pick is told from the old pick's.
 
-  **Mutants:** `end` clears whatever row is current (the review's mutant, which survived).
+  **Mutants:** `end` clears whatever listen is current (the review's mutant, which survived); the guard back on the
+  row's index (the new pick's case fails).
 
   **Verification:** `npx vitest run src/board/Board.test.tsx` passes.
 
   **Dependencies:** Task 21b.
 
-  **Files:** `src/board/Board.test.tsx`
+  **Files:** `src/board/Board.tsx`, `src/board/Board.test.tsx`
 
   **Estimated scope:** XS
 

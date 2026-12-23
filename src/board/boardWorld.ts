@@ -305,6 +305,8 @@ export interface BoardWorld {
   readonly firstSectionOf: typeof firstSectionOf;
   /** playAt. */
   readonly playAt: typeof playAt;
+  /** stopListen: called by Board when a pick changes under a listen (plan Task 21b). */
+  readonly stopListen: typeof stopListen;
 }
 
 /** The address's world: the loaded identity (worldIdentity's), its key the locale's coordinates. A board always has a
@@ -336,6 +338,7 @@ export const BOARD_WORLD: BoardWorld = {
   },
   firstSectionOf,
   playAt,
+  stopListen,
 };
 
 /** Test seam: back to a page load that has built nothing and queued no build, so a test that fails with a start held

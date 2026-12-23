@@ -42,6 +42,7 @@ const LAID: LaidSection = {
 
 function fakeWorld() {
   const playAt = vi.fn<PlayAt>(async () => LAID);
+  const stopListen = vi.fn<BoardWorld['stopListen']>(async () => {});
   const world: BoardWorld = {
     build: vi.fn(),
     identity: () => ({ ...IDENTITY }),
@@ -51,8 +52,9 @@ function fakeWorld() {
     sectionTune: (song, sung, index) => sectionTune(KEY, songPlace(KEY, song), sung, index),
     firstSectionOf: firstOf,
     playAt,
+    stopListen,
   };
-  return { world, playAt };
+  return { world, playAt, stopListen };
 }
 
 function fakeStorage(): MarkStorage {
@@ -109,12 +111,16 @@ const row = (n: number) => screen.getByRole('region', { name: BOARD_WORDS.row.ca
 const button = (name: string) => screen.getByRole('button', { name });
 
 function renderBoard(props: Partial<BoardProps> = {}) {
-  const { world, playAt } = fakeWorld();
+  const { world, playAt, stopListen } = fakeWorld();
   const storage = props.storage ?? fakeStorage();
   const download = vi.fn<NonNullable<BoardProps['download']>>();
   const view = render(<Board world={world} storage={storage} download={download} {...props} />);
-  return { ...view, world, playAt, storage, download };
+  return { ...view, world, playAt, stopListen, storage, download };
 }
+
+/** The two picks, by their names. */
+const songPick = () => screen.getByRole('spinbutton', { name: BOARD_WORDS.picks.song });
+const typePick = () => screen.getByRole('combobox', { name: BOARD_WORDS.picks.type });
 
 afterEach(() => {
   cleanup();
@@ -192,6 +198,62 @@ describe('Board', () => {
     });
     await act(async () => fireEvent.click(button(BOARD_WORDS.buttons.next)));
     expect(playAt).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a change of pick (plan Task 21b)', () => {
+    const playRow3 = async () => {
+      await act(async () => {
+        fireEvent.click(within(row(3)).getByRole('button', { name: BOARD_WORDS.buttons.play }));
+      });
+    };
+
+    it('during a listen stops it, and leaves no row playing', async () => {
+      const { stopListen } = renderBoard();
+      await playRow3();
+
+      fireEvent.change(typePick(), { target: { value: 'verse' } });
+
+      expect(stopListen).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(BOARD_WORDS.row.playing)).toBeNull();
+    });
+
+    it('of the song during a listen stops it', async () => {
+      const { stopListen } = renderBoard();
+      await playRow3();
+
+      fireEvent.change(songPick(), { target: { value: '2' } });
+
+      expect(stopListen).toHaveBeenCalledTimes(1);
+    });
+
+    it('with nothing played stops nothing', () => {
+      const { stopListen } = renderBoard();
+
+      fireEvent.change(typePick(), { target: { value: 'verse' } });
+      fireEvent.change(songPick(), { target: { value: '2' } });
+
+      expect(stopListen).not.toHaveBeenCalled();
+    });
+
+    it('after the listen has ended stops nothing', async () => {
+      const { playAt, stopListen } = renderBoard();
+      await playRow3();
+      act(() => playAt.mock.calls[0][1]!());
+
+      fireEvent.change(typePick(), { target: { value: 'verse' } });
+
+      expect(stopListen).not.toHaveBeenCalled();
+    });
+
+    it('stops a listen once, though a second pick follows', async () => {
+      const { stopListen } = renderBoard();
+      await playRow3();
+
+      fireEvent.change(typePick(), { target: { value: 'verse' } });
+      fireEvent.change(songPick(), { target: { value: '2' } });
+
+      expect(stopListen).toHaveBeenCalledTimes(1);
+    });
   });
 
   // A round whose A's headroom is drawn as high as 9: past the window's behind (4) a candidate has a fault, under it

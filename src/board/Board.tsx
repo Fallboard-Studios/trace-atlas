@@ -125,7 +125,10 @@ export function Board({
     return { number, candidates, pins, readings };
   }, [world, round, identity, song, type]);
 
+  /** A new pick (spec §1.6; plan Task 21b): a listen still playing, its tail included, is stopped first, so nothing of
+   *  the old pick sounds unmarked and the new pick's songs are not worked out under playing audio. */
   const pick = (nextSong: number, nextType: TuneType) => {
+    if (current?.playing) world.stopListen().catch((error: unknown) => console.error(error));
     setSong(nextSong);
     setType(nextType);
     setCurrent(null);
