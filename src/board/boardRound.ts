@@ -55,6 +55,8 @@ const FAULT_WORDS = {
   oddsOutside: (dial: DialName, odds: number) => `${dial}: ${odds} is not between 0 and 1`,
   window: (room: number, need: number) =>
     `window: ahead less aHeadroom leaves ${room} semitones; a fifth's leap and a step need ${need}`,
+  windowBehind: (behind: number, headroom: number) =>
+    `window: behind ${behind} is under aHeadroom ${headroom}, so a moved-down idea's window sits below its first note`,
   cells: 'cells: fewer than two note counts, so an idea\u2019s two cells cannot differ',
   families: 'families: none to draw',
 } as const;
@@ -72,6 +74,11 @@ const FAULT_WORDS = {
  *   further (writeBody's rule 7), and the figure keeps that `leapSteps.fifth + 1` steps under the window's end
  *   (`figureWindow`). Counted at a whole tone a step, the room must be at least `2 * (leapSteps.fifth + 1)`: Hymn's
  *   15 - 2 = 13 against 10.
+ * - A window with no room behind its headroom (plan Task 12a). For an idea moved down `tuneWindow` turns the window
+ *   round, so `behind` is on its high side, and `headroomWindow` takes `aHeadroom` off that side: its top is
+ *   `first + behind - aHeadroom`. So `behind` must be at least `aHeadroom`, or the window sits below the idea's own
+ *   first note. No step over the first note is asked for: a first move against the direction with no room turns, as
+ *   writeBody allows. Hymn's 4 against 2.
  * - A cells list whose cells hold fewer than two note counts (`cellNotes`), as an idea's two cells must differ.
  * - An empty families list.
  *
@@ -105,6 +112,9 @@ export function candidateFaults(style: TuneStyle): string[] {
   const room = style.window.ahead - style.aHeadroom;
   const need = STEP_SEMITONES * (style.leapSteps.fifth + 1);
   if (!(room >= need)) faults.push(FAULT_WORDS.window(room, need));
+  if (!(style.window.behind >= style.aHeadroom)) {
+    faults.push(FAULT_WORDS.windowBehind(style.window.behind, style.aHeadroom));
+  }
 
   const counts = new Set(style.cells.map((cell) => cellNotes(cell).length));
   if (counts.size < 2) faults.push(FAULT_WORDS.cells);

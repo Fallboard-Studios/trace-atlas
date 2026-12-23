@@ -1493,7 +1493,7 @@ side: the top is `first + behind - aHeadroom`. With `behind` under `aHeadroom` (
 Hymn's 2) the top sits below A's own first note, and no fault is raised. **Ruled (2026-12-23): "add the behind check
 as a task before 13."** Task 12a, before Task 13.
 
-- [ ] **Task 12a: `boardRound.ts` — a window with no room behind its headroom**
+- [x] **Task 12a: `boardRound.ts` — a window with no room behind its headroom**
 
   **Description:** `candidateFaults` gains a second window rule: `window.behind` must be at least `aHeadroom`, so a
   moved-down idea's own window (`headroomWindow`, top `first + behind - aHeadroom`) still holds A's first note. A
@@ -1508,10 +1508,10 @@ as a task before 13."** Task 12a, before Task 13.
   its `behind` to 6, so its headroom of 5 and 6 test the ahead side alone; its expectations do not change.
 
   **Acceptance criteria:**
-  - [ ] A window whose `behind` is under its `aHeadroom` is a fault naming `window` (spec §1.4).
-  - [ ] `behind` equal to `aHeadroom` is no fault; Hymn has none.
-  - [ ] Task 12's other tests pass unchanged.
-  - [ ] A NaN `behind` is a fault, as Task 12's checks ask that a value is sound.
+  - [x] A window whose `behind` is under its `aHeadroom` is a fault naming `window` (spec §1.4).
+  - [x] `behind` equal to `aHeadroom` is no fault; Hymn has none.
+  - [x] Task 12's other tests pass unchanged.
+  - [x] A NaN `behind` is a fault, as Task 12's checks ask that a value is sound.
 
   **Mutants:** skip the behind check; `>` in place of `>=` (the equal case fails); compare `behind` with `ahead` (the
   `{ behind: 1, ahead: 15 }` case fails).
@@ -1523,6 +1523,20 @@ as a task before 13."** Task 12a, before Task 13.
   **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `candidateFaults` gains the behind rule,
+  `window.behind >= aHeadroom`, its words `FAULT_WORDS.windowBehind` (starting `window:`, naming `behind` and
+  `aHeadroom`), the rule in the function's comment beside the first, read from `tuneWindow` and `headroomWindow`
+  (Hymn's 4 against 2). Written `!(behind >= aHeadroom)`, so a NaN `behind` is a fault. Tests, 14 in all: one fault
+  naming `window` and `behind` on `{ behind: 1, ahead: 15 }`; none on `{ behind: 2, ahead: 15 }`; a NaN `behind` one
+  fault; `{ behind: 0, ahead: 3 }` now two, the ahead side's first and the behind side's second; the headroom case's
+  window `{ behind: 6, ahead: 15 }`, its expectations unchanged. RED first (3 failed). Mutants: the check skipped (3
+  fail); `>` for `>=` (the equal case fails); `behind` against `ahead` killed by Hymn's case and the equal case (10
+  fail), **not** by `{ behind: 1, ahead: 15 }` as the task says, since 1 is under 15 and still a fault. `npx vitest run
+  src/board/boardRound.test.ts` 14 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings). task-reviewer: APPROVE, nit: the two-faults case did not check the second names `behind` (added); again:
+  APPROVE, nits: the mutant's wording (named here), and `toHaveLength(1)` on the headroom case (not built: its Proof
+  keeps its expectations, and the equal case already tests behind equal to the headroom).
 
 - [ ] **Task 13: `boardRound.ts` — `candidatesOf`**
 
