@@ -967,7 +967,7 @@ before Gate 1: 7f changes what Gate 1 hears.
   tail is for the rooms, the robots' own sound ending on the bar line; the Proof names the late robot's hold as the
   test does; and the measure the eleven are recalled from, above.
 
-- [ ] **Task 7g: `boardWorld.ts` — `stopListen` waits for a build**
+- [x] **Task 7g: `boardWorld.ts` — `stopListen` waits for a build**
 
   **Description:** `stopListen()` made while a `playAt` build is under way waits for the last build queued to settle,
   then stops; with none under way it stops at once, as today. It returns a promise that resolves once it has stopped.
@@ -976,18 +976,40 @@ before Gate 1: 7f changes what Gate 1 hears.
   lose the rule. `buildListen` keeps its own immediate stop.
 
   **Proof:** RED test — `src/board/boardWorld.test.ts`, with `AudioEngine.start` held on a promise: a `stopListen()`
-  made while the build awaits the start calls no `killAll` until the start resolves; after it, `killAll` ran twice, no
-  watch stands and the build's `onEnd` never runs. The existing `stopListen` tests keep their expectations.
+  made while two builds are queued, the first awaiting the start, calls no `killAll` inside it; after both, `killAll`
+  ran three times (the two builds, then the stop), no watch stands and neither build's `onEnd` runs. The existing
+  `stopListen` tests keep their expectations.
 
   **Acceptance criteria:**
-  - [ ] No teardown runs inside a build's start.
-  - [ ] With no build under way, `stopListen` stops before it returns.
+  - [x] No teardown runs inside a build's start.
+  - [x] With no build under way, `stopListen` stops before it returns.
 
   **Mutants:** stop at once whether or not a build is under way; wait for the first build queued, not the last.
 
   **Verification:** `npx vitest run src/board` passes.
 
   **Dependencies:** Task 7b. **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`. **Scope:** XS
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `stopListen()` returns a promise: with a build under way
+  it waits for `building` (the last build queued) and then stops; with none it stops at once. Its body is `stopNow`,
+  which `buildListen` calls as its first step. **One change to Task 7b's queue, found while writing the test:** it cleared
+  `building` one reaction after the build settled, so a caller resuming from `await playAt(...)` still read a build
+  under way, and a `stopListen` there would have waited a microtask, leaving the listen running for the caller's next
+  line (the existing "stops with the pause, and with stopListen" test would have failed). `building` is now cleared in
+  the settle handler itself (`clear`), which runs before the caller resumes. Two tests, the first RED (`killAll` ran 2
+  times inside the held start, not 1): a `stopListen` made while two builds are queued, the first held in its start, runs
+  no teardown inside it, stops after the second (`killAll` 3 times, no watch standing) and neither `onEnd` runs; and a
+  `stopListen` right after `await playAt(...)` stops before it returns, which passed before the change and is there for
+  the clean-up mutant. The first test reads the `killAll` count while the start is held and asserts it after the
+  release, so a failure leaves no build held to hang the tests after it (the first draft asserted while held, and its
+  failure under the first mutant timed out ten later tests). Mutants killed: stop at once whatever is queued (1 test),
+  wait for the first build queued, not the last (1: the second's watch left standing), `building` cleared a reaction
+  late, as Task 7b had it (3). `npx vitest run src/board` 39 passed; `npm run build:types` clean; `npx eslint
+  src/board` clean. task-reviewer: APPROVE, four nits, three taken: Task 7b's third-call test's comment no longer says
+  its wait reaches the clean-up (the clean-up is before `await` resumes; the wait stays as a margin); the Proof names the
+  two builds and three `killAll`s; the tests call `stopListen()` one way, and `__resetBoardWorldForTest` clears
+  `building`, so a test that fails with a start held no longer leaves every later `playAt` queued behind it (its
+  `afterEach` stop is queued behind it too). The fourth, `watchForEnd`'s comment, is Task 7h's.
 
 - [ ] **Task 7h: `boardWorld.ts` — the guard Task 7b's queue made dead, and its test**
 

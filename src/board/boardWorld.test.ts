@@ -501,7 +501,8 @@ describe('the board world', () => {
       const one = playAt(pinAt('3'));
       const two = playAt(pinAt('2'));
       await one;
-      // Past every microtask the first build's settling queues, its clean-up of the chain among them.
+      // The first build's clean-up of the chain ran before `await one` resumed (plan Task 7g); the wait is a margin, so
+      // the third call is made with the first wholly done.
       await new Promise((resolve) => setTimeout(resolve, 0));
       const three = playAt(pinAt('1'));
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -512,6 +513,53 @@ describe('the board world', () => {
       const [, laid] = await Promise.all([two, three]);
       expect(AudioEngine.killAll).toHaveBeenCalledTimes(3);
       expect(laid!.index).toBe(0);
+    });
+
+    // Plan Task 7g: stopListen waits for the builds queued, so no teardown lands inside a start.
+    it('a stopListen made while builds are queued waits for the last of them, then stops it', async () => {
+      let release!: () => void;
+      vi.mocked(AudioEngine.start).mockImplementationOnce(
+        () => new Promise<void>((resolve) => (release = resolve))
+      );
+      const first = vi.fn();
+      const second = vi.fn();
+      buildBoardWorld();
+
+      const one = playAt(pinAt('3'), first);
+      const two = playAt(pinAt('2'), second);
+      const stopped = stopListen();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      // Read while the start is held, asserted after its release, so a failure leaves no build held for later tests.
+      const killedInsideStart = vi.mocked(AudioEngine.killAll).mock.calls.length;
+
+      release();
+      const [, laid] = await Promise.all([one, two, stopped]);
+      expect(killedInsideStart).toBe(1);
+      // The first build's teardown, the second's, then the stop's: none inside a start, and the stop after the last.
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(3);
+      expect(clock.listeners.slice(1)).toEqual([]);
+
+      vi.useFakeTimers();
+      clock.listeners.forEach((listener) => listener(laid!.start + laid!.bars));
+      vi.advanceTimersByTime(TAIL_MS);
+      expect(first).not.toHaveBeenCalled();
+      expect(second).not.toHaveBeenCalled();
+    });
+
+    it('a stopListen made right after a build resolves stops at once', async () => {
+      const onEnd = vi.fn();
+      buildBoardWorld();
+      const laid = (await playAt(pinAt('3'), onEnd))!;
+      const tick = boardListener();
+
+      stopListen();
+
+      expect(clock.listeners).not.toContain(tick.listener);
+      expect(AudioEngine.killAll).toHaveBeenCalledTimes(2);
+      vi.useFakeTimers();
+      tick(laid.start + laid.bars);
+      vi.advanceTimersByTime(TAIL_MS);
+      expect(onEnd).not.toHaveBeenCalled();
     });
 
     it('a build whose start rejects rejects its own caller and leaves the next playAt free to run', async () => {

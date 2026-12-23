@@ -116,14 +116,13 @@ export function playAt(
   const run = before
     ? before.then(() => buildListen(pin, onEnd, report))
     : buildListen(pin, onEnd, report);
-  const settled = run.then(
-    () => {},
-    () => {}
-  );
-  building = settled;
-  void settled.then(() => {
+  // Cleared as the build settles, inside the same reaction, so a caller resuming from this build's promise already
+  // reads no build under way (stopListen then stops at once).
+  const clear = () => {
     if (building === settled) building = null;
-  });
+  };
+  const settled: Promise<void> = run.then(clear, clear);
+  building = settled;
   return run;
 }
 
@@ -133,7 +132,7 @@ async function buildListen(
   onEnd: (() => void) | undefined,
   report: ((line: string) => void) | undefined
 ): Promise<LaidSection | undefined> {
-  stopListen();
+  stopNow();
   setSongPin(pin);
   const localeId = getActiveLocaleId();
   const store = useLocaleStore.getState();
@@ -149,8 +148,17 @@ async function buildListen(
 }
 
 /** The running listen stopped: its pending pause cancelled, its watch on the measure dropped, and the world torn down
- *  (the four systems stopped, `killAll`). playAt calls it first; safe with no listen running. */
-export function stopListen(): void {
+ *  (the four systems stopped, `killAll`). Made while builds are queued, it waits for the last of them to settle, so no
+ *  teardown lands inside an AudioEngine.start() (plan Task 7g, as playAt's queue, Task 7b); with none under way it
+ *  stops before it returns. Resolves once stopped. Safe with no listen running. */
+export function stopListen(): Promise<void> {
+  if (building) return building.then(stopNow);
+  stopNow();
+  return Promise.resolve();
+}
+
+/** stopListen's body, at once: a build's own first step (buildListen), which the queue already orders. */
+function stopNow(): void {
   dropWatch();
   tearDownPausedWorld();
 }
@@ -263,7 +271,9 @@ function watchForEnd(
   listen = current;
 }
 
-/** Test seam: back to a page load that has built nothing. Never called by the app. */
+/** Test seam: back to a page load that has built nothing and queued no build, so a test that fails with a start held
+ *  leaves no queue for the next to wait on. Never called by the app. */
 export function __resetBoardWorldForTest(): void {
   built = false;
+  building = null;
 }
