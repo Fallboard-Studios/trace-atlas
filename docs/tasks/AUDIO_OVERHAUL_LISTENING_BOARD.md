@@ -2388,7 +2388,8 @@ build its song again. Written as Tasks 21e to 21g.
   reorder that would really miss the memo. The memo key's other parts agree too: the engine's `worldKey` is
   `worldKeyOf(locale.coordinates)` (AudioEngine's active world), as `melodyWorldKey` is, and both read
   `currentSongBands()` (named in the test's comment). Green on its first run, as the task says. Mutant: `candidate`
-  before `once` in `pinOf` (1 fails). `npx vitest run src/board` 187 passed; `npm run build:types` clean; `npm run
+  before `once` in `pinOf` (1 fails). `npx vitest run src/board` 186 passed (the case was in the working tree for
+Task 21f's count too); `npm run build:types` clean; `npm run
   lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nit: the comment named one copy where `getSongPin`
   copies again (reworded); not traced by it, the memo key's world key (traced here, above).
 
