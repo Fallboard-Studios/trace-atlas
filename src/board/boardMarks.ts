@@ -2,6 +2,7 @@
 // MARKS AND NOTES (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.7)
 // ========================================
 // Pure: a candidate's mark and note, kept in a storage handed in. No React, no store, no engine state.
+import type { ThemeId } from '../data/bands/themes';
 import type { TuneType } from '../engine/songSingers';
 import type { SongCharacter } from '../types/song';
 
@@ -26,12 +27,13 @@ export type BoardMarks = Readonly<Record<string, MarkEntry>>;
 /** The part of `localStorage` the marks use, handed in so a test can give a fake. */
 export type MarkStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** Which candidate a mark is on (§1.7): the world's seed, x and y, the song's number, the tune type, the style, the
- *  round and the candidate's number. */
+/** Which candidate a mark is on (§1.7): the world (its seed, x, y and theme: under another theme the same place plays
+ *  its songs in other bands), the song's number, the tune type, the style, the round and the candidate's number. */
 export interface MarkWhere {
   readonly seed: string;
   readonly x: number;
   readonly y: number;
+  readonly theme: ThemeId;
   readonly song: number;
   readonly type: TuneType;
   readonly style: SongCharacter;
@@ -39,11 +41,11 @@ export interface MarkWhere {
   readonly number: number;
 }
 
-/** The key a candidate's mark and note are kept under (§1.7): its eight parts as a JSON list, so a seed holding any
+/** The key a candidate's mark and note are kept under (§1.7): its nine parts as a JSON list, so a seed holding any
  *  separator never runs into the part after it. */
 export function markKey(where: MarkWhere): string {
-  const { seed, x, y, song, type, style, round, number } = where;
-  return JSON.stringify([seed, x, y, song, type, style, round, number]);
+  const { seed, x, y, theme, song, type, style, round, number } = where;
+  return JSON.stringify([seed, x, y, theme, song, type, style, round, number]);
 }
 
 /** A stored entry as a MarkEntry, keeping a known mark and a text note; none when it keeps neither. */

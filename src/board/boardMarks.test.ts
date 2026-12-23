@@ -31,6 +31,7 @@ const WHERE: MarkWhere = {
   seed: 'kr1nd4ra',
   x: 12,
   y: 68,
+  theme: 'classic',
   song: 1,
   type: 'chorus',
   style: 'hymn',
@@ -105,6 +106,7 @@ describe('the key', () => {
     ['another seed', { ...WHERE, seed: 'other' }],
     ['another x', { ...WHERE, x: 13 }],
     ['another y', { ...WHERE, y: 69 }],
+    ['another theme', { ...WHERE, theme: 'trench' }],
     ['another song', { ...WHERE, song: 2 }],
     ['another type', { ...WHERE, type: 'verse' }],
     // Hymn is the one style today: a style that does not exist yet stands in for the next.

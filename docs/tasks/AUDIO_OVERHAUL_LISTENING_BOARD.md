@@ -1751,7 +1751,8 @@ eight do not differ (Gate 2's own fallback).
   **Description:** `src/board/boardMarks.ts` exports the `Mark` type (`keep`, `bin`, `love`), `markKey(where)` (the
   world's seed, x and y, the song, the type, the style, the round, the candidate's number), and three functions
   over a storage handed in (an object with `getItem` and `setItem`): `readMarks`, `setMark` (the same mark again
-  clears it) and `setNote`. Everything is kept under one local storage key, `trace-atlas.tune-board.v1`.
+  clears it) and `setNote`. Everything is kept under one local storage key, `trace-atlas.tune-board.v1`. (Amended
+  2026-12-23, his word: the key holds the world's theme too, after x and y.)
 
   **Proof:** RED test — `src/board/boardMarks.test.ts`, with a fake storage: a mark set is read back; set again it
   is cleared; a different mark replaces it; a note is kept beside a mark and without one; two worlds, two rounds or
@@ -1790,7 +1791,9 @@ eight do not differ (Gate 2's own fallback).
   task-reviewer: APPROVE, nits: a test that a `:` join would also pass (removed: with one free text part and eight
   parts always, no input tells the two apart), a note of spaces kept (left: trimming is Task 20's box's); again:
   APPROVE, nits: the theme is not in the key though §1.7 says "by world" and the export's `world` holds it (left for his
-  word: the task names seed, x and y), a `not.toBe` the `toEqual`s already cover (kept).
+  word: the task names seed, x and y), a `not.toBe` the `toEqual`s already cover (kept). **Then, on his word:** the
+  theme (`ThemeId`) joins `MarkWhere` and the key, after x and y, nine parts; RED first (the same candidate under
+  Trench read Classic's entry, 1 fails), 28 passed.
 
 - [ ] **Task 17: `boardExport.ts` — the export's object and file name**
 
