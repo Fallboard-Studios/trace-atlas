@@ -19,7 +19,8 @@ The review of Tasks 15 to 21 approved with three considers and five nits, all ta
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
 singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
-is built. Next: Gate 2.**
+is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is written. Next: Task 21k, then
+Gate 2.**
 
 ## Overview
 
@@ -32,7 +33,7 @@ candidates, the reading of a tune, the marks, the export, the page, then his rou
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
 Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
 review), Tasks 21a to 21d (from the review of Tasks 15 to 21), Tasks 21e to 21g (left open after them), Task 21h
-(ruling 12), Task 21i (ruling 13) and Task 21j (ruling 14) make the total 49. The pure
+(ruling 12), Task 21i (ruling 13), Task 21j (ruling 14) and Task 21k (ruling 15) make the total 50. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -115,6 +116,7 @@ Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task
           Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
           Task 21e (Prettier) → Task 21f (a write keeps another board's marks) → Task 21g (the pin's JSON round-trips)
           Task 21h (the board's band cut; ruling 12) → Task 21i (singer B's raise; ruling 13) → Task 21j (cast, join)
+          → Task 21k (each tune undeveloped and developed; ruling 15)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -2541,6 +2543,54 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   its cold world, so its `pinFaults` warnings show) found PRE-EXISTING, never reaching a listen (each Play sets the
   board's pin and rebuilds the roster); nits taken: the readings' call count checked exactly, the spec's "once a page
   load" now "once a mount". Not done: a listen by ear (his, at Gate 2).
+
+- [ ] **Task 21k: each tune undeveloped and developed (spec §7.1, ruling 15)**
+
+  **Description:** Crawford, 2026-12-23: "is it possible to add a developed version of each melody example for me to
+  hear? perhaps an undeveloped one as well?"; asked, the tune's own development, busier against plain.
+  - **The pin.** `SongPin` (`src/types/song.ts`) gains `develop?: 'plain' | 'busiest'`, never read from `?pin=` (the
+    board sets it, as `once` and `candidate`). `copyPin` already carries it (a string in `rest`).
+  - **The sung bars.** `SungWorld` (`songSingers.ts`) gains `develop?: 'plain' | 'busiest'`. In `sungBarsOn` a tune
+    voice's position is 0 under `plain`, the pass's whole `tuneChanges(...).busy` under `busiest`, and
+    `positionAtFullness(part.fullness, ...)` with none, as today. The harmony reads the tune singer's bar, so it
+    follows; the counter-melody is untouched. `sungOnMeasure` (`AudioEngine.ts`) hands `getSongPin()?.develop` into the
+    world it builds; `busyRun.ts` hands none.
+  - **The board.** `CandidateRow` gains two buttons after Play, **Undeveloped** and **Developed** (words in
+    `boardWords.ts`), disabled as Play is; `onPlay` takes the way (`'song' | 'plain' | 'busiest'`, `'song'` for Play).
+    The playing status names the way when it is not the song's. `Board.tsx` keeps the way with the row playing:
+    `pinOf` puts `develop` on the pin (after `cast` and `join`, before the candidate) for `plain` and `busiest`, none
+    for `song`; Replay plays the row last played in its way, Previous and Next the neighbour in that way. The readings
+    are worked out under the song's pin as now (a reading is the tune as written; `develop` changes no song).
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts` (Task 40's world): under `develop: 'plain'` the singer's bar is
+  the tune at position 0 on every bar of the chorus at fullness 0, 25 and 100; under `busiest` at position `busy` at
+  each; not vacuous (each differs from the fullness-led bar on some bar); the harmony beside a `busiest` tune is moved
+  from the busiest bar. `src/engine/AudioEngine.test.ts` (`setupSung`): with the pin's `develop: 'busiest'`, the
+  singer is heard on every chorus bar as the tune at a fullness of 100; with `plain`, at 25. `src/board/
+  CandidateRow.test.tsx`: the two buttons call `onPlay` with their ways, Play with `'song'`; disabled with a fault; the
+  status names the way. `src/board/Board.test.tsx`: Developed hands `playAt` the candidate's pin with `develop:
+  'busiest'` before the candidate (the JSON round-trip, as Task 21g's case); Undeveloped `plain`; Play none; Replay
+  and Next keep the way; the readings' pins carry none.
+
+  **Acceptance criteria:**
+  - [ ] Each row plays its tune three ways: as the song plays it, undeveloped (as written) and developed (busiest).
+  - [ ] Nothing else in a listen changes with the way: the band, the room, the casting, the readings, the export.
+  - [ ] `?pin=` on the app or the board never sets `develop`.
+  - [ ] The pin still round-trips as the same JSON.
+
+  **Mutants:** `plain` read as the fullness's position; `busiest` read as `busy − 1` or the fullness's; the engine not
+  handing the pin's `develop` in; `pinOf` dropping it; `develop` after the candidate; Replay forgetting the way.
+
+  **Verification:** `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts src/board
+  src/utils src/systems/busyRun.test.ts` passes; `npm run build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21j.
+
+  **Files:** `src/types/song.ts`, `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`,
+  `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/board/boardWords.ts`,
+  `src/board/CandidateRow.tsx`, `src/board/CandidateRow.test.tsx`, `src/board/Board.tsx`, `src/board/Board.test.tsx`
+
+  **Estimated scope:** S
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

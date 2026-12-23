@@ -545,8 +545,8 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
 Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22,
-and Gate 1 (2026-12-22) heard it and ruled Q8. A twelfth, the board's band cut, a thirteenth, singer B's raise, and a fourteenth, the address pin's `cast` and `join`,
-were ruled before Gate 2's listen.
+and Gate 1 (2026-12-22) heard it and ruled Q8. A twelfth, the board's band cut, a thirteenth, singer B's raise, a fourteenth, the address pin's `cast` and `join`,
+and a fifteenth, each tune undeveloped and developed, were ruled before Gate 2's listen.
 Nothing here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
@@ -641,6 +641,21 @@ Nothing here is open.
     read from `?pin=`: both are parts it already knows, and the engine reads them as in the app (a bad one is ignored,
     and `pinFaults` names it). No other part of the address pin is carried. The export does not record them: they
     change who sings, not the tune written. Plan Task 21j.
+15. **Each tune undeveloped and developed (Crawford, 2026-12-23).** "Is it possible to add a developed version of each
+    melody example for me to hear? perhaps an undeveloped one as well?" Asked which of the code's developments he meant
+    (the tune's own, the band's, the added part, or a tune varied on its return, which nothing writes today), he picked
+    the tune's own: busier against plain. Play stays as it is, the tune developed by the group in front's fullness as
+    the song plays it (MELODY_SYSTEM.md "Developed"). Each row gains two more ways to start a listen of the same
+    candidate: **Undeveloped**, the tune at position 0 on every bar (as written: no calm tie, no busy strike), and
+    **Developed**, the tune at the pass's whole busy count on every bar (every long note struck again halfway that the
+    singer's floor allows; today's rule, so it is only a little busier). Nothing else in the listen moves: the band,
+    the room, the casting; a harmony follows the tune singer's bar as in the app, so it is undeveloped or developed with
+    it, and a counter-melody stays as written. The way travels on the pin the board plays under, as `develop: 'plain'`
+    or `develop: 'busiest'` (never read from `?pin=`; the board sets it, as `once` and `candidate`), before the
+    candidate so the pin still reads back as the same JSON (plan Task 21g); the engine's sung bars read it. Replay
+    plays the row last played in the way it was played; Previous and Next play the neighbour in that way. A verdict is
+    still one a candidate, on the tune; the readings and the export do not change (a reading is the tune as written).
+    Plan Task 21k.
 
 ### 7.2 What Claude assumed
 
