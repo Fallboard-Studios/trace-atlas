@@ -5,7 +5,7 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { songOf, songPlace } from '../../engine/songForm';
+import { heldSection, songOf, songPlace } from '../../engine/songForm';
 import { chordPlaceIn } from '../../engine/tuneBars';
 import { groupsOutOn, outOn, ownIds, partsAt, singersOutOn, songShareOn } from '../../engine/sectionGroups';
 import { isSungBar, partsOn, passIndexOn, passLetterOn, sectionTune, singerPartOn, type SungWorld } from '../../engine/songSingers';
@@ -197,8 +197,9 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
  * chord floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names
  * both, leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord
  * and so reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a break, the chord
- * held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with no
- * song, no measure or no coordinates.
+ * held, the section it holds on its last chord, as chordAt reads it (heldSection): the song's last, `chord held ·
+ * outro in D · I D · …`, or under the pin's `once` the section the break follows (AUDIO_OVERHAUL_LISTENING_BOARD
+ * §1.3), `chord held · chorus in D · vi7 Bm7 · …`. A dash with no song, no measure or no coordinates.
  */
 function chordLine(world: HudWorld): string {
   const { song, measure } = world;
@@ -209,8 +210,8 @@ function chordLine(world: HudWorld): string {
   const where = (s: SongSection) => whereOf(s.type, s.written, s.switched);
   const named = (chord: Pick<BuiltChord, 'role' | 'name' | 'notes'>) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
   if (!played) {
-    const last = sections[sections.length - 1];
-    return `chord held · ${where(last)} · ${named(last.chords[last.chords.length - 1])}`;
+    const held = heldSection(sections, section);
+    return `chord held · ${where(held)} · ${named(held.chords[held.chords.length - 1])}`;
   }
   const place = chordPlaceIn(played, section, measure);
   return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(played.chords[place])}`;

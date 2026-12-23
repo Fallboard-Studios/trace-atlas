@@ -118,6 +118,8 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   robot's working life, on wall-clock time": a robot going home is `'returning'`, then `'entering'`, and becomes
   `'charging'` when the station fade system's tick calls `enterOnBar`. Whether that sequence completes with no robot
   body mounted was **not** established by reading.
+- `probe` showed it does not (plan Task 7): with no body a robot sent home reaches `Docked` with `activity` still
+  `'exiting'`, so it is neither faded nor muted. §7.1, Q6 has the ruling.
 
 **What reads a tune**
 
@@ -128,6 +130,12 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   the shift, an `again` idea's start, and the variation's kind.
 - `tuneChecks` reads `styleOf(tune.style)`: a tune's style **by its id**. A candidate with the id `hymn` and other
   numbers would be checked against Hymn's shipped ones. `tuneRow` and `readIdea` read no style.
+- Two engine readers look the style up by its id too, which the first reading of this section missed (found while
+  building plan Task 8, 2026-12-22): `relanded` (`tuneMaker.ts`), which works an outro's landings out again on its own
+  last chord, reached from `sectionTune` and from `sectionNeeds` inside `songFrom`; and `tuneWindowOf`
+  (`tuneMaker.ts`), which `octaveShift` (`tuneBars.ts`) reads to place a tune in a singer's range, on every sung bar
+  (`tuneBar` with a singer) and in the counter-melody (`counterBar`). Under a candidate named `hymn` both would read
+  Hymn's window; under an id the table lacks both throw. §1.3 has them take the style from the song (plan Task 8a).
 
 **The page and the rules on strings**
 
@@ -155,8 +163,13 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   the build's input stays `index.html`, so a production build holds no board by construction (§5.3 has the look).
 - `src/board/main.tsx` imports `../engine/audioContextSetup` first, as `src/main.tsx` does.
 - The world is the address's: the same link parts, read by the same stores. With no `seed` on the address the entry
-  writes Kryndara's parts (`seed=kr1nd4ra&x=12&y=68`) onto the address before the stores load.
-- The page renders no `Tablet`, no `OceanScene`, no console. It calls `bootWorld` itself.
+  writes Kryndara's parts (`seed=kr1nd4ra&x=12&y=68`) onto the address before the stores load. A link's `s=` is
+  taken off the address there too, with a `seed` or without: its tweaks' global half (the tempo, the pedals) would
+  outlive a listen's rebuilt roster, so the board plays the untweaked world (plan Task 7a, from the review of plan
+  Tasks 4 to 7).
+- The page renders no `Tablet`, no `OceanScene`, no console. It calls `bootWorld` itself, after
+  `startAudioBudget()`, as `src/main.tsx` starts the Audio Load Budget before the first power-on, so a listen plays
+  under the app's caps (Crawford's ruling, 2026-12-21, from plan Task 4's review; plan Task 5).
 - Crawford picks **a song** (its number, 1 by default: the first song after the opener) and **a section type** (the
   chorus by default; verse and bridge are the other two). A song that does not play the type shows nothing to play
   and says so.
@@ -167,25 +180,37 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - `SongPin` gains two parts, each with its readers:
   - `candidate`: a tune type, a whole `TuneStyle` record, a stream name and a key (a short string that names the
     candidate's values).
-  - `once`: the section the world opens on is followed by its song's break.
+  - `once`: the section playing, whichever it is, is followed by its song's break. A listen opens on its section, so
+    that is the section opened on; the board pauses inside the break (§1.6), so what comes after it is never heard.
 - Neither is read from `?pin=`. The board sets them with a new `setSongPin(pin)` beside `getSongPin`
   (`debugParams.ts`), which does nothing unless `DEV_TUNING` is true. `pinFaults` names a candidate whose type the
   song does not play.
 - `songFrom` puts the pin's candidate on the song it returns (`Song.candidate`). `songStyles` reads it: the
   candidate's style for the candidate's type, the character's style for the other two. `tunesFor` writes the
   candidate's type on the candidate's stream and the other two on their own. `tunesOf`'s key takes the candidate's
-  key.
+  key and its stream (plan Task 11a, from the review of Tasks 3c to 11), so one key on two streams is two writings.
 - So `songFrom`, `sectionTune`, `isSungBar`, `sungBarsOn` and the HUD read one writing, as they do today, and each
   section's chords are built with **that** tune's notes reserved. Every sung note is a note its chord holds (§7.1,
   Q1).
 - The other two types are written in the song's own style on their own streams (§7.1, Q3). When the candidate's type
   is the verse, the chorus and the bridge avoid the candidate's busy cell, as `taken` already has it; they are not
   heard in a listen.
-- `once`: `nextPlace` after the opened section gives the song's break (one past its last section) when the pin says
-  so. The forecast then reads a section with nothing after it, and the robots' exits are written as a song's last
-  section writes them.
+- `once`: `nextPlace` after any section of the song gives the song's break (one past its last section) when the pin
+  says so; after the break, the next song's first section, as without it. The forecast then reads the break and the
+  next song's first, so nothing more of the song: every robot out has its exit written inside the section, as a
+  song's last section writes them.
+- The break under `once` records the section it follows (`LaidSection.after`, absent after a song's last section).
+  It holds that section's last chord, so a note sounded in it (a robot still swimming home) takes its letter from
+  the chord the listen ended on, and it is `faded` only after a master fade's ending chorus, so the last notes ring
+  out (§7.1, Q7). From the review of plan Tasks 1 to 3 (plan Tasks 3a, 3b).
 - A `Tune` written from a candidate still says `style: 'hymn'`. Nothing in this phase may read a candidate's numbers
   back through `styleOf(tune.style)`; the board keeps the record it made.
+- So the engine's readers of a written tune take its style from the song, as its writer did (§1.1; Crawford's ruling,
+  2026-12-22, "the first fix"): `relanded` and `tuneWindowOf` take the style as an argument; what a section sings
+  (`SectionTune`) carries the style its tune was written in, `songStyles(song)` for the type it sings; `tuneBar` and
+  `counterBar` take it from there; `sectionNeeds` takes the styles `songFrom` wrote the tunes in. A song with no
+  candidate reads the styles it reads today, so it sings and builds as it does. The sweep's own reads by id
+  (`tuneSweep.ts`, `tuneSweepReport.ts`) stay: it reads shipped songs only. Plan Task 8a, before Task 8.
 
 ### 1.4 A round and its candidates (`round`)
 
@@ -232,8 +257,14 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   4. the audio and the locale's systems start (`powerController.coldStart`'s two halves, without the off screen's
      fade).
 - The section plays through all its passes. On its last bar line the break begins and nobody is out. The context is
-  paused a fixed tail after that bar line, long enough for the last releases (`BOARD_TAIL_SECONDS`, 4 as a first
-  cut; §7.1, Q7).
+  paused a fixed tail after that bar line, long enough for the rooms to ring out (`BOARD_TAIL_SECONDS`, 4 as a first
+  cut; §7.1, Q7; the robots sent home are silent on the line, below). The pause is the app's power as a pause (`powerController.pause()`): the work loop's clock and the
+  world's timelines freeze with the context and the world reads `paused`, so the next Play replaces a paused world
+  (plan Task 7c, from the review of plan Tasks 4 to 7).
+- A robot the song form sends home is faded by the board itself, on its hold's last sixteenth to the bar line after
+  its exit: the bar plays at full volume, as the app plays it, and only what would ring past the line is cut. The
+  board waits for no arrival: with no scene none comes (§7.1, Q6; plan Tasks 7e and 7f). The rooms (reverb, delay)
+  ring on past the fade, since each robot's sends feed them after its bus; the tail before the pause is for them.
 - **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the neighbour. Each starts from the
   top.
 - The first Play is the gesture that starts the audio context.
@@ -303,7 +334,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - Every stream that exists today, and the order of its draws. A world with no candidate pinned plays what it plays.
 - The room's numbers and rules.
 - `?pin=`'s grammar: no new part is read from the address.
-- Saves, links, `Locale.song`'s shape, the session store's keys.
+- Saves, links, the session store's keys.
+- `Locale.song`'s shape, but for one optional field: a break under `once` records the section it follows (§1.3). It
+  is absent in every world without `once`, and `Locale.song` is never saved or linked.
 
 ---
 
@@ -326,12 +359,17 @@ src/
 │   └── rounds/
 │       ├── index.ts               NEW   the rounds in order
 │       └── hymn-01.ts             NEW   round 1
-├── types/song.ts                  SongPin.candidate, SongPin.once; Song.candidate
+├── types/song.ts                  SongPin.candidate, SongPin.once; Song.candidate; LaidSection.after
 ├── utils/debugParams.ts           setSongPin
+├── components/debug/hudLines.ts   the break's chord line reads the section it follows (plan Task 3b)
 ├── engine/
-│   ├── songForm.ts                songFrom carries the candidate; nextPlace reads `once`; pinFaults
+│   ├── songForm.ts                songFrom carries the candidate; nextPlace reads `once`; a break's after, its
+│   │                              chord and its fade; pinFaults
 │   ├── songPin.ts                 the readers of the two new parts
-│   └── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate
+│   ├── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate; SectionTune carries
+│   │                              its style, and sectionNeeds takes the styles (plan Task 8a)
+│   ├── tuneMaker.ts               relanded and tuneWindowOf take the style, not its id (plan Task 8a)
+│   └── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
 └── systems/
     └── worldTransition.ts         the teardown the board calls, exported (only if §1.6 step 1 needs it)
 docs/
@@ -364,7 +402,7 @@ Test files sit beside each `.ts` above that has behaviour. `vite.config.ts` is n
   - One commit a task; the focused tests, the type check and lint before each.
 - **Ask first:**
   - Any change to CLAUDE.md (the reference line).
-  - Mounting any part of the scene on the board, if `probe` shows the work loop needs it (§7.1, Q6).
+  - Mounting any part of the scene on the board. Q6 (§7.1) ruled it out: the board fades a robot sent home itself.
   - A new dependency. None is expected.
   - Touching a file outside §2.
 - **Never:**
@@ -456,6 +494,10 @@ it and nothing else changes; more than that is a finding to stop on.
    out from the first bar, and stops in silence. He compares it with the app under `?pin=song:1,section:<n>`: the
    same section. Claude reports beside it what the `?debug` lines or a console line say about who was out and who
    was silenced, since that is what Q6 turns on.
+   **Passed 2026-12-22 (Crawford):** "they sound largely the same — the mix is a little different, but the melody
+   sounds the same". The ending was a clean stop (§7.1, Q6), and the wait is fine (§7.1, Q8). The difference in the
+   mix is noted and accepted, with no work on it: the board judges the tune, and the tune matched. Its cause was not
+   looked for.
 2. **After `board`: a round on Hymn.** The intent's three: the eight differ audibly; a reload replays each one the
    same; an agent reads his export and writes `hymn-02.ts` from it, and he finds the proposal sensible.
 
@@ -481,7 +523,8 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
-Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Nothing else here is open.
+Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22,
+and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
    needs, so a different tune can change the band's notes a little.
@@ -516,13 +559,32 @@ Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Nothing
      not silenced, come back to him with what was heard and two ways on: the board mounts the scene out of sight
      (the same code, more cost), or the board writes the arrival itself (less cost, a second rule for the dock).
      Neither is chosen here.
+   - **Ruled 2026-12-22 (Crawford), after `probe`: neither way as laid out.** Task 7's lines showed the eleven sent
+     home reach `Docked` with `activity` still `'exiting'`: with no body the work loop never brings a robot to its
+     port, so the station fade system never fades it, and it plays on into the break until the pause. Crawford:
+     going home "shouldn't influence music at all, companies should play as they need to"; the station itself is to
+     go (`docs/ideas/robots-out-of-sight.md`). So the board fades each robot sent home itself, on the bar line after
+     its exit, as the app fades an on-time robot waiting at its port, and waits for no arrival (plan Task 7e). The
+     scene is not mounted: it would tie the board to the station code that idea removes. The dock's own silence
+     (`isDockMuted`, at `'charging'`) stays as it is in the app; the rule that a robot plays until it is gone, its
+     sound and body leaving together on the bar line, still stands.
+   - **The fade's length, ruled 2026-12-22 (Crawford), from the review of plan Tasks 4 to 7e: "short, at the bar
+     line".** As Task 7e built it the fade ran over the whole last bar, so under `once` the whole band, the singer
+     included, was heard fading through the last bar of the section judged, where the app plays it at full volume. Now
+     the fade is on that bar's last sixteenth, silent on the bar line (plan Task 7f).
+   - **Heard at Gate 1 (Crawford, 2026-12-22): a clean stop.** The last bar at full volume, every robot silent on
+     the bar line, only the rooms ringing after; no robot heard into the break, no fade early in the bar.
 7. **How a listen ends (the intent's "then silence").** **Recommended: the section is followed by its song's break
    (`once`), and the context is paused four seconds after the last bar line.** Robots go home as they do at a song's
-   end, and the last notes ring out. The other way cuts the sound on the bar line.
+   end, and the last notes ring out. The other way cuts the sound on the bar line. Since Q6's fade (plan Tasks 7e and
+   7f) the robots' own sound ends on the bar line, as each is sent home; the rooms (reverb, delay) still ring out in
+   the tail.
 8. **A listen rebuilds the roster (§1.6, step 3).** It opens the section through the path a pinned world already
    takes, so the start is the same every time. Its cost in seconds is not measured. **Recommended: accept it, and
    `probe` reports the wait.** If it is long, the other way is to re-lay the section in place on the standing
    roster, which nothing does today.
+   - **Ruled at Gate 1 (Crawford, 2026-12-22): fine as it is.** `probe` measured 0.33 to 0.37 s from a press to
+     `playAt`'s return (plan Tasks 7 to 7f, headless Chrome). The rebuild for each listen stays.
 9. **A later, fuller pass (the intent's question 6).** **Recommended: not in this phase.** Play takes the first
    section of the type. The pick could later be a section number; nothing here blocks it.
 10. **Gates and PRs (the intent's question 7).** **Recommended: two PRs, each closing on its gate of §5.2:**

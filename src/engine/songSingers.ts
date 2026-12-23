@@ -38,6 +38,7 @@ import type {
   SongCharacter,
   SongPin,
   SongSection,
+  TuneCandidate,
   Written,
 } from '../types/song';
 
@@ -81,15 +82,18 @@ export function sectionCharacter(
 /**
  * The style each tune type of `song` is written in (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): the style of the
  * character of the type's first section that is no connector (as its tune is written from that section), and the
- * song's for a type it does not play. Takes a song's sections before their connectors are laid in, too: songFrom hands
- * its plans, so a song and songTunes' reading of it key the tunes memo alike.
+ * song's for a type it does not play. With a candidate on the song (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3)
+ * its type takes the candidate's style, whatever its sections' characters. Takes a song's sections before their
+ * connectors are laid in, too: songFrom hands its plans and the pin's candidate, so a song and songTunes' reading of it
+ * key the tunes memo alike.
  */
 export function songStyles(
-  song: Pick<Song, 'character'> & {
+  song: Pick<Song, 'character' | 'candidate'> & {
     sections: readonly Pick<SongSection, 'type' | 'connector' | 'character'>[];
   }
 ): TuneStyles {
   const styleFor = (type: TuneType) => {
+    if (song.candidate?.type === type) return song.candidate.style;
     const first = firstOf(song, type);
     return styleOf(first ? sectionCharacter(song, first) : song.character);
   };
@@ -105,15 +109,17 @@ const TUNES_MEMO_MAX = 256;
 /**
  * The tunes of the song at `where` (spec §1.4, §1.6): writeTune for the verse, the chorus and the bridge in
  * TUNE_TYPES' order, each on its written progression, in its own style from `styles`, and on the stream
- * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained in that order. A type with no written progression,
- * or one with no roles, is left out of the answer and out of the chain, and its style is not read. Pure and
- * unmemoised: songTunes keeps the memo, so a song and the builder that hands each section its needs (§1.6) write the
- * same tunes.
+ * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained in that order. A `candidate`'s type is written on
+ * the candidate's stream instead (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3, §1.4); its style is the one
+ * `styles` holds for it (songStyles'). A type with no written progression, or one with no roles, is left out of the
+ * answer and out of the chain, and its style is not read. Pure and unmemoised: songTunes keeps the memo, so a song and
+ * the builder that hands each section its needs (§1.6) write the same tunes.
  */
 export function tunesFor(
   where: SongWhere,
   written: Partial<Record<TuneType, Written>>,
-  styles: TuneStyles
+  styles: TuneStyles,
+  candidate?: Pick<TuneCandidate, 'type' | 'stream'>
 ): Partial<Record<TuneType, Tune>> {
   const tunes: Partial<Record<TuneType, Tune>> = {};
   const taken: TuneCellName[] = [];
@@ -121,12 +127,9 @@ export function tunesFor(
     const from = written[type];
     // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
     if (!from || from.roles.length === 0) continue;
-    const tune = writeTune(
-      from,
-      styles[type],
-      `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`,
-      [...taken]
-    );
+    const stream =
+      candidate?.type === type ? candidate.stream : `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`;
+    const tune = writeTune(from, styles[type], stream, [...taken]);
     taken.push(tune.A.cells.busy);
     tunes[type] = tune;
   }
@@ -150,21 +153,28 @@ export function songWrittenByType(song: Song): Partial<Record<TuneType, Written>
  * The tunes at `where` for each type's written progression and style, tunesFor memoised on all it reads: the world, the
  * place, and each type's written progression with its style's id (groundwork ruling 4), so songOf (which writes the
  * tunes before the sections, §1.6) and the singers that read them share one writing; a copy each call. A type with no
- * written progression keys no style, as tunesFor reads none for it.
+ * written progression keys no style, as tunesFor reads none for it. A `candidate`'s type keys on the candidate's key
+ * and its stream instead of its style's id, marked as a candidate's (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+ * §1.1, §1.3): its record may keep a shipped style's id with other values, so the id alone would hand it another's
+ * tunes, or the unpinned song's. The stream is read here and not left to the key (plan Task 11a), as tunesFor writes
+ * on it: one key on two streams is two writings. The key still names the style's values (the board's, Task 13).
  */
 export function tunesOf(
   where: SongWhere,
   writtenByType: Partial<Record<TuneType, Written>>,
-  styles: TuneStyles
+  styles: TuneStyles,
+  candidate?: Pick<TuneCandidate, 'type' | 'stream' | 'key'>
 ): Partial<Record<TuneType, Tune>> {
   const writtenKeys = TUNE_TYPES.map((type) => {
     const written = writtenByType[type];
-    return written ? `${keyOf(written)}@${styles[type].id}` : keyOf(written);
+    if (!written) return keyOf(written);
+    const style = candidate?.type === type ? `candidate:${candidate.key}@${candidate.stream}` : styles[type].id;
+    return `${keyOf(written)}@${style}`;
   }).join('|');
   const memoKey = `${where.worldKey}|${where.place}|${writtenKeys}`;
   let tunes = tunesMemo.get(memoKey);
   if (!tunes) {
-    tunes = tunesFor(where, writtenByType, styles);
+    tunes = tunesFor(where, writtenByType, styles, candidate);
     if (tunesMemo.size >= TUNES_MEMO_MAX) tunesMemo.clear();
     tunesMemo.set(memoKey, tunes);
   }
@@ -181,18 +191,21 @@ export function songTunes(
   place: number,
   song: Song
 ): Partial<Record<TuneType, Tune>> {
-  return tunesOf({ worldKey, place }, songWrittenByType(song), songStyles(song));
+  return tunesOf({ worldKey, place }, songWrittenByType(song), songStyles(song), song.candidate);
 }
 
 // ========================================
 // WHAT A SECTION SINGS (spec §1.8)
 // ========================================
 
-/** What a section sings (spec §1.8): the tune, the type it is the tune of, and its form, one letter a pass. */
+/** What a section sings (spec §1.8): the tune, the type it is the tune of, its form, one letter a pass, and the style
+ *  the tune was written in (songStyles' for the type), which its readers are handed: never looked up by the tune's id,
+ *  as a candidate's tune names Hymn (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). */
 export interface SectionTune {
   type: TuneType;
   tune: Tune;
   form: string;
+  style: TuneStyle;
 }
 
 const isTuneType = (type: string): type is TuneType =>
@@ -205,9 +218,10 @@ const isTuneType = (type: string): type is TuneType =>
  * - an intro that plays the chorus's chords (`variant: 'chorus'`): the chorus's idea A, the `answer` family's form for
  *   its passes (`aA` at two);
  * - an outro that plays the section before (`variant: 'before'`): the last letter of the form the last section before
- *   it that is no connector sings, once, on that tune relanded on the outro's own written progression.
+ *   it that is no connector sings, once, on that tune relanded on the outro's own written progression in its style.
  * Nothing for an intro or an outro on a walk of its own, a connector, a variant whose chords are not as many as its
- * tune's (only a pin makes one; Claude's guard), and past the song's last section.
+ * tune's (only a pin makes one; Claude's guard), and past the song's last section. The style is songStyles' for the
+ * type it sings.
  */
 export function sectionTune(
   worldKey: string,
@@ -218,20 +232,21 @@ export function sectionTune(
   const section = song.sections[index];
   if (!section || section.connector) return undefined;
   const tunes = songTunes(worldKey, place, song);
+  const styles = songStyles(song);
   if (isTuneType(section.type)) {
     const tune = tunes[section.type];
     if (!tune) return undefined;
     const form = section.doubled
       ? formFor(tune.family, section.passes / 2).repeat(2)
       : formFor(tune.family, section.passes);
-    return { type: section.type, tune, form };
+    return { type: section.type, tune, form, style: styles[section.type] };
   }
   if (section.type === 'intro' && section.variant === 'chorus') {
     const tune = tunes.chorus;
     const from = firstOf(song, 'chorus')?.written;
     // Only on the chorus's own walk (THE_PITCH_WALK §1.6, the intro ruling): on another walk it sings nothing.
     if (!tune || !from || !sharesWalk(section.written, from)) return undefined;
-    return { type: 'chorus', tune, form: formFor('answer', section.passes) };
+    return { type: 'chorus', tune, form: formFor('answer', section.passes), style: styles.chorus };
   }
   if (section.type === 'outro' && section.variant === 'before') {
     let before = index - 1;
@@ -241,8 +256,9 @@ export function sectionTune(
     if (!borrowed || !from || from.roles.length !== section.written.roles.length) return undefined;
     return {
       type: borrowed.type,
-      tune: relanded(borrowed.tune, section.written, from),
+      tune: relanded(borrowed.tune, borrowed.style, section.written, from),
       form: borrowed.form.slice(-1),
+      style: borrowed.style,
     };
   }
   return undefined;
@@ -254,7 +270,8 @@ export function sectionTune(
  * count is not its tune's gets none, as the spec asks). A verse, a chorus or a bridge (the ending and the doubled chorus
  * among them) needs its own tune's ideas A and B at its colours; an intro that plays the chorus needs the chorus's idea
  * A at its colours; an outro that plays `beforeType`'s section needs that tune's ideas A and B relanded on its own
- * chords, its last chord nothing (its landing is a core tone, always held).
+ * chords in that type's style from `styles` (the styles songFrom wrote the tunes in), its last chord nothing (its
+ * landing is a core tone, always held).
  * Undefined where the section sings nothing: a connector, an intro or an outro on a walk of its own, a type with no tune,
  * or a section whose chord count is not its tune's written progression's. Otherwise one list a chord, as many as the
  * section's chords. Pure: songFrom calls it on each section's shape (its type, variant, colours, written progression, and
@@ -266,6 +283,7 @@ export function sectionNeeds(
   },
   tunes: Partial<Record<TuneType, Tune>>,
   writtenByType: Partial<Record<TuneType, Written>>,
+  styles: TuneStyles,
   beforeType?: TuneType
 ): number[][] | undefined {
   if (section.connector) return undefined;
@@ -290,7 +308,8 @@ export function sectionNeeds(
     if (section.written.roles.length !== from.roles.length) return undefined;
     // Its last chord comes out [] by construction: the body sounds before the landing chord, and the landings are core
     // tones, always front (so no clear is needed here).
-    return tuneNeeds(relanded(tune, section.written, from), section.written, section.colours, ['A', 'B']);
+    const again = relanded(tune, styles[beforeType], section.written, from);
+    return tuneNeeds(again, section.written, section.colours, ['A', 'B']);
   }
   return undefined;
 }
@@ -318,7 +337,7 @@ export function tuneBarOn(
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
   const at = { ...placeIn(section, laid, measure), hold: laid.hold };
-  return tuneBar(sung.tune, letter, section, at, singer);
+  return tuneBar(sung.tune, sung.style, letter, section, at, singer);
 }
 
 /**
@@ -338,7 +357,7 @@ export function counterBarOn(
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
   const at = { ...placeIn(section, laid, measure), hold: laid.hold };
-  return counterBar(sung.tune, letter, section, at, tuneRange, ceiling);
+  return counterBar(sung.tune, sung.style, letter, section, at, tuneRange, ceiling);
 }
 
 /** The pass `measure` is in, counted from 0 (spec §1.6): `floor((measure − start) ÷ (holds × hold))`, the holds in a

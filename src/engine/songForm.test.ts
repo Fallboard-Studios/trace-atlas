@@ -10,6 +10,7 @@ import {
   endingPasses,
   forecast,
   gapBars,
+  heldSection,
   holdFor,
   laySongAt,
   openingPlace,
@@ -30,9 +31,10 @@ import { worldKeyOf } from '../utils/worldKey';
 import { placeName, sectionMapsOf, songMapOf, type MapSection } from './songMap';
 import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelOf, parseWritten, sharesChord } from './chordWalk';
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
-import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn } from './sectionGroups';
+import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn, songShareOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
-import { castingOf, laySingers, sectionNeeds, sectionTune, songTunes, songWrittenByType } from './songSingers';
+import { castingOf, laySingers, sectionNeeds, sectionTune, songStyles, songTunes, songWrittenByType, type TuneType } from './songSingers';
+import { TUNE_STYLES } from '../data/tuneStyles';
 import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -62,6 +64,7 @@ import type {
   SongSection,
   SongShape,
   SongState,
+  TuneCandidate,
   BuiltChord,
   Written,
 } from '../types/song';
@@ -851,14 +854,15 @@ describe('songOf (spec §1.6, the setlist)', () => {
 
   // A setlist of four deals one shape twice, and a slot that draws alike to an earlier one draws again. A match is
   // about one in 350 of those, too rare for the grid to hold one, so this reads 5,000 more keys. Each key builds a whole
-  // setlist, tunes included (THE_PITCH_WALK §1.6): about 19 s alone, so the limit leaves room for a full run's load.
+  // setlist, tunes included (THE_PITCH_WALK §1.6): about 34 s alone, so the limit leaves room for a full run's load,
+  // which about doubles it (raised from 60 s, Checkpoint A of docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md).
   it('never has two songs of a setlist alike, over 5,000 keys beyond the grid', () => {
     for (let i = 0; i < 5000; i += 1) {
       const key = `setlist-probe:${i}`;
       const slots = slotsOf(key).map((s) => JSON.stringify(s));
       expect(new Set(slots).size, key).toBe(slots.length);
     }
-  }, 60_000);
+  }, 120_000);
 
   // Tables that allow one song of a shape: a setlist of four deals that shape every slot, every walk is one written
   // progression in one key, and every slot matches the first. A fresh copy of the module on a mocked walk, tables and
@@ -1024,7 +1028,7 @@ function needsOf(key: string, n: number, song: Song, i: number): number[][] {
   const writtenByType = songWrittenByType(song);
   const before = song.sections.slice(0, i).reverse().find((s) => !s.connector)?.type;
   const beforeType = (['verse', 'chorus', 'bridge'] as const).find((type) => type === before);
-  return sectionNeeds(section, tunes, writtenByType, beforeType) ?? section.chords.map(() => []);
+  return sectionNeeds(section, tunes, writtenByType, songStyles(song), beforeType) ?? section.chords.map(() => []);
 }
 
 /** Passes played to hear a section's voicing settle: a back slot that settles does so within five rounds. */
@@ -2055,6 +2059,223 @@ describe('forecast (spec §1.8)', () => {
 });
 
 // ========================================
+// THE PIN'S ONCE (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3; docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 3)
+// ========================================
+
+describe("the pin's once: the section playing is followed by its song's break (LISTENING_BOARD §1.3, Task 3)", () => {
+  const ONCE: SongPin = { progressions: {}, once: true };
+  const onceAt = (bpm: number): SongEnv => ({ ...envAt(bpm), pin: ONCE });
+  const song1 = songOf(KEY, 1);
+  const chorusAt = song1.sections.findIndex((s) => s.type === 'chorus');
+  const START = 40;
+  /** The ids a laid section has out: its groups' and its singers'. */
+  const outIn = (section: LaidSection): string[] => [...section.groups.flatMap((g) => g.ids), ...(section.singers ?? []).map((s) => s.id)];
+
+  it("song 1 has a chorus that is neither its first section nor its last, so the step from it is the test's point", () => {
+    expect(chorusAt).toBeGreaterThan(0);
+    expect(chorusAt).toBeLessThan(song1.sections.length - 1);
+  });
+
+  it.each([60, 150])('steps from song 1 s chorus to its break on the bar after its last, nobody out, at %i BPM', (bpm) => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(bpm), R.four);
+    const end = chorus.section.start + chorus.section.bars;
+    expect(stepSong(chorus, end - 1, onceAt(bpm), R.four)).toBe(chorus);
+    const next = stepSong(chorus, end, onceAt(bpm), R.four);
+    expect(next.songIndex).toBe(1);
+    expect(next.section).toMatchObject({ index: song1.sections.length, start: end, bars: gapBars(bpm), groups: [], singers: [] });
+  });
+
+  it('steps from every section of song 1 to its break, not only from its first', () => {
+    for (let index = 0; index < song1.sections.length; index += 1) {
+      const laid = laySongAt({ songIndex: 1, index }, START, onceAt(60), R.four);
+      const next = stepSong(laid, laid.section.start + laid.section.bars, onceAt(60), R.four);
+      expect({ songIndex: next.songIndex, index: next.section.index }, `from ${index}`).toEqual({ songIndex: 1, index: song1.sections.length });
+    }
+  });
+
+  it('after the break, the next song s first section, as without once', () => {
+    const gap = laySongAt({ songIndex: 1, index: song1.sections.length }, START, onceAt(60), R.four);
+    const next = stepSong(gap, gap.section.start + gap.section.bars, onceAt(60), R.four);
+    expect({ songIndex: next.songIndex, index: next.section.index }).toEqual({ songIndex: 2, index: 0 });
+  });
+
+  it('without once, the same chorus steps to the next section of its song', () => {
+    for (const env of [envAt(60), { ...envAt(60), pin: { progressions: {} } }]) {
+      const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, env, R.four);
+      const next = stepSong(chorus, chorus.section.start + chorus.section.bars, env, R.four);
+      expect({ songIndex: next.songIndex, index: next.section.index }).toEqual({ songIndex: 1, index: chorusAt + 1 });
+    }
+  });
+
+  it('a world opened on song 1 s chorus by the board s pin (song, section, once) plays it, then the break', () => {
+    const env: SongEnv = { ...envAt(60), pin: { progressions: {}, song: '1', section: String(chorusAt + 1), once: true } };
+    const opened = openSong(START, env, R.four);
+    expect({ songIndex: opened.songIndex, index: opened.section.index }).toEqual({ songIndex: 1, index: chorusAt });
+    const next = stepSong(opened, opened.section.start + opened.section.bars, env, R.four);
+    expect({ songIndex: next.songIndex, index: next.section.index }).toEqual({ songIndex: 1, index: song1.sections.length });
+  });
+
+  it('forecasts the break then the next song s first from the chorus: nothing more of song 1', () => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+    const ahead = forecast(chorus, onceAt(60), R.four);
+    expect(ahead.map((s) => s.index)).toEqual([song1.sections.length, 0]);
+    expect(ahead[0]).toEqual(stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four).section);
+    expect(ahead[0].groups).toEqual([]);
+  });
+
+  it("writes every out robot's run end inside the chorus under once", () => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+    const last = chorus.section.start + chorus.section.bars - 1;
+    const sections = [chorus.section, ...forecast(chorus, onceAt(60), R.four)];
+    const out = outIn(chorus.section);
+    expect(out.length).toBeGreaterThan(0);
+    for (const id of out) expect(runEnd(sections, id), id).toBeLessThanOrEqual(last);
+  });
+
+  it('without once, some robot out in the chorus runs on past its last bar (so the run end above is once s doing)', () => {
+    const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, envAt(60), R.four);
+    const last = chorus.section.start + chorus.section.bars - 1;
+    const sections = [chorus.section, ...forecast(chorus, envAt(60), R.four)];
+    expect(outIn(chorus.section).some((id) => (runEnd(sections, id) ?? 0) > last)).toBe(true);
+  });
+
+  // Task 3a: the break under once records the section it follows, and is faded only after a master fade's ending
+  // chorus, so the last notes of a listen ring out (spec §1.3, ruling 7).
+  describe('a break under once records the section it follows, and is faded only after a fade (Task 3a)', () => {
+    /** World 12:68's first song that ends in a master fade. */
+    const FADE_SONG = 3;
+    const fadeSong = songOf(KEY, FADE_SONG);
+    const fadeChorusAt = fadeSong.sections.findIndex((s) => s.type === 'chorus' && !s.ending);
+    const endingAt = fadeSong.sections.findIndex((s) => s.ending);
+    /** The section laid after `index` of song `songIndex` laid on START, on the bar after its last. */
+    const breakAfter = (songIndex: number, index: number, env: SongEnv): LaidSection => {
+      const laid = laySongAt({ songIndex, index }, START, env, R.four);
+      return stepSong(laid, laid.section.start + laid.section.bars, env, R.four).section;
+    };
+
+    it('song 3 is the first song of 12:68 to end in a master fade, with a chorus before its ending chorus, which is its last', () => {
+      expect([0, 1, 2].map((n) => songOf(KEY, n).ending)).not.toContain('fade');
+      expect(fadeSong.ending).toBe('fade');
+      expect(fadeChorusAt).toBeGreaterThanOrEqual(0);
+      expect(fadeChorusAt).toBeLessThan(endingAt);
+      expect(endingAt).toBe(fadeSong.sections.length - 1);
+    });
+
+    it('under once, the break after song 3 s chorus records it, is not faded, and its share is whole on its first bar', () => {
+      const gap = breakAfter(FADE_SONG, fadeChorusAt, onceAt(60));
+      expect(gap.index).toBe(fadeSong.sections.length);
+      expect(gap.after).toBe(fadeChorusAt);
+      expect(gap.faded).toBeUndefined();
+      expect(songShareOn(gap, gap.start)).toEqual([1, 1]);
+      expect(songShareOn(gap, gap.start + gap.bars - 1)).toEqual([1, 1]);
+    });
+
+    it('under once, the break after song 3 s ending chorus is faded and records nothing', () => {
+      const gap = breakAfter(FADE_SONG, endingAt, onceAt(60));
+      expect(gap.index).toBe(fadeSong.sections.length);
+      expect(gap.faded).toBe(true);
+      expect(gap.after).toBeUndefined();
+    });
+
+    it('without once, the break after song 3 s ending chorus is faded and records nothing, as before', () => {
+      for (const env of [envAt(60), { ...envAt(60), pin: { progressions: {} } }]) {
+        const gap = breakAfter(FADE_SONG, endingAt, env);
+        expect(gap.faded).toBe(true);
+        expect(gap.after).toBeUndefined();
+      }
+    });
+
+    it('without once, no section stepped to across song 3 records a section it follows', () => {
+      for (let index = 0; index <= fadeSong.sections.length; index += 1) {
+        expect(breakAfter(FADE_SONG, index, envAt(60)).after, `after ${index}`).toBeUndefined();
+      }
+    });
+
+    it('two breaks on the same bar under one pin, after two different sections, each record their own', () => {
+      const other = fadeChorusAt === 0 ? 1 : 0;
+      const chorus = laySongAt({ songIndex: FADE_SONG, index: fadeChorusAt }, START, onceAt(60), R.four);
+      const end = chorus.section.start + chorus.section.bars;
+      const otherBars = laySongAt({ songIndex: FADE_SONG, index: other }, START, onceAt(60), R.four).section.bars;
+      const first = laySongAt({ songIndex: FADE_SONG, index: other }, end - otherBars, onceAt(60), R.four);
+      expect(first.section.start + first.section.bars).toBe(end);
+      const fromChorus = stepSong(chorus, end, onceAt(60), R.four).section;
+      const fromOther = stepSong(first, end, onceAt(60), R.four).section;
+      expect(fromChorus.start).toBe(fromOther.start);
+      expect(fromChorus.after).toBe(fadeChorusAt);
+      expect(fromOther.after).toBe(other);
+    });
+
+    it('the forecast from song 3 s chorus under once holds the break the step lays, its record included', () => {
+      const chorus = laySongAt({ songIndex: FADE_SONG, index: fadeChorusAt }, START, onceAt(60), R.four);
+      const ahead = forecast(chorus, onceAt(60), R.four);
+      expect(ahead[0]).toEqual(stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four).section);
+      expect(ahead[0].after).toBe(fadeChorusAt);
+    });
+  });
+
+  // Task 3b: a break holds the chord the section it follows ended on, so a note sounded in it takes its letter from
+  // the chord the listen ended on (spec §1.3).
+  describe('a break holds the chord the section it follows ended on (Task 3b)', () => {
+    const chorusChords = song1.sections[chorusAt].chords;
+    const lastChords = song1.sections[song1.sections.length - 1].chords;
+    const chorusLast = heard(chorusChords[chorusChords.length - 1]);
+    const chorusFirst = heard(chorusChords[0]);
+    const songLast = heard(lastChords[lastChords.length - 1]);
+    /** The break laid after song 1's chorus under once. */
+    const chorusBreak = (): SongState => {
+      const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+      return stepSong(chorus, chorus.section.start + chorus.section.bars, onceAt(60), R.four);
+    };
+
+    it("song 1 s chorus ends on a chord that is neither the song s last nor the chorus s first, so the test tells them apart", () => {
+      expect(chorusLast).not.toBe(songLast);
+      expect(chorusLast).not.toBe(chorusFirst);
+    });
+
+    it('under once, chordAt through the break after song 1 s chorus is the chorus s last chord, on its first bar and its last', () => {
+      const gap = chorusBreak();
+      expect(gap.section.after).toBe(chorusAt);
+      for (const measure of [gap.section.start, gap.section.start + gap.section.bars - 1]) {
+        expect(heard(chordAt(gap, measure, onceAt(60))), `${measure}`).toBe(chorusLast);
+      }
+    });
+
+    it('the break s held section is the one its after names, else the song s last', () => {
+      const gap = chorusBreak().section;
+      expect(heldSection(song1.sections, gap)).toBe(song1.sections[chorusAt]);
+      expect(heldSection(song1.sections, { ...gap, after: undefined })).toBe(song1.sections[song1.sections.length - 1]);
+    });
+
+    // Task 3c (from the review of Tasks 1 to 3b): the walk stepNotes takes one measure ahead of the tick, and an
+    // `after` laid under one pin read under another whose song has fewer sections.
+    it('under once, chordAt walked from the chorus into the break after it is the chorus s last chord (Task 3c)', () => {
+      const chorus = laySongAt({ songIndex: 1, index: chorusAt }, START, onceAt(60), R.four);
+      const gap = chorusBreak().section;
+      for (const measure of [gap.start, gap.start + gap.bars - 1]) {
+        expect(heard(chordAt(chorus, measure, onceAt(60))), `${measure}`).toBe(chorusLast);
+      }
+    });
+
+    it('a break whose after its song has no section at holds the song s last section, at both ends (Task 3c)', () => {
+      const last = song1.sections[song1.sections.length - 1];
+      for (const after of [song1.sections.length, song1.sections.length + 3, -1]) {
+        expect(heldSection(song1.sections, { after }), `after ${after}`).toBe(last);
+      }
+    });
+
+    it('chordAt in a break whose after its song has no section at is the song s last chord, and does not throw (Task 3c)', () => {
+      const gap: SongState = {
+        songIndex: 1,
+        section: { index: song1.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [], singers: [], after: song1.sections.length },
+      };
+      for (const measure of [300, 308]) {
+        expect(heard(chordAt(gap, measure, envAt(60))), `${measure}`).toBe(songLast);
+      }
+    });
+  });
+});
+
+// ========================================
 // THE LAID SECTION'S MAP, TAKE AND GROUPS (docs/specs/HOW_BUSY.md §1.4, §1.5, A8; Task 12)
 // ========================================
 
@@ -2894,13 +3115,15 @@ describe("a song's ending (THE_CATALOGUE §1.8, §1.10, Task 12)", () => {
     }
   });
 
+  // About 19 s alone; a full run's load about doubles it (raised from 30 s, Checkpoint A of
+  // docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md).
   it('always ends the opener on its plain outro', () => {
     for (const key of [...WORLD_KEYS, ...ROLL_SWEEP]) {
       const opener = songOf(key, 0);
       expect(opener.ending, key).toBe('outro');
       expect(opener.sections[opener.sections.length - 1].type, key).toBe('outro');
     }
-  }, 30_000);
+  }, 60_000);
 
   it('rolls the three endings in ENDING_ODDS shares over 3,000 keys, within 0.03', () => {
     const songs = slotsOver(ROLL_SWEEP);
@@ -4498,6 +4721,51 @@ describe('pinFaults: the pin s band, song and section (CHORD_GRAMMAR Task 40a)',
       expect(pinFaults(pin, { worldKey: KEY }), band).toEqual([]);
     }
     expect(pinFaults(placePin({ song: '0', section: '1' }), { worldKey: KEY })).toEqual([]);
+  });
+});
+
+describe("pinFaults: a candidate whose type the pinned song does not play (listening board Task 10, the board's spec §1.3)", () => {
+  /** A candidate of `type` in Hymn's style: only its type is read here. */
+  const candidateOf = (type: TuneType): TuneCandidate => ({ type, style: TUNE_STYLES.hymn, stream: 'board:task10', key: 'task10' });
+  const SONGS = [0, 1, 2, 3, 4];
+  const plays = (n: number, type: TuneType) => songWrittenByType(songOf(KEY, n))[type] !== undefined;
+  const withBridge = SONGS.filter((n) => plays(n, 'bridge'));
+  const noBridge = SONGS.filter((n) => !plays(n, 'bridge'));
+
+  it('names a bridge candidate pinned on a song with no bridge, by its type and the song s number', () => {
+    expect(noBridge.length).toBeGreaterThan(0);
+    for (const n of noBridge) {
+      const pin = placePin({ song: String(n), candidate: candidateOf('bridge') });
+      expect(pinFaults(pin, { worldKey: KEY }), `song ${n}`).toEqual([`pin: song ${n} has no bridge; the bridge candidate is not heard`]);
+    }
+  });
+
+  it('names nothing for a candidate whose type the song plays, nor without a candidate', () => {
+    expect(withBridge.length).toBeGreaterThan(0);
+    for (const n of withBridge) {
+      expect(pinFaults(placePin({ song: String(n), candidate: candidateOf('bridge') }), { worldKey: KEY }), `song ${n}`).toEqual([]);
+    }
+    for (const n of SONGS.filter((n) => plays(n, 'chorus'))) {
+      expect(pinFaults(placePin({ song: String(n), candidate: candidateOf('chorus') }), { worldKey: KEY }), `song ${n}`).toEqual([]);
+      expect(pinFaults(placePin({ song: String(n) }), { worldKey: KEY }), `song ${n}`).toEqual([]);
+    }
+  });
+
+  it('reads song 0 when the pin names none, and the world only when handed it', () => {
+    const fault = ['pin: song 0 has no bridge; the bridge candidate is not heard'];
+    expect(pinFaults(placePin({ candidate: candidateOf('bridge') }), { worldKey: KEY })).toEqual(plays(0, 'bridge') ? [] : fault);
+    for (const n of noBridge) expect(pinFaults(placePin({ song: String(n), candidate: candidateOf('bridge') })), `song ${n}`).toEqual([]);
+  });
+
+  it('adds its line after the faults the pin already had, which are unchanged', () => {
+    const [n] = noBridge;
+    const bad = placePin({ song: String(n), band: 'loud', sing: '13' });
+    const before = pinFaults(bad, { worldKey: KEY });
+    expect(before).toHaveLength(2);
+    expect(pinFaults({ ...bad, candidate: candidateOf('bridge') }, { worldKey: KEY })).toEqual([
+      ...before,
+      `pin: song ${n} has no bridge; the bridge candidate is not heard`,
+    ]);
   });
 });
 

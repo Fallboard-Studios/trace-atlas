@@ -37,8 +37,10 @@ import {
   openingOrder,
   openingParts,
   pinnedBand,
+  pinnedCandidate,
   pinnedCast,
   pinnedJoin,
+  pinnedOnce,
   pinnedRoll,
   pinnedSection,
   pinnedSinger,
@@ -66,6 +68,7 @@ import {
   laySingers,
   sectionNeeds,
   songStyles,
+  songWrittenByType,
   tunesOf,
 } from './songSingers';
 import type { TuneType } from './songSingers';
@@ -84,6 +87,7 @@ import type {
   SongSection,
   SongShape,
   SongState,
+  TuneCandidate,
   Written,
 } from '../types/song';
 
@@ -240,6 +244,7 @@ function songFrom(
   over: PinnedRoll = {},
   pinned: ReadonlyMap<SectionType, Written> = NONE_PINNED,
   band?: DialBand,
+  candidate?: TuneCandidate,
 ): Song {
   const dials: DialReading[] = shape.sections.map((_, i) => {
     const dial = dialOf(where.worldKey, where.place, shape, i, bands);
@@ -289,9 +294,13 @@ function songFrom(
   // Every song is Hymn's: nothing draws a character in this phase (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3).
   // The tunes go in the same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again
   // when it sings: in the styles songTunes hands, songStyles read off the plans (no connector is laid in yet, and none
-  // carries a character of its own), so each type's first section is the one songTunes reads off the song.
+  // carries a character of its own), so each type's first section is the one songTunes reads off the song. The pin's
+  // candidate goes to songStyles and tunesOf here and on the song returned, so the two read one style, one stream and
+  // one memo entry for its type (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). sectionNeeds is handed the same
+  // styles, so an outro relands its borrowed tune in the style it was written in.
   const character: SongCharacter = 'hymn';
-  const tunes = tunesOf(where, tuneWritten, songStyles({ character, sections: plans }));
+  const styles = songStyles({ character, candidate, sections: plans });
+  const tunes = tunesOf(where, tuneWritten, styles, candidate);
   const sections: SongSection[] = plans.map((plan, i) => {
     // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
     const before = shape.sections[i - 1];
@@ -303,7 +312,7 @@ function songFrom(
       written: plan.own.written,
       chords: plan.own.written.roles,
     };
-    const reserves = sectionNeeds(shell, tunes, tuneWritten, beforeType);
+    const reserves = sectionNeeds(shell, tunes, tuneWritten, styles, beforeType);
     const built = sectionOf(plan.type, plan.own, plan.passes, plan.at, reserves);
     return {
       ...built,
@@ -311,7 +320,13 @@ function songFrom(
       ...(plan.doubled ? { doubled: true as const } : {}),
     };
   });
-  return { shapeId: shape.id, character, sections: joined(where, sections, forced), ending };
+  return {
+    shapeId: shape.id,
+    character,
+    sections: joined(where, sections, forced),
+    ending,
+    ...(candidate ? { candidate } : {}),
+  };
 }
 
 /** A section of a song before its chords are built (songFrom): its type, its walk, its passes, its dial, and its song's
@@ -436,15 +451,22 @@ const CLASSIC_BANDS_KEY = bandsKeyOf(CLASSIC_SONG_BANDS);
 
 /** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`, with every
  *  section in its place. In bands of Classic's values with nothing of the pin laid over it (no ending, double, written
- *  progression or band the form reads), the song its draw built for the alike check (drawSong), not built again. */
+ *  progression, band or tune candidate the form reads), the song its draw built for the alike check (drawSong), not
+ *  built again. */
 function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
   const over = pinnedRoll(pin);
   const pinned = pinnedWritten(pin);
   const band = pinnedBand(pin);
-  const laidOver = over.ending !== undefined || over.doubled !== undefined || pinned.size > 0 || band !== undefined;
+  const candidate = pinnedCandidate(pin);
+  const laidOver =
+    over.ending !== undefined ||
+    over.doubled !== undefined ||
+    pinned.size > 0 ||
+    band !== undefined ||
+    candidate !== undefined;
   if (!laidOver && bandsKeyOf(bands) === CLASSIC_BANDS_KEY) return drawn.song;
-  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band);
+  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band, candidate);
 }
 
 /** Song 0 of `worldKey` in `shape`: the opener as drawn, or for another shape the opener's own stream drawn for it on
@@ -471,7 +493,9 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
  * it (`pin: song 2 has 7 sections; "section:9" is ignored`). And (docs/tasks/THE_SINGER.md Task 19) a singer that is
  * not a whole number from 1 to MAX_ROBOTS, a cast (Task 33) that is none of one, two and three, and a good cast beside a
  * good sing, which plays one voice and ignores it; and a join (Task 60) that is none of none, harmony and counter, and a
- * good join beside a good sing, likewise. Pure; the start hands each to devWarn, once a world.
+ * good join beside a good sing, likewise. And (docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 10), handed the
+ * world, a candidate whose type the pinned song (song 0 with none) has no section of, so its tune is never heard
+ * (`pin: song 0 has no bridge; the bridge candidate is not heard`). Pure; the start hands each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv, 'worldKey' | 'bands'>): string[] {
   const faults: string[] = [];
@@ -519,6 +543,14 @@ export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv,
     faults.push(`pin: "${pin.join}" is not a join (none, harmony or counter); "join:${pin.join}" is ignored`);
   } else if (pin?.join !== undefined && pinnedSinger(pin) !== undefined) {
     faults.push(`pin: "join:${pin.join}" is ignored beside "sing:${pin.sing}", which casts one singer`);
+  }
+  const candidate = pinnedCandidate(pin);
+  if (world && candidate) {
+    const songIndex = pinnedSong(pin) ?? 0;
+    const song = songOf(world.worldKey, songIndex, pin, world.bands);
+    if (!songWrittenByType(song)[candidate.type]) {
+      faults.push(`pin: song ${songIndex} has no ${candidate.type}; the ${candidate.type} candidate is not heard`);
+    }
   }
   return faults;
 }
@@ -702,15 +734,17 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
  * beside it, its groups through endingGroups, its take, and a map of its own from that section's last point, down to
  * ENDING_THIN_TO under a thinning fade (flat where the point is already lower) and flat under a master fade. It is
  * outside the song map (A12): the maps of the sections before it are the song's without it. The gap of a song with a
- * master fade is laid `faded`.
+ * master fade is laid `faded`, unless it follows a section other than the song's last: under a pin's `once`
+ * (AUDIO_OVERHAUL_LISTENING_BOARD §1.3) the gap is laid with `after`, that section's index, and is never faded, so the
+ * last notes of a listen ring out.
  *
  * Memoised on everything it reads (laidMemo); a copy each call.
  */
-function layOut(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
-  const memoKey = `${laying.key}|${songIndex}|${index}|${start}`;
+function layOut(songIndex: number, index: number, start: number, laying: Laying, after?: number): LaidSection {
+  const memoKey = `${laying.key}|${songIndex}|${index}|${start}|${after ?? ''}`;
   let laid = laidMemo.get(memoKey);
   if (!laid) {
-    laid = layFresh(songIndex, index, start, laying);
+    laid = layFresh(songIndex, index, start, laying, after);
     if (laidMemo.size >= LAID_MEMO_MAX) laidMemo.clear();
     laidMemo.set(memoKey, laid);
   }
@@ -718,7 +752,7 @@ function layOut(songIndex: number, index: number, start: number, laying: Laying)
 }
 
 /** layOut's work, unremembered. */
-function layFresh(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
+function layFresh(songIndex: number, index: number, start: number, laying: Laying, after?: number): LaidSection {
   const { env, roster } = laying;
   const song = songOf(env.worldKey, songIndex, env.pin, laying.bands);
   const hold = holdFor(env.bpm);
@@ -729,6 +763,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const section = song.sections[index];
   if (!section) {
     const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [], singers: [] };
+    if (after !== undefined) return { ...gap, after };
     return song.ending === 'fade' ? { ...gap, faded: true } : gap;
   }
   const bars = barsOf(section, hold);
@@ -784,12 +819,15 @@ function heldBefore(song: Song, songIndex: number, index: number, start: number,
 }
 
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
- *  first after the gap. */
-function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
+ *  first after the gap. Under a pin's `once` (AUDIO_OVERHAUL_LISTENING_BOARD §1.3), the gap after any section of the
+ *  song, so a listen plays its one section and stops; with `after`, the playing section's index, when that is not the
+ *  song's last (Task 3a). */
+function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number; after?: number } {
   const sections = songOf(env.worldKey, song.songIndex, env.pin, env.bands).sections.length;
-  return song.section.index >= sections
-    ? { songIndex: song.songIndex + 1, index: 0 }
-    : { songIndex: song.songIndex, index: song.section.index + 1 };
+  const at = song.section.index;
+  if (at >= sections) return { songIndex: song.songIndex + 1, index: 0 };
+  if (!pinnedOnce(env.pin)) return { songIndex: song.songIndex, index: at + 1 };
+  return at < sections - 1 ? { songIndex: song.songIndex, index: sections, after: at } : { songIndex: song.songIndex, index: sections };
 }
 
 /**
@@ -849,8 +887,8 @@ export function stepSong(song: SongState, measure: number, env: SongEnv, roster:
   let laying: Laying | undefined;
   while (measure >= now.section.start + now.section.bars) {
     laying ??= layingOf(env, roster);
-    const { songIndex, index } = nextPlace(now, env);
-    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying) };
+    const { songIndex, index, after } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying, after) };
   }
   return now;
 }
@@ -924,8 +962,8 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
   const laying = layingOf(env, roster);
   let now = song;
   do {
-    const { songIndex, index } = nextPlace(now, env);
-    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying) };
+    const { songIndex, index, after } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, laying, after) };
     ahead.push(now.section);
   } while (now.section.index !== 0);
   return ahead;
@@ -949,10 +987,21 @@ export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'st
 }
 
 /**
+ * The section a break holds the last chord of: the one its `after` names (a break under the pin's `once` follows the
+ * section it records; AUDIO_OVERHAUL_LISTENING_BOARD §1.3), else the song's last. The song's last too when `after`
+ * names no section of the song: a break laid under one pin and read under another whose song has fewer sections
+ * (the board sets the pin at runtime; docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 3c). chordAt and the HUD's
+ * chord line both read it, so the chord a note in a break takes its letter from and the one the HUD names cannot drift.
+ */
+export function heldSection(sections: readonly SongSection[], gap: Pick<LaidSection, 'after'>): SongSection {
+  return (gap.after !== undefined && sections[gap.after]) || sections[sections.length - 1];
+}
+
+/**
  * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9): in the section it falls in, as chordInSection reads it. A
  * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
- * section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played; with
- * no song, `I` in C.
+ * section's bars never depend on who is out, so no roster is read). In a gap, the last chord of the section it holds
+ * (heldSection: the one it follows under `once`, else the song's last); with no song, `I` in C.
  */
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): BuiltChord {
   if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
@@ -960,8 +1009,8 @@ export function chordAt(song: SongState | undefined, measure: number, env: SongE
   const sections = songOf(env.worldKey, at.songIndex, env.pin, env.bands).sections;
   const section = sections[at.section.index];
   if (!section) {
-    const last = sections[sections.length - 1].chords;
-    return playing(last[last.length - 1]);
+    const held = heldSection(sections, at.section).chords;
+    return playing(held[held.length - 1]);
   }
   return chordInSection(section, at.section, measure);
 }

@@ -4,13 +4,15 @@
 // ========================================
 // What the form reads of the developer's `?pin=`: the written progressions it names by section type, the ending and
 // the double it lays over every song's roll, the band it lays every section in, the song and section a world opens
-// on, the parts a world tries to open on, and the shape a pinned world's song 0 takes. Pure: songForm.ts lays them,
-// and its pinFaults names what they ignore.
+// on, the parts a world tries to open on, the shape a pinned world's song 0 takes, and whether the section playing is
+// followed by its song's break (`once`), and the tune candidate a song's type is written from (`candidate`); the last
+// two set by the listening board, never by the address. Pure: songForm.ts lays them, and its pinFaults names what they
+// ignore.
 import { MAX_ROBOTS } from '../constants';
 import { BAND_ORDER, type DialBand } from '../data/chordRoles';
 import { OPENER, SHAPES } from '../data/songTables';
 import { connectorTypeOf, parseWritten } from './chordWalk';
-import type { SectionType, SongEnding, SongPin, SongSection, SongShape, Written } from '../types/song';
+import type { SectionType, SongEnding, SongPin, SongSection, SongShape, TuneCandidate, Written } from '../types/song';
 
 /** The nine section types, in the order the tables list them. */
 const SECTION_TYPES: readonly SectionType[] = [
@@ -83,6 +85,14 @@ const JOINS = ['none', 'harmony', 'counter'] as const;
  *  `harmony` or `counter`, by value. */
 export const pinnedJoin = (pin: SongPin | null | undefined): (typeof JOINS)[number] | undefined =>
   JOINS.find((join) => join === pin?.join);
+
+/** Whether `pin` says the section playing is followed by its song's break (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+ *  §1.3): a listen's one section, once. */
+export const pinnedOnce = (pin: SongPin | null | undefined): boolean => pin?.once === true;
+
+/** The tune candidate `pin` holds (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3), or none: songFrom writes its
+ *  type from it and puts it on the song. */
+export const pinnedCandidate = (pin: SongPin | null | undefined): TuneCandidate | undefined => pin?.candidate;
 
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
  *  not one. */

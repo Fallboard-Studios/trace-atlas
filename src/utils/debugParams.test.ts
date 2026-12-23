@@ -13,6 +13,8 @@ import {
   readSongPin,
 } from './debugParams';
 import { parseWritten } from '../engine/chordWalk';
+import { TUNE_STYLES, type TuneStyle } from '../data/tuneStyles';
+import type { SongPin } from '../types/song';
 
 // ========================================
 // TESTS
@@ -407,6 +409,13 @@ describe('readSongPin (?pin=, on the dev server only)', () => {
     });
   });
 
+  it('never reads once from the query: only the board sets it (AUDIO_OVERHAUL_LISTENING_BOARD Task 3)', () => {
+    expect(readSongPin('?pin=once', true)).toBeNull();
+    for (const query of ['?pin=once:true', '?pin=once,section:3', '?pin=section:3,once:1']) {
+      expect(readSongPin(query, true)?.once, query).toBeUndefined();
+    }
+  });
+
   it('reads no pin with the dev flag off, whatever the query says', () => {
     for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double', '?pin=sing:4', '?pin=section:3,sing:4', '?pin=cast:two', '?pin=join:counter']) {
       expect(readSongPin(query, false), query).toBeNull();
@@ -414,17 +423,18 @@ describe('readSongPin (?pin=, on the dev server only)', () => {
   });
 });
 
+/** The module loaded afresh under `query`: its boot-time reads run again. */
+async function loadFreshWithQuery(query: string) {
+  window.history.replaceState({}, '', `/${query}`);
+  vi.resetModules();
+  return import('./debugParams');
+}
+
 describe('boot-time URL params', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');
     vi.resetModules();
   });
-
-  async function loadFreshWithQuery(query: string) {
-    window.history.replaceState({}, '', `/${query}`);
-    vi.resetModules();
-    return import('./debugParams');
-  }
 
   it('is off / unset with no query string', async () => {
     const fresh = await loadFreshWithQuery('');
@@ -516,5 +526,113 @@ describe('boot-time URL params', () => {
   it('ignores an invalid ?latency= value', async () => {
     const fresh = await loadFreshWithQuery('?latency=warp');
     expect(fresh.getLatencyOverride()).toBeNull();
+  });
+});
+
+describe('setSongPin (the board sets the pin, on the dev server only; docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3)', () => {
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
+    vi.resetModules();
+  });
+
+  it('hands the pin set back through getSongPin, a copy each call', async () => {
+    const fresh = await loadFreshWithQuery('');
+    const pin = { progressions: { chorus: 'A:I-ii7-V-I' }, song: '1', section: '3' };
+    fresh.setSongPin(pin, true);
+    const first = fresh.getSongPin();
+    expect(first).toEqual(pin);
+    expect(first).not.toBe(pin);
+    const second = fresh.getSongPin();
+    expect(second).toEqual(pin);
+    expect(second).not.toBe(first);
+    expect(second?.progressions).not.toBe(first?.progressions);
+  });
+
+  it('replaces a pin read from the address', async () => {
+    const fresh = await loadFreshWithQuery('?pin=chorus:lift,double');
+    fresh.setSongPin({ progressions: {}, song: '2' }, true);
+    expect(fresh.getSongPin()).toEqual({ progressions: {}, song: '2' });
+  });
+
+  it('does not let a change to the pin handed in reach the next read', async () => {
+    const fresh = await loadFreshWithQuery('');
+    const pin: SongPin = { progressions: { chorus: 'lift' }, song: '1' };
+    fresh.setSongPin(pin, true);
+    (pin.progressions as Record<string, string>).chorus = 'flat-side';
+    (pin.progressions as Record<string, string>).bridge = 'far-side';
+    pin.song = '4';
+    pin.ending = 'fade';
+    expect(fresh.getSongPin()).toEqual({ progressions: { chorus: 'lift' }, song: '1' });
+  });
+
+  it("does not let a change to the candidate handed in, its style's lists and objects included, reach the next read", async () => {
+    const fresh = await loadFreshWithQuery('');
+    // The style's lists and window are the test's own, so changing them leaves the shipped Hymn table alone.
+    const moveOdds: [number, number, number, number, number] = [...TUNE_STYLES.hymn.moveOdds];
+    const cells = [...TUNE_STYLES.hymn.cells];
+    const window = { behind: 2, ahead: 9 };
+    const style: TuneStyle = { ...TUNE_STYLES.hymn, moveOdds, cells, window };
+    const candidate = { type: 'chorus' as const, style, stream: 'board:s', key: 'k1' };
+    const pin: SongPin = { progressions: {}, candidate };
+    const before = structuredClone(pin);
+    fresh.setSongPin(pin, true);
+    moveOdds[0] = 0.9;
+    window.behind = 7;
+    cells.push(cells[0]);
+    candidate.key = 'k2';
+    expect(fresh.getSongPin()).toEqual(before);
+  });
+
+  it('hands a candidate of its own on each read, its style and its lists too', async () => {
+    const fresh = await loadFreshWithQuery('');
+    const style: TuneStyle = { ...TUNE_STYLES.hymn, window: { behind: 2, ahead: 9 } };
+    fresh.setSongPin({ progressions: {}, candidate: { type: 'verse', style, stream: 'board:s', key: 'k1' } }, true);
+    const first = fresh.getSongPin()?.candidate;
+    const second = fresh.getSongPin()?.candidate;
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(second?.style).not.toBe(first?.style);
+    expect(second?.style.window).not.toBe(first?.style.window);
+    expect(second?.style.moveOdds).not.toBe(first?.style.moveOdds);
+    expect(second?.style.cells).not.toBe(first?.style.cells);
+    // Nor is the record handed in shared with a read.
+    expect(first?.style).not.toBe(style);
+  });
+
+  it('clears the pin when handed null', async () => {
+    const fresh = await loadFreshWithQuery('?pin=chorus:lift');
+    expect(fresh.getSongPin()).not.toBeNull();
+    fresh.setSongPin(null, true);
+    expect(fresh.getSongPin()).toBeNull();
+  });
+
+  it('changes nothing with the dev flag off, a pin or null', async () => {
+    const fresh = await loadFreshWithQuery('?pin=chorus:lift,double');
+    const before = fresh.getSongPin();
+    fresh.setSongPin({ progressions: { verse: 'far-side' }, song: '2' }, false);
+    expect(fresh.getSongPin()).toEqual(before);
+    fresh.setSongPin(null, false);
+    expect(fresh.getSongPin()).toEqual(before);
+
+    const unpinned = await loadFreshWithQuery('');
+    unpinned.setSongPin({ progressions: {}, song: '2' }, false);
+    expect(unpinned.getSongPin()).toBeNull();
+  });
+
+  it('reads the dev flag from DEV_TUNING when none is handed in', async () => {
+    const dev = await loadFreshWithQuery('');
+    dev.setSongPin({ progressions: {}, song: '2' });
+    expect(dev.getSongPin()).toEqual({ progressions: {}, song: '2' });
+    vi.doMock('../constants', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../constants')>()),
+      DEV_TUNING: false,
+    }));
+    try {
+      const built = await loadFreshWithQuery('');
+      built.setSongPin({ progressions: {}, song: '2' });
+      expect(built.getSongPin()).toBeNull();
+    } finally {
+      vi.doUnmock('../constants');
+    }
   });
 });

@@ -1,7 +1,9 @@
 // The song form's types (docs/specs/SONG_FORM.md §4). Tables hold ids and chord-table row numbers only; a section
 // laid out on its first bar is plain JSON, live state on the locale like `docking`, never saved, linked or shown.
 import type { DialBand, KeyName } from '../data/chordRoles';
+import type { TuneStyle } from '../data/tuneStyles';
 import type { EighthNotes } from '../engine/harmonySystem';
+import type { TuneType } from '../engine/songSingers';
 
 /** The nine section types (spec §1.5). */
 export type SectionType =
@@ -117,6 +119,21 @@ export interface Song {
   character: SongCharacter;
   sections: readonly SongSection[];
   ending: SongEnding;
+  /** The pin's candidate (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3): its type's tune is written from it, and
+   *  every reader of the song's tunes reads it here (songSingers' songStyles). Absent with none. */
+  candidate?: TuneCandidate;
+}
+
+/** A tune written for a listen on the board (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3): the type it is the
+ *  tune of, the whole record it is written from, the stream it is written on, and a key that names its values. Plain
+ *  JSON, as the pin it rides on. */
+export interface TuneCandidate {
+  readonly type: TuneType;
+  readonly style: TuneStyle;
+  readonly stream: string;
+  /** Names the style's values: the tunes memo (songSingers' tunesOf) keys the candidate's type on it and the stream,
+   *  so two records of one key on one stream are one writing (docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 11a). */
+  readonly key: string;
 }
 
 /** One group a section has out (docs/specs/HOW_BUSY.md §1.5): its robots, its spell and how it plays. Plain JSON.
@@ -158,6 +175,9 @@ export interface LaidSection {
   ending?: 'thin' | 'fade';
   /** A break that follows a master fade: the song's share stays at 0 through it (THE_CATALOGUE §1.12). */
   faded?: true;
+  /** On a break, the index of the section it follows when that is not the song's last, which only a pin's `once`
+   *  makes so (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3); absent on every other break and on every section. */
+  after?: number;
 }
 
 /** The three casts a song's singers take (docs/specs/THE_SINGER.md §1.10): the main singer, the chorus singer and the
@@ -208,6 +228,13 @@ export interface SongPin {
   /** The part every song's fuller choruses add, as written: `none`, `harmony` or `counter` (docs/tasks/THE_SINGER.md
    *  Task 60). Ignored beside a `sing`, a song of one voice. */
   join?: string;
+  /** The section playing is followed by its song's break, whichever it is (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+   *  §1.3): a listen plays one section, once. Never read from `?pin=`; the listening board sets it (setSongPin). */
+  once?: true;
+  /** A tune written for a listen (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3): its type is written from it in
+   *  every song, the other two types in the song's own style. Never read from `?pin=`; the listening board sets it
+   *  (setSongPin). */
+  candidate?: TuneCandidate;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */
