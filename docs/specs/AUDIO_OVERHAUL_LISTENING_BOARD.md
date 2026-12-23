@@ -188,7 +188,7 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - `songFrom` puts the pin's candidate on the song it returns (`Song.candidate`). `songStyles` reads it: the
   candidate's style for the candidate's type, the character's style for the other two. `tunesFor` writes the
   candidate's type on the candidate's stream and the other two on their own. `tunesOf`'s key takes the candidate's
-  key.
+  key and its stream (plan Task 11a, from the review of Tasks 3c to 11), so one key on two streams is two writings.
 - So `songFrom`, `sectionTune`, `isSungBar`, `sungBarsOn` and the HUD read one writing, as they do today, and each
   section's chords are built with **that** tune's notes reserved. Every sung note is a note its chord holds (§7.1,
   Q1).

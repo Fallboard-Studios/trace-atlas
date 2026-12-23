@@ -9,8 +9,9 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
 to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i, from the review of Tasks 4
 to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Task 8, begun, found two engine
-readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") is written
-before it, and Task 8's work so far is stashed. Next: Task 8a.**
+readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") was written
+before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved with one consider, taken on his word:
+Task 11a. Next: Task 11a, then Checkpoint A.**
 
 ## Overview
 
@@ -20,8 +21,8 @@ from the review of Tasks 1 to 3; 3c from the review of Tasks 1 to 3b), each endi
 proves the risky part first: the pin learns to be set at runtime and to end a listen (`once`, with a break that knows the section it follows), a world is built on a plain page and plays one section as shipped (`probe`, which stops for his listen),
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
-7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e) and
-Task 8a (found while building Task 8) make the total 37. The pure
+7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
+Task 8a (found while building Task 8) and Task 11a (from the review of Tasks 3c to 11) make the total 38. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -91,6 +92,8 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
           Task 8 (candidate writes its type) → Task 9 (its stream, the memo's key)
                              │                          │
                    Task 10 (pinFaults)        Task 11 (one writing for every reader)
+                                                        │
+                                              Task 11a (the memo tells streams apart)
                              │
                  CHECKPOINT A: his PR
 
@@ -1339,6 +1342,44 @@ Task 8 starts from it.
   changed. Review APPROVE, three nits answered: the pitch half cannot fail alone (the count and the slots are its
   teeth); the sections a style reaches do not depend on the style, so a count per style adds nothing; the test runs in
   under half a second. Verification 195 passed; `npm run lint` 0 errors; `npm run build:types` clean.
+
+**From the review of Tasks 3c to 11 (2026-12-22, `checkpoint-review`, fresh session): APPROVE, nothing required, one
+consider, taken on his word ("take care of the considers").** `tunesOf` keys a candidate's type on `candidate.key`
+alone, while `songOf` keys a song on the whole pin. Two candidates of one key and one style on two streams are two
+songs but one memo entry: the second sings the first's tune, written on the first's stream. Task 13's key is to change
+with the stream (its criterion 3), so nothing reaches it while that holds; but the stream is a field the engine reads
+itself, so its memo should not lean on the board for it. That is Task 11a. A key that names a style's values stays the
+board's to work out (spec §1.3, Task 13). The review's three nits (a type-only import cycle between `types/song.ts`
+and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songStyles` out twice, cheap;
+`boardWorld.test.ts`'s `afterEach` not awaiting `stopListen`, which no test reaches) are answered here and left.
+
+- [ ] **Task 11a: `songSingers.ts` — the memo tells a candidate's streams apart**
+
+  **Description:** `tunesOf`'s memo key for the candidate's type takes the candidate's stream beside its key
+  (`candidate:<key>@<stream>`), so a candidate's tune is never handed to one on another stream, whatever its key
+  says. `TuneCandidate.key`'s comment says what the key must still name: the style's values.
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts`, in Task 9's describe: two candidates of one key and one
+  style on two streams, read through `tunesOf` one after the other at one world and place, give each the tune
+  `tunesFor` writes on its own stream, and the two differ.
+
+  **Acceptance criteria:**
+  - [ ] One key on two streams is two writings; one key on one stream is one (Task 9's "the same key a second time
+        writes nothing new" passes unchanged).
+  - [ ] A candidate keyed `hymn` on the type's own stream is still never handed the unpinned song's tunes.
+  - [ ] Task 9's other tests, and Tasks 8 and 11's, pass unchanged.
+
+  **Mutants:** the memo key without the stream (the change undone); the memo key on the stream alone (Task 9's
+  keys-and-styles case fails).
+
+  **Verification:** `npx vitest run src/engine/songSingers.test.ts src/engine/songForm.test.ts
+  src/engine/songForm.pinMemo.test.ts` passes.
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/types/song.ts` (a comment)
+
+  **Estimated scope:** XS
 
 ### Checkpoint A: Slice A complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
