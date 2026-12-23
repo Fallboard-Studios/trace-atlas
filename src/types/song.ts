@@ -131,6 +131,8 @@ export interface TuneCandidate {
   readonly type: TuneType;
   readonly style: TuneStyle;
   readonly stream: string;
+  /** Names the style's values: the tunes memo (songSingers' tunesOf) keys the candidate's type on it and the stream,
+   *  so two records of one key on one stream are one writing (docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md Task 11a). */
   readonly key: string;
 }
 

@@ -11,7 +11,7 @@ to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7
 to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Task 8, begun, found two engine
 readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") was written
 before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved with one consider, taken on his word:
-Task 11a. Next: Task 11a, then Checkpoint A.**
+Task 11a, built. Next: the rest of Checkpoint A.**
 
 ## Overview
 
@@ -1353,7 +1353,7 @@ board's to work out (spec §1.3, Task 13). The review's three nits (a type-only 
 and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songStyles` out twice, cheap;
 `boardWorld.test.ts`'s `afterEach` not awaiting `stopListen`, which no test reaches) are answered here and left.
 
-- [ ] **Task 11a: `songSingers.ts` — the memo tells a candidate's streams apart**
+- [x] **Task 11a: `songSingers.ts` — the memo tells a candidate's streams apart**
 
   **Description:** `tunesOf`'s memo key for the candidate's type takes the candidate's stream beside its key
   (`candidate:<key>@<stream>`), so a candidate's tune is never handed to one on another stream, whatever its key
@@ -1364,10 +1364,10 @@ and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songS
   `tunesFor` writes on its own stream, and the two differ.
 
   **Acceptance criteria:**
-  - [ ] One key on two streams is two writings; one key on one stream is one (Task 9's "the same key a second time
+  - [x] One key on two streams is two writings; one key on one stream is one (Task 9's "the same key a second time
         writes nothing new" passes unchanged).
-  - [ ] A candidate keyed `hymn` on the type's own stream is still never handed the unpinned song's tunes.
-  - [ ] Task 9's other tests, and Tasks 8 and 11's, pass unchanged.
+  - [x] A candidate keyed `hymn` on the type's own stream is still never handed the unpinned song's tunes.
+  - [x] Task 9's other tests, and Tasks 8 and 11's, pass unchanged.
 
   **Mutants:** the memo key without the stream (the change undone); the memo key on the stream alone (Task 9's
   keys-and-styles case fails).
@@ -1381,12 +1381,24 @@ and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songS
 
   **Estimated scope:** XS
 
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `tunesOf` keys the candidate's type
+  `candidate:<key>@<stream>`; its comment says the stream is read there and not left to the key, and
+  `TuneCandidate.key`'s that the key names the style's values. One test in Task 9's describe: two candidates of the
+  key `shared` and Hymn's style on two streams, read through `tunesOf` one after the other at one world and place, each
+  equal `tunesFor` on its own stream, and their choruses differ. RED first (the second was handed the first's tunes).
+  Mutants: the stream dropped (the RED itself); the key on the stream alone (Task 9's keys-and-styles case fails).
+  `npx vitest run src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/songForm.pinMemo.test.ts` 614
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, two nits:
+  these ticks and this line (done here); and the key joins its parts with `@` and `|`, so a key holding `@` could
+  meet another key and stream as one string. Answered: Task 13's keys are hashes and its streams board names, so no
+  key holds one; left.
+
 ### Checkpoint A: Slice A complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] Look: `dist/` after the build holds no `board.html` and no chunk from `src/board/` (spec §5.3). A look, not a
       test.
 - [ ] Look: the app on a preset link starts and sings as before.
-- [ ] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
+- [x] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
       2026-12-21; the notes above Tasks 3a and 3c); its findings acted on or answered.
 - [x] Gate 1's two rulings are recorded in the spec's §7.1 (2026-12-22: the fade home a clean stop, the wait fine).
 - [ ] His PR of `feature/listening-board-probe`.

@@ -154,9 +154,10 @@ export function songWrittenByType(song: Song): Partial<Record<TuneType, Written>
  * place, and each type's written progression with its style's id (groundwork ruling 4), so songOf (which writes the
  * tunes before the sections, §1.6) and the singers that read them share one writing; a copy each call. A type with no
  * written progression keys no style, as tunesFor reads none for it. A `candidate`'s type keys on the candidate's key
- * instead of its style's id, marked as a candidate's (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.1, §1.3): its
- * record may keep a shipped style's id with other values, so the id alone would hand it another's tunes, or the
- * unpinned song's.
+ * and its stream instead of its style's id, marked as a candidate's (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+ * §1.1, §1.3): its record may keep a shipped style's id with other values, so the id alone would hand it another's
+ * tunes, or the unpinned song's. The stream is read here and not left to the key (plan Task 11a), as tunesFor writes
+ * on it: one key on two streams is two writings. The key still names the style's values (the board's, Task 13).
  */
 export function tunesOf(
   where: SongWhere,
@@ -167,7 +168,7 @@ export function tunesOf(
   const writtenKeys = TUNE_TYPES.map((type) => {
     const written = writtenByType[type];
     if (!written) return keyOf(written);
-    const style = candidate?.type === type ? `candidate:${candidate.key}` : styles[type].id;
+    const style = candidate?.type === type ? `candidate:${candidate.key}@${candidate.stream}` : styles[type].id;
     return `${keyOf(written)}@${style}`;
   }).join('|');
   const memoKey = `${where.worldKey}|${where.place}|${writtenKeys}`;

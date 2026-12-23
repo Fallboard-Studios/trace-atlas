@@ -2755,6 +2755,19 @@ describe("Listening board Task 9: a candidate's tune is written on its stream an
     expect(vi.mocked(writeTune)).not.toHaveBeenCalled();
   });
 
+  // Task 11a (from the review of Tasks 3c to 11): the stream is a field the engine reads, so its memo tells streams
+  // apart whatever the key says.
+  it('one key and one style on two streams are two writings, each on its own stream (Task 11a)', () => {
+    const where = { worldKey: 'task11a:streams', place: PLACE };
+    const one = chorusOf(hymn, 'board:task11a:one', 'shared');
+    const two = chorusOf(hymn, 'board:task11a:two', 'shared');
+    const first = tunesOfMemo(where, WRITTEN, one.styles, one.candidate);
+    const second = tunesOfMemo(where, WRITTEN, two.styles, two.candidate);
+    expect(first).toEqual(tunesFor(where, WRITTEN, one.styles, one.candidate));
+    expect(second).toEqual(tunesFor(where, WRITTEN, two.styles, two.candidate));
+    expect(second.chorus).not.toEqual(first.chorus);
+  });
+
   it("a candidate keyed as Hymn's id, on the type's own stream, is never handed the unpinned song's tunes", () => {
     let differ = 0;
     for (let n = 0; n < 10; n += 1) {
