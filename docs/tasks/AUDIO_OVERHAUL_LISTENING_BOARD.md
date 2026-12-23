@@ -17,8 +17,8 @@ built; its review found a moved-down idea's window unchecked, and Task 12a (his 
 before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
-built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Next:
-Gate 2.**
+built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
+singer B's raise (ruling 13, the same day), is written. Next: Task 21i, then Gate 2.**
 
 ## Overview
 
@@ -30,8 +30,8 @@ and then the pin learns to carry a candidate. **Slice B** is the board itself: t
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
 Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
-review), Tasks 21a to 21d (from the review of Tasks 15 to 21), Tasks 21e to 21g (left open after them) and Task 21h
-(ruling 12) make the total 47. The pure
+review), Tasks 21a to 21d (from the review of Tasks 15 to 21), Tasks 21e to 21g (left open after them), Task 21h
+(ruling 12) and Task 21i (ruling 13) make the total 48. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -113,7 +113,7 @@ Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task
                              │
           Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
           Task 21e (Prettier) → Task 21f (a write keeps another board's marks) → Task 21g (the pin's JSON round-trips)
-          Task 21h (the board's band cut; ruling 12)
+          Task 21h (the board's band cut; ruling 12) → Task 21i (singer B's raise; ruling 13)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -2443,6 +2443,41 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   from a cut of −2 (a mutant keeping the last value now fails), `clearBusLifts` moved to the board test's afterEach,
   busLifts' header and `clearBusLifts` comments name the kept cut; left: a check restating the constant's definition.
   Not done: a listen by ear (his, at Gate 2).
+
+- [ ] **Task 21i: singer B's raise — the added part lifted as singer A is, on the board only (spec §7.1, ruling 13)**
+
+  **Description:** Crawford, 2026-12-23: "I want to hear both singer a and singer b, this is for the board"; asked,
+  the same raise as A. `busLifts.ts` gains `liftAddedAsSinger(on, dev = DEV_TUNING)`, kept under the dev flag only,
+  the page's and not the world's (`clearBusLifts` keeps it). With it on, `takeSingerLifts` lifts each robot on an
+  added part by `singerLiftDb` from its own voice over the loudest robot of the band out (the robots out but for
+  the singer and every added part, each read with `liftBelowSinger`), in place of the half lift and its hold under
+  the singer. Singer A's lift is worked out as before. Off, the half lift stands, as in the app. `buildBoardWorld`
+  turns it on with the band cut; `__resetBoardWorldForTest` turns it off.
+
+  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts`: on, the added part sits `SINGER_MARGIN_DB` over
+  the loudest band robot as carried (singer A and the added part not counted among them); a loud added voice beside a
+  quiet singer is not held under the singer (the half-lift case's world); singer A's lift is the same on and off; a
+  quiet band leaves a voice already 3 dB over it at its floor lift; off (and with the dev flag off) the half lift
+  stands; `clearBusLifts` keeps it on. `src/board/boardWorld.test.ts`: after `buildBoardWorld`, an added part sits 3
+  dB over the loudest band robot.
+
+  **Acceptance criteria:**
+  - [ ] On the board, singer B sits `SINGER_MARGIN_DB` over the loudest band robot, as singer A does.
+  - [ ] Singer A's lift and the app's half lift are unchanged.
+  - [ ] The raise survives a listen's teardown (`clearBusLifts`).
+
+  **Mutants:** singer A counted among singer B's others; the hold under the singer kept; the dev flag not read;
+  `clearBusLifts` turning it off; `buildBoardWorld` not turning it on.
+
+  **Verification:** `npx vitest run src/engine/audioEngine/busLifts.test.ts src/board` passes; `npm run
+  build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21h.
+
+  **Files:** `src/engine/audioEngine/busLifts.ts`, `src/engine/audioEngine/busLifts.test.ts`,
+  `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+
+  **Estimated scope:** XS
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.

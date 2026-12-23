@@ -349,7 +349,8 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 - `TUNE_STYLES`: no number in it changes.
 - Every stream that exists today, and the order of its draws. A world with no candidate pinned plays what it plays.
 - The room's numbers and rules in the app. On the board alone, the band sits a further `BOARD_BAND_CUT_DB` down while
-  the tune sounds (§7.1, ruling 12; plan Task 21h).
+  the tune sounds (§7.1, ruling 12; plan Task 21h), and singer B takes singer A's raise (§7.1, ruling 13; plan Task
+  21i).
 - `?pin=`'s grammar: no new part is read from the address.
 - Saves, links, the session store's keys.
 - `Locale.song`'s shape, but for one optional field: a break under `once` records the section it follows (§1.3). It
@@ -387,7 +388,8 @@ src/
 │   │                              its style, and sectionNeeds takes the styles (plan Task 8a)
 │   ├── tuneMaker.ts               relanded and tuneWindowOf take the style, not its id (plan Task 8a)
 │   ├── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
-│   └── audioEngine/busLifts.ts    deepenSingerRoom: the board's band cut, dev only (§7.1, ruling 12; plan Task 21h)
+│   └── audioEngine/busLifts.ts    deepenSingerRoom: the board's band cut, dev only (§7.1, ruling 12; plan Task 21h);
+│                                  liftAddedAsSinger: singer B's raise, dev only (§7.1, ruling 13; plan Task 21i)
 └── systems/
     └── worldTransition.ts         the teardown the board calls, exported (only if §1.6 step 1 needs it)
 docs/
@@ -424,8 +426,8 @@ Test files sit beside each `.ts` above that has behaviour. `vite.config.ts` is n
   - A new dependency. None is expected.
   - Touching a file outside §2.
 - **Never:**
-  - Change a number in `TUNE_STYLES`, a room number the app plays, or any existing stream. The board's band cut
-    (§7.1, ruling 12) is the board's alone.
+  - Change a number in `TUNE_STYLES`, a room number or a lift the app plays, or any existing stream. The board's
+    band cut and singer B's raise (§7.1, rulings 12 and 13) are the board's alone.
   - Read a new part from `?pin=`, or write anything the board does to a save, a link or the session store.
   - A test that reads a source, doc, CSS or built file's text. "No board in a build" is a look (§5.3).
   - A permanent test that pins a candidate's notes.
@@ -543,7 +545,7 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
 Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22,
-and Gate 1 (2026-12-22) heard it and ruled Q8. A twelfth, the board's band cut, was ruled before Gate 2's listen.
+and Gate 1 (2026-12-22) heard it and ruled Q8. A twelfth, the board's band cut, and a thirteenth, singer B's raise, were ruled before Gate 2's listen.
 Nothing here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
@@ -621,6 +623,15 @@ Nothing here is open.
     shipped" (the intent's Q3) by his choice: the board's mix is now one no world plays, a little in the tune's favour.
     The cut is the board's, set once a page load through a dev-only engine setter (`deepenSingerRoom`, plan Task 21h);
     the room's dials stay phase 4's.
+13. **Singer B on the board (Crawford, 2026-12-23, after ruling 12's cut).** "I'm having a hard time hearing it ... I
+    want to hear both singer a and singer b, this is for the board." Singer A is the robot that sings the tune; singer
+    B is the singer on an added part beside it (a harmony or a counter-melody; on Kryndara's song 1 chorus, a harmony
+    on all ten bars). In the app singer B takes half singer A's lift, held at least half the margin under A (his
+    ruling, 2026-12-17, "half that boost"). Asked, he chose **the same raise as A**: on the board singer B is lifted
+    from its own voice to `SINGER_MARGIN_DB` over the loudest robot of the band out (the robots out but for singer A
+    and the added parts), never under its floor lift, never over the cap, and with no hold under singer A. Singer A's
+    own lift is unchanged. The app keeps the half lift. Set once a page load through a dev-only engine setter
+    (`liftAddedAsSinger`, plan Task 21i).
 
 ### 7.2 What Claude assumed
 
