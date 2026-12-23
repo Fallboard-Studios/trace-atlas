@@ -1301,7 +1301,7 @@ Task 8 starts from it.
   does read it; the test's unpinned `songOf` lays the same sections as the pinned one). Verification 414 passed;
   `npm run lint` 0 errors; `npm run build:types` clean.
 
-- [ ] **Task 11: `songSingers.test.ts` — every sung note is one its chord holds, under a candidate**
+- [x] **Task 11: `songSingers.test.ts` — every sung note is one its chord holds, under a candidate**
 
   **Description:** The property ruling 1 rests on, tested through the readers the engine uses. Over twenty worlds
   and three made-up styles (wide window, all skips, B always its own figure), for each bar of the candidate's
@@ -1314,8 +1314,8 @@ Task 8 starts from it.
   committed (the test is the deliverable; the code under it is Tasks 8 and 9).
 
   **Acceptance criteria:**
-  - [ ] No sung note of a candidate's section is outside its chord (spec §1.3, ruling 1; Melody Logic).
-  - [ ] The test reads slots through `tuneBarOn` and the section's built chords, not through file text.
+  - [x] No sung note of a candidate's section is outside its chord (spec §1.3, ruling 1; Melody Logic).
+  - [x] The test reads slots through `tuneBarOn` and the section's built chords, not through file text.
 
   **Mutants:** have `songFrom` reserve for the unpinned tunes while `sectionTune` reads the candidate's; have
   `sectionNeeds` skip the candidate's type.
@@ -1327,6 +1327,18 @@ Task 8 starts from it.
   **Files:** `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** one test, green on its first run as the task foresaw. In
+  the first twenty worlds of the seed grid, song 1, for each type the song plays and three made-up styles (a window of
+  32 semitones; all skips; B always its own figure), each a candidate on a stream of its own: every section that sings
+  the candidate's tune (its own, an intro or an outro that borrows it) is laid at a hold of 1 and read bar by bar.
+  `tuneBarOn`'s events must match the tune's notes on that chord one for one: the same slot, and a `noteIndex` whose
+  built note has the pitch class the tune wrote. A note its chord does not hold is dropped by `readOn` and shows as a
+  missing event. Guards: each type read, more than 1000 notes. Mutants: `songFrom` reserving for the unpinned tunes
+  (1036 bars missed notes) and `songFrom` handing no needs to the candidate's type (1533 bars), each fails it. No code
+  changed. Review APPROVE, three nits answered: the pitch half cannot fail alone (the count and the slots are its
+  teeth); the sections a style reaches do not depend on the style, so a count per style adds nothing; the test runs in
+  under half a second. Verification 195 passed; `npm run lint` 0 errors; `npm run build:types` clean.
 
 ### Checkpoint A: Slice A complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

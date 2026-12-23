@@ -56,10 +56,20 @@ import { placeName, ratingAt } from './songMap';
 import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
-import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
+import {
+  counterBar,
+  holdsIn,
+  ideaOnChords,
+  paperOf,
+  pcOfHeight,
+  placeIn,
+  tuneBar,
+  tuneChanges,
+} from './tuneBars';
 import {
   directionOf,
   formFor,
+  framesOf,
   heightOf,
   landingsOf,
   relanded,
@@ -2777,4 +2787,74 @@ describe("Listening board Task 9: a candidate's tune is written on its stream an
       sectionTune(worldKey, place, plain, index(plain))
     );
   });
+});
+
+// ---- Listening board Task 11: every sung note is one its chord holds, under a candidate
+// (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3, §7.1 Q1) ----
+
+describe('Listening board Task 11: under a candidate, every note its tune writes is sung from a slot its chord holds', () => {
+  const hymn = TUNE_STYLES.hymn;
+  // Three made-up styles, filed nowhere: each pushes the tune off the notes Hymn's would reserve.
+  const STYLES: readonly TuneStyle[] = [
+    { ...hymn, id: 'task11-wide' as SongCharacter, window: { behind: 8, ahead: 24 } },
+    { ...hymn, id: 'task11-skips' as SongCharacter, moveOdds: [0, 0, 0, 0.5, 0.5] },
+    { ...hymn, id: 'task11-own-b' as SongCharacter, bSwapOdds: 0 },
+  ];
+  const WORLDS = SIM_SEED_COORDS.slice(0, 20).map(({ x, y }) => `${x}:${y}`);
+  const SONG = 1;
+  const LAID = { start: 0, hold: 1 } as const;
+
+  it('in twenty worlds, each type song 1 plays, three styles: tuneBarOn sings every note on its slot, its pitch in the chord', () => {
+    const misses: string[] = [];
+    let notes = 0;
+    const sectionsByType: Record<TuneType, number> = { verse: 0, chorus: 0, bridge: 0 };
+    for (const worldKey of WORLDS) {
+      const place = songPlace(worldKey, SONG);
+      const types = new Set(songOf(worldKey, SONG).sections.map((section) => section.type));
+      for (const style of STYLES) {
+        for (const type of (['verse', 'chorus', 'bridge'] as const).filter((t) => types.has(t))) {
+          const candidate: TuneCandidate = {
+            type,
+            style,
+            stream: `board:task11:${worldKey}:${type}:${style.id}`,
+            key: `${style.id}:${type}`,
+          };
+          const song = songOf(worldKey, SONG, { progressions: {}, candidate });
+          song.sections.forEach((section, index) => {
+            const sung = sectionTune(worldKey, place, song, index);
+            // Every section that sings the candidate's tune: its own, the ending and doubled chorus, an intro or an
+            // outro that borrows it.
+            if (!sung || sung.type !== type) return;
+            sectionsByType[type] += 1;
+            const frames = framesOf(section.written);
+            for (let measure = 0; measure < sung.form.length * holdsIn(section); measure += 1) {
+              const { chord, bar } = placeIn(section, LAID, measure);
+              const letter = sung.form[passIndexOn(section, LAID, measure)];
+              // At a hold of 1 a chord's sixteen slots are its first bar's sixteen steps; a long chord's later bars rest.
+              const written =
+                bar > 0
+                  ? []
+                  : paperOf(sung.tune, letter)
+                      .filter((note) => note.chord === chord)
+                      .map((note) => [note.slot + 1, pcOfHeight(heightOf(note, frames[chord]))]);
+              const heard = tuneBarOn(sung, section, LAID, measure).map((e) => [
+                e.startStep,
+                pitchClass(section.chords[chord].notes[e.noteIndex]),
+              ]);
+              notes += written.length;
+              if (JSON.stringify(heard) !== JSON.stringify(written)) {
+                misses.push(
+                  `${worldKey} ${type} ${style.id} section ${index} bar ${measure}: wrote ${JSON.stringify(written)}, sang ${JSON.stringify(heard)}`
+                );
+              }
+            }
+          });
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+    // Each type is read, and enough notes that a chord missing one would show.
+    expect(Object.values(sectionsByType).every((n) => n > 0), JSON.stringify(sectionsByType)).toBe(true);
+    expect(notes).toBeGreaterThan(1000);
+  }, 120_000);
 });
