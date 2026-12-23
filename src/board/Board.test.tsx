@@ -42,21 +42,23 @@ const LAID: LaidSection = {
   singers: [],
 };
 
-function fakeWorld() {
+function fakeWorld(castJoin: ReturnType<BoardWorld['castJoin']> = {}) {
   const playAt = vi.fn<PlayAt>(async () => LAID);
   const stopListen = vi.fn<BoardWorld['stopListen']>(async () => {});
+  const songOfSpy = vi.fn<BoardWorld['songOf']>((song, pin) => songOf(KEY, song, pin));
   const world: BoardWorld = {
     build: vi.fn(),
     identity: () => ({ ...IDENTITY }),
+    castJoin: () => ({ ...castJoin }),
     hold: () => HOLD,
     songPlace: (song) => songPlace(KEY, song),
-    songOf: (song, pin) => songOf(KEY, song, pin),
+    songOf: songOfSpy,
     sectionTune: (song, sung, index) => sectionTune(KEY, songPlace(KEY, song), sung, index),
     firstSectionOf: firstOf,
     playAt,
     stopListen,
   };
-  return { world, playAt, stopListen };
+  return { world, playAt, stopListen, songOf: songOfSpy };
 }
 
 function fakeStorage(): MarkStorage {
@@ -112,12 +114,12 @@ const rows = () => screen.queryAllByRole('region', { name: /^Candidate \d+$/ });
 const row = (n: number) => screen.getByRole('region', { name: BOARD_WORDS.row.candidate(n) });
 const button = (name: string) => screen.getByRole('button', { name });
 
-function renderBoard(props: Partial<BoardProps> = {}) {
-  const { world, playAt, stopListen } = fakeWorld();
+function renderBoard(props: Partial<BoardProps> = {}, castJoin: ReturnType<BoardWorld['castJoin']> = {}) {
+  const { world, playAt, stopListen, songOf: songOfSpy } = fakeWorld(castJoin);
   const storage = props.storage ?? fakeStorage();
   const download = vi.fn<NonNullable<BoardProps['download']>>();
   const view = render(<Board world={world} storage={storage} download={download} {...props} />);
-  return { ...view, world, playAt, stopListen, storage, download };
+  return { ...view, world, playAt, stopListen, songOf: songOfSpy, storage, download };
 }
 
 /** The two picks, by their names. */
@@ -206,6 +208,40 @@ describe('Board', () => {
     } finally {
       setSongPin(null, true);
     }
+  });
+
+  // Task 21j (spec §7.1, ruling 14): the address pin's cast and join ride every pin a listen and a reading are under.
+  it("puts the world's cast and join on every pin it plays and reads under, before the candidate, and the pin reads back the same", async () => {
+    const { candidates } = picked(1, 'chorus');
+    const { playAt, songOf: songOfSpy } = renderBoard({}, { cast: 'two', join: 'harmony' });
+
+    // The export's one call for the centre, then one reading for each candidate with no fault.
+    expect(songOfSpy.mock.calls.length, 'the readings are worked out').toBe(1 + candidates.filter((c) => c.faults.length === 0).length);
+    for (const [, read] of songOfSpy.mock.calls) {
+      expect(read, 'every reading').toMatchObject({ cast: 'two', join: 'harmony' });
+    }
+    await act(async () => {
+      fireEvent.click(within(row(3)).getByRole('button', { name: BOARD_WORDS.buttons.play }));
+    });
+
+    const [pin] = playAt.mock.calls[0];
+    expect(pin).toEqual({ ...pinOf(1, 'chorus', candidates[2]), cast: 'two', join: 'harmony' });
+    expect(Object.keys(pin).at(-1), 'the candidate stays last').toBe('candidate');
+    try {
+      setSongPin(pin, true);
+      expect(JSON.stringify(getSongPin())).toBe(JSON.stringify(pin));
+    } finally {
+      setSongPin(null, true);
+    }
+  });
+
+  it('with no cast or join, hands playAt the pin as before', async () => {
+    const { playAt } = renderBoard();
+    const { candidates } = picked(1, 'chorus');
+    await act(async () => {
+      fireEvent.click(within(row(3)).getByRole('button', { name: BOARD_WORDS.buttons.play }));
+    });
+    expect(playAt.mock.calls[0][0]).toEqual(pinOf(1, 'chorus', candidates[2]));
   });
 
   it('Previous on row 1 and Next on row 8 ask for nothing, as neither end wraps', async () => {

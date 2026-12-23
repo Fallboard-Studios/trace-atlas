@@ -50,14 +50,23 @@ function downloadJson(name: string, data: BoardExport): void {
   URL.revokeObjectURL(url);
 }
 
-/** The pin a listen of `candidate` is played under (spec §1.6, step 2), and its reading worked out under. */
-function pinOf(song: number, section: number, type: TuneType, candidate: BoardCandidate): SongPin {
+/** The pin a listen of `candidate` is played under (spec §1.6, step 2), and its reading worked out under: with the
+ *  address pin's `cast` and `join` (spec §7.1, ruling 14), before the candidate, which `copyPin` writes last, so the pin
+ *  reads back from the engine as the same JSON (plan Task 21g). */
+function pinOf(
+  song: number,
+  section: number,
+  type: TuneType,
+  candidate: BoardCandidate,
+  castJoin: Pick<SongPin, 'cast' | 'join'>
+): SongPin {
   const { style, stream, key } = candidate;
   return {
     progressions: {},
     song: String(song),
     section: String(section),
     once: true,
+    ...castJoin,
     candidate: { type, style, stream, key },
   };
 }
@@ -114,6 +123,7 @@ export function Board({
   }, [world]);
 
   const identity = useMemo(() => world.identity(), [world]);
+  const castJoin = useMemo(() => world.castJoin(), [world]);
   const board = useMemo(() => {
     const number = world.firstSectionOf(song, type);
     if (number === undefined) return undefined;
@@ -122,7 +132,7 @@ export function Board({
       place: world.songPlace(song),
       type,
     });
-    const pins = candidates.map((candidate) => pinOf(song, number, type, candidate));
+    const pins = candidates.map((candidate) => pinOf(song, number, type, candidate, castJoin));
     // The picked section as the centre's pinned song lays it, for the export: a candidate changes no section's written
     // progression or passes, and the centre is never faulty (Task 14's round test).
     const section = world.songOf(song, pins[0]).sections[number - 1];
@@ -134,7 +144,7 @@ export function Board({
       return sings && tuneReading(sings.type, sings.tune, sung.sections[number - 1]);
     });
     return { number, section, candidates, pins, readings };
-  }, [world, round, identity, song, type]);
+  }, [world, round, identity, castJoin, song, type]);
 
   /** A new pick (spec §1.6; plan Task 21b): a listen still playing, its tail included, is stopped first, so nothing of
    *  the old pick sounds unmarked and the new pick's songs are not worked out under playing audio. */

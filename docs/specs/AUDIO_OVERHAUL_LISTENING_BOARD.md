@@ -635,7 +635,7 @@ Nothing here is open.
     (`liftAddedAsSinger`, plan Task 21i).
 14. **The address pin's `cast` and `join` on the board (Crawford, 2026-12-23).** "Can I add a pin to the url to force a
     harmonizing singer?" Until now the board's own pin replaced the address's on every Play, so `?pin=` did nothing on
-    `board.html`. Ruled: "add cast and join to the board". The board reads the address's `?pin=` once a page load (dev
+    `board.html`. Ruled: "add cast and join to the board". The board reads the address's `?pin=` once a mount (dev
     only, through `readSongPin`) and carries its `cast` and `join`, as typed, on every pin it plays and reads its
     readings under (before the candidate, so the pin still reads back as the same JSON, plan Task 21g). Nothing new is
     read from `?pin=`: both are parts it already knows, and the engine reads them as in the app (a bad one is ignored,

@@ -27,9 +27,9 @@ import { powerController } from '../systems/powerController';
 import { useAudioStore } from '../stores/audioStore';
 import { useLocaleStore } from '../stores/localeStore';
 import { getActiveLocaleId } from '../utils/localeHelpers';
-import { setSongPin } from '../utils/debugParams';
+import { readSongPin, setSongPin } from '../utils/debugParams';
 import { isDockMuted, isRobotSounding } from '../utils/robotAudibility';
-import { BEATS_PER_MEASURE } from '../constants';
+import { BEATS_PER_MEASURE, DEV_TUNING } from '../constants';
 import { DockingState } from '../types/Robot';
 import type { LaidSection, SectionType, Song, SongPin } from '../types/song';
 
@@ -301,6 +301,8 @@ export interface BoardWorld {
   readonly build: () => void;
   /** The address's world (BoardIdentity). */
   readonly identity: () => BoardIdentity;
+  /** The address pin's `cast` and `join`, as typed, carried on every pin the board plays (spec §7.1, ruling 14). */
+  readonly castJoin: () => Pick<SongPin, 'cast' | 'join'>;
   /** Bars a chord holds at the world's tempo, as a section is laid (songForm's holdFor). */
   readonly hold: () => 1 | 2 | 4;
   /** Song `song`'s place in the world's setlist (songPlace). */
@@ -334,11 +336,21 @@ function identity(): BoardIdentity {
   };
 }
 
+/** A pin's `cast` and `join` as typed, each only where the pin has it, and nothing else of it; none for no pin (spec
+ *  §7.1, ruling 14; plan Task 21j). */
+export function castJoinOf(pin: SongPin | null): Pick<SongPin, 'cast' | 'join'> {
+  return {
+    ...(pin?.cast !== undefined && { cast: pin.cast }),
+    ...(pin?.join !== undefined && { join: pin.join }),
+  };
+}
+
 /** The board's world (BoardWorld): this module's functions, the song read at the address's key in the installed
  *  theme's bands. */
 export const BOARD_WORLD: BoardWorld = {
   build: buildBoardWorld,
   identity,
+  castJoin: () => castJoinOf(readSongPin(window.location.search, DEV_TUNING)),
   hold: () => holdFor(useAudioStore.getState().bpm),
   songPlace: (song) => songPlace(melodyWorldKey(getActiveLocaleId()), song),
   songOf: (song, pin) => songOf(melodyWorldKey(getActiveLocaleId()), song, pin, currentSongBands()),

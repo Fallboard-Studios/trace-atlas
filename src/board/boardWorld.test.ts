@@ -73,6 +73,7 @@ import {
   stopListen,
   BOARD_TAIL_SECONDS,
   BOARD_BAND_CUT_DB,
+  castJoinOf,
   __resetBoardWorldForTest,
   BOARD_WORLD,
 } from './boardWorld';
@@ -181,6 +182,32 @@ describe('the board world', () => {
 
     expect(20 * Math.log10(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1) + BOARD_BAND_CUT_DB, 10);
     expect(singerRoomOf('s'), 'the singer is not cut').toBe(1);
+  });
+
+  // Task 21j (spec §7.1, ruling 14): the address pin's cast and join, as typed, and nothing else of it.
+  it('castJoinOf keeps a pin’s cast and join as typed, and nothing else; none for a pin without them or no pin', () => {
+    const pin: SongPin = {
+      progressions: { verse: 'A:I-IV-V-I' },
+      song: '2',
+      section: '3',
+      sing: '4',
+      cast: 'two',
+      join: 'harmony',
+    };
+    expect(castJoinOf(pin)).toEqual({ cast: 'two', join: 'harmony' });
+    expect(castJoinOf({ progressions: {}, join: 'duet' })).toEqual({ join: 'duet' });
+    expect(castJoinOf({ progressions: {}, song: '1' })).toEqual({});
+    expect(castJoinOf(null)).toEqual({});
+  });
+
+  it("BOARD_WORLD.castJoin reads the address's ?pin=", () => {
+    const was = window.location.href;
+    window.history.replaceState(null, '', '/?seed=kr1nd4ra&x=12&y=68&pin=section:3,cast:two,join:harmony');
+    try {
+      expect(BOARD_WORLD.castJoin()).toEqual({ cast: 'two', join: 'harmony' });
+    } finally {
+      window.history.replaceState(null, '', was);
+    }
   });
 
   // Task 21i (spec §7.1, ruling 13): singer B (the added part) takes singer A's raise over the band, not half of it.

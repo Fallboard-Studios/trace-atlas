@@ -19,7 +19,7 @@ The review of Tasks 15 to 21 approved with three considers and five nits, all ta
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
 singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
-is written. Next: Task 21j, then Gate 2.**
+is built. Next: Gate 2.**
 
 ## Overview
 
@@ -2497,7 +2497,7 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   nits taken: `takeSingerLifts`' docstring names the board path, a test title reworded; left: the board test's voice
   helpers repeat busLifts.test.ts's. Not done: a listen by ear (his, at Gate 2).
 
-- [ ] **Task 21j: the address pin's `cast` and `join` on the board (spec §7.1, ruling 14)**
+- [x] **Task 21j: the address pin's `cast` and `join` on the board (spec §7.1, ruling 14)**
 
   **Description:** Crawford, 2026-12-23: "add cast and join to the board". `boardWorld.ts` gains a pure
   `castJoinOf(pin)`, the `cast` and `join` of a pin as typed (each only where the pin has it; none for no pin), and
@@ -2512,9 +2512,9 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   reads back from `setSongPin`/`getSongPin` as the same JSON (Task 21g's case); with none, the pins are as before.
 
   **Acceptance criteria:**
-  - [ ] `board.html?pin=cast:two,join:harmony` plays every listen under that casting and join.
-  - [ ] No other part of the address pin reaches a listen.
-  - [ ] The pin still round-trips as the same JSON.
+  - [x] `board.html?pin=cast:two,join:harmony` plays every listen under that casting and join.
+  - [x] No other part of the address pin reaches a listen.
+  - [x] The pin still round-trips as the same JSON.
 
   **Mutants:** `castJoinOf` copying the whole pin; `pinOf` dropping the casting; the casting after the candidate
   (the round-trip fails); the readings worked out without it.
@@ -2527,6 +2527,20 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   `src/board/Board.test.tsx`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described; the board reads the address once a mount
+  (`useMemo` on the world; spec §7.1 ruling 14 says so). Tests: boardWorld, two (`castJoinOf` keeps `cast` and `join`
+  alone, a `join` alone, none for a pin without them or no pin; `BOARD_WORLD.castJoin` reads
+  `?pin=section:3,cast:two,join:harmony` as the two); Board, two (with a world's `cast: two, join: harmony`: the export's
+  call and every unfaulted candidate's reading under them, Play's pin the old one plus the two, the candidate last, the
+  JSON round-trip; with none, the pin as before). The fake world gained `castJoin` and a `songOf` spy. RED first (2 on
+  the missing export and member, the Board case on behaviour). Mutants, each failing: the whole pin copied (2); the
+  casting dropped from `pinOf` (1); the casting after the candidate (1, the last-key check); readings without it (1).
+  `npx vitest run src/board` 192 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE, the boot-time `?pin=` (the whole address pin is still the pin when `buildBoardWorld` boots
+  its cold world, so its `pinFaults` warnings show) found PRE-EXISTING, never reaching a listen (each Play sets the
+  board's pin and rebuilds the roster); nits taken: the readings' call count checked exactly, the spec's "once a page
+  load" now "once a mount". Not done: a listen by ear (his, at Gate 2).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
