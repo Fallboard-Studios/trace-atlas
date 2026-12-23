@@ -18,7 +18,8 @@ before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" p
 The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
-singer B's raise (ruling 13, the same day), is built. Next: Gate 2.**
+singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
+is written. Next: Task 21j, then Gate 2.**
 
 ## Overview
 
@@ -31,7 +32,7 @@ candidates, the reading of a tune, the marks, the export, the page, then his rou
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
 Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
 review), Tasks 21a to 21d (from the review of Tasks 15 to 21), Tasks 21e to 21g (left open after them), Task 21h
-(ruling 12) and Task 21i (ruling 13) make the total 48. The pure
+(ruling 12), Task 21i (ruling 13) and Task 21j (ruling 14) make the total 49. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -113,7 +114,7 @@ Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task
                              │
           Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
           Task 21e (Prettier) → Task 21f (a write keeps another board's marks) → Task 21g (the pin's JSON round-trips)
-          Task 21h (the board's band cut; ruling 12) → Task 21i (singer B's raise; ruling 13)
+          Task 21h (the board's band cut; ruling 12) → Task 21i (singer B's raise; ruling 13) → Task 21j (cast, join)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -2495,6 +2496,37 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   1798 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE;
   nits taken: `takeSingerLifts`' docstring names the board path, a test title reworded; left: the board test's voice
   helpers repeat busLifts.test.ts's. Not done: a listen by ear (his, at Gate 2).
+
+- [ ] **Task 21j: the address pin's `cast` and `join` on the board (spec §7.1, ruling 14)**
+
+  **Description:** Crawford, 2026-12-23: "add cast and join to the board". `boardWorld.ts` gains a pure
+  `castJoinOf(pin)`, the `cast` and `join` of a pin as typed (each only where the pin has it; none for no pin), and
+  `BoardWorld.castJoin`, `BOARD_WORLD`'s reading `castJoinOf(readSongPin(location.search, DEV_TUNING))`. `Board.tsx`
+  reads `world.castJoin()` once a mount and `pinOf` puts it on every pin, before the candidate, so each listen and
+  each reading is under it.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`: `castJoinOf` keeps `cast` and `join` and nothing else (not
+  `song`, `section`, `sing`, a progression); a pin with neither, and no pin, give none; `BOARD_WORLD.castJoin` reads
+  the address's `?pin=cast:two,join:harmony`. `src/board/Board.test.tsx`: with a world whose `castJoin` is `cast:
+  two, join: harmony`, Play hands `playAt` a pin carrying both, the readings are worked out under that pin, and it
+  reads back from `setSongPin`/`getSongPin` as the same JSON (Task 21g's case); with none, the pins are as before.
+
+  **Acceptance criteria:**
+  - [ ] `board.html?pin=cast:two,join:harmony` plays every listen under that casting and join.
+  - [ ] No other part of the address pin reaches a listen.
+  - [ ] The pin still round-trips as the same JSON.
+
+  **Mutants:** `castJoinOf` copying the whole pin; `pinOf` dropping the casting; the casting after the candidate
+  (the round-trip fails); the readings worked out without it.
+
+  **Verification:** `npx vitest run src/board` passes; `npm run build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21i.
+
+  **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`, `src/board/Board.tsx`,
+  `src/board/Board.test.tsx`
+
+  **Estimated scope:** XS
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
