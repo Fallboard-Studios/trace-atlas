@@ -14,7 +14,7 @@ before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved
 Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
 as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
 built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
-before Task 13. Tasks 12a, 13 and 14 are built. Next: the checkpoint "the round".**
+before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Next: Task 15.**
 
 ## Overview
 
@@ -1655,9 +1655,35 @@ as a task before 13."** Task 12a, before Task 13.
   (added), the Status line (updated).
 
 ### Checkpoint: the round
-- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/board` passes.
-- [ ] Claude prints round 1's eight candidates for Kryndara's song 1 chorus (their moved dials) in the checkpoint
+- [x] `npm run build:types`, `npm run lint` clean; `npx vitest run src/board` passes.
+- [x] Claude prints round 1's eight candidates for Kryndara's song 1 chorus (their moved dials) in the checkpoint
       note, so he can see how far apart they sit before anything is heard.
+
+**Results (2026-12-23, at `095cbeb8`, on his word "record them in the checkpoint note and tick it"):** `npm run
+build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npx vitest run src/board` 4 files, 78 passed. The
+eight, from `candidatesOf(HYMN_01, { worldKey: '12:68', place: 1, type: 'chorus' })` (Kryndara, `worldKeyOf({ x: 12,
+y: 68 })`; song 1 is place 1, its streams named `slot:0`), printed by a scratch script outside the repo. Values rounded
+to two places; every candidate has no fault. Candidate 1 is Hymn, on the world's own stream
+`12:68:song:slot:0:tune:chorus`; 2 to 8 on that stream with `:board:hymn:1:<n>` added.
+
+| # | key | startOdds (third, fifth, root) | moveOdds (down, same, up, skip down, skip up) | kindOdds (up, down, again, inverted) | leap fourth | again same | vary last | bSwap | window (behind + ahead) | aHeadroom | spanMin |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 558bf6a0 | .50 .35 .15 | .35 .10 .35 .10 .10 | .35 .15 .25 .25 | .80 | .50 | .50 | .40 | 4 + 15 = 19 | 2 | 5 |
+| 2 | 6eea0ea2 | .39 .44 .17 | .34 .03 .39 .14 .10 | .56 .15 .15 .14 | .81 | .75 | .71 | .34 | 5 + 14 = 19 | 1 | 6 |
+| 3 | 56cd619e | .55 .42 .03 | .35 .06 .33 .07 .18 | .41 .18 .14 .27 | .64 | .54 | .81 | .29 | 5 + 16 = 21 | 1 | 4 |
+| 4 | cae27be1 | .65 .34 .02 | .27 .14 .27 .15 .18 | .36 .19 .18 .27 | .53 | .89 | .41 | .67 | 3 + 19 = 22 | 1 | 4 |
+| 5 | bbde2e59 | .48 .37 .15 | .22 .16 .42 .05 .14 | .27 .23 .16 .34 | .43 | .17 | .69 | .34 | 7 + 16 = 23 | 2 | 4 |
+| 6 | b4d620c4 | .52 .40 .08 | .35 .08 .30 .02 .25 | .23 .13 .38 .25 | .71 | .76 | .63 | .34 | 7 + 14 = 21 | 2 | 6 |
+| 7 | c8d5ab30 | .45 .40 .16 | .37 0 .37 .07 .19 | .33 .14 .29 .24 | .92 | .28 | .57 | .21 | 7 + 13 = 20 | 3 | 4 |
+| 8 | dc6c68bb | .55 .24 .21 | .38 .02 .35 .14 .12 | .27 .23 .27 .22 | .66 | .36 | .78 | .62 | 5 + 19 = 24 | 2 | 6 |
+
+How far apart: the plainest outliers are #4 (the root as first note almost never, the same note again mostly, B the
+swap mostly), #7 (no repeated note, a fourth nearly always, the most headroom, the swap seldom), #2 (moved up over half
+the time) and #8 (the widest window). The window drew 19 to 24 semitones, none under Hymn's 19 though the range allows
+16; `spanMin` drew 4 to 6, never its ends of 3 and 7. A caution for Gate 2: most dials are odds, and one chorus tune
+draws from each only a few times, so two candidates' odds can differ and their tunes still sound alike; the window, the
+headroom, the kind and the swap are the likeliest to be heard in one pass, and so the ranges to widen first if the
+eight do not differ (Gate 2's own fallback).
 
 ---
 
