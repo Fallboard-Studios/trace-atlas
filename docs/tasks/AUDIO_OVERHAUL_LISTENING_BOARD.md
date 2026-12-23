@@ -8,7 +8,7 @@ written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 **Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
 to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i, from the review of Tasks 4
-to 7e, are built. Next: Gate 1 (his listen).**
+to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Next: Task 8.**
 
 ## Overview
 
@@ -1191,7 +1191,7 @@ before Gate 1: 7f changes what Gate 1 hears.
 - [ ] Look: the app on a preset link starts and sings as before.
 - [ ] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
       2026-12-21; the notes above Tasks 3a and 3c); its findings acted on or answered.
-- [ ] Gate 1's two rulings are recorded in the spec's §7.1.
+- [x] Gate 1's two rulings are recorded in the spec's §7.1 (2026-12-22: the fade home a clean stop, the wait fine).
 - [ ] His PR of `feature/listening-board-probe`.
 
 ---
@@ -1608,8 +1608,8 @@ before Gate 1: 7f changes what Gate 1 hears.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| With no scene mounted the work loop never marks a homebound robot `'charging'`, so it keeps playing and the board is not what a world plays | High | Seen in Task 7's report; ruling 6 (2026-12-22): the board fades a robot sent home on its bar line itself (Task 7e), and Gate 1 hears it |
-| A listen's rebuild (12 robots, their voices) makes each Play slow | Medium | Task 7 logs the wait; ruling 8 comes back at Gate 1 with the number |
+| With no scene mounted the work loop never marks a homebound robot `'charging'`, so it keeps playing and the board is not what a world plays | High | Seen in Task 7's report; ruling 6 (2026-12-22): the board fades a robot sent home on its bar line itself (Task 7e); Gate 1 (2026-12-22) heard a clean stop on the bar line |
+| A listen's rebuild (12 robots, their voices) makes each Play slow | Medium | Task 7 logs the wait; Gate 1 (2026-12-22) ruled 0.33 to 0.37 s fine |
 | `songFrom` reserves for one tune and `sectionTune` reads another, so a singer sings outside its chord | High | Task 11's property test over twenty worlds and three styles; Task 8's "deep-equal" criterion |
 | A candidate reads another's memo entry after a round file is edited (hot reload keeps the memo) | Medium | The key is a hash of the candidate's values (Task 13) and is in `tunesOf`'s key (Task 9); the pin's JSON is already in `songOf`'s |
 | A nudged style the maker writes badly from (endless redraws, every idea `flat`) | Medium | `candidateFaults` (Task 12), the ranges'-ends test (Task 14), `flat`, `low` and `redraws` shown on the row (Task 19) |
@@ -1622,7 +1622,7 @@ before Gate 1: 7f changes what Gate 1 hears.
 
 ## Open Questions
 
-Carried from the spec's §7.1. All eleven are ruled; two come back by their own ruling.
+Carried from the spec's §7.1. All eleven are ruled; the two that came back by their own ruling (6, 8) are closed.
 
 1. The band's notes under a candidate. **Resolved:** the song is rebuilt for each candidate (Tasks 8, 11).
 2. Which dials round 1 moves. **Resolved:** the seven sets of odds, `window`, `aHeadroom`, `spanMin`; cells and
@@ -1632,9 +1632,10 @@ Carried from the spec's §7.1. All eleven are ruled; two come back by their own 
 5. Candidate 1 and where exports go. **Resolved:** the centre on the world's own stream (Task 13);
    `docs/reference/tune-board/` (Task 23).
 6. The dock's silence with no scene. **Resolved 2026-12-22:** robots sent home were not silenced; the board fades
-   each on its bar line itself, no scene mounted (Task 7e).
+   each on its bar line itself, no scene mounted (Task 7e); on the bar's last sixteenth (Task 7f); heard clean at
+   Gate 1.
 7. How a listen ends. **Resolved:** `once`, then a pause four seconds on (Tasks 3, 6).
-8. The rebuild's wait. **Open by ruling** — Gate 1 reports the seconds; Crawford rules if it is too long.
+8. The rebuild's wait. **Resolved at Gate 1 (2026-12-22):** 0.33 to 0.37 s, fine as it is; the rebuild stays.
 9. A later, fuller pass. **Resolved:** not in this phase.
 10. Gates and PRs. **Resolved:** two PRs, Checkpoints A and B, each after its gate.
 11. The roadmap entry. **Resolved:** Task 1.

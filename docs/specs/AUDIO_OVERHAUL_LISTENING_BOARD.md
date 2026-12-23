@@ -479,6 +479,10 @@ it and nothing else changes; more than that is a finding to stop on.
    out from the first bar, and stops in silence. He compares it with the app under `?pin=song:1,section:<n>`: the
    same section. Claude reports beside it what the `?debug` lines or a console line say about who was out and who
    was silenced, since that is what Q6 turns on.
+   **Passed 2026-12-22 (Crawford):** "they sound largely the same — the mix is a little different, but the melody
+   sounds the same". The ending was a clean stop (§7.1, Q6), and the wait is fine (§7.1, Q8). The difference in the
+   mix is noted and accepted, with no work on it: the board judges the tune, and the tune matched. Its cause was not
+   looked for.
 2. **After `board`: a round on Hymn.** The intent's three: the eight differ audibly; a reload replays each one the
    same; an agent reads his export and writes `hymn-02.ts` from it, and he finds the proposal sensible.
 
@@ -504,8 +508,8 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
-Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22;
-Q8 waits for Gate 1. Nothing else here is open.
+Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22,
+and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
    needs, so a different tune can change the band's notes a little.
@@ -553,6 +557,8 @@ Q8 waits for Gate 1. Nothing else here is open.
      line".** As Task 7e built it the fade ran over the whole last bar, so under `once` the whole band, the singer
      included, was heard fading through the last bar of the section judged, where the app plays it at full volume. Now
      the fade is on that bar's last sixteenth, silent on the bar line (plan Task 7f).
+   - **Heard at Gate 1 (Crawford, 2026-12-22): a clean stop.** The last bar at full volume, every robot silent on
+     the bar line, only the rooms ringing after; no robot heard into the break, no fade early in the bar.
 7. **How a listen ends (the intent's "then silence").** **Recommended: the section is followed by its song's break
    (`once`), and the context is paused four seconds after the last bar line.** Robots go home as they do at a song's
    end, and the last notes ring out. The other way cuts the sound on the bar line. Since Q6's fade (plan Tasks 7e and
@@ -562,6 +568,8 @@ Q8 waits for Gate 1. Nothing else here is open.
    takes, so the start is the same every time. Its cost in seconds is not measured. **Recommended: accept it, and
    `probe` reports the wait.** If it is long, the other way is to re-lay the section in place on the standing
    roster, which nothing does today.
+   - **Ruled at Gate 1 (Crawford, 2026-12-22): fine as it is.** `probe` measured 0.33 to 0.37 s from a press to
+     `playAt`'s return (plan Tasks 7 to 7f, headless Chrome). The rebuild for each listen stays.
 9. **A later, fuller pass (the intent's question 6).** **Recommended: not in this phase.** Play takes the first
    section of the type. The pick could later be a section number; nothing here blocks it.
 10. **Gates and PRs (the intent's question 7).** **Recommended: two PRs, each closing on its gate of §5.2:**
