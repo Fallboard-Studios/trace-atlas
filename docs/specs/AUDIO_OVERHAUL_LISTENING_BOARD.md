@@ -286,10 +286,12 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   centre's beside them), the family and cells its tune drew, the rhythm strip for A and for B, `flat` or `low` where
   kept so, and any fault.
 - Each row takes one mark (Keep, Bin, Love; pressing the same mark again clears it) and a note.
-- Marks and notes are kept in local storage under the board's own key, by world, song, section type, style, round
-  and candidate number. A reload shows them.
+- Marks and notes are kept in local storage under the board's own key, by world (its seed, x, y and theme), song,
+  section type, style, round and candidate number. A reload shows them.
 - **Export** downloads one JSON file for the picked world, song, type and round:
-  `tune-board-<style>-<round>-<seed>-<x>-<y>-song<n>-<type>.json`. Unmarked candidates are in it, with no verdict.
+  `tune-board-<style>-<round>-<seed>-<x>-<y>-<theme>-song<n>-<type>.json`. Unmarked candidates are in it, with no
+  verdict. (The theme in both, Crawford's word, 2026-12-23: under another theme the same place plays its songs in
+  other bands.)
 - The file's shape (field names fixed here; the plan may add, not rename):
 
 ```json

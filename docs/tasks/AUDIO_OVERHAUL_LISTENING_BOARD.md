@@ -1805,7 +1805,8 @@ eight do not differ (Gate 2's own fallback).
   **Proof:** RED test — `src/board/boardExport.test.ts`: on eight candidates with three marked and one noted, the
   object has the eight in order, each with `number`, `centre` on the first alone, `stream`, `dials`, `style`,
   `reading` and `faults`; the three have their `verdict`, the other five none; the file name is
-  `tune-board-hymn-1-kr1nd4ra-12-68-song1-chorus.json`.
+  `tune-board-hymn-1-kr1nd4ra-12-68-classic-song1-chorus.json`, and under another theme names that theme (amended
+  2026-12-23, his word: the theme joins the file name, after x and y, as it joined the marks' key).
 
   **Acceptance criteria:**
   - [ ] The field names are spec §1.7's exactly.
@@ -1813,7 +1814,8 @@ eight do not differ (Gate 2's own fallback).
   - [ ] `dials` holds only the dials the round moves; `style` the whole record.
   - [ ] The object is plain JSON.
 
-  **Mutants:** leave unmarked candidates out; put the centre's dials on every candidate; write `verdict: null`.
+  **Mutants:** leave unmarked candidates out; put the centre's dials on every candidate; write `verdict: null`;
+  leave the theme out of the file name.
 
   **Verification:** `npx vitest run src/board/boardExport.test.ts` passes.
 
