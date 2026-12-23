@@ -294,12 +294,12 @@ function songFrom(
   // The tunes go in the same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again
   // when it sings: in the styles songTunes hands, songStyles read off the plans (no connector is laid in yet, and none
   // carries a character of its own), so each type's first section is the one songTunes reads off the song. The pin's
-  // candidate goes to songStyles here and on the song returned, so the two read one style for its type
-  // (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). sectionNeeds is handed the same styles, so an outro relands
-  // its borrowed tune in the style it was written in.
+  // candidate goes to songStyles and tunesOf here and on the song returned, so the two read one style, one stream and
+  // one memo entry for its type (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). sectionNeeds is handed the same
+  // styles, so an outro relands its borrowed tune in the style it was written in.
   const character: SongCharacter = 'hymn';
   const styles = songStyles({ character, candidate, sections: plans });
-  const tunes = tunesOf(where, tuneWritten, styles);
+  const tunes = tunesOf(where, tuneWritten, styles, candidate);
   const sections: SongSection[] = plans.map((plan, i) => {
     // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
     const before = shape.sections[i - 1];

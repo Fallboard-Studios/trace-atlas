@@ -38,6 +38,7 @@ import type {
   SongCharacter,
   SongPin,
   SongSection,
+  TuneCandidate,
   Written,
 } from '../types/song';
 
@@ -108,15 +109,17 @@ const TUNES_MEMO_MAX = 256;
 /**
  * The tunes of the song at `where` (spec §1.4, §1.6): writeTune for the verse, the chorus and the bridge in
  * TUNE_TYPES' order, each on its written progression, in its own style from `styles`, and on the stream
- * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained in that order. A type with no written progression,
- * or one with no roles, is left out of the answer and out of the chain, and its style is not read. Pure and
- * unmemoised: songTunes keeps the memo, so a song and the builder that hands each section its needs (§1.6) write the
- * same tunes.
+ * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained in that order. A `candidate`'s type is written on
+ * the candidate's stream instead (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3, §1.4); its style is the one
+ * `styles` holds for it (songStyles'). A type with no written progression, or one with no roles, is left out of the
+ * answer and out of the chain, and its style is not read. Pure and unmemoised: songTunes keeps the memo, so a song and
+ * the builder that hands each section its needs (§1.6) write the same tunes.
  */
 export function tunesFor(
   where: SongWhere,
   written: Partial<Record<TuneType, Written>>,
-  styles: TuneStyles
+  styles: TuneStyles,
+  candidate?: Pick<TuneCandidate, 'type' | 'stream'>
 ): Partial<Record<TuneType, Tune>> {
   const tunes: Partial<Record<TuneType, Tune>> = {};
   const taken: TuneCellName[] = [];
@@ -124,12 +127,9 @@ export function tunesFor(
     const from = written[type];
     // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
     if (!from || from.roles.length === 0) continue;
-    const tune = writeTune(
-      from,
-      styles[type],
-      `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`,
-      [...taken]
-    );
+    const stream =
+      candidate?.type === type ? candidate.stream : `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`;
+    const tune = writeTune(from, styles[type], stream, [...taken]);
     taken.push(tune.A.cells.busy);
     tunes[type] = tune;
   }
@@ -153,21 +153,27 @@ export function songWrittenByType(song: Song): Partial<Record<TuneType, Written>
  * The tunes at `where` for each type's written progression and style, tunesFor memoised on all it reads: the world, the
  * place, and each type's written progression with its style's id (groundwork ruling 4), so songOf (which writes the
  * tunes before the sections, §1.6) and the singers that read them share one writing; a copy each call. A type with no
- * written progression keys no style, as tunesFor reads none for it.
+ * written progression keys no style, as tunesFor reads none for it. A `candidate`'s type keys on the candidate's key
+ * instead of its style's id, marked as a candidate's (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.1, §1.3): its
+ * record may keep a shipped style's id with other values, so the id alone would hand it another's tunes, or the
+ * unpinned song's.
  */
 export function tunesOf(
   where: SongWhere,
   writtenByType: Partial<Record<TuneType, Written>>,
-  styles: TuneStyles
+  styles: TuneStyles,
+  candidate?: Pick<TuneCandidate, 'type' | 'stream' | 'key'>
 ): Partial<Record<TuneType, Tune>> {
   const writtenKeys = TUNE_TYPES.map((type) => {
     const written = writtenByType[type];
-    return written ? `${keyOf(written)}@${styles[type].id}` : keyOf(written);
+    if (!written) return keyOf(written);
+    const style = candidate?.type === type ? `candidate:${candidate.key}` : styles[type].id;
+    return `${keyOf(written)}@${style}`;
   }).join('|');
   const memoKey = `${where.worldKey}|${where.place}|${writtenKeys}`;
   let tunes = tunesMemo.get(memoKey);
   if (!tunes) {
-    tunes = tunesFor(where, writtenByType, styles);
+    tunes = tunesFor(where, writtenByType, styles, candidate);
     if (tunesMemo.size >= TUNES_MEMO_MAX) tunesMemo.clear();
     tunesMemo.set(memoKey, tunes);
   }
@@ -184,7 +190,7 @@ export function songTunes(
   place: number,
   song: Song
 ): Partial<Record<TuneType, Tune>> {
-  return tunesOf({ worldKey, place }, songWrittenByType(song), songStyles(song));
+  return tunesOf({ worldKey, place }, songWrittenByType(song), songStyles(song), song.candidate);
 }
 
 // ========================================

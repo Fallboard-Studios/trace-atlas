@@ -1222,7 +1222,7 @@ Task 8 starts from it.
   `copyPin` copying the top level only each fail a new test. Verification 656 passed; `npm run lint` 0 errors;
   `npm run build:types` clean.
 
-- [ ] **Task 9: `songSingers.ts` — the candidate's stream and the memo's key**
+- [x] **Task 9: `songSingers.ts` — the candidate's stream and the memo's key**
 
   **Description:** `tunesFor` writes the candidate's type on `candidate.stream` and the other two on their own
   streams, the `taken` chain as it is. `tunesOf`'s memo key takes `candidate.key` for the candidate's type.
@@ -1233,10 +1233,10 @@ Task 8 starts from it.
   unpinned song's tune.
 
   **Acceptance criteria:**
-  - [ ] A candidate's tune is written on its own stream (spec §1.3, §1.4).
-  - [ ] The memo never hands one candidate another's tunes, nor the unpinned song's (spec §1.1, the memo's key).
-  - [ ] The centre on the world's own stream is the world's own tune (ruling 5a).
-  - [ ] The verse and the bridge of a chorus-candidate song are on their own streams.
+  - [x] A candidate's tune is written on its own stream (spec §1.3, §1.4).
+  - [x] The memo never hands one candidate another's tunes, nor the unpinned song's (spec §1.1, the memo's key).
+  - [x] The centre on the world's own stream is the world's own tune (ruling 5a).
+  - [x] The verse and the bridge of a chorus-candidate song are on their own streams.
 
   **Mutants:** key the memo on the style's `id` alone; write the candidate on the type's own stream; write all
   three types on the candidate's stream.
@@ -1248,6 +1248,24 @@ Task 8 starts from it.
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `tunesFor` and `tunesOf` take the candidate as an
+  optional last argument: `tunesFor` writes its type on `candidate.stream`, the other two on their own, the `taken`
+  chain as it was; `tunesOf` keys its type `candidate:<key>` in place of the style's id, so a candidate keyed `hymn`
+  never reads the unpinned song's entry. `songTunes` hands `song.candidate`. Also `songForm.ts` (not on the Files line):
+  `songFrom` hands its candidate to `tunesOf`, or it would reserve for the tune on the type's own stream while
+  `sectionTune` sings the candidate's (Task 8's "writes nothing new" case fails without it). New tests: two
+  candidates of one style on two streams write different choruses in more than 40 of fifty worlds; the chorus on the
+  candidate's stream, the verse and the bridge on their own with the chain kept (deep-equal to `writeTune` by hand);
+  two candidates of one id, one stream, different keys and odds are two writings; the same key again writes nothing;
+  a candidate keyed `hymn` on the type's own stream is never handed the unpinned tunes (ten worlds); the centre in
+  Hymn on the world's own stream sings Kryndara's song 1 chorus as unpinned, through `songOf` and `sectionTune`
+  (ruling 5a). Task 8's stand-in comment (the made-up id as the memo key) dropped. Mutants: the memo on the style's id
+  alone, the candidate on the type's own stream, and all three types on the candidate's stream each fail a new test.
+  From the review, for Task 13: the memo key holds `candidate.key`, not the stream, as the spec has it; two
+  candidates of equal values on two streams would share an entry, so Task 13's key must tell them apart (its streams
+  differ by `n`, and so do its values). Verification plus `songForm.test.ts` and `songForm.pinMemo.test.ts` 608
+  passed; `npm run lint` 0 errors; `npm run build:types` clean.
 
 - [ ] **Task 10: `songForm.ts` — `pinFaults` names a candidate the song cannot play**
 

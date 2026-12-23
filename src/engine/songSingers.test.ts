@@ -2590,8 +2590,7 @@ describe('Listening board Task 8: a candidate on the pin writes its type', () =>
   // Kryndara's song 1: a verse, a chorus and a bridge.
   const worldKey = '12:68';
   const place = songPlace(worldKey, 1);
-  // A made-up style, filed nowhere: B always the swap, a window of eleven semitones (Hymn's is nineteen). Its id is its
-  // own, so the tunes memo (keyed on the style's id until Task 9) cannot hand it Hymn's tune.
+  // A made-up style, filed nowhere: B always the swap, a window of eleven semitones (Hymn's is nineteen).
   const STYLE: TuneStyle = {
     ...TUNE_STYLES.hymn,
     id: 'board-task-8' as SongCharacter,
@@ -2687,5 +2686,95 @@ describe('Listening board Task 8: a candidate on the pin writes its type', () =>
       if (tunes.chorus) expect(tunes.chorus.style, `song ${n}`).toBe(STYLE.id);
     }
     expect(calls()).toBeGreaterThan(0);
+  });
+});
+
+// ---- Listening board Task 9: the candidate's stream and the memo's key (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+// §1.3, §1.4) ----
+
+describe("Listening board Task 9: a candidate's tune is written on its stream and memoised on its key", () => {
+  const WRITTEN = { verse: VERSE, chorus: CHORUS, bridge: BRIDGE };
+  const hymn = TUNE_STYLES.hymn;
+  /** A chorus candidate of `style` on `stream`, keyed `key`, and the styles songStyles would hand for it. */
+  const chorusOf = (style: TuneStyle, stream: string, key: string) => ({
+    candidate: { type: 'chorus', style, stream, key } satisfies TuneCandidate,
+    styles: { ...HYMN_EACH, chorus: style },
+  });
+
+  it('two candidates of one style on two streams write different chorus tunes in most of fifty worlds', () => {
+    let differ = 0;
+    for (let n = 0; n < 50; n += 1) {
+      const where = { worldKey: `task9:${n}`, place: PLACE };
+      const one = chorusOf(hymn, `board:task9:${n}:one`, 'one');
+      const two = chorusOf(hymn, `board:task9:${n}:two`, 'two');
+      const a = tunesFor(where, WRITTEN, one.styles, one.candidate).chorus;
+      const b = tunesFor(where, WRITTEN, two.styles, two.candidate).chorus;
+      if (JSON.stringify(a) !== JSON.stringify(b)) differ += 1;
+    }
+    expect(differ).toBeGreaterThan(40);
+  });
+
+  it('the chorus is written on the candidate stream; the verse and the bridge on their own, the chain kept', () => {
+    const where = { worldKey: WORLD, place: PLACE };
+    const { candidate, styles } = chorusOf(hymn, 'board:task9:chain', 'chain');
+    const verse = writeTune(VERSE, hymn, streamOf('verse'));
+    const chorus = writeTune(CHORUS, hymn, 'board:task9:chain', [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, hymn, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
+    expect(tunesFor(where, WRITTEN, styles, candidate)).toEqual({ verse, chorus, bridge });
+  });
+
+  it('two candidates on one stream with different keys and styles (one id) are two writings at one world and place', () => {
+    const where = { worldKey: 'task9:memo', place: PLACE };
+    // One id, so a memo keyed on the style's id alone would hand the second the first's tunes.
+    const swap = chorusOf({ ...hymn, bSwapOdds: 1 }, 'board:task9:memo', 'swap');
+    const own = chorusOf({ ...hymn, bSwapOdds: 0 }, 'board:task9:memo', 'own');
+    const first = tunesOfMemo(where, WRITTEN, swap.styles, swap.candidate);
+    const second = tunesOfMemo(where, WRITTEN, own.styles, own.candidate);
+    expect(first).toEqual(tunesFor(where, WRITTEN, swap.styles, swap.candidate));
+    expect(second).toEqual(tunesFor(where, WRITTEN, own.styles, own.candidate));
+    // A B that is no swap leaves `swap` out.
+    expect([first.chorus?.B.swap === true, second.chorus?.B.swap === true]).toEqual([true, false]);
+  });
+
+  it('the same key a second time writes nothing new', () => {
+    const where = { worldKey: 'task9:again', place: PLACE };
+    const { candidate, styles } = chorusOf(hymn, 'board:task9:again', 'again');
+    const first = tunesOfMemo(where, WRITTEN, styles, candidate);
+    vi.mocked(writeTune).mockClear();
+    expect(tunesOfMemo(where, WRITTEN, styles, candidate)).toEqual(first);
+    expect(vi.mocked(writeTune)).not.toHaveBeenCalled();
+  });
+
+  it("a candidate keyed as Hymn's id, on the type's own stream, is never handed the unpinned song's tunes", () => {
+    let differ = 0;
+    for (let n = 0; n < 10; n += 1) {
+      const where = { worldKey: `task9:unpinned:${n}`, place: PLACE };
+      const plain = tunesOfMemo(where, WRITTEN, HYMN_EACH);
+      const stream = `${where.worldKey}:song:${placeName(PLACE)}:tune:chorus`;
+      const { candidate, styles } = chorusOf({ ...hymn, bSwapOdds: 1 }, stream, 'hymn');
+      const pinned = tunesOfMemo(where, WRITTEN, styles, candidate);
+      expect(pinned, `world ${n}`).toEqual(tunesFor(where, WRITTEN, styles, candidate));
+      if (JSON.stringify(pinned.chorus) !== JSON.stringify(plain.chorus)) differ += 1;
+    }
+    expect(differ).toBeGreaterThan(0);
+  });
+
+  it("the centre on the world's own stream, in Hymn, sings the unpinned song's chorus (ruling 5a)", () => {
+    // Kryndara's song 1, a chorus among its sections.
+    const worldKey = '12:68';
+    const place = songPlace(worldKey, 1);
+    const centre: TuneCandidate = {
+      type: 'chorus',
+      style: hymn,
+      stream: `${worldKey}:song:${placeName(place)}:tune:chorus`,
+      key: 'task9-centre',
+    };
+    const plain = songOf(worldKey, 1);
+    const pinned = songOf(worldKey, 1, { progressions: {}, candidate: centre });
+    const index = (song: Song) => song.sections.findIndex((s) => s.type === 'chorus' && !s.connector);
+    expect(index(pinned)).toBeGreaterThanOrEqual(0);
+    expect(sectionTune(worldKey, place, pinned, index(pinned))).toEqual(
+      sectionTune(worldKey, place, plain, index(plain))
+    );
   });
 });
