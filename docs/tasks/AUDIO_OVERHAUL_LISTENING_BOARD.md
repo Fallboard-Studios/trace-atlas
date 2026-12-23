@@ -1083,7 +1083,7 @@ the readers from the song (spec §1.1, §1.3). Task 8a is built before Task 8. T
 its tests, all but two of them passing) is in `git stash` as "Task 8 in progress (listening board), waits on Task 8a";
 Task 8 starts from it.
 
-- [ ] **Task 8a: `tuneMaker.ts`, `tuneBars.ts`, `songSingers.ts`, `songForm.ts` — a tune's style reaches its readers
+- [x] **Task 8a: `tuneMaker.ts`, `tuneBars.ts`, `songSingers.ts`, `songForm.ts` — a tune's style reaches its readers
   from the song**
 
   **Description:** Two engine readers of a written tune take its style as an argument and read no table:
@@ -1118,12 +1118,12 @@ Task 8 starts from it.
     hold it, equals `tuneNeeds` of the tune relanded in it.
 
   **Acceptance criteria:**
-  - [ ] The window a tune is placed by and an outro's landings are worked out in are those of the style its song
+  - [x] The window a tune is placed by and an outro's landings are worked out in are those of the style its song
         wrote it in, whatever its id says (spec §1.3).
-  - [ ] A tune whose style's id no table holds is read by every engine reader without a throw.
-  - [ ] A song with no candidate sings and builds as today: existing tests keep their expectations; a call site gains
+  - [x] A tune whose style's id no table holds is read by every engine reader without a throw.
+  - [x] A song with no candidate sings and builds as today: existing tests keep their expectations; a call site gains
         an argument at most, a hand-made `SectionTune` a field.
-  - [ ] No reader in `src/engine/` calls `styleOf(tune.style)` (a Read; not a test of source text).
+  - [x] No reader in `src/engine/` calls `styleOf(tune.style)` (a Read; not a test of source text).
 
   **Mutants:** `relanded` reads `styleOf(tune.style)` again, ignoring the style handed in; `octaveShift` reads
   `styleOf(tune.style)`; `sectionTune` gives `styleOf(song.character)` as its style, ignoring its sections'
@@ -1141,6 +1141,27 @@ Task 8 starts from it.
   where they build a `SectionTune` by hand
 
   **Estimated scope:** M (four source files, one concern)
+
+  **Done (2026-12-22), on `feature/listening-board-probe`:** `relanded(tune, style, written, from?)` and
+  `tuneWindowOf(tune, style, frames)` take the style and read no table; `octaveShift`, `tuneBar(tune, style, …)` and
+  `counterBar(tune, style, …)` hand it on; `SectionTune.style` is `songStyles(song)[type]` (an outro that plays the
+  section before, the borrowed type's), read by `tuneBarOn` and `counterBarOn`; `sectionNeeds` takes the `TuneStyles`
+  `songFrom` wrote the tunes in, before `beforeType`. The only `styleOf(` left in `src/engine/`'s source is
+  `songStyles`', on a character (a Read). New tests: a style in no table (`unfiled`) through `relanded` and
+  `tuneWindowOf` (`tuneMaker.test.ts`), `tuneBarOn`, `counterBarOn` and an outro's `sectionNeeds`
+  (`songSingers.test.ts`); a two-octave window placing Hymn tunes on its one held shift in `tuneBar`, and `tuneBar` and
+  `counterBar` reading the window alone and differing from Hymn's on some tune (`tuneBars.test.ts`); `sectionTune`'s
+  style for a made-up chorus and its outro. Existing tests gained the argument; the `sectionTune` expectations and the
+  sweep's hand-made `SectionTune`s gained `style`; two Groundwork Task 8 titles that named the lookup by id ("with none
+  handed in") now say the style is handed in, expectations unchanged. Also touched, for the new argument only:
+  `src/engine/songForm.test.ts` and `src/engine/songForm.worlds.test.ts` (not on the Files line); `AudioEngine.test.ts`
+  needed nothing (it builds no `SectionTune`). Mutants: `relanded` by id, `octaveShift` by id and `sectionTune` by the
+  song's character each fail a new test. **`songFrom` handing `sectionNeeds` Hymn's style for every type is equivalent,
+  recorded so (Crawford, 2026-12-22):** every song `songFrom` builds is Hymn's, and a style changes only a relanded
+  tune's landings, which are front tones that `tuneNeeds` leaves out, so `sectionNeeds`' answer never reads the style,
+  under a candidate too. Left for Task 24: `docs/MELODY_SYSTEM.md` (lines 796, 1007) still shows `tuneBar` and
+  `counterBar` without the style. Verification files plus `songForm.worlds.test.ts` 1,598 passed; `npm run lint` 0
+  errors; `npm run build:types` clean.
 
 - [ ] **Task 8: `song.ts`, `songPin.ts`, `songForm.ts`, `songSingers.ts` — a candidate writes its type**
 

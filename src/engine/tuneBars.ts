@@ -8,6 +8,7 @@ import { counterOf, framesOf, heightOf, sounded, tuneWindowOf } from './tuneMake
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
 import { DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
+import type { TuneStyle } from '../data/tuneStyles';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 import type { LaidSection, SongSection, Written } from '../types/song';
 
@@ -166,16 +167,18 @@ const octaveOf = (height: number) => Math.floor(height / 12);
 
 /**
  * The octaves to add to every note of `tune` for a singer of `range` (spec §1.6): the shift that puts its one window
- * (tuneWindowOf: the window of the style the tune names, round A's first note, for A, B and both landings) inside the
- * range, with A's first note in the octave nearest DEFAULT_NOTE_OCTAVE that allows it. Hymn's nineteen semitones span
- * three octave numbers at most, so a seeded range (three) and TUNE_OCTAVES always hold a Hymn tune; a wider style's may
- * not (the groundwork spec §7.3). Where a range does not hold the window, "the nearest octave":
+ * (tuneWindowOf: the window of `style`, the style the tune was written in, round A's first note, for A, B and both
+ * landings) inside the range, with A's first note in the octave nearest DEFAULT_NOTE_OCTAVE that allows it. The style
+ * is handed in, never looked up by the tune's id (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). Hymn's nineteen
+ * semitones span three octave numbers at most, so a seeded range (three) and TUNE_OCTAVES always hold a Hymn tune; a
+ * wider style's may not (the groundwork spec §7.3). Where a range does not hold the window, "the nearest octave":
  * the shift that leaves the fewest of the tune's notes on paper outside the range (both ideas, both landings each),
  * then A's first note nearest DEFAULT_NOTE_OCTAVE (Claude's reading; the plan's Task 10). One shift for the tune, so
  * both ideas and both landings move together.
  */
 function octaveShift(
   tune: Tune,
+  style: TuneStyle,
   written: Written,
   range: readonly [number, number],
   frames: readonly (readonly number[])[] = framesOf(written)
@@ -183,7 +186,7 @@ function octaveShift(
   const heightIn = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const firstOf = (idea: Idea) => heightIn(idea.notes[0] ?? idea.landing.home);
   const aFirst = octaveOf(firstOf(tune.A));
-  const whole = tuneWindowOf(tune, frames);
+  const whole = tuneWindowOf(tune, style, frames);
   const low = octaveOf(whole.low);
   const high = octaveOf(whole.high);
   const notes = [...sounded(tune.A), ...sounded(tune.B)].map((note) => octaveOf(heightIn(note)));
@@ -339,11 +342,13 @@ function cutInBars(
  * a note of `n` slots is `n × hold` sixteenths. At a hold of 4 a note that would cross a bar line is cut there and
  * struck again on the next bar's first step: two events, nothing held over. Each event has an id of its own, its
  * `noteIndex`, its `octave` and its length in `sixteenths` (its `length` a placeholder name); no rest, no mark. With a
- * `singer`, the tune sits in its range (octaveShift; a note still outside folds an octave in); with none, in the tune's
- * own octaves, counted from its first note's (the sweep reads it so).
+ * `singer`, the tune sits in its range by the window of `style`, the style it was written in (octaveShift; a note still
+ * outside folds an octave in); with none, in the tune's own octaves, counted from its first note's (the sweep reads it
+ * so).
  */
 export function tuneBar(
   tune: Tune,
+  style: TuneStyle,
   letter: string,
   section: TuneSection,
   at: TuneAt,
@@ -354,7 +359,7 @@ export function tuneBar(
   const developedPaper = developed(paper, singer?.position ?? 0, (singer?.floor ?? 1) / at.hold);
   const read = readOn(developedPaper, section, frames);
   const placed = singer
-    ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
+    ? inRange(read, octaveShift(tune, style, section.written, singer.range), singer.range)
     : read;
   return cutInBars(placed, at, (k) => `tune:${letter}:${at.chord}:${at.bar}:${k}`);
 }
@@ -370,16 +375,18 @@ export function tuneBar(
  * hold of 4 cut and struck again. It is not developed and takes no draw.
  *
  * Its octave is the tune's as its singer sings it (the plan's Open Question 28): the shift the tune takes in
- * `tuneRange` (octaveShift), so "under the tune" is true in sound. Where that would put a note over `ceiling`, the
- * highest octave the counter-melody's singer sings, the whole pass sits the fewest octaves under that bring it in (the
- * nearest octave under). Only the ceiling folds the whole pass; the floor takes notes one at a time. Out of the bass: a
- * note that would sit under the range's floor (`tuneRange[0]`) jumps up an octave, or the octaves that reach it, where
- * it still sits a third under the tune (counterOf's `floor`), and is left out, a rest, where it cannot: that is the
- * nearest a note can come to the floor and keep to the rule that it never sounds level with or over the tune.
+ * `tuneRange` by `style`'s window (octaveShift), so "under the tune" is true in sound. Where that would put a note over
+ * `ceiling`, the highest octave the counter-melody's singer sings, the whole pass sits the fewest octaves under that
+ * bring it in (the nearest octave under). Only the ceiling folds the whole pass; the floor takes notes one at a time.
+ * Out of the bass: a note that would sit under the range's floor (`tuneRange[0]`) jumps up an octave, or the octaves
+ * that reach it, where it still sits a third under the tune (counterOf's `floor`), and is left out, a rest, where it
+ * cannot: that is the nearest a note can come to the floor and keep to the rule that it never sounds level with or over
+ * the tune.
  * `ceiling` is the top of the tune's range when left out.
  */
 export function counterBar(
   tune: Tune,
+  style: TuneStyle,
   letter: string,
   section: TuneSection,
   at: TuneAt,
@@ -389,7 +396,7 @@ export function counterBar(
   const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
   const landing = letter === letter.toUpperCase() ? 'home' : 'air';
   const frames = framesOf(section.written);
-  const shift = octaveShift(tune, section.written, tuneRange, frames);
+  const shift = octaveShift(tune, style, section.written, tuneRange, frames);
   // The range's floor in the tune's own frame: counterOf jumps a note under it up an octave, where it can.
   const read = readOn(
     counterOf(idea, landing, section.written, frames, 12 * (tuneRange[0] - shift)),

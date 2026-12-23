@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { chordLengths, chordPlaceIn, holdsIn, placeIn } from './tuneBars';
-import type { Written } from '../types/song';
+import { chordLengths, chordPlaceIn, counterBar, holdsIn, placeIn, tuneBar } from './tuneBars';
+import type { TuneSection } from './tuneBars';
+import { directionOf, framesOf, heightOf, tuneWindow, writeTune } from './tuneMaker';
+import type { Tune } from './tuneMaker';
+import { chordOf } from './songWalks';
+import { TUNE_STYLES, type TuneStyle } from '../data/tuneStyles';
+import type { BuiltChord, SongCharacter, Written } from '../types/song';
 
 // Where a measure falls in a laid section when its chords are of different lengths (AUDIO_OVERHAUL_GROUNDWORK §1.6;
 // the plan's Task 18). A chord is `lengths[c]` holds long, one where no length is written.
@@ -93,5 +98,74 @@ describe('placeIn (§1.6): the chord a measure plays and the bar inside it', () 
         );
       }
     }
+  });
+});
+
+// Listening board Task 8a: a tune sits in a singer's range by the window of the style handed in, not the style its id
+// names (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.1, §1.3). Every tune here names Hymn.
+describe('Listening board Task 8a: tuneBar and counterBar place a tune by the style handed in', () => {
+  const HYMN = TUNE_STYLES.hymn;
+  /** A window of exactly two octaves on A's way (Hymn's is nineteen semitones round A's first note), so it spans three
+   *  octave numbers whatever A's first note: a range of three octaves holds it on one shift alone, the one that puts its
+   *  low end on the range's floor. In no table. */
+  const WIDE: TuneStyle = { ...HYMN, id: 'wide' as SongCharacter, window: { behind: 0, ahead: 24 } };
+  /** WIDE's window and nothing else of it: other cells, landings and odds, and another id. */
+  const WIDE_TWIN: TuneStyle = {
+    ...HYMN,
+    id: 'wide-twin' as SongCharacter,
+    cells: ['push', 'skip'],
+    landingSlots: 4,
+    bSwapOdds: 1,
+    window: WIDE.window,
+  };
+  const RANGE = [3, 5] as const;
+  const w: Written = { key: 'C', roles: ['I', 'vi7', 'IV', 'V'] };
+  const chords: BuiltChord[] = [];
+  w.roles.forEach((role, i) => chords.push(chordOf(role, w.key, 2, chords[i - 1])));
+  const section: TuneSection = { written: w, chords, colours: 2 };
+  const frames = framesOf(w);
+  const tunes = Array.from({ length: 40 }, (_, i) => writeTune(w, HYMN, `wide:${i}`));
+  /** Every event of a pass at a hold of 1: `bar` for each chord in turn. */
+  const passOf = (bar: (chord: number) => ReturnType<typeof tuneBar>) => w.roles.map((_, chord) => bar(chord));
+  const at = (chord: number) => ({ chord, bar: 0, hold: 1 }) as const;
+  /** The one shift WIDE's window takes in RANGE: its low end's octave onto the range's floor. */
+  const wideShift = (tune: Tune) => {
+    const first = tune.A.notes[0] ?? tune.A.landing.home;
+    const { low } = tuneWindow(heightOf(first, frames[first.chord]), WIDE, directionOf(tune.A.kind));
+    return RANGE[0] - Math.floor(low / 12);
+  };
+
+  it('tuneBar with a singer moves every note by the shift the handed style’s window asks for', () => {
+    for (const tune of tunes) {
+      for (const letter of ['A', 'b']) {
+        const shift = wideShift(tune);
+        const paper = passOf((chord) => tuneBar(tune, WIDE, letter, section, at(chord)));
+        const placed = passOf((chord) => tuneBar(tune, WIDE, letter, section, at(chord), { range: RANGE }));
+        expect(placed).toEqual(
+          paper.map((bar) =>
+            bar.map((e) => ({ ...e, octave: Math.min(RANGE[1], Math.max(RANGE[0], e.octave + shift)) }))
+          )
+        );
+      }
+    }
+  });
+
+  it('tuneBar and counterBar read the window alone, and a window other than Hymn’s places some tune otherwise', () => {
+    let differs = 0;
+    for (const tune of tunes) {
+      const sung = (style: TuneStyle) =>
+        passOf((chord) => tuneBar(tune, style, 'A', section, at(chord), { range: RANGE }));
+      const counter = (style: TuneStyle) =>
+        passOf((chord) => counterBar(tune, style, 'A', section, at(chord), RANGE, 9));
+      expect(sung(WIDE_TWIN)).toEqual(sung(WIDE));
+      expect(counter(WIDE_TWIN)).toEqual(counter(WIDE));
+      if (
+        JSON.stringify(sung(WIDE)) !== JSON.stringify(sung(HYMN)) &&
+        JSON.stringify(counter(WIDE)) !== JSON.stringify(counter(HYMN))
+      ) {
+        differs += 1;
+      }
+    }
+    expect(differs).toBeGreaterThan(0);
   });
 });

@@ -33,7 +33,7 @@ import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelO
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn, songShareOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
-import { castingOf, laySingers, sectionNeeds, sectionTune, songTunes, songWrittenByType } from './songSingers';
+import { castingOf, laySingers, sectionNeeds, sectionTune, songStyles, songTunes, songWrittenByType } from './songSingers';
 import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -1025,7 +1025,7 @@ function needsOf(key: string, n: number, song: Song, i: number): number[][] {
   const writtenByType = songWrittenByType(song);
   const before = song.sections.slice(0, i).reverse().find((s) => !s.connector)?.type;
   const beforeType = (['verse', 'chorus', 'bridge'] as const).find((type) => type === before);
-  return sectionNeeds(section, tunes, writtenByType, beforeType) ?? section.chords.map(() => []);
+  return sectionNeeds(section, tunes, writtenByType, songStyles(song), beforeType) ?? section.chords.map(() => []);
 }
 
 /** Passes played to hear a section's voicing settle: a back slot that settles does so within five rounds. */

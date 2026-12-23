@@ -291,8 +291,10 @@ function songFrom(
   // The tunes go in the same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again
   // when it sings: in the styles songTunes hands, songStyles read off the plans (no connector is laid in yet, and none
   // carries a character of its own), so each type's first section is the one songTunes reads off the song.
+  // sectionNeeds is handed the same styles, so an outro relands its borrowed tune in the style it was written in.
   const character: SongCharacter = 'hymn';
-  const tunes = tunesOf(where, tuneWritten, songStyles({ character, sections: plans }));
+  const styles = songStyles({ character, sections: plans });
+  const tunes = tunesOf(where, tuneWritten, styles);
   const sections: SongSection[] = plans.map((plan, i) => {
     // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
     const before = shape.sections[i - 1];
@@ -304,7 +306,7 @@ function songFrom(
       written: plan.own.written,
       chords: plan.own.written.roles,
     };
-    const reserves = sectionNeeds(shell, tunes, tuneWritten, beforeType);
+    const reserves = sectionNeeds(shell, tunes, tuneWritten, styles, beforeType);
     const built = sectionOf(plan.type, plan.own, plan.passes, plan.at, reserves);
     return {
       ...built,

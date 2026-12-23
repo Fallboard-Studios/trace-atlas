@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { setlistSize, songOf, songPlace } from './songForm';
-import { sectionNeeds, sectionTune, songTunes, songWrittenByType } from './songSingers';
+import { sectionNeeds, sectionTune, songStyles, songTunes, songWrittenByType } from './songSingers';
 import { pitchClass } from './harmonySystem';
 import { ideaOnChords, paperOf } from './tuneBars';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
@@ -66,10 +66,11 @@ describe('songOf over every world (spec §5.1: the reserve and the tunes)', () =
       for (const { index, song, place } of songsOf(worldKey)) {
         const tunes = songTunes(worldKey, place, song);
         const writtenByType = songWrittenByType(song);
+        const styles = songStyles(song);
         song.sections.forEach((section, at) => {
           const before = beforeTypeOf(song, at);
           const beforeType = (['verse', 'chorus', 'bridge'] as const).find((type) => type === before);
-          const needs = sectionNeeds(section, tunes, writtenByType, beforeType);
+          const needs = sectionNeeds(section, tunes, writtenByType, styles, beforeType);
           // A chord's `reserved` names its back slots; the reserve is the pitch classes those slots hold, in order.
           const reserved = section.chords.map((chord) => (chord.reserved ?? []).map((slot) => pitchClass(chord.notes[slot])));
           const expected = needs ?? section.chords.map(() => []);

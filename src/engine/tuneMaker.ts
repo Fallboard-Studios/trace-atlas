@@ -17,7 +17,6 @@ import { cellNotes } from '../data/tuneCells';
 import type { CellNote } from '../data/tuneCells';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
-import { styleOf } from '../data/tuneStyles';
 import type { TuneStyle } from '../data/tuneStyles';
 import type { SongCharacter, Written } from '../types/song';
 
@@ -315,13 +314,18 @@ export function framesOf(written: Written): number[][] {
 }
 
 /**
- * The tune's one window on `frames` (spec §1.4, rule 4): round A's first note, the window of the style the tune names
- * (tuneWindow; Hymn's nineteen semitones). The window a singer's range must hold, tuneBars's octaveShift. Its direction
- * is A's (rule 4).
+ * The tune's one window on `frames` (spec §1.4, rule 4): round A's first note, the window of `style`, the style the
+ * tune was written in (tuneWindow; Hymn's nineteen semitones). The window a singer's range must hold, tuneBars's
+ * octaveShift. Its direction is A's (rule 4). The style is handed in, never looked up by the tune's id: a candidate's
+ * tune names Hymn (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3).
  */
-export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[]): TuneWindow {
+export function tuneWindowOf(
+  tune: Tune,
+  style: TuneStyle,
+  frames: readonly (readonly number[])[]
+): TuneWindow {
   const note = tune.A.notes[0] ?? tune.A.landing.home;
-  return tuneWindow(heightOf(note, frames[note.chord]), styleOf(tune.style), directionOf(tune.A.kind));
+  return tuneWindow(heightOf(note, frames[note.chord]), style, directionOf(tune.A.kind));
 }
 
 /**
@@ -766,9 +770,11 @@ function plannedIdea(
 // ========================================
 
 /** A section type's tune in a song (spec §1.4, §1.5, §4): its family and its two ideas, and the style it was written
- *  in, so a reader of the tune (tuneWindowOf, relanded) needs none handed in. */
+ *  in, by its id. The engine's readers of a tune (tuneWindowOf, relanded) are handed the style itself, from the song,
+ *  and never look it up by that id: a candidate's tune names Hymn (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.3). */
 export interface Tune {
-  /** The id of the style that wrote it (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2): read with styleOf. */
+  /** The id of the style that wrote it (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2). Only the sweep, which reads
+   *  shipped songs alone, looks it up with styleOf. */
   style: SongCharacter;
   family: TuneFamily;
   A: Idea;
@@ -846,11 +852,11 @@ export function writeTune(
  * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
  * `written` swapped (the outro's last, which may be a sus of six notes where the tune's was seven) the degree is read
  * again: each such note keeps its height where the new scale holds it and takes the nearest note of it where not. Left
- * out, the notes are read as they stand (the tune's own chords). The window and the landing are the style's the tune
- * names.
+ * out, the notes are read as they stand (the tune's own chords). The window and the landing are `style`'s, the style
+ * the tune was written in, handed in and never looked up by the tune's id (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md
+ * §1.3).
  */
-export function relanded(tune: Tune, written: Written, from?: Written): Tune {
-  const style = styleOf(tune.style);
+export function relanded(tune: Tune, style: TuneStyle, written: Written, from?: Written): Tune {
   const frames = framesOf(written);
   if (from) {
     const was = framesOf(from);

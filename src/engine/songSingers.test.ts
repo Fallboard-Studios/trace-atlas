@@ -398,13 +398,15 @@ describe("Groundwork Task 12: sectionCharacter and songStyles, a song's characte
 });
 
 describe('Task 12: sectionTune, what a section sings', () => {
+  /** The style every fixture song here sings in (Listening board Task 8a: what a section sings carries it). */
+  const HYMN = TUNE_STYLES.hymn;
   const tunesOf = (song: Song) => songTunes(WORLD, PLACE, song);
   const sung = (song: Song, index: number) => sectionTune(WORLD, PLACE, song, index);
 
   it('a verse of three passes sings its family three letters', () => {
     const song = songWith(sectionOf('verse', VERSE, 3), sectionOf('chorus', CHORUS, 2));
     const verse = tunesOf(song).verse!;
-    expect(sung(song, 0)).toEqual({ type: 'verse', tune: verse, form: formFor(verse.family, 3) });
+    expect(sung(song, 0)).toEqual({ type: 'verse', tune: verse, form: formFor(verse.family, 3), style: HYMN });
     expect(sung(song, 0)?.form).toHaveLength(3);
   });
 
@@ -415,11 +417,13 @@ describe('Task 12: sectionTune, what a section sings', () => {
       type: 'chorus',
       tune: tunes.chorus,
       form: formFor(tunes.chorus!.family, 4),
+      style: HYMN,
     });
     expect(sung(song, 1)).toEqual({
       type: 'bridge',
       tune: tunes.bridge,
       form: formFor(tunes.bridge!.family, 2),
+      style: HYMN,
     });
   });
 
@@ -430,7 +434,7 @@ describe('Task 12: sectionTune, what a section sings', () => {
     );
     const chorus = tunesOf(song).chorus!;
     const half = formFor(chorus.family, 3);
-    expect(sung(song, 1)).toEqual({ type: 'chorus', tune: chorus, form: half + half });
+    expect(sung(song, 1)).toEqual({ type: 'chorus', tune: chorus, form: half + half, style: HYMN });
   });
 
   it('the ending chorus sings the chorus tune in the form for its own passes', () => {
@@ -443,6 +447,7 @@ describe('Task 12: sectionTune, what a section sings', () => {
       type: 'chorus',
       tune: chorus,
       form: formFor(chorus.family, 3),
+      style: HYMN,
     });
   });
 
@@ -451,7 +456,7 @@ describe('Task 12: sectionTune, what a section sings', () => {
       sectionOf('intro', CHORUS, 2, { variant: 'chorus' }, 1),
       sectionOf('chorus', CHORUS, 2)
     );
-    expect(sung(song, 0)).toEqual({ type: 'chorus', tune: tunesOf(song).chorus, form: 'aA' });
+    expect(sung(song, 0)).toEqual({ type: 'chorus', tune: tunesOf(song).chorus, form: 'aA', style: HYMN });
     const three = songWith(
       sectionOf('intro', CHORUS, 3, { variant: 'chorus' }),
       sectionOf('chorus', CHORUS, 2)
@@ -568,7 +573,7 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
 
   it('the first bar of a chorus is the first bar of its first letter idea', () => {
     expect(tuneBarOn(sung, chorus, { start: START, hold: 2 }, START, MID)).toEqual(
-      tuneBar(sung.tune, sung.form[0], chorus, { chord: 0, bar: 0, hold: 2 }, MID)
+      tuneBar(sung.tune, sung.style, sung.form[0], chorus, { chord: 0, bar: 0, hold: 2 }, MID)
     );
     expect(tuneBarOn(sung, chorus, { start: START, hold: 2 }, START).length).toBeGreaterThan(0);
   });
@@ -580,7 +585,7 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
       CHORUS.roles.forEach((_, chord) => {
         for (const bar of [0, 1]) {
           expect(bars[pass * 8 + chord * 2 + bar]).toEqual(
-            tuneBar(sung.tune, sung.form[pass], chorus, { chord, bar, hold: 2 }, MID)
+            tuneBar(sung.tune, sung.style, sung.form[pass], chorus, { chord, bar, hold: 2 }, MID)
           );
         }
       });
@@ -592,6 +597,7 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
     expect(bars[22][0]).toMatchObject({ startStep: 1, sixteenths: 16 });
     const home = tuneBar(
       { ...sung.tune, A: { ...idea, notes: [] }, B: { ...idea, notes: [] } },
+      sung.style,
       'A',
       chorus,
       { chord: 3, bar: 0, hold: 2 },
@@ -2113,7 +2119,7 @@ describe('Task 68: the counter-melody', () => {
       bar: (measure - laid.start) % laid.hold,
       hold: laid.hold as 2,
     };
-    return counterBar(sung.tune, letter, section, at, TUNE_OCTAVES, TUNE_OCTAVES[1]);
+    return counterBar(sung.tune, sung.style, letter, section, at, TUNE_OCTAVES, TUNE_OCTAVES[1]);
   };
   const tuneAt = (laid: LaidSection, measure: number) => {
     const section = song.sections[laid.index];
@@ -2280,7 +2286,7 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
   const tunes = tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE }, HYMN_EACH);
   const writtenByType = { verse: VERSE, chorus: CHORUS, bridge: BRIDGE };
   const none = (section: SongSection, beforeType?: TuneType) =>
-    sectionNeeds(section, tunes, writtenByType, beforeType);
+    sectionNeeds(section, tunes, writtenByType, HYMN_EACH, beforeType);
 
   it('a chorus needs its A and B, at its own colours', () => {
     const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
@@ -2312,7 +2318,7 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     expect(found).toBeDefined();
     const { chord, degree, pc } = found!;
     const placed = singing(tunes.chorus!, chord, degree);
-    const answer = sectionNeeds(chorus, { ...tunes, chorus: placed }, writtenByType)!;
+    const answer = sectionNeeds(chorus, { ...tunes, chorus: placed }, writtenByType, HYMN_EACH)!;
     expect(answer).toEqual(tuneNeeds(placed, CHORUS, 2, ['A', 'B']));
     expect(answer[chord]).toContain(pc);
     // The written tune alone does not sing the note that the hand-placed one adds.
@@ -2340,13 +2346,13 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     const sung = tunesFor(where, { chorus: CHORUS }, HYMN_EACH);
     const alone = { chorus: singing(sung.chorus!, 2, 3) };
     const intro = sectionOf('intro', CHORUS, 1, { variant: 'chorus' }, 1);
-    expect(sectionNeeds(intro, alone, { chorus: CHORUS })).toEqual(tuneNeeds(alone.chorus!, CHORUS, 1, ['A']));
+    expect(sectionNeeds(intro, alone, { chorus: CHORUS }, HYMN_EACH)).toEqual(tuneNeeds(alone.chorus!, CHORUS, 1, ['A']));
     expect(tuneNeeds(alone.chorus!, CHORUS, 1, ['A'])).not.toEqual(tuneNeeds(alone.chorus!, CHORUS, 2, ['A']));
   });
 
   it('an outro that plays the section before needs that tune on its chords but the last, the last chord [] (both ideas)', () => {
     const outro = sectionOf('outro', VERSE, 1, { variant: 'before' }, 2);
-    const relanded2 = relanded(tunes.verse!, VERSE);
+    const relanded2 = relanded(tunes.verse!, TUNE_STYLES.hymn, VERSE);
     const full = tuneNeeds(relanded2, VERSE, 2, ['A', 'B']);
     expect(none(outro, 'verse')).toEqual([...full.slice(0, -1), []]);
     expect(none(outro, 'verse')![3]).toEqual([]);
@@ -2382,7 +2388,81 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
   });
 
   it('a type with no tune needs nothing', () => {
-    expect(sectionNeeds(sectionOf('bridge', BRIDGE, 1), { verse: tunes.verse }, writtenByType)).toBeUndefined();
+    expect(
+      sectionNeeds(sectionOf('bridge', BRIDGE, 1), { verse: tunes.verse }, writtenByType, HYMN_EACH)
+    ).toBeUndefined();
+  });
+});
+
+// ---- Listening board Task 8a: a tune's style reaches its readers from the song (AUDIO_OVERHAUL_LISTENING_BOARD §1.3) ----
+
+describe("Listening board Task 8a: a tune's style reaches its readers from the song", () => {
+  const MADE_UP_CHARACTER = 'made-up' as SongCharacter;
+  const MADE_UP = TUNE_STYLES[MADE_UP_CHARACTER];
+  /** A style no table holds, not even this file's mock: a window of 2 behind and 9 ahead, landings of 4 slots, every B
+   *  the swap. Its tune names it, and reading that name back would find nothing. */
+  const UNFILED: TuneStyle = {
+    ...TUNE_STYLES.hymn,
+    id: 'unfiled' as SongCharacter,
+    window: { behind: 2, ahead: 9 },
+    landingSlots: 4,
+    bSwapOdds: 1,
+  };
+  // The chorus ends on vi7; an outro plays its chords with the last swapped for one that ends: I.
+  const ENDED = written('F', 'IV V iii7 I');
+
+  it("sectionTune's style is songStyles' for the type it sings: a made-up chorus, and the outro that plays it", () => {
+    const song = songWith(
+      sectionOf('verse', VERSE, 2),
+      sectionOf('chorus', CHORUS, 3, { character: MADE_UP_CHARACTER }),
+      sectionOf('outro', ENDED, 1, { variant: 'before' })
+    );
+    expect(sectionTune(WORLD, PLACE, song, 0)?.style).toBe(TUNE_STYLES.hymn);
+    expect(sectionTune(WORLD, PLACE, song, 1)?.style).toBe(MADE_UP);
+    expect(sectionTune(WORLD, PLACE, song, 1)?.style).toBe(songStyles(song).chorus);
+    const outro = sectionTune(WORLD, PLACE, song, 2)!;
+    expect(outro.style).toBe(MADE_UP);
+    // The outro lands its borrowed tune by the made-up style: landings that long, from the chorus as written.
+    const chorus = songTunes(WORLD, PLACE, song).chorus!;
+    expect(outro.tune).toEqual(relanded(chorus, MADE_UP, ENDED, CHORUS));
+  });
+
+  /** A chorus whose tune is written in UNFILED, as a candidate's is, and what it sings: made by hand. */
+  const chorus = sectionOf('chorus', CHORUS, 2);
+  const tune = writeTune(CHORUS, UNFILED, streamOf('unfiled'));
+  const sung = { type: 'chorus' as const, tune, form: 'aB', style: UNFILED };
+  const LAID = { start: 40, hold: 2 } as const;
+  const MEASURES = Array.from({ length: CHORUS.roles.length * 2 * 2 }, (_, k) => LAID.start + k);
+  const MID = { range: OCTAVE_REGISTERS.mid };
+
+  it('tuneBarOn reads a tune in a style no table holds, as tuneBar handed that style', () => {
+    for (const measure of MEASURES) {
+      const pass = Math.floor((measure - LAID.start) / (CHORUS.roles.length * LAID.hold));
+      const chord = Math.floor((measure - LAID.start) / LAID.hold) % CHORUS.roles.length;
+      const at = { chord, bar: (measure - LAID.start) % LAID.hold, hold: LAID.hold };
+      expect(tuneBarOn(sung, chorus, LAID, measure, MID)).toEqual(
+        tuneBar(tune, UNFILED, sung.form[pass], chorus, at, MID)
+      );
+    }
+  });
+
+  it('counterBarOn reads it too, as counterBar handed that style', () => {
+    for (const measure of MEASURES) {
+      const pass = Math.floor((measure - LAID.start) / (CHORUS.roles.length * LAID.hold));
+      const chord = Math.floor((measure - LAID.start) / LAID.hold) % CHORUS.roles.length;
+      const at = { chord, bar: (measure - LAID.start) % LAID.hold, hold: LAID.hold };
+      expect(counterBarOn(sung, chorus, LAID, measure, TUNE_OCTAVES, TUNE_OCTAVES[1])).toEqual(
+        counterBar(tune, UNFILED, sung.form[pass], chorus, at, TUNE_OCTAVES, TUNE_OCTAVES[1])
+      );
+    }
+  });
+
+  it("sectionNeeds of an outro that plays a chorus in a style no table holds: that tune relanded in it, by the styles handed in", () => {
+    const outro = sectionOf('outro', ENDED, 1, { variant: 'before' }, 2);
+    const styles = { ...HYMN_EACH, chorus: UNFILED };
+    expect(sectionNeeds(outro, { chorus: tune }, { chorus: CHORUS }, styles, 'chorus')).toEqual(
+      tuneNeeds(relanded(tune, UNFILED, ENDED, CHORUS), ENDED, 2, ['A', 'B'])
+    );
   });
 });
 

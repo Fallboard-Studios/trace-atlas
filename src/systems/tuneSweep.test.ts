@@ -1062,7 +1062,7 @@ describe('Pitch walk Task 27: the checks on the walk', () => {
 // ---- Task 16 ----
 
 /** The fixture tune sung `aaB` by a verse on the fixture's chords: the rows with the section's read. */
-const FIXTURE_SUNG = { type: 'verse' as const, tune: FIXTURE_TUNE, form: 'aaB' };
+const FIXTURE_SUNG = { type: 'verse' as const, tune: FIXTURE_TUNE, form: 'aaB', style: TUNE_STYLES.hymn };
 const readSong = (section = FIXTURE_SECTION): TuneSweepSong => ({
   ...fixtureSong(),
   sections: [
@@ -1239,7 +1239,10 @@ const fixtureWorld = (): TuneSweepWorld => {
             index: 1,
             type: 'chorus',
             sings: { type: 'chorus', form: 'aA' },
-            read: sectionRead({ type: 'chorus', tune: chorusTune, form: 'aA' }, FIXTURE_SECTION),
+            read: sectionRead(
+              { type: 'chorus', tune: chorusTune, form: 'aA', style: TUNE_STYLES.hymn },
+              FIXTURE_SECTION
+            ),
           },
           { index: 2, type: 'verseOutro' },
         ],
@@ -2350,6 +2353,7 @@ describe("Groundwork Task 21: the sweep's recount reads a long chord", () => {
     type: 'chorus' as const,
     tune: writeTune(THREE, TUNE_STYLES.hymn, 'fixture:long'),
     form: 'aaB',
+    style: TUNE_STYLES.hymn,
   };
   /** Every bar of a pass of LONG at `hold`, laid out by hand: its chord, and the bar inside it from the chord's first. */
   const layout = (hold: number) =>
