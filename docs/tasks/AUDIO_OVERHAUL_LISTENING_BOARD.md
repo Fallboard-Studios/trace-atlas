@@ -12,7 +12,18 @@ to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §
 readers that look a tune's style up by its id; Task 8a (Crawford's ruling, 2026-12-22, "the first fix") was written
 before it. Tasks 8a and 8 to 11 are built. The review of Tasks 3c to 11 approved with one consider, taken on his word:
 Task 11a, built. Checkpoint A run on 2026-12-22: two slow tests timed out under the full run's load (the same speed
-as at Gate 1); on his call their limits were raised, and the full run passes. Next: his PR.**
+as at Gate 1); on his call their limits were raised, and the full run passes. Slice A merged (PR #715). Task 12 is
+built; its review found a moved-down idea's window unchecked, and Task 12a (his ruling, 2026-12-23) is written
+before Task 13. Tasks 12a, 13 and 14 are built, and the checkpoint "the round" passed. Tasks 15 to 21 are built.
+The review of Tasks 15 to 21 approved with three considers and five nits, all taken on his word: Tasks 21a to 21d,
+built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
+built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
+singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
+is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Gate 2 is part run: the
+eight differ audibly, no marks or export; on his word his words stand in for the export. Task 22 (round 2) is built
+and accepted. Task 23 is built; Task 24 is built but for its CLAUDE.md lines, which wait on
+his word; he ruled "leave CLAUDE.md" and accepted round 2. Checkpoint B's checks are run (its Results): left are the
+fresh-session checkpoint-review of Tasks 12 to 24 and his PR.**
 
 ## Overview
 
@@ -23,7 +34,9 @@ proves the risky part first: the pin learns to be set at runtime and to end a li
 and then the pin learns to carry a candidate. **Slice B** is the board itself: the round file and its eight
 candidates, the reading of a tune, the marks, the export, the page, then his round on Hymn and the docs. Tasks 7a to
 7d (from the review of Tasks 4 to 7), Task 7e (from ruling 6), Tasks 7f to 7i (from the review of Tasks 4 to 7e),
-Task 8a (found while building Task 8) and Task 11a (from the review of Tasks 3c to 11) make the total 38. The pure
+Task 8a (found while building Task 8), Task 11a (from the review of Tasks 3c to 11), Task 12a (from Task 12's
+review), Tasks 21a to 21d (from the review of Tasks 15 to 21), Tasks 21e to 21g (left open after them), Task 21h
+(ruling 12), Task 21i (ruling 13), Task 21j (ruling 14) and Task 21k (ruling 15) make the total 50. The pure
 parts (`boardRound.ts`, `tuneReading.ts`, `boardMarks.ts`, `boardExport.ts`) are RED-test tasks; the page's HTML,
 CSS and words, the round file's values and the docs are Looks and Reads.
 
@@ -98,10 +111,15 @@ Slice A   Task 2 (setSongPin)        Task 3 (once) → Task 3a (the break's afte
                              │
                  CHECKPOINT A: his PR
 
-Slice B   Task 12 (round types, faults) → Task 13 (candidatesOf) → Task 14 (hymn-01, index)
+Slice B   Task 12 (round types, faults) → Task 12a (the behind check) → Task 13 (candidatesOf) → Task 14 (hymn-01, index)
           Task 15 (tuneReading)      Task 16 (marks)      Task 17 (export, needs 13 + 15 + 16)
                              │
           Task 18 (words, rhythm strip) → Task 19 (row) → Task 20 (board) → Task 21 (CSS)
+                             │
+          Task 21a (marks over the board's own) → Task 21b (a pick stops the listen) → 21c (the end's guard) → 21d (nits)
+          Task 21e (Prettier) → Task 21f (a write keeps another board's marks) → Task 21g (the pin's JSON round-trips)
+          Task 21h (the board's band cut; ruling 12) → Task 21i (singer B's raise; ruling 13) → Task 21j (cast, join)
+          → Task 21k (each tune undeveloped and developed; ruling 15)
                              │
                  GATE 2: his round on Hymn → Task 22 (hymn-02 from his export)
                              │
@@ -1402,7 +1420,7 @@ and `songSingers.ts`, with `EighthNotes` before it; `sectionTune` working `songS
 - [x] `checkpoint-review` run on Tasks 3c to 11 in a fresh session (Tasks 1 to 3 and then 1 to 3b were reviewed on
       2026-12-21; the notes above Tasks 3a and 3c); its findings acted on or answered.
 - [x] Gate 1's two rulings are recorded in the spec's §7.1 (2026-12-22: the fade home a clean stop, the wait fine).
-- [ ] His PR of `feature/listening-board-probe`.
+- [x] His PR of `feature/listening-board-probe` (#715, merged).
 
 **Results (2026-12-22, at `e2fe10e2`, on his word "run the rest of Checkpoint A"):** `npm run build:types` clean;
 `npm run lint` 0 errors (the same 4 warnings); `npm run build` clean (the app's one 1,431 kB chunk, its usual size
@@ -1435,7 +1453,7 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
 ### Phase 4: The round (Slice B, `feature/listening-board-board`)
 
-- [ ] **Task 12: `boardRound.ts` — a round's types and `candidateFaults`**
+- [x] **Task 12: `boardRound.ts` — a round's types and `candidateFaults`**
 
   **Description:** `src/board/boardRound.ts` exports `DialName` (the numeric fields of `TuneStyle` a round may
   name), `DialRange`, `BoardRound` and `BoardCandidate` (a number, `centre`, the `dials` moved, the whole `style`,
@@ -1451,9 +1469,9 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   with one note count.
 
   **Acceptance criteria:**
-  - [ ] Hymn has no fault (spec §1.4).
-  - [ ] Each fault names the dial it is about.
-  - [ ] The function is pure and imports nothing from the stores or the engine's stateful modules.
+  - [x] Hymn has no fault (spec §1.4).
+  - [x] Each fault names the dial it is about.
+  - [x] The function is pure and imports nothing from the stores or the engine's stateful modules.
 
   **Mutants:** accept odds adding to 0.9; skip the window check; count cells and not their note counts.
 
@@ -1465,7 +1483,77 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
-- [ ] **Task 13: `boardRound.ts` — `candidatesOf`**
+  **Done (2026-12-22), on `feature/listening-board-board`:** `boardRound.ts` exports `DialName` (`TuneStyle`'s fields
+  less `id`, `cells` and `families`), `DialValue`, `DialRange`, `BoardRound`, `BoardCandidate` and
+  `candidateFaults(style)`, its words in `FAULT_WORDS` until Task 18, each starting with its dial. The window rule, in
+  the function's comment: an idea moved up has `window.ahead - aHeadroom` semitones over its first note
+  (`tuneWindow`, `headroomWindow`), and the figure keeps `leapSteps.fifth + 1` steps under the window's end
+  (`figureWindow`), so counted at a whole tone a step the room must be at least `2 * (leapSteps.fifth + 1)` (Hymn's 13
+  against 10). Past the four faults listed: a single odds (`leapOdds.fourth`, `againSameOdds`, `varyOdds.last`,
+  `bSwapOdds`) outside 0 to 1 is a fault, and each check asks that the value is sound, so a NaN (a set scaled to 1 from
+  all zeros, which Task 13 could make) is a fault. Eleven tests: none on Hymn; one each on `moveOdds` adding to 0.9, a
+  negative weight in a set adding to 1, `bSwapOdds` 1.2, a window of `{ behind: 0, ahead: 3 }`, `aHeadroom` 6 (5
+  passes), two cells of 3 notes, no families, NaN; odds off 1 by a float's slip pass; two faults at once. RED first
+  (no module). Mutants: odds within 0.11 taken (the 0.9 case fails); the window check skipped (both window cases fail);
+  cells counted, not their note counts (the cells case fails). `npx vitest run src/board/boardRound.test.ts` 11
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED,
+  the NaN must fix (built, test first) and three nits; again: APPROVE, nits: the step's wording (reworded); the extra
+  checks (named here); and a moved-down idea's window, whose top is `first + behind - aHeadroom`, so `behind` under
+  `aHeadroom` puts it below A's first note with no fault. Not built: the task does not name it and it would narrow
+  round 1's ranges; his call.
+
+**From Task 12's review (2026-12-23).** The window rule looks at an idea moved up alone. For one moved down,
+`tuneWindow` turns the window round, so `behind` is on its high side, and `headroomWindow` takes `aHeadroom` off that
+side: the top is `first + behind - aHeadroom`. With `behind` under `aHeadroom` (`{ behind: 1, ahead: 15 }` with
+Hymn's 2) the top sits below A's own first note, and no fault is raised. **Ruled (2026-12-23): "add the behind check
+as a task before 13."** Task 12a, before Task 13.
+
+- [x] **Task 12a: `boardRound.ts` — a window with no room behind its headroom**
+
+  **Description:** `candidateFaults` gains a second window rule: `window.behind` must be at least `aHeadroom`, so a
+  moved-down idea's own window (`headroomWindow`, top `first + behind - aHeadroom`) still holds A's first note. A
+  first move against the direction with no room turns, as `writeBody` already allows, so the rule asks for no step
+  over the first note, only the note itself. The fault is its own string in `FAULT_WORDS`, starting `window:` and
+  naming `behind` and `aHeadroom`. The function's comment states the rule beside the first, read from the same two
+  functions.
+
+  **Proof:** RED test — `src/board/boardRound.test.ts`: one fault naming `window` on `{ behind: 1, ahead: 15 }` with
+  Hymn's `aHeadroom`; none on `{ behind: 2, ahead: 15 }` (equal is enough); none on Hymn; `{ behind: 0, ahead: 3 }`
+  now two faults, one for each side. Task 12's "names a window Hymn would fill, once the headroom grows" case moves
+  its `behind` to 6, so its headroom of 5 and 6 test the ahead side alone; its expectations do not change.
+
+  **Acceptance criteria:**
+  - [x] A window whose `behind` is under its `aHeadroom` is a fault naming `window` (spec §1.4).
+  - [x] `behind` equal to `aHeadroom` is no fault; Hymn has none.
+  - [x] Task 12's other tests pass unchanged.
+  - [x] A NaN `behind` is a fault, as Task 12's checks ask that a value is sound.
+
+  **Mutants:** skip the behind check; `>` in place of `>=` (the equal case fails); compare `behind` with `ahead` (the
+  `{ behind: 1, ahead: 15 }` case fails).
+
+  **Verification:** `npx vitest run src/board/boardRound.test.ts` passes.
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `candidateFaults` gains the behind rule,
+  `window.behind >= aHeadroom`, its words `FAULT_WORDS.windowBehind` (starting `window:`, naming `behind` and
+  `aHeadroom`), the rule in the function's comment beside the first, read from `tuneWindow` and `headroomWindow`
+  (Hymn's 4 against 2). Written `!(behind >= aHeadroom)`, so a NaN `behind` is a fault. Tests, 14 in all: one fault
+  naming `window` and `behind` on `{ behind: 1, ahead: 15 }`; none on `{ behind: 2, ahead: 15 }`; a NaN `behind` one
+  fault; `{ behind: 0, ahead: 3 }` now two, the ahead side's first and the behind side's second; the headroom case's
+  window `{ behind: 6, ahead: 15 }`, its expectations unchanged. RED first (3 failed). Mutants: the check skipped (3
+  fail); `>` for `>=` (the equal case fails); `behind` against `ahead` killed by Hymn's case and the equal case (10
+  fail), **not** by `{ behind: 1, ahead: 15 }` as the task says, since 1 is under 15 and still a fault. `npx vitest run
+  src/board/boardRound.test.ts` 14 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings). task-reviewer: APPROVE, nit: the two-faults case did not check the second names `behind` (added); again:
+  APPROVE, nits: the mutant's wording (named here), and `toHaveLength(1)` on the headroom case (not built: its Proof
+  keeps its expectations, and the equal case already tests behind equal to the headroom).
+
+- [x] **Task 13: `boardRound.ts` — `candidatesOf`**
 
   **Description:** `candidatesOf(round, where)` with `where` the world's key, the place (`songPlace`) and the tune
   type. Eight candidates. Candidate 1: the round's centre values over `styleOf(round.style)`, on the stream
@@ -1483,23 +1571,51 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   candidate 2.
 
   **Acceptance criteria:**
-  - [ ] Eight candidates, the first the centre on the world's own stream (spec §1.4, ruling 5a).
-  - [ ] A candidate is a function of the round, the world, the place, the type and its number, and nothing else.
-  - [ ] The key changes when any value of the style or the stream does.
-  - [ ] Whole-number fields are whole.
+  - [x] Eight candidates, the first the centre on the world's own stream (spec §1.4, ruling 5a).
+  - [x] A candidate is a function of the round, the world, the place, the type and its number, and nothing else.
+  - [x] The key changes when any value of the style or the stream does.
+  - [x] Whole-number fields are whole.
 
   **Mutants:** move candidate 1; leave the world out of the stream; skip the scaling to 1; key on the candidate's
   number alone; draw every candidate from one stream (all seven equal).
 
   **Verification:** `npx vitest run src/board/boardRound.test.ts` passes.
 
-  **Dependencies:** Task 12.
+  **Dependencies:** Task 12a.
 
   **Files:** `src/board/boardRound.ts`, `src/board/boardRound.test.ts`
 
   **Estimated scope:** M
 
-- [ ] **Task 14: `rounds/hymn-01.ts`, `rounds/index.ts` — round 1**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `candidatesOf(round, where)`, `where` a `BoardWhere`
+  (`SongWhere` and the tune type). Candidate 1: the centres over `styleOf(round.style)` on
+  `<world>:song:<placeName(place)>:tune:<type>`; 2 to 8: each named dial moved, in a fixed dial order (`DIALS`, so a
+  round file's key order moves no draw), on `alea('board:<world>:<style>:<round>:<n>')`, their tunes on the type's
+  stream with `:board:<style>:<round>:<n>` added. The round's `cells` and `families` replace the style's for all
+  eight. A candidate's `dials` are the named dials' values, the centres for candidate 1. Its `key`: 32-bit FNV-1a, 8 hex
+  digits, over the style and stream as JSON with sorted keys. **Two departures, named here.** (1) A range had one shape
+  for a record, so `window`'s `behind` and `ahead` would have shared one; `BoardRound.dials` is now typed per dial
+  (`RoundDials`, `RangeOf<V>`): a number's `{ min, max }`, a set of odds' `{ spread }`, a record's range field by field
+  (`window: { behind: {...}, ahead: {...} }`). (2) A whole field is not drawn then rounded, as §1.4 says, but each whole
+  number from `min` to `max` is picked alike, since rounding gives each end half the chance. A whole range with no
+  whole number inside it (`{ min: 2.2, max: 2.8 }`) gives one outside it; round files use whole ends. Whole fields:
+  `window`, `aHeadroom`, `spanMin`, `leapSteps`, `halfCloseSlots`, `landingSlots` (the last three untested, as no round
+  names them, ruling 2). Tests, 12 new (26 in the file): eight numbered, the first alone the centre; the centre over the
+  style (centres off Hymn's in `moveOdds` and `window`) on the own stream; Hymn's own centres give Hymn; the seven
+  streams; over fifty worlds every moved value inside its range, whole fields whole, odds adding to 1 with no weight
+  under 0, unnamed dials Hymn's; odds moved weight by weight; the round's lists given to all eight; seven distinct; two
+  calls deep-equal; another world or round moves 2 to 8 and not the centre; eight distinct keys, the key changing with
+  the stream, one range and one list; a moved candidate's faults. **Another style is not tested**: `SongCharacter` is
+  `'hymn'` alone, so the style left out of the draw's stream fails no test until a second lands. RED first (11
+  failed). Mutants: candidate 1 moved (3 fail); the world left out of the draw's stream (1); the scaling skipped (1);
+  the key on the number alone (1); one stream for all seven (1); from the review, the key on the dials and stream (1),
+  faults always empty (2). `npx vitest run src/board/boardRound.test.ts` 26 passed; `npm run build:types` clean; `npm
+  run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: the key not pinned to the whole style (a
+  test added); another style (named here); the even pick (named here); the faults check repeating the code (a faulty
+  round's test added, though the fifty-worlds round does draw faults); again: APPROVE, the same nits and the untested
+  slots and steps (named here).
+
+- [x] **Task 14: `rounds/hymn-01.ts`, `rounds/index.ts` — round 1**
 
   **Description:** `src/board/rounds/hymn-01.ts` exports round 1: style `hymn`, centres Hymn's own values, ranges
   for the seven sets of odds and for `window`, `aHeadroom` and `spanMin` (ruling 2), wide on purpose, each with a
@@ -1512,10 +1628,10 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   Read.
 
   **Acceptance criteria:**
-  - [ ] Round 1's centre is `TUNE_STYLES.hymn` value for value (spec §1.4; the test compares the centre candidate's
+  - [x] Round 1's centre is `TUNE_STYLES.hymn` value for value (spec §1.4; the test compares the centre candidate's
         style with `styleOf('hymn')`).
-  - [ ] No range lets a candidate be faulty at its ends.
-  - [ ] `leapSteps`, `halfCloseSlots` and `landingSlots` are not named (ruling 2).
+  - [x] No range lets a candidate be faulty at its ends.
+  - [x] `leapSteps`, `halfCloseSlots` and `landingSlots` are not named (ruling 2).
 
   **Mutants:** widen `window`'s range until its `min` is under the leap's room; add a second round with a lower
   number last in `ROUNDS` and see `newestRound` still pick the highest.
@@ -1528,16 +1644,67 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
+  **Done (2026-12-23), on `feature/listening-board-board`:** `HYMN_01` (`as const satisfies BoardRound`): centres
+  Hymn's own, written out as a record; ranges, each a one-line comment marking it Claude's first cut: the three laid-out
+  sets a spread of 0.15; `leapOdds.fourth` 0.4 to 1; `againSameOdds` and `varyOdds.last` 0.1 to 0.9; `bSwapOdds` 0.1 to
+  0.7; `window` behind 3 to 7 and ahead 13 to 19; `aHeadroom` 1 to 3; `spanMin` 3 to 7. No cells or families. The
+  window's ends sit on both rules' edges at their tightest mix: ahead 13 less headroom 3 leaves the 10 needed, behind 3
+  holds headroom 3. `ROUNDS` is `[HYMN_01]`; `newestRound(style)` is `newestOf(ROUNDS, style)`, a pure helper exported
+  past the Description so a test can give it a list (the review's must fix: with one Hymn round, a "take the last"
+  `newestRound` failed no test). A style with no round throws, naming it. **One departure, named here:** past the
+  Proof's two extremes (every number at its min, every number at its max), a test checks every mix of the ends (2^11
+  corners, a set of odds' end every weight at its low or its high, then scaled), as a candidate's dials are drawn apart;
+  the task's own window mutant at ahead 12 passes the two extremes (12 less a headroom of 1) and fails only the mix
+  (12 less 3). The two-extremes test is kept, as the Proof names it. Tests, 13: at least one round; per round, the
+  centre no fault, the two extremes none, no mix any; round 1 first in `ROUNDS`, centred on `styleOf('hymn')`, its
+  dials the ten exactly, no cells or families; `newestRound('hymn')` the highest, a style with no round throws;
+  `newestOf` by number (the higher first, last, between), the style's own alone, an empty list throws. RED first (no
+  module; then `newestOf` not a function). Mutants: ahead's min 12 (the mix fails), 10 (both fail); a round 2 first
+  and `HYMN_01` last in `ROUNDS` (`newestRound` still picks 2), with it "take the last" (fails); on the shipped list,
+  `newestOf` taking the last own round (2 fail) or the first (1 fails); a centre off Hymn and `leapSteps` named (each
+  fails). `npx vitest run src/board/rounds/rounds.test.ts` 13 passed; `npx vitest run src/board` 78 passed; `npm run
+  build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED, the `newestRound`
+  must fix (built, test first), nits: the repeated two-extremes test (kept, the Proof's), `moveOdds` 0.15 against the
+  spec's sample 0.12 (a first cut), comments saying "First cut" (reworded "Claude's first cut"); again: APPROVE, nits:
+  `newestOf` exported (named here), the repeated test, a comment on why a shared move covers a set of odds' ends
+  (added), the Status line (updated).
+
 ### Checkpoint: the round
-- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/board` passes.
-- [ ] Claude prints round 1's eight candidates for Kryndara's song 1 chorus (their moved dials) in the checkpoint
+- [x] `npm run build:types`, `npm run lint` clean; `npx vitest run src/board` passes.
+- [x] Claude prints round 1's eight candidates for Kryndara's song 1 chorus (their moved dials) in the checkpoint
       note, so he can see how far apart they sit before anything is heard.
+
+**Results (2026-12-23, at `095cbeb8`, on his word "record them in the checkpoint note and tick it"):** `npm run
+build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npx vitest run src/board` 4 files, 78 passed. The
+eight, from `candidatesOf(HYMN_01, { worldKey: '12:68', place: 1, type: 'chorus' })` (Kryndara, `worldKeyOf({ x: 12,
+y: 68 })`; song 1 is place 1, its streams named `slot:0`), printed by a scratch script outside the repo. Values rounded
+to two places; every candidate has no fault. Candidate 1 is Hymn, on the world's own stream
+`12:68:song:slot:0:tune:chorus`; 2 to 8 on that stream with `:board:hymn:1:<n>` added.
+
+| # | key | startOdds (third, fifth, root) | moveOdds (down, same, up, skip down, skip up) | kindOdds (up, down, again, inverted) | leap fourth | again same | vary last | bSwap | window (behind + ahead) | aHeadroom | spanMin |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 558bf6a0 | .50 .35 .15 | .35 .10 .35 .10 .10 | .35 .15 .25 .25 | .80 | .50 | .50 | .40 | 4 + 15 = 19 | 2 | 5 |
+| 2 | 6eea0ea2 | .39 .44 .17 | .34 .03 .39 .14 .10 | .56 .15 .15 .14 | .81 | .75 | .71 | .34 | 5 + 14 = 19 | 1 | 6 |
+| 3 | 56cd619e | .55 .42 .03 | .35 .06 .33 .07 .18 | .41 .18 .14 .27 | .64 | .54 | .81 | .29 | 5 + 16 = 21 | 1 | 4 |
+| 4 | cae27be1 | .65 .34 .02 | .27 .14 .27 .15 .18 | .36 .19 .18 .27 | .53 | .89 | .41 | .67 | 3 + 19 = 22 | 1 | 4 |
+| 5 | bbde2e59 | .48 .37 .15 | .22 .16 .42 .05 .14 | .27 .23 .16 .34 | .43 | .17 | .69 | .34 | 7 + 16 = 23 | 2 | 4 |
+| 6 | b4d620c4 | .52 .40 .08 | .35 .08 .30 .02 .25 | .23 .13 .38 .25 | .71 | .76 | .63 | .34 | 7 + 14 = 21 | 2 | 6 |
+| 7 | c8d5ab30 | .45 .40 .16 | .37 0 .37 .07 .19 | .33 .14 .29 .24 | .92 | .28 | .57 | .21 | 7 + 13 = 20 | 3 | 4 |
+| 8 | dc6c68bb | .55 .24 .21 | .38 .02 .35 .14 .12 | .27 .23 .27 .22 | .66 | .36 | .78 | .62 | 5 + 19 = 24 | 2 | 6 |
+
+How far apart: the plainest outliers are #4 (the root as first note almost never, the same note again mostly, B the
+swap mostly), #7 (no repeated note, a fourth nearly always, the most headroom, the swap seldom), #2 (moved up over half
+the time) and #8 (the widest window). The window drew 19 to 24 semitones, none under Hymn's 19 though the range allows
+16; `spanMin` drew 4 to 6, never its ends of 3 and 7. A caution for Gate 2: most dials are odds, and one chorus tune
+draws from each only a few times, so two candidates' odds can differ and their tunes still sound alike; the window, the
+headroom, the kind and the swap are the likeliest to be heard in one pass, and so the ranges to widen first if the
+eight do not differ (Gate 2's own fallback).
 
 ---
 
 ### Phase 5: The reading (`reading`)
 
-- [ ] **Task 15: `tuneReading.ts` — what a tune did**
+- [x] **Task 15: `tuneReading.ts` — what a tune did**
 
   **Description:** `src/board/tuneReading.ts` exports `TuneReading` and `tuneReading(type, tune, section)`, built
   from `tuneRow` and `readIdea` (`src/systems/tuneSweep.ts`) and nothing else: the family; for A and B the cells,
@@ -1551,9 +1718,9 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   the span, the peak's chord and slot and the landings' tones are the expected ones.
 
   **Acceptance criteria:**
-  - [ ] Every field of spec §1.5 is present, absent where the tune has no such place (as `IdeaReading` has it).
-  - [ ] The function calls neither `tuneChecks` nor `styleOf`.
-  - [ ] The result is plain JSON (it survives `JSON.parse(JSON.stringify(x))` unchanged).
+  - [x] Every field of spec §1.5 is present, absent where the tune has no such place (as `IdeaReading` has it).
+  - [x] The function calls neither `tuneChecks` nor `styleOf`.
+  - [x] The result is plain JSON (it survives `JSON.parse(JSON.stringify(x))` unchanged).
 
   **Mutants:** read the peak as the last highest note; swap A's and B's readings; drop `swap`.
 
@@ -1565,25 +1732,50 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
+  **Done (2026-12-23), on `feature/listening-board-board`:** `tuneReading(type, tune, section)` gives `{ family, A,
+  B }`, each a `TuneIdeaReading` (it extends `IdeaReading`): the row's cells and kind, `readIdea`'s reading spread in
+  (moves, and `heardLeap`, `shift`, `againStart`, `variation` only where it sets them), the row's span, lowest and
+  highest, `peak` (the chord and slot of the first highest note, over the body, the home landing, then the air, as
+  tuneRow's own `>` reduce, so it is always the note `highest` names), the landings' tones, `flat`, `low`, `redraws`,
+  `swap` by conditional spread, and the row's `chords` for the strip. It imports `tuneRow` and `readIdea` alone (the
+  second criterion, met by its imports: no test may scan source). **Found, named here, not fixed:** `readIdea` reaches
+  `styleOf` itself, `variationOf` → `stepProblems` → `startProblem` → `bareStartProblem`, which reads `styleOf(tune
+  .style).leapSteps` (`tuneSweep.ts`), so a candidate's variation is read against Hymn's `leapSteps`; right while a round
+  moves no `leapSteps` (§1.4, ruling 2), and the spec's §1.1 line "`tuneRow` and `readIdea` read no style" is not so;
+  left for his word. Tests, 16, under jsdom (the risk table's cover): on a hand-made tune on C: I vi7 IV V (A moved up,
+  C5 twice on IV; B played again, peaking on its air landing): the family, A's cells, kind and moves (4 steps, 1 repeat,
+  4 skips), span 10, D4 to C5, the peak at chord 2 slot 4, both ideas' landings' tones, the heard leap (1 step, 2
+  semitones) and the shift (3), B's cells, moves, peak and highest, the chords as the row's, `readIdea`'s whole reading
+  carried (B's `againStart` there), the absent keys, plain JSON; `flat`, `low`, `redraws` carried; an idea with no body
+  reads no leap, shift or variation; on a tune `writeTune` wrote at `bSwapOdds` 1: B the swap with A's cells, A not,
+  `readIdea`'s reading carried (B's `variation` there), plain JSON. RED first (no module). Mutants: the peak by `>=`
+  (1 fails), A's and B's readings swapped (10 fail), `swap` dropped (1 fails), `variation` and `againStart` stripped from
+  the spread (2 fail, once the review's nit made those checks bite). `npx vitest run src/board/tuneReading.test.ts` 16
+  passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: the
+  test's `@vitest-environment node` against the risk table (removed), `variation` and `againStart` shown only absent
+  (checks added, B made an `again` idea), the chords checked against the row (kept, a pass-through); again: APPROVE,
+  nits: the `styleOf` chain (named above), B's `variation` resting on the seed (kept: it is what makes the check bite).
+
 ---
 
 ### Phase 6: The board (`board`)
 
-- [ ] **Task 16: `boardMarks.ts` — marks and notes**
+- [x] **Task 16: `boardMarks.ts` — marks and notes**
 
   **Description:** `src/board/boardMarks.ts` exports the `Mark` type (`keep`, `bin`, `love`), `markKey(where)` (the
   world's seed, x and y, the song, the type, the style, the round, the candidate's number), and three functions
   over a storage handed in (an object with `getItem` and `setItem`): `readMarks`, `setMark` (the same mark again
-  clears it) and `setNote`. Everything is kept under one local storage key, `trace-atlas.tune-board.v1`.
+  clears it) and `setNote`. Everything is kept under one local storage key, `trace-atlas.tune-board.v1`. (Amended
+  2026-12-23, his word: the key holds the world's theme too, after x and y.)
 
   **Proof:** RED test — `src/board/boardMarks.test.ts`, with a fake storage: a mark set is read back; set again it
   is cleared; a different mark replaces it; a note is kept beside a mark and without one; two worlds, two rounds or
   two candidates do not read each other's; unreadable stored text reads as no marks.
 
   **Acceptance criteria:**
-  - [ ] A reload (a fresh `readMarks` on the same storage) shows the marks and notes (spec §1.7).
-  - [ ] Only the board's own key is written.
-  - [ ] Broken stored text never throws.
+  - [x] A reload (a fresh `readMarks` on the same storage) shows the marks and notes (spec §1.7).
+  - [x] Only the board's own key is written.
+  - [x] Broken stored text never throws.
 
   **Mutants:** leave the round out of the key; make a second press of the same mark keep it; write under the
   session store's key.
@@ -1596,7 +1788,28 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
-- [ ] **Task 17: `boardExport.ts` — the export's object and file name**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `BOARD_MARKS_KEY` (`trace-atlas.tune-board.v1`), `Mark`,
+  `MarkEntry`, `BoardMarks` (entries by `markKey`), `MarkStorage` (`getItem` and `setItem`), `MarkWhere` (seed, x, y,
+  song, type, style, round, number) and `markKey(where)`, the eight parts as a JSON list; `readMarks(storage)` reads the
+  one key, none at all on absence, text that is not a JSON object or a throwing storage, an entry it cannot read dropped
+  (a mark it does not know, a note that is not text) and the rest kept; `setMark(storage, where, mark)` (the same mark
+  again clears it, another replaces it, the note stays) and `setNote(storage, where, note)` (an empty note clears it,
+  the mark stays) each hand back the marks as they now stand, an entry with neither dropped, and a throwing write is
+  ignored. Tests, 27, with a fake storage that records each key written: set, cleared, replaced, handed back; a note
+  without a mark, beside one and through the mark's changes, emptied; each of the eight parts changed is a key apart (a
+  style that does not exist yet stands in for the next); a reload from the stored text; only the board's key written,
+  the session store's left as it was; unreadable text, null, a number and a list read as none; bad entries dropped;
+  marking over broken text; a storage that throws on both. RED first (no module). Mutants: the round out of the key (1
+  fails), a second press keeping the mark (4 fail), the write under the session store's key (19 fail). `npx vitest run
+  src/board/boardMarks.test.ts` 27 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE, nits: a test that a `:` join would also pass (removed: with one free text part and eight
+  parts always, no input tells the two apart), a note of spaces kept (left: trimming is Task 20's box's); again:
+  APPROVE, nits: the theme is not in the key though §1.7 says "by world" and the export's `world` holds it (left for his
+  word: the task names seed, x and y), a `not.toBe` the `toEqual`s already cover (kept). **Then, on his word:** the
+  theme (`ThemeId`) joins `MarkWhere` and the key, after x and y, nine parts; RED first (the same candidate under
+  Trench read Classic's entry, 1 fails), 28 passed.
+
+- [x] **Task 17: `boardExport.ts` — the export's object and file name**
 
   **Description:** `src/board/boardExport.ts` exports `boardExport(input)` and `exportFileName(input)`. The input is
   the world's identity and key, the song, the section (its index, type, written progression in pin form, passes and
@@ -1606,15 +1819,17 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   **Proof:** RED test — `src/board/boardExport.test.ts`: on eight candidates with three marked and one noted, the
   object has the eight in order, each with `number`, `centre` on the first alone, `stream`, `dials`, `style`,
   `reading` and `faults`; the three have their `verdict`, the other five none; the file name is
-  `tune-board-hymn-1-kr1nd4ra-12-68-song1-chorus.json`.
+  `tune-board-hymn-1-kr1nd4ra-12-68-classic-song1-chorus.json`, and under another theme names that theme (amended
+  2026-12-23, his word: the theme joins the file name, after x and y, as it joined the marks' key).
 
   **Acceptance criteria:**
-  - [ ] The field names are spec §1.7's exactly.
-  - [ ] An unmarked candidate is in the export with no `verdict`.
-  - [ ] `dials` holds only the dials the round moves; `style` the whole record.
-  - [ ] The object is plain JSON.
+  - [x] The field names are spec §1.7's exactly.
+  - [x] An unmarked candidate is in the export with no `verdict`.
+  - [x] `dials` holds only the dials the round moves; `style` the whole record.
+  - [x] The object is plain JSON.
 
-  **Mutants:** leave unmarked candidates out; put the centre's dials on every candidate; write `verdict: null`.
+  **Mutants:** leave unmarked candidates out; put the centre's dials on every candidate; write `verdict: null`;
+  leave the theme out of the file name.
 
   **Verification:** `npx vitest run src/board/boardExport.test.ts` passes.
 
@@ -1624,7 +1839,32 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
-- [ ] **Task 18: `boardWords.ts`, `RhythmStrip.tsx` — the board's words and the strip**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `BoardExportInput` (the world's seed, x, y, theme and
+  key; the song; the section's index, type, written progression, passes and hold; the round, as its `style` and
+  `round`; the candidates and their readings in the same order, a reading undefined where a tune was not written; the
+  marks as `readMarks` gives them; `exportedAt`, a `Date`), `BoardExport` and `BoardExportCandidate`;
+  `boardExport(input)` gives §1.7's object field for field, `version: 1`, `exportedAt` as ISO text, every candidate in
+  order with `number`, `centre` (on the centre alone, absent on the rest, as `verdict` is), `stream`, `dials` (the
+  candidate's own), `style` (the whole record), `reading` (the whole `TuneReading`, its `chords` and flags added as
+  §1.7 allows; absent where there is none) and `faults`, then `verdict` and `note` from the candidate's `markKey`,
+  each absent where it has none; the whole a JSON round-trip, so it shares no object with the board's.
+  `exportFileName(input)` is `tune-board-<style>-<round>-<seed>-<x>-<y>-<theme>-song<n>-<type>.json`. **For Task 20:**
+  `section.index` is passed through as given; the comment says counted from 1, as `?debug` and `firstSectionOf` count.
+  Tests, 14, on Hymn round 1's eight candidates at `kr1nd4ra-key` with made-up readings: the top-level fields and
+  their order; the eight in order; each candidate's number, stream, dials, style, reading and faults; the centre on
+  the first alone; the moved dials alone, candidate 2's its own; three marked (keep with a note, bin, love), one noted
+  without a mark, the other verdicts and notes absent; another seed, x, y, theme, song, type or round's marks not
+  read; the marks of a Trench world's song 2 verse read; a missing reading left out; plain JSON (`toStrictEqual`); the
+  file name, under Trench, and for another song, type and round. RED first (no module). Mutants: an unmarked
+  candidate left out (4 fail), the centre's dials on every candidate (2 fail), `verdict: null` (2 fail), the theme
+  out of the file name (3 fail). `npx vitest run src/board/boardExport.test.ts` 14 passed; `npm run build:types`
+  clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: a style test repeating the
+  per-candidate check (removed), the style never varied in the key's test (left: `SongCharacter` is `'hymn'` alone,
+  so no typed input tells `round.style` from a written `'hymn'`), the plain-JSON test passing by construction (kept:
+  the criterion's guard), the index's count named only in a comment (named above); again: APPROVE, nit: a theme, song
+  or type written into the key would pass (test added, the Trench song 2 verse; a written `'classic'` fails 1).
+
+- [x] **Task 18: `boardWords.ts`, `RhythmStrip.tsx` — the board's words and the strip**
 
   **Description:** `src/board/boardWords.ts` holds every string the board shows: each dial's plain name and how its
   value is said (`moveOdds` as five named shares, `window` as "4 down, 15 up"), the marks, the buttons, the
@@ -1637,9 +1877,9 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   The words are a Read.
 
   **Acceptance criteria:**
-  - [ ] The strip shows every chord of the idea, eight positions each (spec §1.5).
-  - [ ] A start, a held position and a rest are told apart without colour alone.
-  - [ ] No string is written in a component under `src/board/`; each comes from `boardWords.ts`.
+  - [x] The strip shows every chord of the idea, eight positions each (spec §1.5).
+  - [x] A start, a held position and a rest are told apart without colour alone.
+  - [x] No string is written in a component under `src/board/`; each comes from `boardWords.ts`.
 
   **Mutants:** draw a held position as a start; drop the last chord.
 
@@ -1652,7 +1892,33 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** M
 
-- [ ] **Task 19: `CandidateRow.tsx` — one row**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `boardWords.ts`'s `BOARD_WORDS`: the title; the picks
+  (song, the probe's section, section type, the round's name, the three tune types); the buttons (Play, Replay,
+  Previous, Next, Export); the marks (`satisfies Record<Mark, string>`); a row's words (the candidate's number, the
+  centre and the centre's value beside, family, cells as busy / plain, A and B, swap, flat, low, faults, the note
+  box's name, playing); each of the thirteen dials' plain name and its `say` (a set of odds as its named shares in the
+  style's order, `startOdds` third / fifth / root, `moveOdds` step down / same note / step up / skip down / skip up,
+  `kindOdds` moved up / moved down / again / inverted; a single odds a whole percent; `window` "4 down, 15 up"; the
+  rest in semitones, slots or steps), typed field by field against `TuneStyle`; the strip's glyphs (● ━ ·), its
+  kinds' words (start, held, rest) and its `label`; the faults, moved word for word from `boardRound.ts`, whose
+  `FAULT_WORDS` now reads `BOARD_WORDS.faults`; the empty states (a song that plays no type, a candidate with no
+  tune). `RhythmStrip.tsx`: one `role="img"` whose name says the pattern chord by chord (`A’s rhythm: C, start held
+  rest …`), a group a chord, a span a position with its kind's class (`rhythm-strip-note`, `-held`, `-rest`) and
+  glyph. **Outside the Files line:** `Board.tsx`'s four written strings (the heading, Song, Section, Play) read
+  `BOARD_WORDS` (criterion 3; Task 4's Done line had left the heading's literal to this task); its `[board]` console
+  report lines stay written there, a developer's log the page never shows. No ESLint line changes (ruling 4), so the
+  criterion holds under `src/board/` by the words file, not a lint rule. Tests, 5, `RhythmStrip.test.tsx`: two groups
+  of eight; the kinds by class in order; a glyph a kind, three distinct; one image whose name is the label of the
+  given kinds; the name pinned for one chord. RED first (no module). Mutants: a held position drawn as a start in the
+  class and glyph (2 fail), in the name (2 fail); the last chord dropped (2 fail); the label's kinds sorted (1 fails).
+  The words are a Read. `npx vitest run src/board/RhythmStrip.test.tsx src/board/boardRound.test.ts` 31 passed; `npm
+  run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED, must fix:
+  `Board.tsx`'s literals (moved, above); nits: the expected name built by `label` itself (a pinned name added), test
+  5 repeating test 4 (replaced by it); again: APPROVE, nits: `Board.tsx` off the Files line (named above), the name
+  test built by `label` (covered by the pinned one), no lint guard under `src/board/` (ruling 4), the console lines
+  (named above).
+
+- [x] **Task 19: `CandidateRow.tsx` — one row**
 
   **Description:** A stateless row: the candidate's number (the centre named as such), each moved dial's value in
   words with the centre's beside it, the family and cells its tune drew, A's and B's strips, `flat` or `low` where
@@ -1664,9 +1930,9 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   shows it and its Play is disabled; the playing row says it is playing.
 
   **Acceptance criteria:**
-  - [ ] Everything spec §1.7 lists for a row is shown.
-  - [ ] A faulty candidate cannot be played (spec §1.4).
-  - [ ] Every control is reachable and operable by keyboard, and each has a name.
+  - [x] Everything spec §1.7 lists for a row is shown.
+  - [x] A faulty candidate cannot be played (spec §1.4).
+  - [x] Every control is reachable and operable by keyboard, and each has a name.
 
   **Mutants:** enable Play on a faulty candidate; show the centre's values in place of the candidate's; call
   `onMark` with the wrong mark.
@@ -1679,7 +1945,37 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** M
 
-- [ ] **Task 20: `Board.tsx` — the picks, the eight rows, the listen, the export**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `CandidateRow.tsx`, stateless: one `<section>` named
+  `Candidate <n>` (a region Task 20 can find a row by); a heading with the number, `(the centre)` on candidate 1's;
+  Play, `disabled` where the candidate has a fault, and `playing` beside it while it plays; a list of the dials the
+  candidate holds (the round's moved ones), each its plain name, its value said by its dial's `say`, and `centre: …`
+  beside (none on the centre's own row); the family; for A and for B its cells (busy / plain), `swap`, `flat`, `low`
+  and `redrawn N×` where kept so, and its `RhythmStrip`; the faults, listed; Keep, Bin and Love, each `aria-pressed`
+  by the row's mark and calling `onMark` with its own; a text input named `Note on candidate <n>`, controlled, calling
+  `onNote` with its whole text. Play first, then the marks, then the note box: every control a native button or
+  input. Props in (`candidate`, `centreDials`, `reading?`, `mark?`, `note`, `playing`), callbacks out; every word from
+  `boardWords.ts`. **Outside the Files line:** `boardWords.ts`'s `row.redraws` (`redrawn N×`) and `row.centre` now
+  `(the centre)`, so the brackets are not a literal in the component. **The row shows `redraws`, which the
+  Description and spec §1.7 do not name:** the plan's risk table makes "`flat`, `low` and `redraws` shown on the row
+  (Task 19)" the guard against a style the maker writes badly from; B's `swap` is shown too (a word Task 18 gave the
+  row). Tests, 14, `CandidateRow.test.tsx`, round 1's candidates at a made-up world, each tune written on its own
+  stream over a hand-built chorus and read by `tuneReading`: every moved dial's value and the centre's beside it
+  (with a check that the draws differ from the centre somewhere); the number with no centre on a drawn row; the
+  centre's row named so with none beside; the family, and per idea its cells and its strip's name (A's and B's
+  rhythms checked to differ); flat, low, redraws and swap on the idea kept so and on no other; the empty reading; the
+  three marks' calls in order; the pressed mark; the note box's value, name and `onNote`; Play calls `onPlay`; a
+  fault shown and Play disabled, a click calling nothing; playing said, and not said; every control a named native
+  button or input, in order. RED first (no module). Mutants: Play enabled on a faulty candidate (1 fails); the
+  centre's values in place of the candidate's (1 fails); Bin calling `onMark('love')` (1 fails); B's strip drawn from
+  A's chords (1 fails); the redraws, RED before shown. `npx vitest run src/board/CandidateRow.test.tsx` 14 passed;
+  `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: CHANGES NEEDED, must
+  fix: `redraws` promised on the row by the risk table and not shown (shown, above); nits: cells and strips checked
+  across the row, not per idea (scoped); a `tabindex` check that could not fail (removed); `swap` untested (tested);
+  the region named apart from its heading (kept: a steady `Candidate <n>` name for Task 20); again: APPROVE, nits:
+  `boardWords.ts` off the Files line (named above), the Description and the risk table disagree on `redraws` (named
+  above), the brackets a literal (moved into the word), a fault keyed by its text (keyed by its place).
+
+- [x] **Task 20: `Board.tsx` — the picks, the eight rows, the listen, the export**
 
   **Description:** `Board.tsx` replaces Task 7's probe. It takes its world as a prop with a default of
   `boardWorld.ts`'s functions, so a test hands a fake. The picks: a song (default 1) and a section type (default the
@@ -1701,12 +1997,12 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   hands the download the object `boardExport` gives for the marks made.
 
   **Acceptance criteria:**
-  - [ ] Eight rows, each with its own tune's reading (spec §1.7).
-  - [ ] Play, Replay, Previous and Next each start a listen from the top (spec §1.6).
-  - [ ] The pin a listen is played under holds the picked song, the first section of the picked type, `once` and
+  - [x] Eight rows, each with its own tune's reading (spec §1.7).
+  - [x] Play, Replay, Previous and Next each start a listen from the top (spec §1.6).
+  - [x] The pin a listen is played under holds the picked song, the first section of the picked type, `once` and
         the candidate.
-  - [ ] Marks survive a reload; the export is spec §1.7's.
-  - [ ] Nothing is written to a store's saved state, a save or the address beyond Task 4's.
+  - [x] Marks survive a reload; the export is spec §1.7's.
+  - [x] Nothing is written to a store's saved state, a save or the address beyond Task 4's.
 
   **Mutants:** play every row with the centre's candidate; leave `once` off the pin; export only marked rows; read
   the reading from the unpinned song.
@@ -1720,7 +2016,51 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   **Estimated scope:** M (one component, wiring only; split the export's download into its own task if the
   component passes about 200 lines)
 
-- [ ] **Task 21: `Board.css`, `CandidateRow.css`, `RhythmStrip.css` — the page's look**
+  **Done (2026-12-23), on `feature/listening-board-board`:** `Board.tsx` replaces the probe. Props, each with its
+  default: `world` (`BOARD_WORLD`), `round` (`newestRound('hymn')`), `storage` (`window.localStorage`) and `download`
+  (a Blob and a link's click). The picks: a song number box (1) and a section type select (chorus), the round named
+  beside them, then Replay, Previous, Next and Export. For the song's first section of the type (`firstSectionOf`),
+  the round's eight candidates (`candidatesOf` at the song's place), each with its pin (the song, that section, `once`,
+  the candidate as a `TuneCandidate`) and its reading worked out under that same pin (`songOf`, `sectionTune`,
+  `tuneReading`), so a row reads the tune it plays; a faulty candidate gets no reading, so the maker is never handed
+  its style. Play on a row calls `playAt` with its pin, and the row is marked playing until `onEnd`, a listen that
+  lays nothing, or one that fails (logged). Replay plays the row last played; Previous and Next play the nearest row
+  in their direction with no fault (spec §1.4: a faulty candidate is never played), wrapping at neither end, and are
+  disabled where there is none. Marks and notes go through `boardMarks.ts`. Export builds `boardExport`'s object over
+  all eight (the section's written progression as `key:roles`, its passes, and `hold` from the world) and names it by
+  `exportFileName`. A song with no section of the type shows `empty.noSection` and no rows. Under `?debug` the world's
+  per-measure report goes to the console. Task 7's press-to-start wait and its "playing song n" line are gone: the
+  Description keeps only the per-measure report, and Gate 1, which they served, has passed. **Outside the Files line:**
+  `boardWorld.ts` gains `BoardIdentity`, `BoardWorld` and `BOARD_WORLD`: `identity` (the seed, x, y and theme from
+  `currentWorldIdentity`, and the key), `hold` (`holdFor` at the store's tempo), `songPlace`, `songOf` (in the
+  installed theme's bands) and `sectionTune` (at the song's place), beside `build`, `firstSectionOf` and `playAt`.
+  Without them `Board` would have to import the stores and the song functions, which spec §4 rules out; the
+  Description's fake world carrying "the two" undercounts. `boardWorld.test.ts` gains 3 tests: the identity and the
+  hold under Trench, at two tempos; the song and every section's tune equal to `songOf` and `sectionTune` under
+  Trench's bands (with a check that Trench lays some song otherwise than Classic); and the three functions it already
+  had. **Not split:** `Board.tsx` is 270 lines; the component is about 180 of them, and the download a 10-line
+  helper, so a task of its own would move little. Tests, 9, `Board.test.tsx`, a fake world whose song and tune are the
+  engine's own at Kryndara's key, a `playAt` spy laying a made-up section, a fake storage: eight rows, each row's two
+  strips named by its own candidate's pinned reading (with a check that the readings differ); Play on row 3 asks for
+  candidate 3's pin, the row marked playing until `onEnd`; Next, Replay and Previous from row 3 ask for 4, 4 and 3;
+  Previous on row 1 and Next on row 8 ask for nothing; with a round whose A's headroom makes some candidates faulty,
+  Next and Previous skip a faulty row and that row has no reading, and Next past the last playable row is disabled; a
+  Keep shown and kept across a remount; a song with no section of a type shows the empty state; Export hands the
+  download `boardExport`'s object and `exportFileName`'s name (hold 4, not the usual 2). RED first (no `BOARD_WORLD`,
+  then no faulty-row skip). Mutants, each killed: every row the centre's candidate, `once` left off, only marked rows
+  exported, readings from the unpinned song (2, 1, 1 and 2 of the first 7 tests fail, run before the faulty-row
+  pair was written); the theme's bands dropped from `BOARD_WORLD` (1 fails); no faulty-row skip (2 fail); a
+  hardcoded hold of 2 (1 fails); readings written for faulty candidates (1 fails). `npx vitest run src/board` 167 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings). task-reviewer: APPROVE, nits: `boardWorld.ts` off the Files line (named above); Previous and Next
+  disabled on a faulty neighbour, untested (removed, then put back as a skip, below); Task 7's two lines dropped
+  (named above); a running listen outlives a change of pick (kept: its end is ignored by the row's index); not split
+  (named above); a test of the three old functions proves little (kept, it pins the default's wiring). Again: CHANGES
+  NEEDED, must fix: with the check removed, Next, Previous and Replay could play a faulty candidate (Crawford's call:
+  skip faulty rows; a `round` prop lets a test hand a faulty round; Replay reaches only a row already played); nits:
+  readings written for faulty candidates (not any more); a test hold of 2 (now 4); notes kept untrimmed (left);
+  `TuneType` a type-only import from an engine module (kept: erased at build).
+
+- [x] **Task 21: `Board.css`, `CandidateRow.css`, `RhythmStrip.css` — the page's look**
 
   **Description:** Plain CSS for a desk-width page: the picks on one line, eight rows that each fit a screen's
   width without scrolling sideways at 1280 px, the strips legible, the pressed mark and the playing row plain to
@@ -1730,8 +2070,8 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
   and each pressed mark are obvious; tabbing shows focus on every control.
 
   **Acceptance criteria:**
-  - [ ] The eight rows and the picks fit 1280 px.
-  - [ ] Focus is visible on every button and the note box.
+  - [x] The eight rows and the picks fit 1280 px.
+  - [x] Focus is visible on every button and the note box.
 
   **Mutants:** None (no test).
 
@@ -1744,15 +2084,561 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
+  **Done (2026-12-23), on `feature/listening-board-board`:** `Board.css`: the page scrolls (the app's body is a
+  fixed, unscrolled frame), a desk page up to 1600 px wide, the picks on one sticky line with the round's name and
+  the board's buttons at its right, plain native controls on the app's surface, a disabled one dimmed, a 2 px accent
+  ring on `:focus-visible` for every button, input and select (none on a mouse click). `CandidateRow.css`: a row is a
+  grid of three columns, its name, Play and the playing tag on the left; its dials (flowed in 17rem columns, the
+  centre's value muted beside each) and its reading in the middle; its marks and note on the right. The row playing
+  has an accent border, a tinted ground and a bar down its left; a pressed mark is filled with the accent. Faults in a
+  warm warning shade. `RhythmStrip.css`: each position one glyph wide so beats line up row under row, a chord a
+  group with a rule on its left, a start in the accent, held in the text colour, a rest muted. Tokens from
+  `src/index.css` throughout but two colours it has no token for (a control's border at a stronger alpha, the
+  warning shade), each with a comment. **Outside the Files line:** `Board.tsx`, `CandidateRow.tsx` and
+  `RhythmStrip.tsx` each import their sheet, and `src/board/main.tsx` loads `../index.css` (the tokens) and the
+  faces the sheets use (Rajdhani 700, Titillium Web 400, 600, 700), after `audioContextSetup`, still first; without
+  them no sheet loads. **Look, in a live browser** (headless Chrome over the repo's `cdp-lib.mjs`, the dev server,
+  `board.html` on Kryndara): at 1280 px and 1920 px, eight rows, the page's and every row's `scrollWidth` equal to
+  its `clientWidth` (no sideways scroll), the picks on one line, each strip's five chords on one line; a Keep and a
+  Love pressed and Play on row 2 show the filled marks and the playing row plainly; Tab walks the song box, the type
+  select, Export, then each row's Play, three marks and note box, each with the 2 px accent ring (Replay, Previous
+  and Next disabled on a fresh load, so skipped). Not seen: a row with faults (round 1 has none). First look fixed
+  three things: the marks stretched to the dials' height, the dial grid left holes beside a long dial, and at
+  1280 px a strip's fifth chord wrapped. No test (the test environment loads no stylesheet). `npx vitest run
+  src/board` 167 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer:
+  APPROVE, nits: the four files outside the Files line (named above); Titillium loaded without 700, so the pressed
+  mark's bold fell to 600 (700 added); two colours with no token (each now has a comment). Again: APPROVE, nits: the
+  four files (named); the centre's label asked Rajdhani for 500, which is not loaded, so it rendered bold (moved to
+  the controls face at its own weight); the warning shade (commented).
+
+**From the review of Tasks 15 to 21 (2026-12-23, `checkpoint-review`, fresh session): APPROVE, nothing required,
+three considers and five nits, all taken on his word ("fix the considers and nits").** Consider 1: a storage that
+throws on its write loses the marks made before, since `setMark` and `setNote` read the storage again on each press
+(the Task 16 test shows it: the note's call hands back no mark), though the comment says they last the page's life.
+Consider 2: a change of pick during a listen leaves it playing with no row marked and Replay off, and the new pick's
+eight pinned songs are built on the main thread under the playing audio. Consider 3: the guard that keeps a superseded
+listen's end from clearing the new row's playing mark (`now?.index === index`) survives its mutant. Nits: the dead
+`picks.section` word; spec §1.6 and §5.1 not saying Previous and Next skip a faulty row; the Status line; the
+`written` text built the same way in `Board.tsx` and its test (so the test passes by construction) and the section
+read again by `exportRound`; two routes to one world key. Written as Tasks 21a to 21d; the spec and the Status line
+are fixed in the commit that writes them.
+
+- [x] **Task 21a: `boardMarks.ts`, `Board.tsx` — a mark is written over the board's own marks**
+
+  **Description:** `setMark(storage, marks, where, mark)` and `setNote(storage, marks, where, note)` take the marks
+  as they stand (Board's state) and work the new entry out from them, not from a fresh read of the storage; the
+  result is written under the board's key as before, and handed back whether the write lands or not. `readMarks`
+  stays the one read, on a page load. `Board` hands its `marks` in. The comment on a failed write says what is now so:
+  the marks last the page's life.
+
+  **Proof:** RED test — `src/board/boardMarks.test.ts`: with a storage whose write throws, a Keep on one candidate
+  then a note on another, each handed the marks the last call gave, hand back both; on a sound storage the marks
+  handed in, not the stored text, are what the new marks start from (a stored entry the board's marks lack is not
+  brought back). The existing cases move to the new signature with their expectations.
+
+  **Acceptance criteria:**
+  - [x] A storage that throws on its write loses no mark made earlier in the page's life (spec §1.7).
+  - [x] A reload (`readMarks` on the same sound storage) still shows every mark and note.
+  - [x] Board's Keep still survives a remount (Task 20's test, unchanged).
+
+  **Mutants:** read the storage in place of the marks handed in; drop the marks handed in on a failed write.
+
+  **Verification:** `npx vitest run src/board/boardMarks.test.ts src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 20.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`, `src/board/Board.tsx`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `setMark(storage, marks, where, mark)` and
+  `setNote(storage, marks, where, note)` work the entry out over the marks handed in, write the result under the
+  board's key, and hand it back whether the write lands or not; `marks` itself is not changed. `readMarks` is read
+  once, in Board's state's first value; Board hands its `marks` in. The tests thread the marks through a `board(storage)`
+  helper, as Board does, so Task 16's cases keep their expectations but one: "never throws when the storage itself
+  does" now keeps the mark beside the note (the fix). New: the marks handed in, not the stored text, are what a mark
+  is worked out over (a stored entry they lack is not brought back); a mark pressed again cleared from them; they are
+  not changed; a refusing storage loses nothing; a second page load over stored marks keeps them. **Outside the Files
+  line:** `Board.test.tsx` gains "keeps every mark made when the storage refuses its writes", since the Board wiring
+  mutant (a fresh `readMarks` handed in) passes every other test; and Board's comment says the marks live in its state.
+  **Named, not changed:** a second board open on the same storage no longer merges with the first's writes; each
+  writes its own marks over the key (the spec's "not a fresh read"). RED first (21 failed, the old arity). Mutants:
+  the storage read in place of the marks handed in (4 fail); a failed write handing back only the new entry (2 fail);
+  Board handing `readMarks(storage)` in (1 fails). `npx vitest run src/board` 173 passed; `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nits: `Board.test.tsx` off the Files line
+  (named above), the second tab (named above), Board's comment (reworded).
+
+- [x] **Task 21b: `boardWorld.ts`, `Board.tsx` — a change of pick stops the listen**
+
+  **Description:** `BoardWorld` gains `stopListen` (boardWorld.ts's, its first caller). Changing the song or the
+  section type while a listen is playing (a row marked playing, its tail included) calls `world.stopListen()` before
+  the new pick is worked out, so no candidate of the old pick sounds unmarked and the new pick's eight songs are not
+  built under playing audio. With no listen playing (none played, or the last one ended) a pick stops nothing.
+
+  **Proof:** RED test — `src/board/Board.test.tsx`: Play on row 3, then a change of section type calls the fake's
+  `stopListen` once and leaves no row playing; a change of song likewise; a pick with nothing played, or after the
+  listen's `onEnd`, calls it not at all. `src/board/boardWorld.test.ts`: `BOARD_WORLD.stopListen` is `stopListen`.
+
+  **Acceptance criteria:**
+  - [x] A pick during a listen stops it (spec §1.6).
+  - [x] A pick with no listen playing stops nothing.
+
+  **Mutants:** never stop on a pick; stop on every pick; leave `stopListen` off `BOARD_WORLD`.
+
+  **Verification:** `npx vitest run src/board/Board.test.tsx src/board/boardWorld.test.ts` passes.
+
+  **Dependencies:** Task 21a.
+
+  **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`, `src/board/Board.tsx`,
+  `src/board/Board.test.tsx`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `BoardWorld.stopListen` and `BOARD_WORLD.stopListen`
+  (boardWorld.ts's own, its first caller). `pick` calls `world.stopListen()` when `current?.playing` (a rejection
+  logged), before the new song and type are set; `playing` holds through the tail until `onEnd`, so a pick in the tail
+  stops too, and `dropWatch` clears the pending pause, so neither the pause nor the old `onEnd` runs after. A pick
+  while a build is queued stops once that build has laid its watch (`stopListen`'s `building.then(stopNow)`); a Play
+  at once after the pick chains its build on the same settled promise after the stop, so the stop never lands on the
+  new listen. Tests, 5 in `Board.test.tsx` (the fake world gains a `stopListen` spy): a type change during a listen
+  stops it once and leaves no row playing; a song change likewise; nothing played, nothing stopped; after `onEnd`,
+  nothing stopped; two picks in a row stop once. `boardWorld.test.ts`'s wiring test names `stopListen`. RED first (4
+  failed; the two "stops nothing" cases pass before and after). Mutants: never stop (the RED); stop on every pick (3
+  fail); `current !== null` for `current?.playing` (1 fails, the after-`onEnd` case); `stopListen` off `BOARD_WORLD`
+  (the wiring test's RED). `npx vitest run src/board` 178 passed; `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). task-reviewer: APPROVE, nits: the guard on `end` is the row's index, so the same row
+  number on a new pick, played while the old pick's build is still queued, has its playing mark cleared if that old
+  build fails or lays nothing (before this task too; **taken into Task 21c**, below); the `BoardWorld` comment
+  (reworded); "leaves no row playing" passes without the change, as `setCurrent(null)` was there (kept: the Proof
+  names it).
+
+- [x] **Task 21c: `Board.tsx` — a superseded listen's end leaves the new listen playing**
+
+  **Description:** Widened from tests only by Task 21b's review: the guard on a listen's `end` asks for the row's
+  index, so the same row number on a new pick, played while the old pick's build is still queued, is cleared when the
+  old build rejects or lays nothing. Each Play is numbered (a counter Board keeps outside its state: a number worked
+  out from `current` would start again after a pick clears it, and so meet the old listen's), and a listen's `end`
+  clears the playing mark only when the listen marked is its own.
+
+  **Proof:** RED test — `src/board/Board.test.tsx`: Play on row 3 whose build is held, then a change of pick and Play
+  on row 3 of the new pick; the old build then rejects: the new row 3 is still playing (fails on the index guard).
+  Green from the start, and kept: Play on row 3 held, then Play on row 4; row 3's build rejects, or lays nothing: row
+  4 is still playing, and row 3 is not.
+
+  **Acceptance criteria:**
+  - [x] Both paths (a rejected build, a build that lays nothing) are covered.
+  - [x] The same row on a new pick is told from the old pick's.
+
+  **Mutants:** `end` clears whatever listen is current (the review's mutant, which survived); the guard back on the
+  row's index (the new pick's case fails).
+
+  **Verification:** `npx vitest run src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 21b.
+
+  **Files:** `src/board/Board.tsx`, `src/board/Board.test.tsx`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `current` gains `listen`, the Play's number from a
+  `useRef` count (`listens`, one a mount; a ref, not state, as nothing renders it and a number from `current` would
+  restart after a pick); a listen's `end` clears the playing mark only where `current.listen` is its own, keeping
+  `index` and `listen` (`{ ...now, playing: false }`). Every other reader of `current` (Replay, the neighbours, the
+  row's playing, Task 21b's pick guard) reads `index` or `playing` and is unchanged. Tests, 3, in `Board.test.tsx`
+  under "a superseded listen's end", the fake's first listen held until the test settles it: on another row, the old
+  build rejecting or laying nothing leaves row 4 playing and row 3 not (green before, as the task says); the same row
+  3 on a new pick (a song change, the second Play checked to be under the new song) stays playing when the old build
+  rejects (RED on the index guard). The failed build's log is silenced in a `beforeEach` and restored in an
+  `afterEach`. Mutants: `end` clearing whatever is current (3 fail); the guard back on the index (1 fails). `npx vitest
+  run src/board` 181 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE, nits: `console.error` restored after the assertions, so a failing case left it silenced
+  (moved to `beforeEach`/`afterEach`); the Description's reason for the ref (reworded: the restart after a pick).
+
+- [x] **Task 21d: `boardWords.ts`, `Board.tsx`, `boardWorld.ts` — the review's code nits**
+
+  **Description:** The dead `picks.section` word goes. `Board` keeps the picked section from its own reading of the
+  song (the centre's pinned song) and `exportRound` reads it from there, not from a second `songOf`. The Board test's
+  export case checks `written` against the pin grammar's own writer (`pinFormOf`, chordWalk.ts) in place of the same
+  template Board uses. `identity()`'s `worldKey` is `melodyWorldKey(getActiveLocaleId())`, the key the board's songs
+  are read on, so the two cannot part.
+
+  **Proof:** No new behaviour: a deletion, a move and a test made independent. Task 20's tests pass; the export case
+  fails if Board's `written` leaves pin form (a mutant: roles joined by spaces).
+
+  **Acceptance criteria:**
+  - [x] Nothing reads `BOARD_WORDS.picks.section`, and it is gone.
+  - [x] `exportRound` calls no `songOf`.
+  - [x] One key for the world under `src/board/`.
+
+  **Mutants:** `written`'s roles joined by spaces (the export case fails).
+
+  **Verification:** `npx vitest run src/board` passes.
+
+  **Dependencies:** Task 21c.
+
+  **Files:** `src/board/boardWords.ts`, `src/board/Board.tsx`, `src/board/Board.test.tsx`, `src/board/boardWorld.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `picks.section` gone (nothing read it). Board's memo
+  keeps `section`, the picked section of the centre's pinned song (`songOf(pins[0])`, a memo hit beside the readings'
+  own call for candidate 1, the centre never faulty); `exportRound` reads it. A candidate changes no section's
+  `written` or `passes` (`songFrom` takes them from the walks, the draws, the ending and the double; the candidate
+  reaches only the styles, the tunes and the reserves), as the memo's comment says. The export case takes the
+  exported `written` into `boardExport`'s input and checks `chorus:<written>` against `pinFormOf('chorus', …)`
+  (chordWalk.ts), the pin grammar's own writer. `identity()`'s key is `melodyWorldKey(getActiveLocaleId())`, the key
+  BOARD_WORLD reads the songs on; `worldKeyOf` leaves `src/board/`. Both routes read the current style's locale, so the
+  key's value cannot change and boardWorld.test.ts's identity test passes either way (no behaviour, as the Proof
+  says). Mutant: `written`'s roles joined by spaces (the export case fails; the old test, writing `-` itself, caught
+  it too: the gain is a check tied to the pin grammar, not to a copy of Board's template). `npx vitest run
+  src/board` 181 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer:
+  APPROVE, nit: `BoardIdentity`'s comment on the key (now names `melodyWorldKey`).
+
+**After Tasks 21a to 21d (2026-12-23), on his word ("take care of the concerns and nits"):** three items left open in
+the report on them. Task 21a's write puts the board's own marks over the key whole, so a second board open on the
+same storage loses the first's marks on its next write. `boardMarks.ts` and its test are not Prettier's shape (Task
+16's and 21a's lines). And the review's FYI: the engine's song memo hits the song the board read only because
+`pinOf`'s field order matches what `copyPin` hands back; a candidate written before `once` would make the live listen
+build its song again. Written as Tasks 21e to 21g.
+
+- [x] **Task 21e: `boardMarks.ts`, `boardMarks.test.ts` — Prettier's shape**
+
+  **Description:** `prettier --write` on the two files; nothing else. A separate commit so Task 21f's diff shows only
+  its change.
+
+  **Proof:** No behaviour: `npx prettier --check` on both passes, and `npx vitest run src/board/boardMarks.test.ts`
+  passes unchanged.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** line wraps only (39 lines in, 9 out: the three
+  functions' signatures, `setMark`'s entry, five long test lines). `npx prettier --check` on both passes; `npx vitest
+  run src/board/boardMarks.test.ts` 33 passed; `npm run lint` 0 errors (the same 4 warnings). No task-reviewer: no
+  behaviour, and the diff is wraps alone.
+
+- [x] **Task 21f: `boardMarks.ts` — a write keeps what another board stored**
+
+  **Description:** `setMark` and `setNote` still hand back the marks handed in with the one entry changed (Task 21a:
+  a refused write loses nothing). What they write is the stored marks (`readMarks`) with that one entry changed
+  (spec §1.7), so whatever another board wrote under any other key stays as it wrote it, and a board's stale copy of
+  that key never undoes it. A mark made while the storage refused stays the page's until it is next touched. The
+  board's own marks are not given the other board's entries until a reload.
+
+  **Proof:** RED test — `src/board/boardMarks.test.ts`: two boards on one storage, each read on an empty storage; the
+  first marks candidate 2, the second candidate 5: the storage holds both, and the second's marks only its own. A
+  board clearing its own entry leaves the other's. Two boards read over a stored Keep: the first changes it, then
+  clears it, and the second's notes on another key never bring the old Keep back. A storage that refuses one write
+  then takes the next holds only the entry written, while the page keeps both. Task 21a's "are what a mark is worked
+  out over" case keeps its handed-back expectation; its storage expectation is the stored entry and the one written.
+
+  **Acceptance criteria:**
+  - [x] Two boards on one storage keep each other's marks under different keys (spec §1.7).
+  - [x] A refused write still loses nothing (Task 21a's cases).
+  - [x] The marks handed back are the board's own with the one entry changed.
+
+  **Mutants:** write the handed-back marks (Task 21a's way); hand back the merged stored marks.
+
+  **Verification:** `npx vitest run src/board/boardMarks.test.ts src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 21e.
+
+  **Files:** `src/board/boardMarks.ts`, `src/board/boardMarks.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** `writeEntry` hands back the board's marks with the entry
+  changed, as Task 21a has it, and writes `readMarks(storage)` less that key, with the entry set where it is kept.
+  `readMarks` sits outside the `try` (it never throws). **First built otherwise:** the first cut wrote the board's
+  whole marks over the stored ones, so marks made while the storage refused would land on the next write; its review
+  (CHANGES NEEDED) found that disagreed with spec §1.7 and let a stale second board write back an entry the first had
+  changed or cleared under another key. Rebuilt as the spec says; the trade-off, a mark made while the storage refused
+  saved only when its entry is next touched, is now in the code's comment, this Description and spec §1.7. Tests:
+  Task 21a's "are what a mark is worked out over" stores the stored entry and the one written; "two boards on one
+  storage", four: both kept, the second handed back only its own; one clearing its own leaves the other's; over a
+  stored Keep, the first's Bin and then its clear survive the second's notes on another key; a storage refusing one
+  write then taking the next holds only the entry written, the page both. RED first (3 failed, then the stale-copy and
+  refused cases failed on the first cut). Mutants: the board's marks alone written (5 fail); the first cut's
+  whole-marks merge (3 fail); `written` handed back (4 fail); the changed key kept in `stored`, so a clear is not
+  written (4 fail). `npx vitest run src/board` 186 passed; `npm run build:types` clean; `npm run lint` 0 errors (the
+  same 4 warnings). task-reviewer: CHANGES NEEDED (above); again: APPROVE, nits: `Board.test.tsx` in the working tree
+  is Task 21g's (staged apart); the spec's clause on the trade-off (added); a `getItem` that throws while `setItem`
+  works writes the one entry over nothing, wiping the stored rest (named, not changed: real storages throw on both or
+  neither); a curly apostrophe in a title (straightened).
+
+- [x] **Task 21g: `Board.test.tsx` — the pin a listen plays reads back with the same JSON**
+
+  **Description:** Tests only. The engine keys its song memo on the pin's JSON (`songOf`), and `setSongPin` stores a
+  copy (`copyPin`, which writes the candidate last). For every row, the pin Board hands `playAt`, set with
+  `setSongPin(pin, true)`, reads back from `getSongPin()` as the same JSON, so the live listen's first read hits the
+  song Board already worked out. The pin is cleared after.
+
+  **Proof:** Test — green on its first run; the mutant is the proof it bites.
+
+  **Acceptance criteria:**
+  - [x] Every row's pin round-trips with the same JSON.
+
+  **Mutants:** `pinOf` writes `candidate` before `once` (the case fails).
+
+  **Verification:** `npx vitest run src/board/Board.test.tsx` passes.
+
+  **Dependencies:** Task 21f.
+
+  **Files:** `src/board/Board.test.tsx`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** one case, "hands playAt a pin that reads back from the
+  engine as the same JSON, on every row": Play on all eight rows, then each pin handed to the fake `playAt`, set with
+  `setSongPin(pin, true)`, reads back from `getSongPin()` as the same JSON; the pin cleared in a `finally`. Only
+  `candidate` moved off last changes `copyPin`'s order (its rest keeps the others' order), so the case fails only on a
+  reorder that would really miss the memo. The memo key's other parts agree too: the engine's `worldKey` is
+  `worldKeyOf(locale.coordinates)` (AudioEngine's active world), as `melodyWorldKey` is, and both read
+  `currentSongBands()` (named in the test's comment). Green on its first run, as the task says. Mutant: `candidate`
+  before `once` in `pinOf` (1 fails). `npx vitest run src/board` 186 passed (the case was in the working tree for
+Task 21f's count too); `npm run build:types` clean; `npm run
+  lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE, nit: the comment named one copy where `getSongPin`
+  copies again (reworded); not traced by it, the memo key's world key (traced here, above).
+
+- [x] **Task 21h: the board's band cut — the band 15% quieter under the tune, on the board only (spec §7.1, ruling 12)**
+
+  **Description:** Crawford, 2026-12-23: "one of the backing companies is really piercing. Can we reduce non-melodies
+  by 15%"; on the board only, 15% quieter to the ear. `busLifts.ts` gains `deepenSingerRoom(db, dev = DEV_TUNING)`:
+  under the dev flag, a finite dB at or under 0 is kept, anything else (over 0, not finite) reads as 0, and outside
+  it nothing changes. `singerRoomOf` adds the kept dB to `singerRoomDipDb(bandOut)`, so it reaches exactly the robots
+  the room dips (not the singer, not an added part, nobody while nobody sings). It is the page's, not the world's:
+  `clearBusLifts` keeps it. `boardWorld.ts` gains `BOARD_BAND_CUT_DB = 10 × log₂ 0.85` (about −2.34 dB) and
+  `buildBoardWorld` sets it once, before the boot; `__resetBoardWorldForTest` sets it back to 0. A file outside the
+  spec's §2 until ruling 12 (now listed there).
+
+  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts`: deepened by −2 dB, a band robot reads the room's
+  dip less 2 dB for one and for three robots out; the singer, an added part and everyone with nobody singing read 1;
+  with the dev flag off nothing changes; over 0, NaN and ±Infinity read as 0; `clearBusLifts` keeps it; 0 sets it
+  back. `src/board/boardWorld.test.ts`: `BOARD_BAND_CUT_DB` is about −2.34; after `buildBoardWorld`, with a singer and
+  one robot out, a band robot reads −3 dB plus `BOARD_BAND_CUT_DB`.
+
+  **Acceptance criteria:**
+  - [x] On the board, every robot the room dips sits `BOARD_BAND_CUT_DB` further down while the tune sounds.
+  - [x] The app's room is unchanged: no caller outside `src/board/`, and nothing outside the dev flag.
+  - [x] The cut survives a listen's teardown (`clearBusLifts`).
+
+  **Mutants:** the cut added for the singer too; `clearBusLifts` resetting it; the dev flag not read; a positive dB
+  kept; `buildBoardWorld` not setting it.
+
+  **Verification:** `npx vitest run src/engine/audioEngine/busLifts.test.ts src/board` passes; `npm run
+  build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21g.
+
+  **Files:** `src/engine/audioEngine/busLifts.ts`, `src/engine/audioEngine/busLifts.test.ts`,
+  `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described. `singerRoomOf` adds the kept dB after its
+  early return of 1, so only the dipped robots take it; `buildBoardWorld` sets it after the `built` guard, before the
+  budget and the boot, while no singer is taken (every share 1, so no bus is missed: `takeSingerRoom` reads the cut
+  before and after). Tests: busLifts, five (one and three out, the untouched three, dev off, over 0 / NaN / ±Infinity
+  each from a cut of −2, kept by `clearBusLifts` and set back by 0); boardWorld, one (the constant about −2.34, and
+  after the build a band robot at −3 dB plus the cut, the singer at 1). RED first (5 failed on the missing export, 1 on
+  the missing constant). Mutants, each failing: the cut on the singer too (2 fail); `clearBusLifts` resetting it (1);
+  the dev flag not read (1); a positive dB kept (1); `buildBoardWorld` not setting it (1). `npx vitest run
+  src/engine/audioEngine/busLifts.test.ts src/board src/engine/AudioEngine` 1790 passed; `npm run build:types` clean;
+  `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE; nits taken: the bad-dB case starts each value
+  from a cut of −2 (a mutant keeping the last value now fails), `clearBusLifts` moved to the board test's afterEach,
+  busLifts' header and `clearBusLifts` comments name the kept cut; left: a check restating the constant's definition.
+  Not done: a listen by ear (his, at Gate 2).
+
+- [x] **Task 21i: singer B's raise — the added part lifted as singer A is, on the board only (spec §7.1, ruling 13)**
+
+  **Description:** Crawford, 2026-12-23: "I want to hear both singer a and singer b, this is for the board"; asked,
+  the same raise as A. `busLifts.ts` gains `liftAddedAsSinger(on, dev = DEV_TUNING)`, kept under the dev flag only,
+  the page's and not the world's (`clearBusLifts` keeps it). With it on, `takeSingerLifts` lifts each robot on an
+  added part by `singerLiftDb` from its own voice over the loudest robot of the band out (the robots out but for
+  the singer and every added part, each read with `liftBelowSinger`), in place of the half lift and its hold under
+  the singer. Singer A's lift is worked out as before. Off, the half lift stands, as in the app. `buildBoardWorld`
+  turns it on with the band cut; `__resetBoardWorldForTest` turns it off.
+
+  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts`: on, the added part sits `SINGER_MARGIN_DB` over
+  the loudest band robot as carried (singer A and the added part not counted among them); a loud added voice beside a
+  quiet singer is not held under the singer (the half-lift case's world); singer A's lift is the same on and off; a
+  quiet band leaves a voice already 3 dB over it at its floor lift; off (and with the dev flag off) the half lift
+  stands; `clearBusLifts` keeps it on. `src/board/boardWorld.test.ts`: after `buildBoardWorld`, an added part sits 3
+  dB over the loudest band robot.
+
+  **Acceptance criteria:**
+  - [x] On the board, singer B sits `SINGER_MARGIN_DB` over the loudest band robot, as singer A does.
+  - [x] Singer A's lift and the app's half lift are unchanged.
+  - [x] The raise survives a listen's teardown (`clearBusLifts`).
+
+  **Mutants:** singer A counted among singer B's others; the hold under the singer kept; the dev flag not read;
+  `clearBusLifts` turning it off; `buildBoardWorld` not turning it on.
+
+  **Verification:** `npx vitest run src/engine/audioEngine/busLifts.test.ts src/board` passes; `npm run
+  build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21h.
+
+  **Files:** `src/engine/audioEngine/busLifts.ts`, `src/engine/audioEngine/busLifts.test.ts`,
+  `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described. Found first, by a throwaway probe (not
+  kept): on Kryndara's song 1 chorus Drift Tide sings the tune and Tidal Rover, a freelancer, the harmony on all ten
+  bars, so the added part is what he could not hear; it was never dipped (and is not cut by Task 21h) but took only
+  half the singer's lift. In `takeSingerLifts`, with the flag on, the band is the robots out but for the singer and
+  every added part, each read with `liftBelowSinger` as singer A's others are, and each added part takes
+  `singerLiftDb(own, band, floor)`; singer A's `lifted` is worked out before, unchanged. In the plain test world (a
+  0.5 harmony beside a 0.4 singer and a 0.7 band robot) the half lift's hold bound too: singer B now sits level with
+  singer A. Tests: busLifts, seven (over the band; the singer not counted; not held under the singer; singer A
+  unchanged; a voice already over the band keeps its floor lift; off and dev-off the half lift; kept by
+  `clearBusLifts`); boardWorld, one (after the build, three hand-made voices, singer B at the band plus 3 dB). RED
+  first (7 on the missing export; the board case 2 dB short on the half lift). Mutants, each failing: the singer in
+  the band (1); the hold kept (3); the dev flag not read (1); `clearBusLifts` turning it off (1); `buildBoardWorld`
+  not turning it on (1). `npx vitest run src/engine/audioEngine/busLifts.test.ts src/board src/engine/AudioEngine`
+  1798 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings). task-reviewer: APPROVE;
+  nits taken: `takeSingerLifts`' docstring names the board path, a test title reworded; left: the board test's voice
+  helpers repeat busLifts.test.ts's. Not done: a listen by ear (his, at Gate 2).
+
+- [x] **Task 21j: the address pin's `cast` and `join` on the board (spec §7.1, ruling 14)**
+
+  **Description:** Crawford, 2026-12-23: "add cast and join to the board". `boardWorld.ts` gains a pure
+  `castJoinOf(pin)`, the `cast` and `join` of a pin as typed (each only where the pin has it; none for no pin), and
+  `BoardWorld.castJoin`, `BOARD_WORLD`'s reading `castJoinOf(readSongPin(location.search, DEV_TUNING))`. `Board.tsx`
+  reads `world.castJoin()` once a mount and `pinOf` puts it on every pin, before the candidate, so each listen and
+  each reading is under it.
+
+  **Proof:** RED test — `src/board/boardWorld.test.ts`: `castJoinOf` keeps `cast` and `join` and nothing else (not
+  `song`, `section`, `sing`, a progression); a pin with neither, and no pin, give none; `BOARD_WORLD.castJoin` reads
+  the address's `?pin=cast:two,join:harmony`. `src/board/Board.test.tsx`: with a world whose `castJoin` is `cast:
+  two, join: harmony`, Play hands `playAt` a pin carrying both, the readings are worked out under that pin, and it
+  reads back from `setSongPin`/`getSongPin` as the same JSON (Task 21g's case); with none, the pins are as before.
+
+  **Acceptance criteria:**
+  - [x] `board.html?pin=cast:two,join:harmony` plays every listen under that casting and join.
+  - [x] No other part of the address pin reaches a listen.
+  - [x] The pin still round-trips as the same JSON.
+
+  **Mutants:** `castJoinOf` copying the whole pin; `pinOf` dropping the casting; the casting after the candidate
+  (the round-trip fails); the readings worked out without it.
+
+  **Verification:** `npx vitest run src/board` passes; `npm run build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21i.
+
+  **Files:** `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`, `src/board/Board.tsx`,
+  `src/board/Board.test.tsx`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described; the board reads the address once a mount
+  (`useMemo` on the world; spec §7.1 ruling 14 says so). Tests: boardWorld, two (`castJoinOf` keeps `cast` and `join`
+  alone, a `join` alone, none for a pin without them or no pin; `BOARD_WORLD.castJoin` reads
+  `?pin=section:3,cast:two,join:harmony` as the two); Board, two (with a world's `cast: two, join: harmony`: the export's
+  call and every unfaulted candidate's reading under them, Play's pin the old one plus the two, the candidate last, the
+  JSON round-trip; with none, the pin as before). The fake world gained `castJoin` and a `songOf` spy. RED first (2 on
+  the missing export and member, the Board case on behaviour). Mutants, each failing: the whole pin copied (2); the
+  casting dropped from `pinOf` (1); the casting after the candidate (1, the last-key check); readings without it (1).
+  `npx vitest run src/board` 192 passed; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+  task-reviewer: APPROVE, the boot-time `?pin=` (the whole address pin is still the pin when `buildBoardWorld` boots
+  its cold world, so its `pinFaults` warnings show) found PRE-EXISTING, never reaching a listen (each Play sets the
+  board's pin and rebuilds the roster); nits taken: the readings' call count checked exactly, the spec's "once a page
+  load" now "once a mount". Not done: a listen by ear (his, at Gate 2).
+
+- [x] **Task 21k: each tune undeveloped and developed (spec §7.1, ruling 15)**
+
+  **Description:** Crawford, 2026-12-23: "is it possible to add a developed version of each melody example for me to
+  hear? perhaps an undeveloped one as well?"; asked, the tune's own development, busier against plain.
+  - **The pin.** `SongPin` (`src/types/song.ts`) gains `develop?: 'plain' | 'busiest'`, never read from `?pin=` (the
+    board sets it, as `once` and `candidate`). `copyPin` already carries it (a string in `rest`).
+  - **The sung bars.** `SungWorld` (`songSingers.ts`) gains `develop?: 'plain' | 'busiest'`. In `sungBarsOn` a tune
+    voice's position is 0 under `plain`, the pass's whole `tuneChanges(...).busy` under `busiest`, and
+    `positionAtFullness(part.fullness, ...)` with none, as today. The harmony reads the tune singer's bar, so it
+    follows; the counter-melody is untouched. `sungOnMeasure` (`AudioEngine.ts`) hands `getSongPin()?.develop` into the
+    world it builds; `busyRun.ts` hands none.
+  - **The board.** `CandidateRow` gains two buttons after Play, **Undeveloped** and **Developed** (words in
+    `boardWords.ts`), disabled as Play is; `onPlay` takes the way (`'song' | 'plain' | 'busiest'`, `'song'` for Play).
+    The playing status names the way when it is not the song's. `Board.tsx` keeps the way with the row playing:
+    `pinOf` puts `develop` on the pin (after `cast` and `join`, before the candidate) for `plain` and `busiest`, none
+    for `song`; Replay plays the row last played in its way, Previous and Next the neighbour in that way. The readings
+    are worked out under the song's pin as now (a reading is the tune as written; `develop` changes no song).
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts` (Task 40's world): under `develop: 'plain'` the singer's bar is
+  the tune at position 0 on every bar of the chorus at fullness 0, 25 and 100; under `busiest` at position `busy` at
+  each; not vacuous (each differs from the fullness-led bar on some bar); the harmony beside a `busiest` tune is moved
+  from the busiest bar. `src/engine/AudioEngine.test.ts` (`setupSung`): with the pin's `develop: 'busiest'`, the
+  singer is heard on every chorus bar as the tune at a fullness of 100; with `plain`, at 25. `src/board/
+  CandidateRow.test.tsx`: the two buttons call `onPlay` with their ways, Play with `'song'`; disabled with a fault; the
+  status names the way. `src/board/Board.test.tsx`: Developed hands `playAt` the candidate's pin with `develop:
+  'busiest'` before the candidate (the JSON round-trip, as Task 21g's case); Undeveloped `plain`; Play none; Replay
+  and Next keep the way. `src/utils/debugParams.test.ts`: `?pin=` never sets `develop`.
+
+  **Acceptance criteria:**
+  - [x] Each row plays its tune three ways: as the song plays it, undeveloped (as written) and developed (busiest).
+  - [x] Nothing else in a listen changes with the way: the band, the room, the casting, the readings, the export.
+  - [x] `?pin=` on the app or the board never sets `develop`.
+  - [x] The pin still round-trips as the same JSON.
+
+  **Mutants:** `plain` read as the fullness's position; `busiest` read as `busy − 1` or the fullness's; the engine not
+  handing the pin's `develop` in; `pinOf` dropping it; `develop` after the candidate; Replay forgetting the way.
+
+  **Verification:** `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts src/board
+  src/utils src/systems/busyRun.test.ts` passes; `npm run build:types` clean; `npm run lint` 0 errors.
+
+  **Dependencies:** Task 21j.
+
+  **Files:** `src/types/song.ts`, `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`,
+  `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/board/boardWords.ts`,
+  `src/board/CandidateRow.tsx`, `src/board/CandidateRow.test.tsx`, `src/board/Board.tsx`, `src/board/Board.test.tsx`,
+  `src/utils/debugParams.test.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-23), on `feature/listening-board-board`:** as described. `sungBarsOn` reads the world's `develop`
+  through one `positionOf(fullness)` for every tune voice; `wayPin` in `Board.tsx` puts `develop` on a played pin
+  only, so the readings and the export are worked out under the song's pins as before. Tests: songSingers, four (plain
+  and busiest each at a fullness of 0, 25 and 100 on all 24 chorus bars, each not vacuous; none, the fullness leads;
+  the harmony moved from the busiest bar on the fuller pass); AudioEngine, one (under `setupSung`, `busiest` heard as
+  the tune at 100 and `plain` at 25 on bars 12 to 43, each differing from the chorus's own fullness on some bar);
+  CandidateRow, three new and two widened (the ways, disabled with a fault, the status naming the way; Play calls
+  `'song'`; the button order); Board, three (the three pins, exact; `develop` between `join` and the candidate and the
+  JSON round-trip; Replay, Next and Previous keep the way and the row names it); debugParams, one. RED first (sung
+  bars 3 on behaviour; the engine case on a missing strike; row and board 9 on the missing buttons). The debugParams
+  case passed on its first run, since the parser never knew the part: a guard, not a RED. Mutants, each failing:
+  `plain` dropped (1); `busiest` as `busy − 1` (2); the engine not handing `develop` in (1); `develop` dropped from the
+  pin (3); `develop` after the candidate (1); Replay as the song's way (1); Next as the song's way (1); the status
+  always the song's (1); Play's pin carrying `develop: undefined` (2, after the review's nit). `npx vitest run src/board
+  src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts src/utils/debugParams.test.ts
+  src/systems/busyRun.test.ts` 1096 passed (1095 after the review); `npm run build:types` clean; `npm run lint` 0
+  errors (the same 4 warnings). task-reviewer: APPROVE; nits taken: this file added to the Files line, Play's pin
+  checked with `toStrictEqual`, a readings case dropped (worked out before any press, it could not fail); left: line
+  lengths over Prettier's width in `songSingers.ts`, `AudioEngine.ts` and a `Board.tsx` comment (lint passes; those
+  files already hold such lines). Not done: a look at the row's three buttons in the browser and a listen by ear (his,
+  at Gate 2).
+
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [ ] Crawford runs round 1 on Kryndara's song 1 chorus: listens to the eight, marks them, exports.
-- [ ] **The eight differ audibly** (his call). If they do not, round 1's ranges are widened (a change to Task 14's
+- [x] **The eight differ audibly** (his call). If they do not, round 1's ranges are widened (a change to Task 14's
       file, its test still passing) and he listens again.
 - [ ] **A reload replays each one the same** (his call, on two or three of them).
 - [ ] He hands Claude the export. Nothing after this line is started until he has.
 
-- [ ] **Task 22: `rounds/hymn-02.ts` — the next round, from his export**
+**Results (2026-12-23, after Task 21k):** the full `npm test` after Task 21k: 17,625 passed, exit 1 from the
+onTaskUpdate worker timeout alone (backlog 66); types and lint clean. He listened to round 1 on Kryndara's song 1, the
+verse as well as the chorus: **the eight differ audibly**, and he is happy with the board. No marks, no export, no
+reload check ("won't be able to listen for a while"). His verdict in words: the one tune he did not like was the
+verse's candidate 2, "the unsyncopated quarter notes that just did steps ... it's almost ONLY walks on down beats",
+and "i don't mind walks". Read from the board's code, that tune paired `walk` with `short-short-long` in both A and B
+(every note on a beat) and stepped about 73% of the time. His ruling: the rhythm rule (an idea's two cells include at
+least one with a note off the beat) is phase 3's tune-maker code, not the board's, written in
+`docs/ideas/audio-overhaul/03-tune-styles.md` on `docs/audio-overhaul-phase3-notes` (3205f681). **On his word ("write
+round 2 and the docs now"), his words stand in for the export: Task 22 rests on them, and Tasks 23 and 24 are written
+before an export exists.** Left open: the reload check and an export, both his, at any later listen.
+
+- [x] **Task 22: `rounds/hymn-02.ts` — the next round, from his export**
 
   **Description:** Claude reads his export (the dials, the readings and the verdicts), writes what the kept and
   loved tunes did that the binned ones did not, and proposes `src/board/rounds/hymn-02.ts`: new centres and
@@ -1777,11 +2663,41 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S
 
+  **Done (2026-12-23):** built from his Gate 2 words, not an export (Gate 2's Results), on his word "write round 2
+  and the docs now". Round 2 moves one dial, `moveOdds`: centre `[0.3, 0.1, 0.3, 0.15, 0.15]` (0.05 off each step
+  onto each skip, steps 0.7 to 0.6), spread 0.15 to 0.1. It rests on the one tune he binned, verse candidate 2, which
+  stepped 73% of the time on on-beat-only cells; the rhythm half is phase 3's rule (his ruling), so the step half is
+  the one part a round can reach, and round 2 asks whether fewer steps on the same cells are heard as less plain.
+  Every other dial keeps round 1's centre and range, each commented "no mark rests on it": with no marks there is
+  nothing to narrow around. **Departure from the description:** no "narrower ranges" but the one, since nothing in
+  his words points at another dial. **Consequence to rule on:** candidate 1 is round 2's centre, so the board no
+  longer plays today's Hymn tune as candidate 1 (the board shows the newest round only; round 1 stays in `ROUNDS`).
+  Round 2's eight on Kryndara's song 1 (`worldKey` `12:68`, place 1), printed by a scratch script outside the repo;
+  the moves are the same for the chorus and the verse (the draws are keyed by round and number, the stream by type):
+
+  | # | moveOdds (down, same, up, skip down, skip up) | steps |
+  |---|---|---|
+  | 1 | .30 .10 .30 .15 .15 | .60 |
+  | 2 | .29 .04 .36 .23 .08 | .65 |
+  | 3 | .32 .04 .27 .18 .19 | .59 |
+  | 4 | .31 .16 .28 .11 .15 | .59 |
+  | 5 | .33 .10 .25 .15 .18 | .58 |
+  | 6 | .27 .14 .31 .14 .15 | .58 |
+  | 7 | .25 .16 .29 .16 .13 | .54 |
+  | 8 | .29 .20 .27 .10 .14 | .56 |
+
+  Round 1's eight drew steps from .54 to .74, five of them at .68 or more (its checkpoint table); round 2's top out
+  at .65. Every candidate has no fault. `npx vitest run
+  src/board` 10 files, 201 passed (Task 14's tests run round 2's centre and all its corners); `npm run build:types`
+  clean; ESLint and Prettier clean on both files; `src/data/tuneStyles.ts` untouched. **Accepted as written by
+  Crawford (2026-12-23, "accept round 2")**, candidate 1 no longer today's Hymn tune included. Not done: a look at the
+  board showing round 2 in a browser.
+
 ---
 
 ### Phase 7: Docs (`docs`)
 
-- [ ] **Task 23: `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md` — how the board is used**
+- [x] **Task 23: `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md` — how the board is used**
 
   **Description:** `docs/LISTENING_BOARD.md`: the address and the dev server; the picks; what a round, a candidate,
   the centre, a mark and a reading are; how a listen is played and ends; the export's fields with one real example
@@ -1806,7 +2722,19 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
+  **Done (2026-12-23):** written on his word "write round 2 and the docs now", before any export. **Departure:** the
+  export example is not from his Gate 2 export (none was made): it was made by the board's own functions
+  (`candidatesOf`, `songOf`, `sectionTune`, `tuneReading`, `setMark`, `setNote`, `boardExport`) in a scratch test,
+  deleted after, for Kryndara's song 1 verse on round 1 under Classic, with candidate 2 marked `bin` by hand to stand
+  for his words; the doc says so. Trimmed to two candidates. Nothing is saved in `docs/reference/tune-board/`; its
+  README says why. Every function, file, field and constant named was read in the source: `boardSearch`,
+  `newestRound`, `BoardRound`, `RangeOf`, `candidatesOf`, `candidateFaults`, `BOARD_MARKS_KEY`, `markKey`,
+  `tuneReading`, `IdeaReading`'s fields, `playAt`'s four steps, `setSongPin`, `BOARD_TAIL_SECONDS`,
+  `BOARD_BAND_CUT_DB`, `deepenSingerRoom`, `liftAddedAsSinger`, `buildBoardWorld`, `fadeHome`, `reportLine`'s
+  format (the docking states print lower case), `boardExport`, `exportFileName`, `BOARD_WORDS`. Proof: a human read
+  (his), not done yet.
+
+- [x] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
 
   **Description:** `docs/SONG_SYSTEM.md`'s section on the developer's pin gains `candidate` and `once`: what each
   does, that the board sets them and the address cannot, and (Tasks 3a, 3b) that a break under `once` records the
@@ -1832,14 +2760,50 @@ worker timeout alone (backlog 66), as at Gate 1. The box is ticked on that.
 
   **Estimated scope:** S (docs only)
 
+  **Built but for CLAUDE.md (2026-12-23):** on his word "write round 2 and the docs now". `SONG_SYSTEM.md` gains "The
+  parts the listening board sets (roadmap 106)" under the pin: `once` (`pinnedOnce`, `nextPlace`, `LaidSection.after`,
+  `heldSection` read by `chordAt` and the `?debug` chord line, `faded` only with no `after`), `candidate`
+  (`pinnedCandidate`, `TuneCandidate`, `Song.candidate`, `songStyles`, `tunesFor`, the memo key
+  `candidate:<key>@<stream>`, the style handed to `relanded`, `tuneWindowOf`, `tuneBar`, `counterBar` and
+  `sectionNeeds`, the `pinFaults` line) and **`develop`, which this task's description predates** (ruling 15,
+  `SungWorld.develop`, `sungBarsOn`); `setSongPin`, `pinnedOnce`, `pinnedCandidate` and `heldSection` added to its
+  "Where it lives" table. **Also, off the Files line:** `docs/MELODY_SYSTEM.md`'s `tuneBar` and `counterBar`
+  signatures gain the style (left for this task by Task 8a's Done line). Roadmap 106's head says what merged and what
+  waits, with "What shipped" and "Open" (the room's dials for phase 4, his Gate 2 boxes, the rhythm rule for phase 3,
+  the cold boot world's pin). Every name read in the source; every link checked to resolve. **CLAUDE.md is not
+  touched:** the two lines are shown to him and wait for his word (spec §3); the SONG_SYSTEM line would name three
+  parts, not two, since `develop` came after the plan. Proof: a human read (his), not done yet. **His ruling
+  (2026-12-23): "leave CLAUDE.md"**: neither line is added, so CLAUDE.md changes by no line, as the criterion asks.
+
 ### Checkpoint B: Complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Look: `dist/` holds no `board.html` and no chunk from `src/board/`.
-- [ ] Look: the app on a preset link starts and sings as before.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] Look: `dist/` holds no `board.html` and no chunk from `src/board/`.
+- [x] Look: the app on a preset link starts and sings as before.
 - [ ] `checkpoint-review` run on Tasks 12 to 24 in a fresh session; its findings acted on or answered.
-- [ ] The intent's three success points are each ticked at Gate 2, or the one that is not is named here.
-- [ ] Any look not done in a live browser is named here, never skipped in silence.
+- [x] The intent's three success points are each ticked at Gate 2, or the one that is not is named here.
+- [x] Any look not done in a live browser is named here, never skipped in silence.
 - [ ] His PR of `feature/listening-board-board`.
+
+**Results (2026-12-23, at `36821d2c` plus this file's rulings, on his word "run Checkpoint B"):** `npm run
+build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npm run build` clean (the old chunk-size warning).
+Full `npm test`: 410 files, 17,628 passed, 1 skipped, 0 failed; exit 1 from the onTaskUpdate worker timeout alone
+(backlog 66), named by a second run under the default reporter, as the JSON reporter omits unhandled errors. `dist/`
+holds `index.html`, `favicon.svg`, one JS and one CSS file; no `board.html`, and no file in it contains "Listening
+board", "tune-board", `candidatesOf` or `BOARD_TAIL`. App look: Vite on :5241, headless Chrome over
+`scripts/perf/powered-world.mjs`, `?debug&seed=kr1nd4ra&x=12&y=68` unpinned, powered on and its overlay read each
+second for 80 s: song 0's intro, chorus intro, then Solar Tide sings the chorus from about 56 s by the script's clock
+(53 s at earlier looks, read with a different start-up and step), Azure Seeker on the harmony from the chorus's second
+pass; 0 page errors. A board look on the same server: `board.html` opens on Kryndara's parts, shows `hymn round 2`, 8
+rows, candidate 1's moves at round 2's centre, 0 page errors.
+
+- **The intent's success points:** (1) the eight differ audibly: ticked at Gate 2. (2) A reload replays each
+  candidate the same: **not checked** (his, at a later listen). (3) An agent can read the export and write a sensible
+  next round: **not shown from an export**, as none was made; round 2 was written from his words and accepted
+  (Task 22), and `docs/LISTENING_BOARD.md` says how one is written from an export.
+- **Looks not done in a live browser:** both looks above were headless Chrome, not muted (withPoweredWorld does not
+  forward Chrome flags) and unheard; no Play, Undeveloped or Developed was pressed by Claude (his Gate 2 listen pressed
+  them by ear); no look at the board after Task 21k's buttons beyond the rows' count and round label.
+- **Not run: the checkpoint-review of Tasks 12 to 24**, which asks for a fresh session; his to start.
 
 ## Risks and Mitigations
 

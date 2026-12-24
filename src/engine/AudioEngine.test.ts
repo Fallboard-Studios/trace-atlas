@@ -8038,6 +8038,23 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       expect(developed).toBeGreaterThan(0);
     });
 
+    // Listening board Task 21k (spec §7.1, ruling 15): the board's pin fixes the tune's position for a listen.
+    it("the pin's develop reaches the sung bars: busiest is the tune at a fullness of 100 on every bar, plain at 25", async () => {
+      const robots = [robotFixture('r')];
+      const key = (events: readonly MelodyEvent[]) => JSON.stringify(events);
+      for (const [develop, fullness] of [['busiest', 100], ['plain', 25]] as const) {
+        const ctx = await setupSung(robots, chorusWith(['r']), { ...SING_1, develop });
+        ctx.AudioEngine.registerRobotMelody('r', OWN as never);
+        let moved = 0;
+        for (let m = 12; m < 44; m++) {
+          expect(ctx.heard(m)('r'), `${develop} m${m}`).toEqual(ctx.pitched(ctx.tuneOn(m, fullness), m));
+          if (key(ctx.tuneOn(m, fullness)) !== key(ctx.tuneOn(m))) moved++;
+        }
+        // Not vacuous: the fixed position differs from the chorus's own fullness on some bar.
+        expect(moved, develop).toBeGreaterThan(0);
+      }
+    });
+
     it('a bar the singer is not out on, and every bar of a section with no singer laid, plays its own melody as today', async () => {
       const robots = [robotFixture('r')];
       const own = (ctx: { chordOn: (m: number) => { notes: readonly string[] } }, m: number) =>

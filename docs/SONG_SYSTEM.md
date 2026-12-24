@@ -60,11 +60,11 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, section types and ratings only |
 | [`src/data/chordRoles.ts`](../src/data/chordRoles.ts) | The roles table (roadmap 102): `ROLES` (`Role`: its name, degree, quality, distance, sections, `next` and `ends`), `KEYS` (`KeyName`), `Quality`, `DialBand`, `DrawnType`, `roleOf` |
 | [`src/engine/chordWalk.ts`](../src/engine/chordWalk.ts) | The walk, pure (roadmap 102): `keyMove`, `fifthsBetween`, `sharesChord`, `chordsOf`, `walkOf`, `parseWritten`, `whereOf`, `labelOf`, `pinFormOf`, `concrete` (`Concrete`), `roleIn`, `movesDirect`, `connectorOf` (`Connector`), `breathOf`, `connectorTypeOf`, `pick` |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, roadmap 105's `laySongAt`, `stepSong`, `forecast`, `chordInSection`, `chordAt`; a robot's two moves, `spellOf` (`Spell`: a group's spell, else a singer's), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, roadmap 105's `laySongAt`, `stepSong`, `forecast`, `chordInSection`, `chordAt`, roadmap 106's `heldSection`; a robot's two moves, `spellOf` (`Spell`: a group's spell, else a singer's), `runEnd` and `entranceOf` |
 | [`src/engine/songDial.ts`](../src/engine/songDial.ts) | The dial, pure (roadmap 102): `dialOf`, `bandOf` |
-| [`src/engine/songPin.ts`](../src/engine/songPin.ts) | What the form reads of the pin, pure (roadmap 101, 102): `pinnedWritten`, `pinnedRoll` (`PinnedRoll`), `endingOf`, `pinnedBand`, `pinnedSong`, `pinnedSection`, roadmap 103's `pinnedSinger` and `pinnedCast`, `sectionTypeOf`, `CONNECTOR_TYPES`, `firstShapeFor`, `openingParts` (`OpeningPart`), `openingOrder`, `openingAt` |
+| [`src/engine/songPin.ts`](../src/engine/songPin.ts) | What the form reads of the pin, pure (roadmap 101, 102): `pinnedWritten`, `pinnedRoll` (`PinnedRoll`), `endingOf`, `pinnedBand`, `pinnedSong`, `pinnedSection`, roadmap 103's `pinnedSinger` and `pinnedCast`, roadmap 106's `pinnedOnce` and `pinnedCandidate`, `sectionTypeOf`, `CONNECTOR_TYPES`, `firstShapeFor`, `openingParts` (`OpeningPart`), `openingOrder`, `openingAt` |
 | [`src/engine/songWalks.ts`](../src/engine/songWalks.ts) | The walks and the joins, pure (roadmap 102): `passChoices`, `wholeBetween`, `orderDraws`, `backDraws`, `walksFor` (`WalkedType`), `coloursOf`, `DialReading`, `chordOf`, `joined` (`joinBetween`, `SongWhere`), `sectionOf` |
-| [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
+| [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin`; roadmap 106's `setSongPin`, the listening board's way in ([The parts the listening board sets](#the-parts-the-listening-board-sets-roadmap-106)) |
 | [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt` (a singer out on the bar has a part beside the groups' robots; on a sung bar the group in front is held at 25 at the most, roadmap 103's room), `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
@@ -1126,6 +1126,55 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   from it on each read, and the laid-section memo's key holds the pin. A pinned world's save is the unpinned world's,
   and a Share link carries only the world's own params. The address bar keeps `pin=` as it keeps `debug`, and the boot
   pin holds for every world loaded until a reload without it.
+
+### The parts the listening board sets (roadmap 106)
+
+Three more parts of `SongPin` exist for [the listening board](LISTENING_BOARD.md) alone: `once`, `candidate` and
+`develop`. **None is read from `?pin=`**, and `parsePinParam` knows none of them. The board sets the whole pin with
+`setSongPin(pin)` (`debugParams.ts`, beside `getSongPin`), which does nothing outside `DEV_TUNING`, so no production
+build can set one. `getSongPin()` then hands back the set pin, a copy as before; `copyPin` copies a candidate whole.
+Under them the pin's other parts read as above (the board carries the address's `cast` and `join`, and sets `song` and
+`section`).
+
+- **`once: true`: the section playing is followed by its song's break, whichever section it is** (`pinnedOnce`,
+  `songPin.ts`). `nextPlace` gives the break after any section of the song; after the break, the next song's first
+  section, as without it. The forecast then reads the break, so every robot out has its exit written inside the
+  section, as a song's last section writes them. A listen opens on its section and the board pauses inside the break,
+  so nothing after it is heard.
+  - **The break records the section it follows** (`LaidSection.after`, the section's index; absent after a song's last
+    section, on every other break and on every section). It holds that section's last chord: `heldSection` (in
+    `songForm.ts`, read by `chordAt` and the `?debug` chord line alike) gives the section `after` names, falling back
+    to the song's last for an `after` the song lacks, so a note sounded in the break (a robot still swimming home) takes
+    its letter from the chord the listen ended on.
+  - **It is `faded` only after a master fade's ending chorus** (`layFresh` lays a break `faded` only with no `after`),
+    so a break under `once` after any other section lets the last notes ring out.
+- **`candidate`: the tune of one type is written from a whole style record the board made** (`pinnedCandidate`;
+  `TuneCandidate` in `src/types/song.ts`: the tune `type`, the whole `style` record, the `stream` it is written on and
+  a `key` that names its values). `songFrom` puts it on the song it hands back (`Song.candidate`), and every reader of a
+  song's tunes reads it there:
+  - `songStyles(song)` gives the candidate's style for its type and the character's for the other two;
+  - `tunesFor` writes the candidate's type on the candidate's stream, the other two in the song's own style on their
+    own streams (when the candidate is the verse, the chorus and the bridge still avoid its busy cell, as `taken`
+    has it);
+  - `tunesOf`'s memo key for the candidate's type is `candidate:<key>@<stream>`, so one key on two streams is two
+    writings and an edited round never reads another's entry;
+  - so `songFrom` reserves, and `sectionTune`, `isSungBar`, `sungBarsOn` and the HUD read, **one** writing, and every
+    sung note is a note its chord holds.
+
+  A `Tune` written from a candidate still says `style: 'hymn'`, so no reader looks a candidate's numbers up by id: the
+  engine's readers take the style from the song (`SectionTune.style`; `relanded`, `tuneWindowOf`, `tuneBar` and
+  `counterBar` take it as an argument; `sectionNeeds` takes the styles `songFrom` wrote in). A song with no candidate
+  reads the styles it always has. `pinFaults` names a candidate whose type the song does not play
+  (`pin: song 0 has no bridge; the bridge candidate is not heard`).
+- **`develop: 'plain' | 'busiest'`: the singer's tune at a fixed position for a listen** (the listening board's spec,
+  §7.1 ruling 15). The engine hands it to the sung bars (`SungWorld.develop`, read by `sungBarsOn`): `plain` is the
+  tune as written on every bar (position 0: no calm tie, no busy strike); `busiest` is the pass's whole busy count on
+  every bar. Without it the group in front's fullness develops the tune, as
+  [MELODY_SYSTEM.md](MELODY_SYSTEM.md) has it. A harmony follows the tune singer's bar, so it moves with it; a
+  counter-melody stays as written. Nothing else of the song moves.
+
+Like the rest of the pin, none of the three is stored, saved, linked or shown, and a world with none of them plays
+exactly what it played before roadmap 106: every stream and the order of its draws are untouched.
 
 ## Seeing it: the `?debug` line
 

@@ -129,7 +129,13 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   `flat`, `low`, `redraws` and `swap`. A reading holds its moves by size (step, repeat, skip, wider), the heard leap,
   the shift, an `again` idea's start, and the variation's kind.
 - `tuneChecks` reads `styleOf(tune.style)`: a tune's style **by its id**. A candidate with the id `hymn` and other
-  numbers would be checked against Hymn's shipped ones. `tuneRow` and `readIdea` read no style.
+  numbers would be checked against Hymn's shipped ones. `tuneRow` reads no style. `readIdea` reads one number of it
+  by its id, which the first reading of this section missed (found while building plan Task 15, 2026-12-23): its
+  variation is found by asking whether one note moved a step makes the last statement clean, and that asks where a
+  moved idea's second phrase may start, `styleOf(tune.style).leapSteps` (`bareStartProblem`, reached through
+  `variationOf`, `stepProblems` and `startProblem`). A candidate's variation is so read against Hymn's `leapSteps`,
+  which is its own while a round moves no `leapSteps` (§7.1, Q2). A round that moved them would first have this read
+  take the style handed in, as Task 8a did for the engine's two readers.
 - Two engine readers look the style up by its id too, which the first reading of this section missed (found while
   building plan Task 8, 2026-12-22): `relanded` (`tuneMaker.ts`), which works an outro's landings out again on its own
   last chord, reached from `sectionTune` and from `sectionNeeds` inside `songFrom`; and `tuneWindowOf`
@@ -233,7 +239,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
     number is drawn evenly inside its range; a whole-number field (slots, semitones) is rounded.
   - A candidate's key is worked out from its values, so an edited round file never reads another's memo entry.
 - `candidateFaults(style)` says what is wrong with a record the maker would not write well from: odds that do not add
-  to 1, a window too small for `leapSteps.fifth` and `aHeadroom`, a cells list with fewer than two note counts. The
+  to 1, a window too small for `leapSteps.fifth` and `aHeadroom`, a window whose `behind` is under its `aHeadroom` (a
+  moved-down idea's own window would sit below its first note; Crawford's ruling, 2026-12-23, plan Task 12a), a cells
+  list with fewer than two note counts. The
   board shows a faulty candidate's faults in its row and does not play it. A round file whose **centre** has a fault
   is a failing test (§5.1).
 
@@ -265,8 +273,11 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   its exit: the bar plays at full volume, as the app plays it, and only what would ring past the line is cut. The
   board waits for no arrival: with no scene none comes (§7.1, Q6; plan Tasks 7e and 7f). The rooms (reverb, delay)
   ring on past the fade, since each robot's sends feed them after its bus; the tail before the pause is for them.
-- **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the neighbour. Each starts from the
-  top.
+- **Replay** is Play on the same candidate. **Previous** and **Next** are Play on the nearest neighbour in their
+  direction with no fault, wrapping at neither end, since a faulty candidate is never played (§1.4; Crawford's call,
+  plan Task 20). Each starts from the top.
+- A change of the song or section type while a listen plays stops it, so nothing of the old pick sounds and the new
+  pick's songs are not worked out under playing audio (the review of plan Tasks 15 to 21; plan Task 21b).
 - The first Play is the gesture that starts the audio context.
 - A listen is the same every time for the notes: the same pin, the same world, measure 0. Wall-clock things (the
   swells' timing, an LFO's phase) are as repeatable as they are in a reloaded world, no more.
@@ -278,10 +289,15 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
   centre's beside them), the family and cells its tune drew, the rhythm strip for A and for B, `flat` or `low` where
   kept so, and any fault.
 - Each row takes one mark (Keep, Bin, Love; pressing the same mark again clears it) and a note.
-- Marks and notes are kept in local storage under the board's own key, by world, song, section type, style, round
-  and candidate number. A reload shows them.
+- Marks and notes are kept in local storage under the board's own key, by world (its seed, x, y and theme), song,
+  section type, style, round and candidate number. A reload shows them. A storage that refuses a write loses none
+  made earlier in the page's life: a mark is worked out over the board's own marks, not a fresh read (plan Task 21a).
+  What is written is the stored marks with that one entry changed, so a second board on the same storage keeps the
+  first's (plan Task 21f); a mark made while the storage refused is saved when that entry is next touched.
 - **Export** downloads one JSON file for the picked world, song, type and round:
-  `tune-board-<style>-<round>-<seed>-<x>-<y>-song<n>-<type>.json`. Unmarked candidates are in it, with no verdict.
+  `tune-board-<style>-<round>-<seed>-<x>-<y>-<theme>-song<n>-<type>.json`. Unmarked candidates are in it, with no
+  verdict. (The theme in both, Crawford's word, 2026-12-23: under another theme the same place plays its songs in
+  other bands.)
 - The file's shape (field names fixed here; the plan may add, not rename):
 
 ```json
@@ -332,7 +348,9 @@ path, lifecycle and engine, and reaches them through the developer's pin, which 
 
 - `TUNE_STYLES`: no number in it changes.
 - Every stream that exists today, and the order of its draws. A world with no candidate pinned plays what it plays.
-- The room's numbers and rules.
+- The room's numbers and rules in the app. On the board alone, the band sits a further `BOARD_BAND_CUT_DB` down while
+  the tune sounds (§7.1, ruling 12; plan Task 21h), and singer B takes singer A's raise (§7.1, ruling 13; plan Task
+  21i).
 - `?pin=`'s grammar: no new part is read from the address.
 - Saves, links, the session store's keys.
 - `Locale.song`'s shape, but for one optional field: a break under `once` records the section it follows (§1.3). It
@@ -369,7 +387,9 @@ src/
 │   ├── songSingers.ts             songStyles, tunesFor and tunesOf read the song's candidate; SectionTune carries
 │   │                              its style, and sectionNeeds takes the styles (plan Task 8a)
 │   ├── tuneMaker.ts               relanded and tuneWindowOf take the style, not its id (plan Task 8a)
-│   └── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
+│   ├── tuneBars.ts                tuneBar and counterBar take the style for octaveShift (plan Task 8a)
+│   └── audioEngine/busLifts.ts    deepenSingerRoom: the board's band cut, dev only (§7.1, ruling 12; plan Task 21h);
+│                                  liftAddedAsSinger: singer B's raise, dev only (§7.1, ruling 13; plan Task 21i)
 └── systems/
     └── worldTransition.ts         the teardown the board calls, exported (only if §1.6 step 1 needs it)
 docs/
@@ -406,7 +426,8 @@ Test files sit beside each `.ts` above that has behaviour. `vite.config.ts` is n
   - A new dependency. None is expected.
   - Touching a file outside §2.
 - **Never:**
-  - Change a number in `TUNE_STYLES`, a room number, or any existing stream.
+  - Change a number in `TUNE_STYLES`, a room number or a lift the app plays, or any existing stream. The board's
+    band cut and singer B's raise (§7.1, rulings 12 and 13) are the board's alone.
   - Read a new part from `?pin=`, or write anything the board does to a save, a link or the session store.
   - A test that reads a source, doc, CSS or built file's text. "No board in a build" is a look (§5.3).
   - A permanent test that pins a candidate's notes.
@@ -483,7 +504,7 @@ board's words) gets no test; its **Proof** line names the read or the look.
 | A reading | `tuneReading` on a hand-made tune and section: the moves by size, the span, the peak's chord and slot, the landings' tones, `swap` |
 | Marks | Setting, changing and clearing a mark and a note; keys by world, song, type, style, round and number; read back through a fake storage |
 | The export | `boardExport` on eight candidates, three marked: the shape of §1.7, unmarked ones with no verdict, the file name |
-| The board | `Board` rendered with a fake world: eight rows; pressing Keep marks a row and pressing it again clears it; Next asks the fake to play the neighbour; a faulty candidate's Play is disabled |
+| The board | `Board` rendered with a fake world: eight rows; pressing Keep marks a row and pressing it again clears it; Next asks the fake to play the nearest neighbour with no fault; a faulty candidate's Play is disabled; a change of pick during a listen stops it |
 
 Existing tests keep their expectations. Where `songStyles`, `tunesFor` or `tunesOf` gain an argument, call sites gain
 it and nothing else changes; more than that is a finding to stop on.
@@ -524,7 +545,9 @@ build holds no `board.html` and no chunk from `src/board/`; the app on a preset 
 Crawford ruled all eleven on 2026-12-21 ("approved, all as recommended"). Each line marked **Recommended** below is
 the ruling; the way not taken is kept where it explains it. Two rulings are to wait for `probe` and come back to him:
 Q6 (the dock's silence with no scene) and Q8 (the wait a rebuild costs). Q6 came back and was ruled on 2026-12-22,
-and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
+and Gate 1 (2026-12-22) heard it and ruled Q8. A twelfth, the board's band cut, a thirteenth, singer B's raise, a fourteenth, the address pin's `cast` and `join`,
+and a fifteenth, each tune undeveloped and developed, were ruled before Gate 2's listen.
+Nothing here is open.
 
 1. **The band's notes under a candidate (the intent's question 1).** A song's chords reserve the notes its tune
    needs, so a different tune can change the band's notes a little.
@@ -535,7 +558,8 @@ and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
 2. **Which dials round 1 moves (the intent's question 2).**
    - **Recommended: the seven sets of odds, and `window`, `aHeadroom` and `spanMin`.** Not `leapSteps`,
      `halfCloseSlots` or `landingSlots`: other code reads those as structure (the sweep's checks, the singer's
-     shortest note, the half close), and moving them is a design change, not a tuning.
+     shortest note, the half close), and moving them is a design change, not a tuning. The board's own reading leans
+     on this too: `readIdea` reads Hymn's `leapSteps` by the tune's id to find a variation (§1.1, What reads a tune).
    - **Recommended: cells and families are a list the round file gives whole,** not a subset drawn per candidate.
      Each tune already draws from the list and its reading says what it drew, so the verdicts still speak about
      cells.
@@ -591,6 +615,47 @@ and Gate 1 (2026-12-22) heard it and ruled Q8. Nothing here is open.
     (a) `probe` and `candidate`; (b) `round`, `reading`, `board` and `docs`.
 11. **The roadmap entry (the intent's question 8).** **Recommended: the plan's first task writes roadmap 106** and
     replaces plan.md Stage 9's "No number yet", as the groundwork's did.
+12. **The band under the tune on the board (Crawford, 2026-12-23, before Gate 2's listen).** "One of the backing
+    companies is really piercing. Can we reduce non-melodies by 15%." Asked where, he chose **the board only**, not the
+    app and not phase 4's notes; asked how much, **15% quieter to the ear**: about −2.3 dB (`BOARD_BAND_CUT_DB`,
+    `10 × log₂ 0.85`, loudness doubling every 10 dB). So while the tune sounds, every robot the singer's room dips
+    sits that much further down on the board; the singer and an added part are not touched, and with nobody singing
+    nobody is. The app's room is unchanged. This departs from the intent's "the board plays the room exactly as
+    shipped" (the intent's Q3) by his choice: the board's mix is now one no world plays, a little in the tune's favour.
+    The cut is the board's, set once a page load through a dev-only engine setter (`deepenSingerRoom`, plan Task 21h);
+    the room's dials stay phase 4's.
+13. **Singer B on the board (Crawford, 2026-12-23, after ruling 12's cut).** "I'm having a hard time hearing it ... I
+    want to hear both singer a and singer b, this is for the board." Singer A is the robot that sings the tune; singer
+    B is the singer on an added part beside it (a harmony or a counter-melody; on Kryndara's song 1 chorus, a harmony
+    on all ten bars). In the app singer B takes half singer A's lift, held at least half the margin under A (his
+    ruling, 2026-12-17, "half that boost"). Asked, he chose **the same raise as A**: on the board singer B is lifted
+    from its own voice to `SINGER_MARGIN_DB` over the loudest robot of the band out (the robots out but for singer A
+    and the added parts), never under its floor lift, never over the cap, and with no hold under singer A. Singer A's
+    own lift is unchanged. The app keeps the half lift. Set once a page load through a dev-only engine setter
+    (`liftAddedAsSinger`, plan Task 21i).
+14. **The address pin's `cast` and `join` on the board (Crawford, 2026-12-23).** "Can I add a pin to the url to force a
+    harmonizing singer?" Until now the board's own pin replaced the address's on every Play, so `?pin=` did nothing on
+    `board.html`. Ruled: "add cast and join to the board". The board reads the address's `?pin=` once a mount (dev
+    only, through `readSongPin`) and carries its `cast` and `join`, as typed, on every pin it plays and reads its
+    readings under (before the candidate, so the pin still reads back as the same JSON, plan Task 21g). Nothing new is
+    read from `?pin=`: both are parts it already knows, and the engine reads them as in the app (a bad one is ignored,
+    and `pinFaults` names it). No other part of the address pin is carried. The export does not record them: they
+    change who sings, not the tune written. Plan Task 21j.
+15. **Each tune undeveloped and developed (Crawford, 2026-12-23).** "Is it possible to add a developed version of each
+    melody example for me to hear? perhaps an undeveloped one as well?" Asked which of the code's developments he meant
+    (the tune's own, the band's, the added part, or a tune varied on its return, which nothing writes today), he picked
+    the tune's own: busier against plain. Play stays as it is, the tune developed by the group in front's fullness as
+    the song plays it (MELODY_SYSTEM.md "Developed"). Each row gains two more ways to start a listen of the same
+    candidate: **Undeveloped**, the tune at position 0 on every bar (as written: no calm tie, no busy strike), and
+    **Developed**, the tune at the pass's whole busy count on every bar (every long note struck again halfway that the
+    singer's floor allows; today's rule, so it is only a little busier). Nothing else in the listen moves: the band,
+    the room, the casting; a harmony follows the tune singer's bar as in the app, so it is undeveloped or developed with
+    it, and a counter-melody stays as written. The way travels on the pin the board plays under, as `develop: 'plain'`
+    or `develop: 'busiest'` (never read from `?pin=`; the board sets it, as `once` and `candidate`), before the
+    candidate so the pin still reads back as the same JSON (plan Task 21g); the engine's sung bars read it. Replay
+    plays the row last played in the way it was played; Previous and Next play the neighbour in that way. A verdict is
+    still one a candidate, on the tune; the readings and the export do not change (a reading is the tune as written).
+    Plan Task 21k.
 
 ### 7.2 What Claude assumed
 

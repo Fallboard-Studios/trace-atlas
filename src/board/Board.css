@@ -1,0 +1,106 @@
+/* The listening board's page (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.7, §7.2; plan Task 21): a desk-width
+   page, the picks on one line, the eight rows below. No phone layout. The app's tokens come from src/index.css, which
+   the board's main.tsx loads; the app's body is a fixed, unscrolled frame, so the board's page lets it scroll. */
+
+body {
+  display: block;
+  height: auto;
+  min-height: 100vh;
+  overflow: auto;
+  background-color: var(--color-bg);
+}
+
+.board {
+  color-scheme: dark;
+  box-sizing: border-box;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: var(--spacing-xl) var(--spacing-xl) var(--spacing-2xl);
+  color: var(--color-text-primary-fixed);
+  font-family: var(--font-controls);
+}
+
+.board *,
+.board *::before,
+.board *::after {
+  box-sizing: inherit;
+}
+
+.board h1 {
+  margin: 0 0 var(--spacing-lg);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-heading-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+/* The picks: one line, the round's name beside them and the board's buttons after. */
+.board-picks {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md) var(--spacing-lg);
+  margin: 0 calc(-1 * var(--spacing-xl)) var(--spacing-lg);
+  padding: var(--spacing-md) var(--spacing-xl);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.board-picks label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.board-picks input[type='number'] {
+  width: 5rem;
+}
+
+.board-round {
+  margin-right: auto;
+  color: var(--color-text-muted);
+}
+
+/* The board's controls: plain native controls on the app's surface. Their border is --color-border's hue at a
+   stronger alpha: the token's 0.14 is a panel's hairline, too faint to find a control by. */
+.board button,
+.board input,
+.board select {
+  padding: 4px var(--spacing-md);
+  border: var(--border-width) solid rgba(140, 190, 210, 0.35);
+  border-radius: 4px;
+  background-color: var(--color-surface);
+  color: var(--color-text-primary-fixed);
+  line-height: 1.4;
+}
+
+.board button {
+  cursor: pointer;
+}
+
+.board button:hover:not(:disabled) {
+  border-color: var(--color-accent-b);
+}
+
+.board button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* Focus plain to see on every control (the app's own ring is the browser's, too faint on this dark page). */
+.board button:focus-visible,
+.board input:focus-visible,
+.board select:focus-visible {
+  outline: 2px solid var(--color-accent-b);
+  outline-offset: 2px;
+}
+
+.board button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.board-empty {
+  color: var(--color-text-muted);
+}

@@ -746,9 +746,12 @@ Moved to
 [docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Spec written the same
 day ([docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md)) and its eleven
 questions ruled, each as recommended; plan approved the same day
-([docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md), 24 tasks). Nothing is
-built.** Phase 2 of [the audio overhaul](../intent/audio-overhaul.md), Stage 9 of [plan.md](plan.md) (Crawford,
-2026-12-20); [the idea](../ideas/audio-overhaul/02-listening-board.md).
+([docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md), 24 tasks). Built:
+`probe` and `candidate` merged via PR #715 (`feature/listening-board-probe`, 2026-12-22, after Gate 1); `round`,
+`reading`, `board` and `docs` on `feature/listening-board-board`, waiting on Checkpoint B and his PR.** Phase 2 of
+[the audio overhaul](../intent/audio-overhaul.md), Stage 9 of [plan.md](plan.md) (Crawford, 2026-12-20);
+[the idea](../ideas/audio-overhaul/02-listening-board.md). How it is used:
+[docs/LISTENING_BOARD.md](../LISTENING_BOARD.md).
 
 **What it is.** A dev-only page, `board.html`, that plays one section of one song of a world eight ways through the
 real engine, each with the singer's tune written from a style whose numbers a round file moved inside its ranges.
@@ -769,4 +772,32 @@ modules ([the spec's §0](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md#0-scope-che
 **Two PRs** (the spec's ruling 10), each closing on his listen (the spec's §5.2): `probe` and `candidate` on
 `feature/listening-board-probe`, after Gate 1 (it plays); then `round`, `reading`, `board` and `docs` on
 `feature/listening-board-board`, after Gate 2 (a round on Hymn).
+
+**What shipped.**
+
+- The page, `board.html` on the dev server only (nothing outside `src/board/` imports it, and the build holds none of
+  it): the address's world (Kryndara with no `seed`; a link's `s=` dropped; the address pin's `cast` and `join`
+  carried), a song and a section type picked, the round's eight candidates in rows, each with its dials in words, its
+  tune's reading and rhythm strip, its faults, Keep / Bin / Love and a note kept in local storage, and Export to JSON.
+- A listen: Play, Undeveloped or Developed on a row (the tune as the song develops it, as written, or at its busiest;
+  ruling 15), Replay, Previous and Next. Each rebuilds the roster under the pin (about 0.35 s), plays the section once
+  through its passes, fades each robot sent home on its bar line itself (no scene is mounted; ruling 6), and pauses
+  the world four seconds into the break.
+- The pin's three board-set parts, never read from `?pin=`: `once` (`LaidSection.after`, `heldSection`),
+  `candidate` (`Song.candidate`, `songStyles`, the style handed to every tune reader from the song) and `develop`,
+  set through `setSongPin`; [SONG_SYSTEM.md](../SONG_SYSTEM.md#the-parts-the-listening-board-sets-roadmap-106).
+- The board's own mix, on his rulings: the band a further −2.34 dB under the tune (ruling 12) and singer B lifted as
+  singer A is (ruling 13). The app's mix is unchanged.
+- Two rounds for Hymn: round 1 centred on Hymn, wide; round 2 from his Gate 2 words (fewer steps), no export having
+  been made. Hymn's record in `TUNE_STYLES` is unchanged.
+
+### Open
+
+- **The room's dials** (how far the band dips under the singer, singer B's lift) wait for phase 4; the board's own
+  cut and lift are not the app's.
+- **His Gate 2 boxes:** a reload replaying each candidate the same, and a first export; round 2's proposal waits on
+  his ruling.
+- **The rhythm rule** his round 1 listen raised (an idea's two cells include one with a note off the beat) is phase
+  3's, in [03-tune-styles.md](../ideas/audio-overhaul/03-tune-styles.md) on `docs/audio-overhaul-phase3-notes`.
+- The whole address pin still reaches the board's cold boot world, which logs its `pinFaults` and is never heard.
 

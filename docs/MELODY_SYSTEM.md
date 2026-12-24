@@ -793,8 +793,9 @@ own or a connector. The sheet tables each case.
   before does not lengthen to cover it, a guard and not a rule; the tune sweep's `slot` check lists one, and finds none.
   It gives `ReadNote`s: a slot 0 to 7 of the chord, an octave. How a slot is found is in
   [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#a-tunes-note-and-its-slot).
-- **In bars.** `tuneBar(tune, letter, section, at, singer?)` gives the `MelodyEvent`s of one bar (`TuneAt`: the
-  chord, the bar inside it and the hold): slot `s` falls in bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`,
+- **In bars.** `tuneBar(tune, style, letter, section, at, singer?)` gives the `MelodyEvent`s of one bar (`TuneAt`: the
+  chord, the bar inside it and the hold; `style` the one the tune was written in, `SectionTune.style`, never looked up
+  by the tune's id, since a listening board candidate's tune still says `hymn`: roadmap 106): slot `s` falls in bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`,
   and a note of `n` slots is `n × hold` sixteenths. At a hold of 4 a note that would cross a bar line is cut there and
   struck again on the next bar's first step. Each event carries its `noteIndex`, `octave` and `sixteenths`, no rest and
   no mark; its id is `tune:<letter>:<chord>:<bar>:<k>`. A tune's note is a slot of the chord of the measure it sounds
@@ -1004,7 +1005,8 @@ pin's `join:counter` forces it ([Under the switch](#under-the-switch)).
      for part of a held note).
   5. **In the breath** (after the landing's last slot) the move is the next core tone down, every note, whatever the tune does: the
      two notes walk down, so the answer is heard under the band.
-- **In bars** (`counterBar(tune, letter, section, at, tuneRange, ceiling)`, `tuneBars.ts`; `counterBarOn` in
+- **In bars** (`counterBar(tune, style, letter, section, at, tuneRange, ceiling)`, `tuneBars.ts`, the style as
+  `tuneBar` takes it; `counterBarOn` in
   `songSingers.ts` finds the pass, the chord and the bar as `tuneBarOn` does). `counterOf` is read on the section's
   chords by the tune's own reader and cut into bars by the tune's own cutter, so a note across a bar line at a hold of
   4 is cut and struck again, and every event has a `noteIndex` of 0 to 7 inside its bar; its id is

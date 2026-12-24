@@ -72,9 +72,23 @@ import {
   playAt,
   stopListen,
   BOARD_TAIL_SECONDS,
+  BOARD_BAND_CUT_DB,
+  castJoinOf,
   __resetBoardWorldForTest,
+  BOARD_WORLD,
 } from './boardWorld';
-import { songOf } from '../engine/songForm';
+import {
+  clearBusLifts,
+  liftOf,
+  singerRoomOf,
+  takeFloorLifts,
+  takeSingerLifts,
+  takeSingerRoom,
+} from '../engine/audioEngine/busLifts';
+import { SINGER_MARGIN_DB, singerRoomDipDb } from '../engine/audioEngine/headroom';
+import { ownVoiceLevel } from '../engine/voiceLevel';
+import { holdFor, songOf, songPlace } from '../engine/songForm';
+import { sectionTune } from '../engine/songSingers';
 import { melodyWorldKey } from '../engine/regenerateMelody';
 import { currentSongBands } from '../data/bands/loadingContext';
 import { useAudioStore } from '../stores/audioStore';
@@ -95,7 +109,7 @@ import { killTimeline, setTimeline } from '../animation/timelineMap';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../stores/localeStore';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../stores/attenuationStyleStore';
 import { useUIStore } from '../stores/uiStore';
-import { DockingState } from '../types/Robot';
+import { DockingState, type Robot } from '../types/Robot';
 import type { SongBands } from '../data/bands/bandKeys';
 import type { SongPin } from '../types/song';
 import { MAX_ROBOTS, GAP_SECONDS } from '../constants';
@@ -145,6 +159,7 @@ describe('the board world', () => {
     stationFadeModule.stopStationFades();
     setSongPin(null, true);
     killTimeline(STAND_IN_TIMELINE);
+    clearBusLifts();
     vi.restoreAllMocks();
   });
 
@@ -155,6 +170,81 @@ describe('the board world', () => {
     expect(startAudioBudget).toHaveBeenCalledTimes(1);
     expect(budget.robotsAtStart).toEqual([0]);
     expect(locale().robots).toHaveLength(MAX_ROBOTS);
+  });
+
+  // Task 21h (spec §7.1, ruling 12): 15% quieter to the ear, loudness doubling every 10 dB.
+  it("BOARD_BAND_CUT_DB is 15% quieter to the ear, and buildBoardWorld takes the room's dip that much further down", () => {
+    expect(BOARD_BAND_CUT_DB).toBeCloseTo(-2.34, 2);
+    expect(2 ** (BOARD_BAND_CUT_DB / 10)).toBeCloseTo(0.85, 10);
+
+    buildBoardWorld();
+    takeSingerRoom('s', ['s', 't'], [], ['s', 't']);
+
+    expect(20 * Math.log10(singerRoomOf('t'))).toBeCloseTo(singerRoomDipDb(1) + BOARD_BAND_CUT_DB, 10);
+    expect(singerRoomOf('s'), 'the singer is not cut').toBe(1);
+  });
+
+  // Task 21j (spec §7.1, ruling 14): the address pin's cast and join, as typed, and nothing else of it.
+  it('castJoinOf keeps a pin’s cast and join as typed, and nothing else; none for a pin without them or no pin', () => {
+    const pin: SongPin = {
+      progressions: { verse: 'A:I-IV-V-I' },
+      song: '2',
+      section: '3',
+      sing: '4',
+      cast: 'two',
+      join: 'harmony',
+    };
+    expect(castJoinOf(pin)).toEqual({ cast: 'two', join: 'harmony' });
+    expect(castJoinOf({ progressions: {}, join: 'duet' })).toEqual({ join: 'duet' });
+    expect(castJoinOf({ progressions: {}, song: '1' })).toEqual({});
+    expect(castJoinOf(null)).toEqual({});
+  });
+
+  it("BOARD_WORLD.castJoin reads the address's ?pin=", () => {
+    const was = window.location.href;
+    window.history.replaceState(null, '', '/?seed=kr1nd4ra&x=12&y=68&pin=section:3,cast:two,join:harmony');
+    try {
+      expect(BOARD_WORLD.castJoin()).toEqual({ cast: 'two', join: 'harmony' });
+    } finally {
+      window.history.replaceState(null, '', was);
+    }
+  });
+
+  // Task 21i (spec §7.1, ruling 13): singer B (the added part) takes singer A's raise over the band, not half of it.
+  it('buildBoardWorld lifts the added part SINGER_MARGIN_DB over the loudest band robot, as the singer is lifted', () => {
+    const saw = (gain: number) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 });
+    const voice = (id: string, gain: number): Robot =>
+      ({
+        id,
+        octaveRange: [3, 5],
+        audioAttributes: {
+          adsr: { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 },
+          waveform: 'sine',
+          filterFreq: 0,
+          filterType: 'lowpass',
+          layers: [saw(gain)],
+        },
+      }) as unknown as Robot;
+    const levelOf = (robot: Robot) => {
+      const audio = robot.audioAttributes!;
+      return ownVoiceLevel({
+        layers: audio.layers!.map((l) => ({ type: l.type, gain: l.gain ?? 1, pulseWidth: l.pulseWidth })),
+        adsr: audio.adsr,
+        filterFreq: audio.filterFreq,
+        filterQ: audio.filterQ,
+        filterType: audio.filterType,
+        octaveRange: robot.octaveRange ?? [3, 5],
+      });
+    };
+    const roster = [voice('s', 0.4), voice('l', 0.7), voice('m', 0.5)];
+    const [, loud, mid] = roster;
+    const carried = (robot: Robot) => levelOf(robot) + 20 * Math.log10(liftOf(robot.id));
+
+    buildBoardWorld();
+    takeFloorLifts(['s', 'l', 'm'], roster);
+    takeSingerLifts(0, roster, 's', ['s', 'l', 'm'], () => true, ['m']);
+
+    expect(carried(mid)).toBeCloseTo(carried(loud) + SINGER_MARGIN_DB, 10);
   });
 
   it("playAt opens song 1's third section on the locale's first measure, its band out on that bar and the rest home", async () => {
@@ -258,6 +348,66 @@ describe('the board world', () => {
     } finally {
       useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
     }
+  });
+
+  // Plan Task 20: Board reads the world, its song and its tunes through BOARD_WORLD, never the stores or songOf itself
+  // (spec §4).
+  it("BOARD_WORLD names the address's world, its key and its hold", () => {
+    buildBoardWorld();
+    useLoadingStore.getState().setLoading({ theme: 'trench', aspects: {} });
+    try {
+      const { coordinates } = locale();
+      expect(BOARD_WORLD.identity()).toEqual({
+        seed: DEFAULT_PELAGOS.name,
+        x: coordinates.x,
+        y: coordinates.y,
+        theme: 'trench',
+        worldKey: melodyWorldKey(DEFAULT_LOCALE_ID),
+      });
+      useAudioStore.setState({ bpm: 150 });
+      expect(BOARD_WORLD.hold()).toBe(holdFor(150));
+      useAudioStore.setState({ bpm: 70 });
+      expect(BOARD_WORLD.hold()).toBe(holdFor(70));
+      expect(holdFor(150)).not.toBe(holdFor(70));
+    } finally {
+      useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
+    }
+  });
+
+  it("BOARD_WORLD's song is songOf's under the pin and the installed theme's bands, and its tune sectionTune's at the song's place", () => {
+    buildBoardWorld();
+    const worldKey = melodyWorldKey(DEFAULT_LOCALE_ID);
+    useLoadingStore.getState().setLoading({ theme: 'trench', aspects: {} });
+    try {
+      for (const song of [1, 2, 3]) {
+        const pin: SongPin = { progressions: {}, song: String(song), section: '2', once: true };
+        const sung = BOARD_WORLD.songOf(song, pin);
+        expect(sung).toEqual(songOf(worldKey, song, pin, currentSongBands()));
+        expect(BOARD_WORLD.songPlace(song)).toBe(songPlace(worldKey, song));
+        sung.sections.forEach((_, index) => {
+          expect(
+            BOARD_WORLD.sectionTune(song, sung, index),
+            `song ${song} section ${index}`
+          ).toEqual(sectionTune(worldKey, songPlace(worldKey, song), sung, index));
+        });
+      }
+      // Trench's bands lay some song otherwise than Classic's, so the case can tell the bands were handed.
+      const moved = [1, 2, 3].some(
+        (song) =>
+          JSON.stringify(BOARD_WORLD.songOf(song, pinAt('2'))) !==
+          JSON.stringify(songOf(worldKey, song, pinAt('2')))
+      );
+      expect(moved).toBe(true);
+    } finally {
+      useLoadingStore.getState().setLoading({ ...DEFAULT_LOADING });
+    }
+  });
+
+  it('BOARD_WORLD plays, stops, builds and picks through the functions the board already had', () => {
+    expect(BOARD_WORLD.build).toBe(buildBoardWorld);
+    expect(BOARD_WORLD.playAt).toBe(playAt);
+    expect(BOARD_WORLD.stopListen).toBe(stopListen);
+    expect(BOARD_WORLD.firstSectionOf).toBe(firstSectionOf);
   });
 
   describe('the end of a listen', () => {

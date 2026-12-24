@@ -410,6 +410,9 @@ export interface SungWorld {
   worldKey: string;
   place: number;
   song: Song;
+  /** The tune's position fixed for a listen (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §7.1, ruling 15): `plain` as
+   *  written, `busiest` the pass's whole busy count; none, the group in front's fullness leads. The board's pin only. */
+  develop?: SongPin['develop'];
 }
 
 /** A robot of the roster as the sung bars read it: its id and its development floor. */
@@ -550,6 +553,9 @@ export function sungBarsOn(
   const section = world.song.sections[laid.index];
   const letter = passLetterOn(sung, section, laid, measure);
   const changes = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
+  /** The tune's position at a voice's fullness, unless the world fixes it (ruling 15). */
+  const positionOf = (fullness: number): number =>
+    world.develop === 'plain' ? 0 : world.develop === 'busiest' ? changes.busy : positionAtFullness(fullness, changes.busy, changes.calm);
   for (const id of voices) {
     // A voice with no part (never one laid in its spell) or no place in the roster (a robot deleted while its section
     // is laid) has nothing to sing: no default stands in for either.
@@ -560,7 +566,7 @@ export function sungBarsOn(
       id,
       tuneBarOn(sung, section, laid, measure, {
         range: TUNE_OCTAVES,
-        position: positionAtFullness(part.fullness, changes.busy, changes.calm),
+        position: positionOf(part.fullness),
         floor: robot.floor,
       })
     );

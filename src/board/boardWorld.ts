@@ -3,6 +3,7 @@
 // ========================================
 import { currentSongBands } from '../data/bands/loadingContext';
 import { AudioEngine } from '../engine/AudioEngine';
+import { deepenSingerRoom, liftAddedAsSinger } from '../engine/audioEngine/busLifts';
 import {
   cancelSchedule,
   getTickSeconds,
@@ -11,7 +12,10 @@ import {
   subscribeToMeasure,
 } from '../engine/beatClock';
 import { melodyWorldKey } from '../engine/regenerateMelody';
-import { songOf } from '../engine/songForm';
+import { holdFor, songOf, songPlace } from '../engine/songForm';
+import { sectionTune, type SectionTune } from '../engine/songSingers';
+import type { ThemeId } from '../data/bands/themes';
+import { currentWorldIdentity } from '../utils/worldIdentity';
 import { startAudioBudget } from '../systems/audioBudgetSystem';
 import { bootWorld } from '../systems/worldBoot';
 import {
@@ -23,11 +27,11 @@ import { powerController } from '../systems/powerController';
 import { useAudioStore } from '../stores/audioStore';
 import { useLocaleStore } from '../stores/localeStore';
 import { getActiveLocaleId } from '../utils/localeHelpers';
-import { setSongPin } from '../utils/debugParams';
+import { readSongPin, setSongPin } from '../utils/debugParams';
 import { isDockMuted, isRobotSounding } from '../utils/robotAudibility';
-import { BEATS_PER_MEASURE } from '../constants';
+import { BEATS_PER_MEASURE, DEV_TUNING } from '../constants';
 import { DockingState } from '../types/Robot';
-import type { LaidSection, SectionType, SongPin } from '../types/song';
+import type { LaidSection, SectionType, Song, SongPin } from '../types/song';
 
 // ========================================
 // STATE
@@ -52,6 +56,11 @@ let listen: { unsubscribe: () => void; pause: ReturnType<typeof setTimeout> | nu
  *  section could start. */
 export const BOARD_TAIL_SECONDS = 4;
 
+/** The board's band cut (spec §7.1, ruling 12; Crawford, 2026-12-23: "one of the backing companies is really piercing",
+ *  the band 15% quieter, to the ear, on the board only): about −2.34 dB, loudness doubling every 10 dB. Every robot the
+ *  singer's room dips sits this much further down while the tune sounds; the app's room is unchanged. */
+export const BOARD_BAND_CUT_DB = 10 * Math.log2(0.85);
+
 /**
  * The board's world (docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md §1.2): the address's, built once a page load. The
  * Audio Load Budget starts first, as src/main.tsx starts it before the first power-on, so a listen plays under the
@@ -62,6 +71,9 @@ export const BOARD_TAIL_SECONDS = 4;
 export function buildBoardWorld(): void {
   if (built) return;
   built = true;
+  deepenSingerRoom(BOARD_BAND_CUT_DB);
+  // Singer B lifted as singer A is (spec §7.1, ruling 13): both singers heard over the band.
+  liftAddedAsSinger(true);
   startAudioBudget();
   bootWorld(getActiveLocaleId());
 }
@@ -268,9 +280,94 @@ function watchForEnd(
   listen = current;
 }
 
-/** Test seam: back to a page load that has built nothing and queued no build, so a test that fails with a start held
- *  leaves no queue for the next to wait on. Never called by the app. */
+// ========================================
+// THE BOARD'S WORLD, AS THE PAGE READS IT (spec §1.7, §4; plan Task 20)
+// ========================================
+
+/** The world a listen is heard in (§1.7): its seed (the Attenuation Style's name), its coordinates, its theme, and its
+ *  key, the one its songs are drawn on (melodyWorldKey of the active locale, `x:y`). */
+export interface BoardIdentity {
+  readonly seed: string;
+  readonly x: number;
+  readonly y: number;
+  readonly theme: ThemeId;
+  readonly worldKey: string;
+}
+
+/** Everything the board's page asks of its world (spec §4): only this module reads the stores, the engine and the
+ *  song, so Board takes one of these, BOARD_WORLD by default and a fake in a test. */
+export interface BoardWorld {
+  /** buildBoardWorld. */
+  readonly build: () => void;
+  /** The address's world (BoardIdentity). */
+  readonly identity: () => BoardIdentity;
+  /** The address pin's `cast` and `join`, as typed, carried on every pin the board plays (spec §7.1, ruling 14). */
+  readonly castJoin: () => Pick<SongPin, 'cast' | 'join'>;
+  /** Bars a chord holds at the world's tempo, as a section is laid (songForm's holdFor). */
+  readonly hold: () => 1 | 2 | 4;
+  /** Song `song`'s place in the world's setlist (songPlace). */
+  readonly songPlace: (song: number) => number;
+  /** Song `song` under `pin`, in the installed theme's song bands (songOf). */
+  readonly songOf: (song: number, pin: SongPin) => Song;
+  /** What section `index` (from 0) of `sung`, song `song` of the world, sings (sectionTune at the song's place). */
+  readonly sectionTune: (song: number, sung: Song, index: number) => SectionTune | undefined;
+  /** firstSectionOf. */
+  readonly firstSectionOf: typeof firstSectionOf;
+  /** playAt. */
+  readonly playAt: typeof playAt;
+  /** stopListen: called by Board when a pick changes under a listen (plan Task 21b). */
+  readonly stopListen: typeof stopListen;
+}
+
+/** The address's world: the loaded identity (worldIdentity's), its key the one the board's songs are read on
+ *  (melodyWorldKey of the active locale, as BOARD_WORLD's songOf reads it), so a candidate's stream and the song's
+ *  can never part (plan Task 21d). A board always has a world: the stores roll one at module load, and the address
+ *  names it. */
+function identity(): BoardIdentity {
+  const loaded = currentWorldIdentity();
+  if (!loaded) throw new Error('the board has no world loaded');
+  const { x, y } = loaded.coordinates;
+  return {
+    seed: loaded.attenuationStyleName,
+    x,
+    y,
+    theme: loaded.theme,
+    worldKey: melodyWorldKey(getActiveLocaleId()),
+  };
+}
+
+/** A pin's `cast` and `join` as typed, each only where the pin has it, and nothing else of it; none for no pin (spec
+ *  §7.1, ruling 14; plan Task 21j). */
+export function castJoinOf(pin: SongPin | null): Pick<SongPin, 'cast' | 'join'> {
+  return {
+    ...(pin?.cast !== undefined && { cast: pin.cast }),
+    ...(pin?.join !== undefined && { join: pin.join }),
+  };
+}
+
+/** The board's world (BoardWorld): this module's functions, the song read at the address's key in the installed
+ *  theme's bands. */
+export const BOARD_WORLD: BoardWorld = {
+  build: buildBoardWorld,
+  identity,
+  castJoin: () => castJoinOf(readSongPin(window.location.search, DEV_TUNING)),
+  hold: () => holdFor(useAudioStore.getState().bpm),
+  songPlace: (song) => songPlace(melodyWorldKey(getActiveLocaleId()), song),
+  songOf: (song, pin) => songOf(melodyWorldKey(getActiveLocaleId()), song, pin, currentSongBands()),
+  sectionTune: (song, sung, index) => {
+    const worldKey = melodyWorldKey(getActiveLocaleId());
+    return sectionTune(worldKey, songPlace(worldKey, song), sung, index);
+  },
+  firstSectionOf,
+  playAt,
+  stopListen,
+};
+
+/** Test seam: back to a page load that has built nothing, queued no build, cut no band and lifted no singer B, so a
+ *  test that fails with a start held leaves no queue for the next to wait on. Never called by the app. */
 export function __resetBoardWorldForTest(): void {
   built = false;
   building = null;
+  deepenSingerRoom(0, true);
+  liftAddedAsSinger(false, true);
 }
