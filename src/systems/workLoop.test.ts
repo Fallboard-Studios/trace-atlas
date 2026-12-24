@@ -19,6 +19,8 @@ import {
   onRobotMounted,
   enterOnBar,
   arcRunning,
+  lastBarIn,
+  getLastBarAt,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
 import { placeDistrict } from './districts';
@@ -2812,5 +2814,119 @@ describe('workLoop — the decoration tier (Job decorations Task 5, spec Assumpt
       clearRobotMotionRegistry();
       document.body.innerHTML = '';
     }
+  });
+});
+
+// Roadmap 107 Task 12 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4): the cue tick tells the loop, every sixteenth, the
+// seconds until a Recalled robot's last bar is heard; the loop keeps it as a deadline on its own clock.
+describe('workLoop — the last bar\'s time (roadmap 107 Task 12, spec §1.4)', () => {
+  /** r1 Recalled and in transit to its site, the loop running at clock 100. */
+  function recalledInTransit() {
+    const { a } = sitesForSwitch();
+    registerLocale([a], [robot('r1', { x: 200, y: 200 }, { docking: 'recalled', activity: 'transit' })]);
+    startWorkLoop(LOCALE, { now, backHosts: false });
+    mount('r1');
+  }
+
+  it('stores the deadline against the loop\'s clock: now plus the seconds', () => {
+    recalledInTransit();
+    lastBarIn('r1', 3);
+    expect(getLastBarAt('r1')).toBe(103);
+  });
+
+  it('a second call overwrites the first (a tempo change reaches it on the next sixteenth)', () => {
+    recalledInTransit();
+    lastBarIn('r1', 3);
+    clock = 100.125;
+    lastBarIn('r1', 5);
+    expect(getLastBarAt('r1')).toBe(105.125);
+  });
+
+  it('the deadline is on the loop\'s clock, not the wall\'s: a pause\'s span is not counted', () => {
+    recalledInTransit();
+    clock = 101; pauseWorkLoop();
+    clock = 200; resumeWorkLoop(); // 99 s paused: loop time at wall 200 is 101
+    lastBarIn('r1', 3);
+    expect(getLastBarAt('r1')).toBe(104);
+  });
+
+  it('each robot keeps its own; one never told has none', () => {
+    recalledInTransit();
+    setRobots([...robots(), robot('r2', { x: 400, y: 200 }, { docking: 'recalled', activity: 'waiting' })]);
+    lastBarIn('r1', 3);
+    lastBarIn('r2', 7);
+    expect(getLastBarAt('r1')).toBe(103);
+    expect(getLastBarAt('r2')).toBe(107);
+    expect(getLastBarAt('r3')).toBeUndefined();
+  });
+
+  it.each(['transit', 'hiding'] as const)("the record is dropped when the robot goes Active ('%s')", (activity) => {
+    recalledInTransit();
+    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { activity });
+    lastBarIn('r1', 3);
+    land('r1', 'active', 'active');
+    expect(getLastBarAt('r1')).toBeUndefined();
+  });
+
+  it("a recall or a dock leaves it", () => {
+    recalledInTransit();
+    lastBarIn('r1', 3);
+    onLifecycleChange(LOCALE, 'r1', 'recalled');
+    onLifecycleChange(LOCALE, 'r1', 'docked');
+    expect(getLastBarAt('r1')).toBe(103);
+  });
+
+  it("the record is dropped when the robot reaches 'offstage' at the end of its entry", () => {
+    const { a } = workingAtA();
+    land('r1', 'recalled', 'recalled');
+    finish('work-r1');
+    finish('swim-r1');
+    expect(get('r1').activity).toBe('hiding');
+    expect(getSiteState(a.id)?.heldBy).toBeUndefined();
+    lastBarIn('r1', 3);
+    enterOnBar('r1', 2);
+    expect(getLastBarAt('r1')).toBe(103); // still hiding: kept
+    land('r1', 'docked', 'docked');
+    finish('station-r1');
+    expect(get('r1').activity).toBe('offstage');
+    expect(getLastBarAt('r1')).toBeUndefined();
+  });
+
+  it("the record is dropped when a mount hides a Docked robot 'offstage'", () => {
+    recalledInTransit();
+    lastBarIn('r1', 3);
+    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'docked' });
+    onRobotMounted(LOCALE, 'r1');
+    expect(get('r1').activity).toBe('offstage');
+    expect(getLastBarAt('r1')).toBeUndefined();
+  });
+
+  it('stop drops every record: a new run starts with none', () => {
+    recalledInTransit();
+    lastBarIn('r1', 3);
+    stopWorkLoop();
+    expect(getLastBarAt('r1')).toBeUndefined();
+    startWorkLoop(LOCALE, { now, backHosts: false });
+    expect(getLastBarAt('r1')).toBeUndefined();
+  });
+
+  it('a no-op with no loop running', () => {
+    const { a } = sitesForSwitch();
+    registerLocale([a], [robot('r1', { x: 200, y: 200 }, { docking: 'recalled', activity: 'transit' })]);
+    expect(() => lastBarIn('r1', 3)).not.toThrow();
+    startWorkLoop(LOCALE, { now, backHosts: false });
+    expect(getLastBarAt('r1')).toBeUndefined();
+  });
+
+  it('a deadline told and dropped touches no AudioEngine function (Strict Separation)', () => {
+    const spies = Object.entries(AudioEngine)
+      .filter(([, v]) => typeof v === 'function')
+      .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+    expect(spies.length).toBeGreaterThan(10);
+    recalledInTransit();
+    lastBarIn('r1', 3);
+    land('r1', 'active', 'active');
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    for (const spy of spies) spy.mockRestore();
   });
 });

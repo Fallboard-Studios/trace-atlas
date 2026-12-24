@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startStageCues, stopStageCues } from './stageCues';
-import { arcRunning, enterOnBar } from './workLoop';
+import { arcRunning, enterOnBar, lastBarIn } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { DEFAULT_LOCALE_ID } from '../stores/attenuationStyleStore';
@@ -28,7 +28,7 @@ vi.mock('../engine/beatClock', () => ({
 
 // The loop's side is its own suite's (workLoop.test.ts); here enterOnBar's call is read, and arcRunning answers from
 // `arcs` (below), which enterOnBar fills and a test empties when the arc ends.
-vi.mock('./workLoop', () => ({ enterOnBar: vi.fn(), arcRunning: vi.fn() }));
+vi.mock('./workLoop', () => ({ enterOnBar: vi.fn(), arcRunning: vi.fn(), lastBarIn: vi.fn() }));
 
 // ========================================
 // HELPERS
@@ -417,5 +417,101 @@ describe('stageCues — a Recalled robot waits at its port for its hold (roadmap
     tickIn(11, 1);
     expect(fade).not.toHaveBeenCalled();
     expect(enterOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK);
+  });
+});
+
+// Roadmap 107 Task 12 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5 step 1): every sixteenth, each Recalled robot with a
+// hold is told the seconds until its hold's last bar (measure hold − 1) is heard to begin, whatever it is doing.
+describe('stageCues — the last bar\'s time reaches the loop (roadmap 107 Task 12)', () => {
+  const tickIn = (measure: number, step: number, time = 100 + measure * SIXTEENTHS * TICK + step * TICK): number => {
+    vi.mocked(positionAt).mockReturnValue({ step, sixteenth: measure * SIXTEENTHS + step - 1, measure });
+    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](time);
+    return time;
+  };
+  const recalled = (id: string, hold: number, overrides: Partial<Robot> = {}) =>
+    makeRobot(id, { docking: DockingState.Recalled, dockingHoldUntilMeasure: hold, activity: 'transit', ...overrides });
+
+  it('a Recalled robot with a hold gets the seconds to the start of its last bar on the tick that sees it', () => {
+    setRoster([recalled('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(9, 5); // sixteenth 148; the last bar (measure 11) starts on sixteenth 176
+    expect(lastBarIn).toHaveBeenCalledTimes(1);
+    expect(lastBarIn).toHaveBeenCalledWith('r1', 28 * TICK);
+  });
+
+  it('it is told again on every tick, the value counting down', () => {
+    setRoster([recalled('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(10, 1);
+    tickIn(10, 2);
+    tickIn(11, 1);
+    expect(vi.mocked(lastBarIn).mock.calls).toEqual([
+      ['r1', 16 * TICK],
+      ['r1', 15 * TICK],
+      ['r1', 0],
+    ]);
+  });
+
+  it('a tempo change reaches it on the next tick: the seconds are the tick\'s own length', () => {
+    setRoster([recalled('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(10, 1);
+    vi.mocked(getTickSeconds).mockReturnValue(0.25);
+    tickIn(10, 2);
+    expect(lastBarIn).toHaveBeenLastCalledWith('r1', 15 * 0.25);
+  });
+
+  it('the seconds are as heard: the lead from the tick\'s time to the speakers is added', () => {
+    heard.mockReturnValue(0.09);
+    setRoster([recalled('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    const time = tickIn(10, 1);
+    expect(heard).toHaveBeenCalledWith(time);
+    expect(lastBarIn).toHaveBeenCalledWith('r1', 16 * TICK + 0.09);
+  });
+
+  it('past the start of the last bar the seconds go below zero', () => {
+    setRoster([recalled('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 5);
+    expect(lastBarIn).toHaveBeenCalledWith('r1', -4 * TICK);
+  });
+
+  it.each<RobotActivity>(['transit', 'working', 'waiting', 'leaving', 'hiding'])('it is told whatever it is doing: %s', (a) => {
+    setRoster([recalled('r1', 12, { activity: a })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(10, 1);
+    expect(lastBarIn).toHaveBeenCalledWith('r1', 16 * TICK);
+  });
+
+  it('a Recalled robot with no hold, an Active one, a Docked one and an Undocking one are not told', () => {
+    setRoster([
+      recalled('r1', 12, { dockingHoldUntilMeasure: undefined }),
+      makeRobot('r2', { docking: DockingState.Active, activity: 'transit', dockingHoldUntilMeasure: 12 }),
+      makeRobot('r3', { docking: DockingState.Docked, activity: 'offstage', dockingHoldUntilMeasure: 12 }),
+      makeRobot('r4', { docking: DockingState.Undocking, activity: 'offstage', dockingHoldUntilMeasure: 12 }),
+    ]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(10, 1);
+    expect(lastBarIn).not.toHaveBeenCalled();
+  });
+
+  it('each Recalled robot is told its own', () => {
+    setRoster([recalled('r1', 12), recalled('r2', 14)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(10, 1);
+    expect(lastBarIn).toHaveBeenCalledWith('r1', 16 * TICK);
+    expect(lastBarIn).toHaveBeenCalledWith('r2', 48 * TICK);
+  });
+
+  it('with no position or no tick length nobody is told', () => {
+    setRoster([recalled('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    vi.mocked(getTickSeconds).mockReturnValue(undefined);
+    tickIn(10, 1);
+    vi.mocked(getTickSeconds).mockReturnValue(TICK);
+    vi.mocked(positionAt).mockReturnValue(undefined);
+    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](10);
+    expect(lastBarIn).not.toHaveBeenCalled();
   });
 });

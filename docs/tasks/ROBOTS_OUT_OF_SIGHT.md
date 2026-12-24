@@ -711,7 +711,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   fixed the fixture's activity and a stale `mutedIds` comment. Older test titles and `Robot.ts`'s comment that still
   say "charging" or "in its station" are left for Task 32.
 
-- [ ] **Task 12: `stageCues.ts`, `workLoop.ts` — the last bar's time reaches the loop**
+- [x] **Task 12: `stageCues.ts`, `workLoop.ts` — the last bar's time reaches the loop**
 
   **Description:** `workLoop.ts` exports `lastBarIn(robotId, seconds)`: with the loop live it stores `loop.now() +
   seconds` in `lastBarAt`, overwriting; `getLastBarAt(robotId)` reads it for tests. The record is dropped when the
@@ -725,9 +725,9 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   the record is gone after `'active'`, after `'offstage'` and after stop; a no-op with no loop.
 
   **Acceptance criteria:**
-  - [ ] The seconds are to the start of measure `dockingHoldUntilMeasure − 1` as heard (spec §1.4, §1.5).
-  - [ ] A tempo change reaches the loop on the next sixteenth (the value is overwritten each tick; §7.1 A2).
-  - [ ] The loop reads no transport and calls no engine function.
+  - [x] The seconds are to the start of measure `dockingHoldUntilMeasure − 1` as heard (spec §1.4, §1.5).
+  - [x] A tempo change reaches the loop on the next sixteenth (the value is overwritten each tick; §7.1 A2).
+  - [x] The loop reads no transport and calls no engine function.
 
   **Mutants:** the last bar taken as the hold (one bar late); `secondsUntilHeard` left out; the record kept past
   `'active'`; the deadline stored on the wall clock, not the loop's (wrong after a pause).
@@ -740,6 +740,21 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** `LoopRun` gains `lastBarAt` (a map by robot id), so stop
+  drops every record with the run. `lastBarIn` sets `run.now() + seconds`; `getLastBarAt` reads it. Dropped in
+  `onLifecycleChange 'active'` and at both `'offstage'` writes (`finishEntry`, `hideAtStation`). The cue tick reads
+  `secondsUntilHeard(time)` once per tick (`lead`, now shared with `enterOnBar`'s call) and tells every Recalled robot
+  with a hold, whatever its activity, before the `'hiding'` filter; the value goes below zero once the last bar has
+  begun. RED first: a new describe in each test file (the stageCues one: the exact seconds, counting down, a tempo
+  change, the lead, below zero, every activity, no hold / Active / Docked / Undocking told nothing, two robots, no
+  position or tick; the workLoop one: the loop's clock, overwrite, a pause's span not counted, two robots, dropped at
+  `'active'` from transit and hiding, kept through a recall and a dock, dropped at the entry's `'offstage'` and at a
+  mount's, gone after stop, a no-op with no loop, no engine call). All four mutants killed, and each `'offstage'` drop
+  removed is caught too. Verification: 2 files, 226 passed; the 9 other files that mock the loop or start the cue
+  tick: 370 passed; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed once, APPROVE, two nits
+  left as they are (the no-loop test's last assertion adds little; `secondsUntilHeard` is now read every tick, no side
+  effect).
 
 ### Phase 5: Leaving
 

@@ -6,7 +6,8 @@
 // measure or more left to the bar (EXIT_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that sees
 // it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
 // engine's ramp (AudioEngine.scheduleExitFade) and the loop's entry arc (workLoop.enterOnBar) run over the same
-// seconds and end on the bar line, where the arc's end writes 'offstage'.
+// seconds and end on the bar line, where the arc's end writes 'offstage'. Each tick it also tells the loop when every
+// Recalled robot's last bar is heard to begin (workLoop.lastBarIn; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5).
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). No record of its own beyond the repeat's
@@ -15,7 +16,7 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { arcRunning, enterOnBar } from './workLoop';
+import { arcRunning, enterOnBar, lastBarIn } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
@@ -28,6 +29,8 @@ import { DockingState } from '../types/Robot';
 
 let scheduleId: string | null = null;
 
+const SIXTEENTHS_PER_MEASURE = BEATS_PER_MEASURE * 4;
+
 // ========================================
 // THE TICK
 // ========================================
@@ -36,10 +39,17 @@ function onTick(localeId: string, time: number): void {
   const at = positionAt(time);
   const tick = getTickSeconds(time);
   if (!at || tick === undefined) return;
-  const left = BEATS_PER_MEASURE * 4 - (at.step - 1);
+  const left = SIXTEENTHS_PER_MEASURE - (at.step - 1);
   const robots = useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
+  const lead = AudioEngine.secondsUntilHeard(time);
 
   for (const robot of robots) {
+    // The last bar's time (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5 step 1): the seconds until the hold's last bar
+    // (measure hold − 1) is heard to begin, told every tick whatever the robot is doing, so a tempo change reaches the
+    // loop on the next sixteenth. Below zero once that bar has begun.
+    if (robot.docking === DockingState.Recalled && robot.dockingHoldUntilMeasure !== undefined) {
+      lastBarIn(robot.id, ((robot.dockingHoldUntilMeasure - 1) * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
+    }
     if (robot.activity !== 'hiding') continue;
     const soloed = robot.audioMode === 'solo';
     // An entry has started while the engine holds the robot's fade (gone at every Active landing) or the loop runs its
@@ -58,7 +68,7 @@ function onTick(localeId: string, time: number): void {
     const seconds = left * tick;
     if (!soloed) AudioEngine.scheduleExitFade(robot.id, time, seconds);
     // The tick runs a lookahead ahead of its audio: the arc, which starts now, runs on until the fade is heard to end.
-    enterOnBar(robot.id, seconds + AudioEngine.secondsUntilHeard(time));
+    enterOnBar(robot.id, seconds + lead);
   }
 }
 

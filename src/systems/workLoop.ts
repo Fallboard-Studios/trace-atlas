@@ -126,6 +126,9 @@ interface LoopRun {
   /** Wall-clock seconds as given (`WorkLoopOptions.now`, default `gsap.ticker.time`); only `now` above reads it. */
   baseNow: () => number;
   rand: () => number;
+  /** When each Recalled robot's last bar (measure `dockingHoldUntilMeasure − 1`) is heard to begin, on `now`'s clock,
+   *  by robot id (spec §1.4). Told every sixteenth by the cue tick (lastBarIn); dropped at 'active' and 'offstage'. */
+  lastBarAt: Map<string, number>;
 }
 
 type RobotLayer = NonNullable<Robot['layer']>;
@@ -698,8 +701,12 @@ export function arcRunning(robotId: string): boolean {
 function finishEntry(loop: LoopRun, robotId: string): void {
   const robot = robotOf(loop, robotId);
   if (!robot) return;
-  if (robot.docking === DockingState.Active) exitStation(loop, robot);
-  else write(loop, robotId, { activity: 'offstage' });
+  if (robot.docking === DockingState.Active) {
+    exitStation(loop, robot);
+  } else {
+    loop.lastBarAt.delete(robotId);
+    write(loop, robotId, { activity: 'offstage' });
+  }
 }
 
 /** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), offstage. */
@@ -712,6 +719,7 @@ function hideAtStation(localeId: string, robot: Robot, stations: Station[]): voi
   placeRow(robot, 1);
   // Stations are in the front row. Hidden, so the slot change shows nothing.
   const layer = rowOfRobot(robot) === 'background' ? { layer: 'foreground' as const } : {};
+  run?.lastBarAt.delete(robot.id);
   writeTo(localeId, robot.id, { activity: 'offstage', position, ...layer, ...(station ? { stationId: station.id } : {}) });
 }
 
@@ -790,6 +798,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     // Frozen at the pause's start while paused; otherwise wall time less every paused span.
     now: () => (pauseAtBase ?? baseNow()) - pausedSeconds,
     rand: options.rand ?? Alea(`${localeId}:work`),
+    lastBarAt: new Map(),
   };
   run = loop;
   for (const robot of robotsOf(localeId)) {
@@ -799,8 +808,9 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
 
 /**
  * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `station-*` and `dissolve-*` timeline is
- * killed and the site state cleared. A job in progress is first run to its end without its
- * callback, so the orbiters are back on their docks and the bob at rest before they're unlocked.
+ * killed and the site state and last-bar deadlines cleared (they go with the run). A job in
+ * progress is first run to its end without its callback, so the orbiters are back on their docks
+ * and the bob at rest before they're unlocked.
  * Every dissolve copy goes. A robot written to the other row stays there (a slot is not undone).
  * Idempotent.
  */
@@ -871,6 +881,21 @@ export function enterOnBar(robotId: string, seconds: number): void {
 }
 
 /**
+ * The seconds until a Recalled robot's last bar is heard to begin (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4), told by the
+ * stage cue tick every sixteenth: kept as a deadline on the loop's own clock (`now() + seconds`), each call overwriting
+ * the last, so a tempo change reaches it on the next sixteenth and a pause moves it with the clock. The loop reads no
+ * transport. Dropped at 'active', at 'offstage' and on stop. A no-op with no loop running.
+ */
+export function lastBarIn(robotId: string, seconds: number): void {
+  run?.lastBarAt.set(robotId, run.now() + seconds);
+}
+
+/** A robot's last-bar deadline on the loop's clock (lastBarIn), for tests. Undefined if none, or with no loop. */
+export function getLastBarAt(robotId: string): number | undefined {
+  return run?.lastBarAt.get(robotId);
+}
+
+/**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
  * `'recalled'`: in transit, the swim is dropped and the site released with no cooldown; waiting,
  * the bob is dropped — either way it heads home now. Working or emerging, the leg finishes first
@@ -891,6 +916,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
     abandonSites(loop, robotId);
     returnToStation(loop, settle(loop, robotOf(loop, robotId)!));
   } else if (to === 'active') {
+    loop.lastBarAt.delete(robotId);
     if (robot.activity === 'offstage') {
       exitStation(loop, robot);
     } else if (robot.activity === 'leaving') {
