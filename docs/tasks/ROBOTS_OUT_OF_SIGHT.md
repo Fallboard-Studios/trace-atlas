@@ -432,7 +432,7 @@ decision) and the Architecture Decisions. The other two Considers and three of i
 they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own as a check independent of the code
 (`midgroundSilhouettes.test.tsx` and `workSites.test.ts` do the same), and `movedSolid` (Task 5's Done note).
 
-- [ ] **Task 7a: `midgroundSilhouettes.ts`, `cover.ts` — one reading of what a depth draws**
+- [x] **Task 7a: `midgroundSilhouettes.ts`, `cover.ts` — one reading of what a depth draws**
 
   **Description:** `cover.ts`'s `depthSolids` and `midgroundSilhouettes()` each filter the actors to a depth and lay
   out its pipe bridges, and `getRowCover` and `getMidgroundSilhouettes` each look up a locale's actors and ground. A
@@ -444,8 +444,8 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Proof:** Read — a refactor; `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass unmodified. No new test.
 
   **Acceptance criteria:**
-  - [ ] Neither module's other functions filter by depth, call `pipeBridgeLayout` or look up a locale's ground.
-  - [ ] `cover.test.ts`, `midgroundSilhouettes.test.tsx` and the loop's tests pass unmodified.
+  - [x] Neither module's other functions filter by depth, call `pipeBridgeLayout` or look up a locale's ground.
+  - [x] `cover.test.ts`, `midgroundSilhouettes.test.tsx` and the loop's tests pass unmodified.
 
   **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx
   src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
@@ -455,6 +455,14 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Files:** `src/systems/midgroundSilhouettes.ts`, `src/systems/cover.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `drawnAtDepth` and `placedWorld` are exported from
+  `midgroundSilhouettes.ts`. `midgroundSilhouettes()`, `getMidgroundSilhouettes`, `cover.ts`'s `depthSolids` and
+  `getRowCover` read through them, and `cover.ts` no longer imports `pipeBridgeLayout`, the locale store, the noise
+  maps or `getTerrainProfile`. The bridges keep their order (each bridge's bar, then its post). `getRowCover` now
+  looks the ground up on a cache hit too: `getTerrainProfile` is cached per locale, so that is two map reads. No test
+  changed: the four files named, plus `layerSwitch.test.ts` and `stations.test.ts` (the module's other importers), 6
+  files and 333 tests, pass; `build:types` and lint clean.
 
 - [ ] **Task 7b: `cover.ts` — both rows built at once**
 

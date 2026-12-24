@@ -1,14 +1,12 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { depthOf, rooftopElement, sceneryElement } from './midgroundSilhouettes';
-import { getTerrainProfile, groundYAt, type Step } from './terrainProfile';
+import { drawnAtDepth, placedWorld, rooftopElement, sceneryElement } from './midgroundSilhouettes';
+import { groundYAt, type Step } from './terrainProfile';
 import type { Box } from '../types/Box';
 import type { Robot } from '../types/Robot';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
-import { pipeBridgeLayout, type BridgeRect } from '../components/actors/scenery/pipeBridgeLayout';
-import { useLocaleStore } from '../stores/localeStore';
-import { getLocaleNoiseMap } from '../utils/noiseMaps';
+import type { BridgeRect } from '../components/actors/scenery/pipeBridgeLayout';
 import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
 import { COVER_CELL, COVER_STEP, EDGE_PREFERENCE, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
 import { ActorType, type Actor } from '../types/Actor';
@@ -142,10 +140,8 @@ function actorSolids(actor: Actor): SolidShape[] {
 
 /** Everything solid OceanScene draws at one depth: its factories and scenery, then its pipe bridges (bar and post). */
 function depthSolids(actors: readonly Actor[], depth: 'foreground' | 'midground'): SolidShape[] {
-  const at = actors.filter((a) => depthOf(a) === depth);
-  const bridges = pipeBridgeLayout(at.filter((a) => a.type === ActorType.FACTORY))
-    .flatMap(({ bar, post }) => [bridgeSolid(bar), bridgeSolid(post)]);
-  return [...at.flatMap(actorSolids), ...bridges];
+  const drawn = drawnAtDepth(actors, depth);
+  return [...drawn.actors.flatMap(actorSolids), ...drawn.bridges.map(bridgeSolid)];
 }
 
 /**
@@ -169,17 +165,16 @@ let nothingSolid: RowCover | undefined;
  * `getStations` caches): a re-placed world builds anew. An unknown locale has nothing solid in it.
  */
 export function getRowCover(localeId: string, row: CoverRow): RowCover {
-  const locale = useLocaleStore.getState().getLocaleById(localeId);
-  if (!locale) return (nothingSolid ??= coverFromShapes([]));
-  let rows = rowCache.get(locale.actors);
+  const world = placedWorld(localeId);
+  if (!world) return (nothingSolid ??= coverFromShapes([]));
+  let rows = rowCache.get(world.actors);
   if (!rows) {
     rows = {};
-    rowCache.set(locale.actors, rows);
+    rowCache.set(world.actors, rows);
   }
   const cached = rows[row];
   if (cached) return cached;
-  const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
-  const cover = rowCover(locale.actors, getTerrainProfile(localeId, noiseMap).ground, row);
+  const cover = rowCover(world.actors, world.ground, row);
   rows[row] = cover;
   return cover;
 }

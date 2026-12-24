@@ -77,6 +77,28 @@ function scenerySilhouettes(actor: Actor): Box[] {
 export const depthOf = (a: Actor) => getRecipeRow(a.config?.district ?? 'dense', a.config?.row ?? -1)?.depth;
 
 /**
+ * What OceanScene draws at one depth in front of a robot row: the actors at that depth, and the pipe bridges between
+ * its factories as their bar and post rects. The one reading of a depth, for the silhouettes here and for cover.ts.
+ * Pure.
+ */
+export function drawnAtDepth(
+  actors: readonly Actor[],
+  depth: 'foreground' | 'midground',
+): { actors: Actor[]; bridges: BridgeRect[] } {
+  const at = actors.filter((a) => depthOf(a) === depth);
+  const bridges = pipeBridgeLayout(at.filter((a) => a.type === ActorType.FACTORY)).flatMap(({ bar, post }) => [bar, post]);
+  return { actors: at, bridges };
+}
+
+/** A locale's placed actors and its ground line. Null for an unknown locale. */
+export function placedWorld(localeId: string): { actors: Actor[]; ground: Step[] } | null {
+  const locale = useLocaleStore.getState().getLocaleById(localeId);
+  if (!locale) return null;
+  const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
+  return { actors: locale.actors, ground: getTerrainProfile(localeId, noiseMap).ground };
+}
+
+/**
  * A factory's rooftop greeble as its renderer draws it, with the context Factory.tsx gives it, in
  * the body's frame: shift it by `factoryGeometry(actor).box`'s top-left corner to reach the scene.
  * Null when there is none: no greeble, or a derelict factory's antenna, which goes dark and which
@@ -134,16 +156,12 @@ export function groundSilhouettes(ground: readonly Step[]): Box[] {
  * then the midground pipe bridges (bar and post), then the ground. Pure.
  */
 export function midgroundSilhouettes(actors: readonly Actor[], ground: readonly Step[]): Box[] {
-  const mid = actors.filter((a) => depthOf(a) === 'midground');
-  const bridges = pipeBridgeLayout(mid.filter((a) => a.type === ActorType.FACTORY))
-    .flatMap(({ bar, post }) => [rectBox(bar), rectBox(post)]);
-  return [...mid.flatMap(actorSilhouettes), ...bridges, ...groundSilhouettes(ground)];
+  const mid = drawnAtDepth(actors, 'midground');
+  return [...mid.actors.flatMap(actorSilhouettes), ...mid.bridges.map(rectBox), ...groundSilhouettes(ground)];
 }
 
 /** A locale's midground silhouettes, from its actors and its ground. [] for an unknown locale. */
 export function getMidgroundSilhouettes(localeId: string): Box[] {
-  const locale = useLocaleStore.getState().getLocaleById(localeId);
-  if (!locale) return [];
-  const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
-  return midgroundSilhouettes(locale.actors, getTerrainProfile(localeId, noiseMap).ground);
+  const world = placedWorld(localeId);
+  return world ? midgroundSilhouettes(world.actors, world.ground) : [];
 }
