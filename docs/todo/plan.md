@@ -23,7 +23,10 @@ on 2026-12-17, and Stage 7, the pitch walk (roadmap
 [104](archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home)), on
 2026-12-20, and Stage 8, the overhaul's groundwork (roadmap
 [105](archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)),
-on 2026-12-21, so Stage 9, the listening board, is next. Stages 1 to 8 keep their numbers; the stages after the
+on 2026-12-21, and Stage 9, the listening board (roadmap
+[106](archive/roadmap-archive.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)),
+on 2026-12-24. What comes next is open: Crawford is pivoting (2026-12-24), and the stages below stand as written
+until he re-orders them. Stages 1 to 9 keep their numbers; the stages after the
 revamp moved down one on 2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, again on
 2026-12-17, when the pitch walk went in after that, and down eight on 2026-12-20, when the audio overhaul went in
 ahead of the Deck line.
@@ -48,14 +51,6 @@ Song characters, a bass seat, a band that answers and songs that never repeat
 2026-12-20: all of it before launch, one phase at a time, each with its own interview and its own number. It ends at
 his listen in real worlds (the intent's "How it closes"). The UI overhaul's Phase A (structure only) can run
 alongside and is in before Stage 15.
-
-## Stage 9 — The listening board
-
-- Roadmap [106](roadmap.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)
-  **The listening board** — a dev-only page where Crawford marks candidate tunes Keep, Bin or Love and exports the
-  verdicts ([the idea](../ideas/audio-overhaul/02-listening-board.md),
-  [the intent](../intent/audio-overhaul-listening-board.md), [the spec](../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md),
-  [the plan](../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md)).
 
 ## Stage 10 — Tune styles, the first round
 

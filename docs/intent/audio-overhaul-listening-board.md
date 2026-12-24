@@ -1,5 +1,11 @@
 # Intent: Audio overhaul phase 2 — the listening board (roadmap 106)
 
+**Shipped 2026-12-24 as roadmap
+[106](../todo/archive/roadmap-archive.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported),
+now archived (PRs #715 and #716); the spec and the plan's Gate 2 and Checkpoint B are where the build moved from this
+file. Of the three success points, the first was heard at Gate 2; the second (a reload) and the third (a round from an
+export) were not shown before the merge.**
+
 Confirmed via `interview-me` on 2026-12-21 (six questions, then the restate: "yes, write the intent file"), ahead of a
 `spec-driven-development` pass. This is phase 2 of [the audio overhaul](audio-overhaul.md), from
 [the idea file](../ideas/audio-overhaul/02-listening-board.md); the umbrella intent holds the frame, the order and the
