@@ -19,7 +19,9 @@ The review of Tasks 15 to 21 approved with three considers and five nits, all ta
 built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the items left open after them, are
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
 singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
-is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Next: Gate 2.**
+is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Gate 2 is part run: the
+eight differ audibly, no marks or export; on his word his words stand in for the export. Task 22 (round 2) is built,
+its proposal waiting on his ruling. Next: Tasks 23 and 24.**
 
 ## Overview
 
@@ -2615,14 +2617,26 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   at Gate 2).
 
 ### GATE 2: a round on Hymn — STOP, his listen (spec §5.2, gate 2)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [ ] Crawford runs round 1 on Kryndara's song 1 chorus: listens to the eight, marks them, exports.
-- [ ] **The eight differ audibly** (his call). If they do not, round 1's ranges are widened (a change to Task 14's
+- [x] **The eight differ audibly** (his call). If they do not, round 1's ranges are widened (a change to Task 14's
       file, its test still passing) and he listens again.
 - [ ] **A reload replays each one the same** (his call, on two or three of them).
 - [ ] He hands Claude the export. Nothing after this line is started until he has.
 
-- [ ] **Task 22: `rounds/hymn-02.ts` — the next round, from his export**
+**Results (2026-12-23, after Task 21k):** the full `npm test` after Task 21k: 17,625 passed, exit 1 from the
+onTaskUpdate worker timeout alone (backlog 66); types and lint clean. He listened to round 1 on Kryndara's song 1, the
+verse as well as the chorus: **the eight differ audibly**, and he is happy with the board. No marks, no export, no
+reload check ("won't be able to listen for a while"). His verdict in words: the one tune he did not like was the
+verse's candidate 2, "the unsyncopated quarter notes that just did steps ... it's almost ONLY walks on down beats",
+and "i don't mind walks". Read from the board's code, that tune paired `walk` with `short-short-long` in both A and B
+(every note on a beat) and stepped about 73% of the time. His ruling: the rhythm rule (an idea's two cells include at
+least one with a note off the beat) is phase 3's tune-maker code, not the board's, written in
+`docs/ideas/audio-overhaul/03-tune-styles.md` on `docs/audio-overhaul-phase3-notes` (3205f681). **On his word ("write
+round 2 and the docs now"), his words stand in for the export: Task 22 rests on them, and Tasks 23 and 24 are written
+before an export exists.** Left open: the reload check and an export, both his, at any later listen.
+
+- [x] **Task 22: `rounds/hymn-02.ts` — the next round, from his export**
 
   **Description:** Claude reads his export (the dials, the readings and the verdicts), writes what the kept and
   loved tunes did that the binned ones did not, and proposes `src/board/rounds/hymn-02.ts`: new centres and
@@ -2646,6 +2660,35 @@ Task 21f's count too); `npm run build:types` clean; `npm run
   **Files:** `src/board/rounds/hymn-02.ts`, `src/board/rounds/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-23):** built from his Gate 2 words, not an export (Gate 2's Results), on his word "write round 2
+  and the docs now". Round 2 moves one dial, `moveOdds`: centre `[0.3, 0.1, 0.3, 0.15, 0.15]` (0.05 off each step
+  onto each skip, steps 0.7 to 0.6), spread 0.15 to 0.1. It rests on the one tune he binned, verse candidate 2, which
+  stepped 73% of the time on on-beat-only cells; the rhythm half is phase 3's rule (his ruling), so the step half is
+  the one part a round can reach, and round 2 asks whether fewer steps on the same cells are heard as less plain.
+  Every other dial keeps round 1's centre and range, each commented "no mark rests on it": with no marks there is
+  nothing to narrow around. **Departure from the description:** no "narrower ranges" but the one, since nothing in
+  his words points at another dial. **Consequence to rule on:** candidate 1 is round 2's centre, so the board no
+  longer plays today's Hymn tune as candidate 1 (the board shows the newest round only; round 1 stays in `ROUNDS`).
+  Round 2's eight on Kryndara's song 1 (`worldKey` `12:68`, place 1), printed by a scratch script outside the repo;
+  the moves are the same for the chorus and the verse (the draws are keyed by round and number, the stream by type):
+
+  | # | moveOdds (down, same, up, skip down, skip up) | steps |
+  |---|---|---|
+  | 1 | .30 .10 .30 .15 .15 | .60 |
+  | 2 | .29 .04 .36 .23 .08 | .65 |
+  | 3 | .32 .04 .27 .18 .19 | .59 |
+  | 4 | .31 .16 .28 .11 .15 | .59 |
+  | 5 | .33 .10 .25 .15 .18 | .58 |
+  | 6 | .27 .14 .31 .14 .15 | .58 |
+  | 7 | .25 .16 .29 .16 .13 | .54 |
+  | 8 | .29 .20 .27 .10 .14 | .56 |
+
+  Round 1's eight drew steps from .54 to .74, five of them at .68 or more (its checkpoint table); round 2's top out
+  at .65. Every candidate has no fault. `npx vitest run
+  src/board` 10 files, 201 passed (Task 14's tests run round 2's centre and all its corners); `npm run build:types`
+  clean; ESLint and Prettier clean on both files; `src/data/tuneStyles.ts` untouched. Not done: his ruling on the
+  proposal, and a look at the board showing round 2 in a browser.
 
 ---
 

@@ -5,9 +5,10 @@
 import type { BoardRound } from '../boardRound';
 import type { SongCharacter } from '../../types/song';
 import { HYMN_01 } from './hymn-01';
+import { HYMN_02 } from './hymn-02';
 
 /** The rounds in order (§1.4). */
-export const ROUNDS: readonly BoardRound[] = [HYMN_01];
+export const ROUNDS: readonly BoardRound[] = [HYMN_01, HYMN_02];
 
 /** The round of `style` in `rounds` with the highest number, wherever it sits in the list. A style with no round is
  *  an error. */
