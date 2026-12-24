@@ -759,8 +759,9 @@ Moved to
 ## 107. Robots Out of Sight: The Charging Stations Go, a Robot Leaves Behind Cover or by the Edge
 
 **Raised 2026-12-22 ([the idea](../ideas/robots-out-of-sight.md)), interviewed 2026-12-24 (`interview-me`), intent at
-[docs/intent/robots-out-of-sight.md](../intent/robots-out-of-sight.md); its open questions ruled the same day. No spec
-yet. Nothing is built.** Ahead of the audio overhaul's Stage 10 in [plan.md](plan.md) (Crawford, 2026-12-24).
+[docs/intent/robots-out-of-sight.md](../intent/robots-out-of-sight.md); its open questions ruled the same day. Spec
+written and approved the same day: [docs/specs/ROBOTS_OUT_OF_SIGHT.md](../specs/ROBOTS_OUT_OF_SIGHT.md). No plan yet.
+Nothing is built.** Ahead of the audio overhaul's Stage 10 in [plan.md](plan.md) (Crawford, 2026-12-24).
 
 **What it is.** The charging stations are removed. A robot going home swims to the nearest thing in its own row that
 hides its whole body, or to the world's left or right edge. It slides fully out of sight over its last bar as its
