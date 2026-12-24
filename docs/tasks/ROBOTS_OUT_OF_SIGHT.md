@@ -464,7 +464,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   changed: the four files named, plus `layerSwitch.test.ts` and `stations.test.ts` (the module's other importers), 6
   files and 333 tests, pass; `build:types` and lint clean.
 
-- [ ] **Task 7b: `cover.ts` — both rows built at once**
+- [x] **Task 7b: `cover.ts` — both rows built at once**
 
   **Description:** The back row's mask holds everything the front row's does, yet `rowCover(…, 'background')` walks
   the foreground's renderers again after `rowCover(…, 'foreground')` has. `rowCovers(actors, ground):
@@ -477,8 +477,8 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   and the numbers written in the Done note. No new test.
 
   **Acceptance criteria:**
-  - [ ] A world's renderers are walked once for both rows.
-  - [ ] `cover.test.ts` passes, its only change the build call.
+  - [x] A world's renderers are walked once for both rows.
+  - [x] `cover.test.ts` passes, its only change the build call.
 
   **Verification:** `npx vitest run src/systems/cover.test.ts`
 
@@ -487,6 +487,16 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `rowCovers(actors, ground)` builds both masks from
+  one reading of the foreground and one of the midground; `getRowCover` builds the pair on the first ask for either
+  row and caches it per `actors` array, and `rowCover` is gone. `cover.test.ts` changes only its build call, its
+  import and its describe title (`rowCovers`); its 50 tests pass. The build, timed on the first 30 grid worlds from a
+  scratch test outside the repo (desktop, jsdom, after a warm-up, three passes): before, a mean of 7.7 to 12.3 ms a
+  world (worst 12.5 to 21.8 ms); after, 6.3 to 10.5 ms (worst 9.1 to 21.3 ms), about a sixth less once warm. The
+  review's 33.8 ms was a cold first build. The back row still fills the foreground's cells again from its shapes;
+  starting it from the front row's mask would save more, at the cost of a second build path, and was not done. Task
+  25's line now names `rowCovers`. `build:types` and lint clean.
 
 - [ ] **Task 7c: `cover.ts`, `midgroundSilhouettes.ts`, `cover.test.ts` — the review's nits**
 
@@ -1075,7 +1085,7 @@ PR.
 
 - [ ] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
 
-  **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCover`, pure over the actors) in
+  **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCovers`, pure over the actors) in
   place of the stations. `runLoopSim` starts its roster as `placeRosterAtStart` does (Active at first sites, Docked
   out of sight) and leaves by spec §1.4: the fit, the bob to the slack, the trip to `short` with spots held, the
   slide in on the last bar by today's door rule. Coming out stays a placeholder in this task: an `'offstage'` robot

@@ -145,38 +145,38 @@ function depthSolids(actors: readonly Actor[], depth: 'foreground' | 'midground'
 }
 
 /**
- * What OceanScene draws in front of one robot row (spec §1.3). The front row has the foreground actors and bridges in
- * front of it; the back row has those, the midground actors and bridges, and the ground line. Pure.
+ * What OceanScene draws in front of each robot row (spec §1.3). The front row has the foreground actors and bridges in
+ * front of it; the back row has those, the midground actors and bridges, and the ground line. Each depth's renderers
+ * are read once for both rows. Pure.
  */
-export function rowCover(actors: readonly Actor[], ground: readonly Step[], row: CoverRow): RowCover {
+export function rowCovers(actors: readonly Actor[], ground: readonly Step[]): Record<CoverRow, RowCover> {
   const front = depthSolids(actors, 'foreground');
-  if (row === 'foreground') return coverFromShapes(front);
-  return coverFromShapes([...front, ...depthSolids(actors, 'midground')], (x) => groundYAt(ground, x));
+  return {
+    foreground: coverFromShapes(front),
+    background: coverFromShapes([...front, ...depthSolids(actors, 'midground')], (x) => groundYAt(ground, x)),
+  };
 }
 
-/** Both rows of one placed world, built on first ask and kept for as long as the locale holds the same actors. */
-const rowCache = new WeakMap<Actor[], Partial<Record<CoverRow, RowCover>>>();
+/** Both rows of one placed world, built together on first ask and kept while the locale holds the same actors. */
+const rowCache = new WeakMap<Actor[], Record<CoverRow, RowCover>>();
 
 /** A world with nothing solid in it, for a locale that does not exist. Built on first ask. */
 let nothingSolid: RowCover | undefined;
 
 /**
- * A locale's mask for one robot row, from its placed actors and its ground, cached per placed `actors` array (as
- * `getStations` caches): a re-placed world builds anew. An unknown locale has nothing solid in it.
+ * A locale's mask for one robot row, from its placed actors and its ground. Both rows are built on the first ask for
+ * either and cached per placed `actors` array (as `getStations` caches): a re-placed world builds anew. An unknown
+ * locale has nothing solid in it.
  */
 export function getRowCover(localeId: string, row: CoverRow): RowCover {
   const world = placedWorld(localeId);
   if (!world) return (nothingSolid ??= coverFromShapes([]));
   let rows = rowCache.get(world.actors);
   if (!rows) {
-    rows = {};
+    rows = rowCovers(world.actors, world.ground);
     rowCache.set(world.actors, rows);
   }
-  const cached = rows[row];
-  if (cached) return cached;
-  const cover = rowCover(world.actors, world.ground, row);
-  rows[row] = cover;
-  return cover;
+  return rows[row];
 }
 
 // ========================================

@@ -10,7 +10,7 @@ import {
   getRowCover,
   isAllSolid,
   nearestCover,
-  rowCover,
+  rowCovers,
   type HideSpot,
   type RowCover,
 } from './cover';
@@ -557,7 +557,7 @@ function cellOnlyIn(shapes: readonly SolidShape[], avoid: readonly Box[]): [numb
   return null;
 }
 
-describe('rowCover: what OceanScene draws in front of each robot row, on the 121-seed grid', () => {
+describe('rowCovers: what OceanScene draws in front of each robot row, on the 121-seed grid', () => {
   beforeAll(() => {
     useAttenuationStyleStore.setState({
       attenuationStyles: [{ id: 'pelagos', name: 'Pelagos', locales: [], currentLocaleId: null }],
@@ -569,7 +569,8 @@ describe('rowCover: what OceanScene draws in front of each robot row, on the 121
       registerLocale(id, x, y);
       const actors = placeDistrict(id);
       const { ground } = getTerrainProfile(id, getLocaleNoiseMap(id, x, y));
-      return { id, actors, ground, front: rowCover(actors, ground, 'foreground'), back: rowCover(actors, ground, 'background') };
+      const { foreground: front, background: back } = rowCovers(actors, ground);
+      return { id, actors, ground, front, back };
     });
   }, 60_000);
 
