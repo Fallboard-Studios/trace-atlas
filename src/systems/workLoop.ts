@@ -58,7 +58,7 @@ import Alea from 'alea';
 import { chooseNextSite, heldJobs, siteCooldown } from './siteChoice';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
-import { getStations, nearestFreeStation, type Box, type Station } from './stations';
+import { getStations, nearestFreeStation, type Station } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { createSwimTimeline } from '../animation/swimAnimation';
 import { getTimeline, killTimeline, setTimeline, timelineMap } from '../animation/timelineMap';
@@ -87,6 +87,7 @@ import {
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
 } from '../constants';
+import type { Box } from '../types/Box';
 import { DockingState, type Robot, type RobotActivity } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 

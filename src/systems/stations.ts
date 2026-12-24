@@ -4,6 +4,7 @@
 import type { NoiseFunction2D } from 'simplex-noise';
 
 import type { Actor } from '../types/Actor';
+import type { Box } from '../types/Box';
 import type { Vec2 } from '../types/Vec2';
 import { getWorkSite } from './workSites';
 import { getUniformSeededVal } from '../utils/getSeededVal';
@@ -23,14 +24,6 @@ import {
 // ========================================
 // TYPES
 // ========================================
-
-/** A box in scene units. */
-export interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
 
 /**
  * A charging station (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6). Derived from the seed on

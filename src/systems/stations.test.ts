@@ -11,8 +11,8 @@ import {
   assignStationsAtLoad,
   nearestFreeStation,
   type Station,
-  type Box,
 } from './stations';
+import type { Box } from '../types/Box';
 import { placeDistrict } from './districts';
 import { getWorkSite } from './workSites';
 import { hostJobs } from './jobHosts';

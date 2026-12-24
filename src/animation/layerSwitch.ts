@@ -14,7 +14,7 @@
 // ========================================
 import { gemWidth, GEM_CANVAS_H, type RobotGem } from '../components/robot/gem/polygon';
 import { LAYER_DISSOLVE_SECONDS, LAYER_SWITCH_STEP, SWIM_SPEED } from '../constants';
-import type { Box } from '../systems/stations';
+import type { Box } from '../types/Box';
 import type { Vec2 } from '../types/Vec2';
 
 // ========================================

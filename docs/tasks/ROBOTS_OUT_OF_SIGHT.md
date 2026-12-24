@@ -44,19 +44,22 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   `robotBoxAt(gem, bodyScale × rowScale)`, which is the row's scale about the gem canvas centre, since `robotBoxAt`
   scales about that centre. `from` is the robot's position (not its centre); distances are between box centres, which
   is the same number. `taken` is boxes in scene units. `hidden` and `short` are robot positions.
-- **The cover's API (pinned).** `cover.ts` exports `RowCover`, `coverFromShapes(shapes, ground)`, `rowCover(actors,
-  ground, row)`, `getRowCover(localeId, row)` (a `WeakMap` on the placed `actors` array, as `getStations` caches
-  today), `isAllSolid(cover, box)`, `anySolid(cover, box)`, `HideSpot` and `findHideSpot`. `svgElementSolid.ts`
+- **The cover's API (pinned).** `cover.ts` exports `RowCover`, `coverFromShapes(shapes, ground)`, `rowCovers(actors,
+  ground)` (both rows from one reading of each depth; Task 7b, in place of Task 5's `rowCover(actors, ground, row)`),
+  `getRowCover(localeId, row)` (a `WeakMap` on the placed `actors` array, as `getStations` caches today),
+  `isAllSolid(cover, box)`, `anySolid(cover, box)`, `HideSpot` and `findHideSpot`. `svgElementSolid.ts`
   exports `svgElementSolid(node): SolidShape[]`, each `{ extent, contains(x, y) }`; the mask samples `contains` at
   cell centres. It reuses `svgElementExtent.ts`'s transform and path readers, which that file exports for it (never a
   copy: spec §3).
 - **The cover reads the renderers through `midgroundSilhouettes.ts`.** That module already calls each rooftop and
   scenery renderer with the right context. Task 5 exports those two calls (`rooftopElement(actor)`,
   `sceneryElement(actor)`) and `depthOf`, and `cover.ts` walks the same elements. `midgroundSilhouettes.test.tsx`
-  passing unmodified is the parity proof.
+  passing unmodified is the parity proof. Task 7a adds `drawnAtDepth(actors, depth)` and `placedWorld(localeId)`, so
+  which actors and bridges a depth draws, and a locale's actors and ground, are read in one place by both modules.
 - **The loop's new runtime state (pinned, never Zustand).** On `LoopRun`: `cover: Record<RobotLayer, RowCover>`
   (read once at start, as `midground` is), `lastBarAt: Map<string, number>` (the loop's clock), `spots: Map<string,
-  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`; the edge is never added).
+  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`; the edge is never added),
+  `parkTrips: Map<string, { box: Box; seconds: number }>` (keyed `${robotId}:${siteId}`; Task 17).
   Test readers beside `getSiteState`: `getLastBarAt(robotId)`, `getHeldSpot(robotId)`.
 - **The slide's key and its "running" read.** One key, `slide-${robotId}`, for the slide in and the slide out, in
   `LOOP_KEY_PREFIXES` and `LEG_KEY_PREFIXES`. `slideRunning(robotId)` (set and `progress() < 1`) replaces
@@ -65,6 +68,14 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   spots taken, its `short`'s distance over `SWIM_SPEED`. `trip from here`: the same search from the body with the
   spots the others hold, since it is the search `leave` is about to make. Neither includes the slide, which is the
   last bar's.
+- **What the trip estimates cost (Checkpoint A's review, 2026-12-24).** One `findHideSpot` takes up to 6 ms on desktop
+  (jsdom) in a row with no cover, where a robot in the middle has the edge's bound reach the whole world (about 58,000
+  positions); a phone is likely 4 to 5 times slower, so one search per site per decision could pass Tone's 100 ms
+  lookahead. `trip from the park` uses no held spots, so it depends only on the world, the site and the robot's box:
+  the loop keeps it in `parkTrips`, searched the first time a robot weighs a site and again only when the robot's box
+  has changed (a body-scale edit), and only for a site whose swim and job already fit (Task 17). `trip from here`
+  moves with the robot and the held spots, so it is searched at each decision, once: when the decision is to leave
+  now, `leave` takes that search's spot and does not search again (Task 16).
 - **The first sites at spawn read the same site list as the loop.** `eligibleSites` moves out of `workLoop.ts` to
   `workSites.ts` as `eligibleWorkSites(actors, { backHosts })` (pure over the actors; `workSites.ts` already imports
   `jobHosts.ts`), so `spawnSystem.ts` does not import the loop.
@@ -152,7 +163,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
 ### Phase 1: The solid shape
 
-- [ ] **Task 2: `src/types/Box.ts` — `Box` moves out of `stations.ts`**
+- [x] **Task 2: `src/types/Box.ts` — `Box` moves out of `stations.ts`**
 
   **Description:** `Box` (`x0`, `y0`, `x1`, `y1`) moves to `src/types/Box.ts`. `stations.ts` imports it from there
   and stops exporting it; `layerSwitch.ts`, `layerSwitch.test.ts`, `midgroundSilhouettes.ts`,
@@ -161,8 +172,8 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Proof:** Read — a type-only move; `npm run build:types` is the check. No test file.
 
   **Acceptance criteria:**
-  - [ ] No file imports `Box` from `stations.ts` (spec §1.9, §2).
-  - [ ] Every existing test passes unmodified but for the two import lines.
+  - [x] No file imports `Box` from `stations.ts` (spec §1.9, §2).
+  - [x] Every existing test passes unmodified but for the two import lines.
 
   **Verification:** `npm run build:types`; `npx vitest run src/animation/layerSwitch.test.ts
   src/systems/midgroundSilhouettes.test.tsx`.
@@ -175,7 +186,13 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
   **Estimated scope:** S (seven import lines and one type)
 
-- [ ] **Task 3: `svgElementSolid.ts` — the solid shapes of a renderer's JSX**
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover` (from `main` at f73cf205):** `Box` lives in
+  `src/types/Box.ts`; `stations.ts` imports it from there and no longer exports it. One file more than the Files line:
+  `stations.test.ts` imported `Box` from `./stations` too, so its import moves (a third test import line; without it
+  `build:types` fails; the file goes in Task 29). `build:types` and lint clean; `layerSwitch`, `midgroundSilhouettes`
+  and `stations` tests pass (3 files, 98 tests). Reviewer: APPROVE, the one nit is this Files-line gap.
+
+- [x] **Task 3: `svgElementSolid.ts` — the solid shapes of a renderer's JSX**
 
   **Description:** `svgElementSolid(node: ReactNode): SolidShape[]`, beside `svgElementExtent`. It expands the same
   element tree and returns, for each opaque filled shape, its `extent` and a `contains(x, y)` test: rect, circle,
@@ -189,12 +206,12 @@ checks at every task: its Verification command, then `npm run build:types` and `
   an unsupported transform throws.
 
   **Acceptance criteria:**
-  - [ ] A rect, a circle, an ellipse, a polygon, a rotated group's rect and an M/L/A/Z path each contain the points
+  - [x] A rect, a circle, an ellipse, a polygon, a rotated group's rect and an M/L/A/Z path each contain the points
         inside the drawn shape and no others (spec §1.3, §5.1).
-  - [ ] `fill="none"`, no fill, `opacity < 1`, `fill-opacity < 1`, a `SILHOUETTE_DECORATION` element and `defs`
+  - [x] `fill="none"`, no fill, `opacity < 1`, `fill-opacity < 1`, a `SILHOUETTE_DECORATION` element and `defs`
         yield no shape (spec §1.3 "Not solid", §7.1 A12).
-  - [ ] An unsupported transform or path command throws.
-  - [ ] `svgElementExtent.test.tsx` passes unmodified.
+  - [x] An unsupported transform or path command throws.
+  - [x] `svgElementExtent.test.tsx` passes unmodified.
 
   **Mutants:** bounding box in place of shape (`contains` true anywhere in the extent); a stroke-only element
   counted; an ancestor group's `opacity` ignored; the rotation dropped.
@@ -208,7 +225,21 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
   **Estimated scope:** M
 
-- [ ] **Task 4: `cover.ts` — the mask and its summed-area table**
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `svgElementSolid` walks the same tree as
+  `svgElementExtent` and returns each opaque filled shape's extent (from the shared `shapeExtent`, so it throws exactly
+  where the extent does, even on an element that would not be solid) and a `contains` test, read in the shape's own
+  coordinates through the inverse of its rotations; polygons and paths by the nonzero winding rule, an arc cut into
+  half-degree chords. A fill is inherited from a group as SVG does; a line has no inside; a shape of no size draws
+  nothing. One change beyond exports in `svgElementExtent.ts`: `arcPoints` splits into `arcCentre` (the F.6.5
+  conversion, exported) and `arcPoints`, so the arc maths is not copied; the path token pattern becomes the exported
+  `PATH_TOKEN`. Behaviour unchanged: `svgElementExtent.test.tsx` passes unmodified. The test also runs every rooftop
+  greeble and scenery family (8 seeds each): none throws, each yields solids, each inside its measured box. All four
+  mutants caught. 74 tests pass in the two files; lint and `build:types` clean. Reviewer: APPROVE, four nits (the
+  `arcCentre` split above; the shared readers' error prefix reads "svgElementExtent:"; spec §5.1 names
+  `svgElementSolid.test.ts` and cells where the task, rightly, names `.tsx` and points; the renderer runs are smoke
+  checks, real worlds come in Task 5).
+
+- [x] **Task 4: `cover.ts` — the mask and its summed-area table**
 
   **Description:** `COVER_CELL` (4) in `src/constants/index.ts`. `coverFromShapes(shapes: readonly SolidShape[],
   groundY?: (x: number) => number): RowCover` builds a mask of the world at `COVER_CELL` units a cell (480 × 270): a
@@ -221,9 +252,9 @@ checks at every task: its Verification command, then `npm run build:types` and `
   solid; a box outside the world is not all solid.
 
   **Acceptance criteria:**
-  - [ ] A cell is solid exactly when its centre is inside a shape or under the ground (spec §1.3, §7.1 A12).
-  - [ ] `isAllSolid` and `anySolid` agree with a cell-by-cell count on random boxes over a hand-built mask.
-  - [ ] A box that leaves the world is never all solid (spec §1.3 "a box must lie inside the world").
+  - [x] A cell is solid exactly when its centre is inside a shape or under the ground (spec §1.3, §7.1 A12).
+  - [x] `isAllSolid` and `anySolid` agree with a cell-by-cell count on random boxes over a hand-built mask.
+  - [x] A box that leaves the world is never all solid (spec §1.3 "a box must lie inside the world").
 
   **Mutants:** `isAllSolid` true when any cell is solid; the cell's corner sampled in place of its centre; an
   off-by-one in the table's reads (the box's last row or column left out).
@@ -236,7 +267,18 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
   **Estimated scope:** S
 
-- [ ] **Task 5: `cover.ts`, `midgroundSilhouettes.ts` — a world's two rows**
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `coverFromShapes` tests each cell centre against a
+  shape's `contains` only within the cells its extent reaches, then marks every centre at or under `groundY`; the
+  summed-area table is an `Int32Array` of 481 × 271. A box's cells are those it overlaps (far edges exclusive, so a box
+  ending on a cell line stops short of the next cell); `isAllSolid` is false for a box that leaves the world or covers
+  no cell, and `anySolid` counts only the part inside the world. `RowCover` holds `cols`, `rows` and `table`; it is
+  runtime-only, never state. The test checks 600 seeded random boxes against a cell-by-cell count of the rule, and pins
+  a centre exactly on the ground line as under it. All three mutants caught (the off-by-one both in the table's reads
+  and in the box's cell span). 15 tests pass; lint and `build:types` clean. Reviewer: APPROVE twice. First nit: the
+  test's own count called a box of no cells all solid, so the test now matches the code and pins that case. Second
+  nit: `COVER_CELL` must divide the world's size, now said on the constant.
+
+- [x] **Task 5: `cover.ts`, `midgroundSilhouettes.ts` — a world's two rows**
 
   **Description:** `rowCover(actors, ground, row)`: the front row (`'foreground'`) is the foreground actors and the
   foreground pipe bridges; the back row (`'background'`) adds the midground actors, the midground bridges and the
@@ -253,10 +295,10 @@ checks at every task: its Verification command, then `npm run build:types` and `
   of; a crane-family scenery's box is not all solid; a midground actor is solid in the back row and not in the front.
 
   **Acceptance criteria:**
-  - [ ] Each row's mask holds exactly what `OceanScene` draws in front of that row (spec §1.3).
-  - [ ] No family throws over the 121-seed grid, at either depth.
-  - [ ] `getRowCover` returns the same object for the same placed world, and a new one after the actors change.
-  - [ ] `midgroundSilhouettes.test.tsx` passes unmodified (the exports are a refactor).
+  - [x] Each row's mask holds exactly what `OceanScene` draws in front of that row (spec §1.3).
+  - [x] No family throws over the 121-seed grid, at either depth.
+  - [x] `getRowCover` returns the same object for the same placed world, and a new one after the actors change.
+  - [x] `midgroundSilhouettes.test.tsx` passes unmodified (the exports are a refactor).
 
   **Mutants:** the midground counted for the front row; the ground left out of the back row; a scenery's bounding
   box used for its shape (the crane's box all solid); the cache keyed on the locale id (a re-placed world keeps the
@@ -270,9 +312,30 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
   **Estimated scope:** M
 
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `rowCover(actors, ground, row)` takes `row` as
+  `CoverRow` (`NonNullable<Robot['layer']>`). A factory body is its `factoryGeometry` box as a solid rect, inside on its
+  edges as `svgElementSolid` reads a `<rect>`; its greeble's solids are moved into the body's frame; a bridge is its bar
+  and post rects with no hairline, since a stroke is air. The back row reads the ground through `groundYAt`.
+  `getRowCover` keeps each row in a `WeakMap` on `locale.actors`, built on first ask; an unknown locale gets a shared
+  mask with nothing solid. `midgroundSilhouettes.ts` now exports `depthOf`, `rooftopElement` (null for none or a
+  derelict antenna) and `sceneryElement`, and its own boxes read through them; `midgroundSilhouettes.test.tsx` passes
+  unmodified. One file beyond the Files line: `terrainProfile.ts`'s `yAt` and `groundYAt` now take `readonly Step[]`
+  (type only, for `rowCover`'s readonly `ground`). On the 121-seed grid the test checks each half of the task: every
+  cell under the ground is in the back row, and the top one is not in the front row unless a foreground box holds it;
+  factory bodies are all solid where drawn. A midground factory or midground scenery is not in the front row, and a
+  background factory is in neither. A crane is not all solid, unless the other foreground boxes cover it whole: one
+  stands behind two foreground factories. Each scenery actor's and greeble's shapes and each bridge fill their cells.
+  All four named mutants caught, and the reviewer's five more (scenery left out, the greeble left out or left
+  unshifted, the bridges dropped, background actors in the front row). The grid's hook and its three slowest tests (up
+  to 3.5 s alone) have a 60 s timeout for the full run. 25 tests in `cover.test.ts`, 56 in the two files; lint and
+  `build:types` clean. Reviewer: first CHANGES NEEDED, because nothing proved scenery, greebles or bridges reach the
+  mask; the positive checks above were added. Second: APPROVE, nits: the `terrainProfile.ts` line above; the hook's
+  time (the timeouts above); `CoverRow` repeats `workLoop.ts`'s local `RobotLayer`, so Task 13 should use one; the
+  test's `movedSolid` copies `shiftedSolid`.
+
 ### Phase 2: The spot search
 
-- [ ] **Task 6: `cover.ts` — the nearest cover**
+- [x] **Task 6: `cover.ts` — the nearest cover**
 
   **Description:** `COVER_STEP` (8) in constants. `nearestCover(cover, box, from, taken, maxDistance)`: the nearest
   position at which `box` is all solid and overlaps no box in `taken`, searched on a `COVER_STEP` grid in rings
@@ -284,9 +347,9 @@ checks at every task: its Verification command, then `npm run build:types` and `
   first ring's hit wins (a diagonal first hit against a straight one); nothing inside `maxDistance` returns null.
 
   **Acceptance criteria:**
-  - [ ] The result is the nearest all-solid position clear of `taken` (spec §1.3 step 1).
-  - [ ] The search never reads past `maxDistance` (spec §1.3 step 3's bound).
-  - [ ] Null when there is no cover.
+  - [x] The result is the nearest all-solid position clear of `taken` (spec §1.3 step 1).
+  - [x] The search never reads past `maxDistance` (spec §1.3 step 3's bound).
+  - [x] Null when there is no cover.
 
   **Mutants:** `taken` ignored; the ring search stopping at the first hit; the first ring's hit returned when a
   nearer one lies in the next; `maxDistance` ignored.
@@ -299,7 +362,22 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
   **Estimated scope:** S
 
-- [ ] **Task 7: `cover.ts` — `findHideSpot`: the edge, the choice, just short**
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `COVER_STEP` (8) in constants. `nearestCover` returns
+  a `CoverHit` (`{ position, distance }`) or null. Rings are squares on the `COVER_STEP` grid about `from`; a ring's
+  corners lie √2 times farther than its sides, so the search goes on until a ring starts past the nearest hit, and
+  keeps the nearest in each ring (equal distances keep the first found). The rings stop at `maxDistance` and at the
+  last ring with a box inside the world, so `Infinity` ends; each candidate past `maxDistance` is skipped before the
+  mask is read. A taken box blocks a candidate only when the two share area; touching is clear. On hand-built masks
+  the test checks: the nearer block; the farther block with the nearer taken; a part-taken block's first clear
+  position; a touching taken box; a straight hit in ring 6 over a diagonal one in ring 5; a hit at exactly
+  `maxDistance` and none past it, including a ring's corner past the bound; null with no cover at a bound and at
+  `Infinity`; `from` itself when it stands in cover; no box past the world's edge. All four named mutants caught, and
+  a fifth (only the ring bound kept, the per-candidate check dropped). 34 tests in `cover.test.ts`; lint and
+  `build:types` clean. Reviewer: first APPROVE, nit: the `COVER_STEP` comment claimed too much for a fractional box
+  (reworded). Second: APPROVE, nits left: the tie order is not tested (the spec sets none) and a `from` outside the
+  world is not tested (no caller has one).
+
+- [x] **Task 7: `cover.ts` — `findHideSpot`: the edge, the choice, just short**
 
   **Description:** `EDGE_PREFERENCE` (0.5) in constants. `findHideSpot(cover, box, from, taken): HideSpot` (the
   Architecture Decisions' signature). The edge: the nearer of left and right, `hidden` the box wholly past it at the
@@ -314,9 +392,9 @@ checks at every task: its Verification command, then `npm run build:types` and `
   at the same y, and its `short` wholly inside; the nearer edge is chosen.
 
   **Acceptance criteria:**
-  - [ ] The edge's rule in either row (spec §1.3 steps 2 and 3; §7.2 Q2).
-  - [ ] `short` fully in view, `hidden` fully hidden (spec §1.3 step 4).
-  - [ ] Pure: two calls are deep-equal; nothing is read but the arguments and constants.
+  - [x] The edge's rule in either row (spec §1.3 steps 2 and 3; §7.2 Q2).
+  - [x] `short` fully in view, `hidden` fully hidden (spec §1.3 step 4).
+  - [x] Pure: two calls are deep-equal; nothing is read but the arguments and constants.
 
   **Mutants:** the ratio inverted (the edge when over twice as far); the edge chosen at exactly the ratio; the far
   edge chosen; `short` set to `hidden`; the edge's `hidden` left half in view.
@@ -329,12 +407,151 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
   **Estimated scope:** M
 
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `EDGE_PREFERENCE` (0.5) in constants. `HideSpot` and
+  `findHideSpot` in `cover.ts`, as the spec's §4 sketch has them. The edge (`nearestEdge`): the nearer of left and
+  right, the left on a tie; `hidden` the box's near side on the edge at `from.y`, its distance the horizontal run;
+  `short` the box's far side on the edge, or `from` when `from` lies between the two. The cover's `short` (`shortOf`)
+  steps back from `hidden` toward `from` a `COVER_CELL` at a time to the first position whose box touches no solid
+  cell, else `from`. The bound alone keeps out cover the edge beats, so the comparison only guards against rounding
+  if the constant is tuned (a comment says so). The test uses a box lopsided about its position, so a mix-up of its
+  sides shows. It checks: the left edge with no cover, and the right edge nearer the right; either side of the
+  middle; the same rule with and without ground, with ground as cover just above it; `short` at `from` for a robot
+  partly past the edge; a box held at the edge leaves it the spot; the edge when the only cover is taken; the edge
+  just under the ratio, cover at exactly and over it, and cover nearer than the edge; `short` exact on a straight
+  run, on the line and the first clear cell back on a diagonal, and `from` for a robot in front of solid or already
+  in cover; purity with frozen arguments. All five named mutants caught. 50 tests in `cover.test.ts`; lint and
+  `build:types` clean. Reviewer: both runs APPROVE. Nits: the "just under" test passes through the search bound (now
+  in its title); the edge's `short` is never checked against solid, as spec §1.3 step 4 defines it, so a foreground
+  shape at x 0 can cover it (Crawford's ruling, 2026-12-24: leave it as written, since the robot is not seen as it
+  goes); a `from` wholly past the edge is unhandled (no caller has one).
+
+### Phase 2a: The review's follow-ups (Checkpoint A's review of Tasks 2 to 7, 2026-12-24: APPROVE)
+
+The review's first Consider, the search's cost, is written into Tasks 16 and 17 (the park-trip cache, one search per
+decision) and the Architecture Decisions. The other two Considers and three of its nits are below. Two nits stay as
+they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own as a check independent of the code
+(`midgroundSilhouettes.test.tsx` and `workSites.test.ts` do the same), and `movedSolid` (Task 5's Done note).
+
+- [x] **Task 7a: `midgroundSilhouettes.ts`, `cover.ts` — one reading of what a depth draws**
+
+  **Description:** `cover.ts`'s `depthSolids` and `midgroundSilhouettes()` each filter the actors to a depth and lay
+  out its pipe bridges, and `getRowCover` and `getMidgroundSilhouettes` each look up a locale's actors and ground. A
+  change to OceanScene's depths would have to be made in both. `midgroundSilhouettes.ts` exports
+  `drawnAtDepth(actors, depth)` (`{ actors, bridges }`: the actors OceanScene draws at that depth, and its bridges'
+  bar and post rects in one list) and `placedWorld(localeId)` (`{ actors, ground }`, null for an unknown locale), and
+  both modules read through them. No behaviour changes.
+
+  **Proof:** Read — a refactor; `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass unmodified. No new test.
+
+  **Acceptance criteria:**
+  - [x] Neither module's other functions filter by depth, call `pipeBridgeLayout` or look up a locale's ground.
+  - [x] `cover.test.ts`, `midgroundSilhouettes.test.tsx` and the loop's tests pass unmodified.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx
+  src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 7.
+
+  **Files:** `src/systems/midgroundSilhouettes.ts`, `src/systems/cover.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `drawnAtDepth` and `placedWorld` are exported from
+  `midgroundSilhouettes.ts`. `midgroundSilhouettes()`, `getMidgroundSilhouettes`, `cover.ts`'s `depthSolids` and
+  `getRowCover` read through them, and `cover.ts` no longer imports `pipeBridgeLayout`, the locale store, the noise
+  maps or `getTerrainProfile`. The bridges keep their order (each bridge's bar, then its post). `getRowCover` now
+  looks the ground up on a cache hit too: `getTerrainProfile` is cached per locale, so that is two map reads. No test
+  changed: the four files named, plus `layerSwitch.test.ts` and `stations.test.ts` (the module's other importers), 6
+  files and 333 tests, pass; `build:types` and lint clean.
+
+- [x] **Task 7b: `cover.ts` — both rows built at once**
+
+  **Description:** The back row's mask holds everything the front row's does, yet `rowCover(…, 'background')` walks
+  the foreground's renderers again after `rowCover(…, 'foreground')` has. `rowCovers(actors, ground):
+  Record<CoverRow, RowCover>` replaces `rowCover`: it reads each depth's solid shapes once and builds both masks from
+  them. `getRowCover` builds both on first ask and caches the pair (the loop reads both at start: Task 13).
+  `rowCover`, whose only caller is its test, goes. No mask changes.
+
+  **Proof:** Read and a timing — `cover.test.ts` passes with only its build call changed (one `rowCovers` for two
+  `rowCover`s), so the masks are Task 5's; the two-row build is timed before and after on the first 30 grid worlds
+  and the numbers written in the Done note. No new test.
+
+  **Acceptance criteria:**
+  - [x] A world's renderers are walked once for both rows.
+  - [x] `cover.test.ts` passes, its only change the build call.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts`
+
+  **Dependencies:** Task 7a.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `rowCovers(actors, ground)` builds both masks from
+  one reading of the foreground and one of the midground; `getRowCover` builds the pair on the first ask for either
+  row and caches it per `actors` array, and `rowCover` is gone. `cover.test.ts` changes only its build call, its
+  import and its describe title (`rowCovers`); its 50 tests pass. The build, timed on the first 30 grid worlds from a
+  scratch test outside the repo (desktop, jsdom, after a warm-up, three passes): before, a mean of 7.7 to 12.3 ms a
+  world (worst 12.5 to 21.8 ms); after, 6.3 to 10.5 ms (worst 9.1 to 21.3 ms), about a sixth less once warm. The
+  review's 33.8 ms was a cold first build. The back row still fills the foreground's cells again from its shapes;
+  starting it from the front row's mask would save more, at the cost of a second build path, and was not done. Task
+  25's line now names `rowCovers`. `build:types` and lint clean.
+
+- [x] **Task 7c: `cover.ts`, `midgroundSilhouettes.ts`, `cover.test.ts` — the review's nits**
+
+  **Description:** Three small fixes. `cover.ts` gains the file header its neighbours have (roadmap 107, spec §1.3,
+  what it holds). A factory's geometry is derived once per actor: `rooftopElement(actor, geometry)` takes the
+  caller's `factoryGeometry` result (`factorySilhouettes` and `cover.ts`'s `actorSolids` already hold it). The purity
+  test checks the table is unchanged without a deep `toEqual` over its 130,000 entries, which took 380 to 840 ms.
+
+  **Proof:** Read — no behaviour; the tests pass. No new test.
+
+  **Acceptance criteria:**
+  - [x] `factoryGeometry` runs once per factory in `actorSilhouettes` and in the cover's build.
+  - [x] `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx`
+
+  **Dependencies:** Task 7b.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/midgroundSilhouettes.ts`, `src/systems/cover.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `cover.ts` opens with a header naming roadmap 107,
+  spec §1.3, what the module holds and that its masks are runtime only. `rooftopElement(actor, geometry)` takes the
+  caller's `FactoryGeometry` as a required argument, so `factorySilhouettes`, `actorSolids` and the greeble test each
+  derive it once. The purity test compares the table entry by entry: 2 ms, from 380 to 840 ms. The tests of 7a's six
+  files, 333 tests, pass; `build:types` and lint clean.
+
 ### Checkpoint A: cover — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] `cover.ts` and `svgElementSolid.ts` have no caller outside their tests; nothing a viewer meets has changed.
-- [ ] The time to build one world's two rows and to run one search on a dense world, measured once in the test run
-      and written here (the loop will build at start and search at every Recalled decision: see Risks).
-- [ ] `/checkpoint-review` of Tasks 2 to 7 in a fresh session.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. **Done (2026-12-24), at
+      `7dbaafda`:** `build:types` clean; lint 0 errors, 4 warnings, all `react-refresh/only-export-components` in
+      `Scenery.tsx` and `gemShape.tsx`, which this branch does not touch; `build` clean (the standing chunk-size
+      note). `npm test`: 412 files, 17,719 passed, 1 skipped, 0 failed, in 322 s; exit 1 from one unhandled error,
+      the known `onTaskUpdate` worker timeout (backlog 66), the same in a JSON-reporter run and a default-reporter
+      run.
+- [x] `cover.ts` and `svgElementSolid.ts` have no caller outside their tests; nothing a viewer meets has changed.
+      **Done:** `cover.ts` is imported only by `cover.test.ts`; `svgElementSolid.ts` only by its test and
+      `cover.ts`. The branch's other changes are Task 2's `Box` move and Tasks 3, 7a and 7c's refactors of
+      `svgElementExtent.ts` and `midgroundSilhouettes.ts`, whose tests pass unmodified.
+- [x] The time to build one world's two rows and to run one search on a dense world, measured once in the test run
+      and written here (the loop will build at start and search at every Recalled decision: see Risks). Measured
+      after Task 7b, which changes the build. **Done:** from a scratch test outside the commit (desktop, jsdom, run
+      alone; the 121 grid worlds, 13 of them dense). The two-row build: a world's first build a mean of 7.2 ms,
+      worst 19.7 ms (the very first, with the code cold, 25.1 ms); warm, a mean of 5.9 ms over all worlds and
+      8.0 ms over the dense ones, worst 10.6 ms. One `findHideSpot`, a gem robot from nine starting points a world
+      (a quarter, half and three quarters across, a fifth, two fifths and three fifths down) with nothing held:
+      on the dense worlds a mean of 1.3 ms in the front row and 1.0 ms in the back, worst 3.8 ms; over all
+      worlds a mean of 2.2 ms front and 1.3 ms back, worst 6.6 ms; from the middle of a row with no cover, 5.3 ms
+      (worst 5.8 ms). A phone at 4 to 5 times slower puts the worst build near 50 ms and the worst search near
+      30 ms: one search per decision fits Tone's 100 ms lookahead, a search per site per decision would not
+      (the park-trip cache, Tasks 16 and 17).
+- [x] `/checkpoint-review` of Tasks 2 to 7 in a fresh session. **Done (2026-12-24):** APPROVE, nothing required.
+      Its first Consider is written into Tasks 16 and 17; the rest are Tasks 7a to 7c. Its figures, from a scratch
+      test outside the repo (desktop, jsdom, the first 30 grid worlds): a two-row build up to 33.8 ms; one search up
+      to 5.9 ms in a row with no cover, and up to 4.6 ms in a real front row.
 - [ ] Crawford opens and merges the PR.
 
 ---
@@ -586,20 +803,27 @@ checks at every task: its Verification command, then `npm run build:types` and `
   Active: Recalled with no `lastBarAt` → one bob, then decide; Recalled before `lastBarAt` → `left = lastBarAt −
   now`; if `trip from here < left`, a bob of `min(WAIT_RETRY_SECONDS, left − trip)`, then decide; else leave now.
   Recalled past `lastBarAt`, or Docked or Undocking and still in view → leave now. `wait` takes its duration. No
-  job is offered to a Recalled robot yet (Task 17).
+  job is offered to a Recalled robot yet (Task 17). `trip from here` is one `findHideSpot` per decision (Architecture
+  Decisions, "What the trip estimates cost"): when the decision is to leave now, `leave(loop, robot, found)` takes
+  that search's spot and box and does not search again (Task 13's `leave` gains the optional argument; a leave with
+  no decision before it, a late Docked robot, still searches).
 
   **Proof:** RED test — `src/systems/workLoop.test.ts`, with a fake clock and `lastBarIn`: at recall a transit leg
   keeps its swim and its site; a Recalled robot with slack bobs for `min(2, slack)` and with none leaves; with no
   `lastBarIn` yet it bobs once at full length and decides again; a Docked robot in view leaves at once; a Recalled
-  robot past its deadline leaves at once.
+  robot past its deadline leaves at once. With `./cover` mocked through `vi.mock` to the real module
+  (`importOriginal`) and `findHideSpot` wrapped in a `vi.fn`: a decision that leaves calls it once, and a decision
+  that bobs calls it once.
 
   **Acceptance criteria:**
   - [ ] The decisions of spec §1.4 but the job (Task 17).
   - [ ] The last bob ends when it is time to go, so the robot reaches `short` as its last bar begins (§7.1 A4).
   - [ ] A tempo change between two decisions is read (the next decision uses the overwritten `lastBarAt`).
+  - [ ] One search per decision: a leave after a decision takes the decision's spot.
 
   **Mutants:** the old recall (leaving at once); the bob at full length past the slack; the trip left out of the
-  slack; a robot with no deadline leaving at once; a late Docked robot bobbing.
+  slack; a robot with no deadline leaving at once; a late Docked robot bobbing; `leave` searching again after the
+  decision searched.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
   src/systems/robotSystems.test.ts`
@@ -617,18 +841,29 @@ checks at every task: its Verification command, then `npm run build:types` and `
   robot that reaches its site Recalled checks the fit again in `work`: a job that no longer fits releases the site
   with no cooldown (`abandonSites`) and the robot decides again.
 
+  The park trip is cached (Architecture Decisions, "What the trip estimates cost"). The swim and the job are weighed
+  first, and a site they already overrun is out with no search. Otherwise `parkTrips` gives the trip for the robot and
+  the site; it is searched, and stored with the box it was searched for, when there is no entry or the robot's box now
+  differs from the stored one (a body-scale edit). `stopWorkLoop` clears `parkTrips` with `spots` and `lastBarAt`.
+
   **Proof:** RED test — `src/systems/workLoop.test.ts`: with `left` set between two sites' totals, the robot takes
   the one that fits and never the other; with none fitting it bobs (Task 16); a robot arriving at a site with too
   little left does not start the job, the site's `readyAt` is now, and it decides again; an Active robot's choice is
-  unchanged.
+  unchanged. With Task 16's `findHideSpot` spy: a second decision weighs the same sites with no park search; a
+  changed body scale searches that robot's sites again; a site whose swim and job alone overrun `left` is never
+  searched; `stopWorkLoop` empties the cache.
 
   **Acceptance criteria:**
   - [ ] The fit of spec §1.4, with no slack (§7.1 A5).
   - [ ] A job abandoned on arrival puts no cooldown on its site.
   - [ ] The variety rule and the keep-your-job rule still apply among the sites that fit.
+  - [ ] A robot and site are searched once while the robot's box holds; the time of a robot's first Recalled decision
+        on a dense world, every site weighed, is written in the Done note.
 
   **Mutants:** the trip from the park left out of the fit; the job's seconds left out; the re-check on arrival
-  dropped; a cooldown put on the abandoned site.
+  dropped; a cooldown put on the abandoned site; the cache never read (a park search at every decision); the box
+  left out of the cache's check (a body-scale edit keeps the old trip); the search made before the swim and the job
+  are weighed.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/siteChoice.test.ts`
 
@@ -873,7 +1108,7 @@ PR.
 
 - [ ] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
 
-  **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCover`, pure over the actors) in
+  **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCovers`, pure over the actors) in
   place of the stations. `runLoopSim` starts its roster as `placeRosterAtStart` does (Active at first sites, Docked
   out of sight) and leaves by spec §1.4: the fit, the bob to the slack, the trip to `short` with spots held, the
   slide in on the last bar by today's door rule. Coming out stays a placeholder in this task: an `'offstage'` robot

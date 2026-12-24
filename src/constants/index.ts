@@ -524,6 +524,21 @@ export const BOB_PX = 3;
 export const BOB_CYCLE_SECONDS = 2.4;
 
 // ========================================
+// COVER (roadmap 107; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.3)
+// ========================================
+/** A cover mask's cell, scene units: the world is 480 × 270 cells, each solid when its centre is inside a shape drawn
+ *  in front of the row (cover.ts). A tenth of a robot's 40-unit height, so a sliver at a shape's edge is no more.
+ *  It must divide WORLD_WIDTH and WORLD_HEIGHT, or the mask's cell count is a fraction. */
+export const COVER_CELL = 4;
+/** The cover search's grid, scene units: candidate hiding positions lie this far apart, in rings about the robot
+ *  (cover.ts's nearestCover). Two cells: cover with a step or more of room around the robot's box, counted in whole
+ *  cells, holds a candidate. */
+export const COVER_STEP = 8;
+/** How much nearer the edge must be than cover for a robot to leave by it (cover.ts's findHideSpot, the intent's Q8):
+ *  the edge wins only when its run is under this times the distance to the nearest cover. Tuned at Gate 3. */
+export const EDGE_PREFERENCE = 0.5;
+
+// ========================================
 // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md)
 // ========================================
 /** The most output latency a note event's `lead` carries (§7.2 A11): the context's `outputLatency`, else its

@@ -14,10 +14,12 @@
 // ========================================
 // IMPORTS
 // ========================================
+import type { ReactNode } from 'react';
+
 import { getRecipeRow } from './factoryPlacementSystem';
 import { getTerrainProfile, type Step } from './terrainProfile';
-import type { Box } from './stations';
-import { factoryGeometry } from '../components/actors/factoryGeometry';
+import type { Box } from '../types/Box';
+import { factoryGeometry, type FactoryGeometry } from '../components/actors/factoryGeometry';
 import { hashActorId } from '../components/actors/factoryBubbleProps';
 import { ROOFTOP_RENDERERS } from '../components/actors/greebles/rooftopGreebles';
 import { pipeBridgeLayout, type BridgeRect } from '../components/actors/scenery/pipeBridgeLayout';
@@ -52,20 +54,63 @@ const rectBox = (r: BridgeRect): Box => {
   return { x0: r.x - e, y0: r.y - e, x1: r.x + r.width + e, y1: r.y + r.height + e };
 };
 
-/** The depth OceanScene draws the actor at — an unresolvable row isn't drawn in any group. */
-const depthOf = (a: Actor) => getRecipeRow(a.config?.district ?? 'dense', a.config?.row ?? -1)?.depth;
-
 /**
  * A factory's body box, then its rooftop greeble's, measured from the greeble renderer with the
- * context Factory.tsx gives it (drawn in the body's translate, outside its scale). A derelict
- * factory's antenna goes dark and Factory.tsx doesn't draw it, so neither is it a silhouette.
+ * context Factory.tsx gives it (drawn in the body's translate, outside its scale).
  */
 function factorySilhouettes(actor: Actor): Box[] {
-  const { width, height, frontCornerX, box } = factoryGeometry(actor);
+  const geometry = factoryGeometry(actor);
+  const { box } = geometry;
+  const greeble = svgElementExtent(rooftopElement(actor, geometry));
+  return greeble ? [box, shifted(greeble, box.x0, box.y0)] : [box];
+}
+
+/** A scenery actor's drawn box, measured from its family renderer. Empty for an unknown kind. */
+function scenerySilhouettes(actor: Actor): Box[] {
+  const extent = svgElementExtent(sceneryElement(actor));
+  return extent ? [extent] : [];
+}
+
+// ========================================
+// API
+// ========================================
+/** The depth OceanScene draws the actor at — an unresolvable row isn't drawn in any group. */
+export const depthOf = (a: Actor) => getRecipeRow(a.config?.district ?? 'dense', a.config?.row ?? -1)?.depth;
+
+/**
+ * What OceanScene draws at one depth in front of a robot row: the actors at that depth, and the pipe bridges between
+ * its factories as their bar and post rects. The one reading of a depth, for the silhouettes here and for cover.ts.
+ * Pure.
+ */
+export function drawnAtDepth(
+  actors: readonly Actor[],
+  depth: 'foreground' | 'midground',
+): { actors: Actor[]; bridges: BridgeRect[] } {
+  const at = actors.filter((a) => depthOf(a) === depth);
+  const bridges = pipeBridgeLayout(at.filter((a) => a.type === ActorType.FACTORY)).flatMap(({ bar, post }) => [bar, post]);
+  return { actors: at, bridges };
+}
+
+/** A locale's placed actors and its ground line. Null for an unknown locale. */
+export function placedWorld(localeId: string): { actors: Actor[]; ground: Step[] } | null {
+  const locale = useLocaleStore.getState().getLocaleById(localeId);
+  if (!locale) return null;
+  const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
+  return { actors: locale.actors, ground: getTerrainProfile(localeId, noiseMap).ground };
+}
+
+/**
+ * A factory's rooftop greeble as its renderer draws it, with the context Factory.tsx gives it, in
+ * the body's frame. `geometry` is the factory's `factoryGeometry(actor)`, which every caller already
+ * holds: shift the greeble by its box's top-left corner to reach the scene. Null when there is
+ * none: no greeble, or a derelict factory's antenna, which goes dark and which Factory.tsx doesn't
+ * draw.
+ */
+export function rooftopElement(actor: Actor, { width, height, frontCornerX }: FactoryGeometry): ReactNode {
   const type = actor.config?.rooftopGreeble;
-  if (!type || (actor.config?.derelict && type === 'antennae')) return [box];
+  if (!type || (actor.config?.derelict && type === 'antennae')) return null;
   const buildingWidth = width * (actor.scaleX ?? 1);
-  const greeble = svgElementExtent(ROOFTOP_RENDERERS[type]({
+  return ROOFTOP_RENDERERS[type]({
     buildingWidth,
     buildingHeight: height * (actor.scaleY ?? 1),
     roofY: 1,
@@ -75,16 +120,15 @@ function factorySilhouettes(actor: Actor): Box[] {
     eastLMultiplier: 1,
     westLMultiplier: 1,
     frontCornerX: (frontCornerX / 100) * buildingWidth,
-  }));
-  return greeble ? [box, shifted(greeble, box.x0, box.y0)] : [box];
+  });
 }
 
-/** A scenery actor's drawn box, measured from its family renderer. Empty for an unknown kind. */
-function scenerySilhouettes(actor: Actor): Box[] {
+/** A scenery actor as its family renderer draws it, in scene units. Null for an unknown kind. */
+export function sceneryElement(actor: Actor): ReactNode {
   const kind = actor.config?.kind;
   const renderer = kind ? SCENERY_RENDERERS[kind] : undefined;
-  if (!renderer) return [];
-  const extent = svgElementExtent(renderer({
+  if (!renderer) return null;
+  return renderer({
     actor,
     params: deriveSceneryParams(actor),
     cap: 1,
@@ -93,13 +137,9 @@ function scenerySilhouettes(actor: Actor): Box[] {
     nightDepth: 1,
     accent: { primary: 0, secondary: 0 },
     gems: SCENERY_GEM_ACCENTS,
-  }));
-  return extent ? [extent] : [];
+  });
 }
 
-// ========================================
-// API
-// ========================================
 /** The solid boxes one factory or scenery actor draws, at any depth, in scene units. Pure. */
 export function actorSilhouettes(actor: Actor): Box[] {
   if (actor.type === ActorType.FACTORY) return factorySilhouettes(actor);
@@ -117,16 +157,12 @@ export function groundSilhouettes(ground: readonly Step[]): Box[] {
  * then the midground pipe bridges (bar and post), then the ground. Pure.
  */
 export function midgroundSilhouettes(actors: readonly Actor[], ground: readonly Step[]): Box[] {
-  const mid = actors.filter((a) => depthOf(a) === 'midground');
-  const bridges = pipeBridgeLayout(mid.filter((a) => a.type === ActorType.FACTORY))
-    .flatMap(({ bar, post }) => [rectBox(bar), rectBox(post)]);
-  return [...mid.flatMap(actorSilhouettes), ...bridges, ...groundSilhouettes(ground)];
+  const mid = drawnAtDepth(actors, 'midground');
+  return [...mid.actors.flatMap(actorSilhouettes), ...mid.bridges.map(rectBox), ...groundSilhouettes(ground)];
 }
 
 /** A locale's midground silhouettes, from its actors and its ground. [] for an unknown locale. */
 export function getMidgroundSilhouettes(localeId: string): Box[] {
-  const locale = useLocaleStore.getState().getLocaleById(localeId);
-  if (!locale) return [];
-  const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
-  return midgroundSilhouettes(locale.actors, getTerrainProfile(localeId, noiseMap).ground);
+  const world = placedWorld(localeId);
+  return world ? midgroundSilhouettes(world.actors, world.ground) : [];
 }

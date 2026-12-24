@@ -106,7 +106,7 @@ function buildProfile(
 }
 
 /** Linear interpolation of a profile's y at a given x. */
-function yAt(steps: Step[], x: number): number {
+function yAt(steps: readonly Step[], x: number): number {
   const clampedX = Math.max(steps[0].x0, Math.min(steps[steps.length - 1].x1, x));
   const step = steps.find((s) => clampedX >= s.x0 && clampedX <= s.x1) ?? steps[steps.length - 1];
   const dx = step.x1 - step.x0;
@@ -153,6 +153,6 @@ export function ridgeYAt(ridge: Step[], x: number): number {
 }
 
 /** The ground profile's y at a given x; linear on slopes, flat on runs. */
-export function groundYAt(ground: Step[], x: number): number {
+export function groundYAt(ground: readonly Step[], x: number): number {
   return yAt(ground, x);
 }
