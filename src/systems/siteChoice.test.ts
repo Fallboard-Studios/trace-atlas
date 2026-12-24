@@ -233,7 +233,7 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
     });
 
     it('ignores charging, returning and entering robots — their job is stale', () => {
-      const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'returning'), other('c', VentExtraction, 'entering')];
+      const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'leaving'), other('c', VentExtraction, 'hiding')];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });
 

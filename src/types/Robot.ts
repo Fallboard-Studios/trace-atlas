@@ -42,7 +42,7 @@ export type JobType = (typeof JobType)[keyof typeof JobType];
  * Docked landing (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3, robotAudibility.ts's isDockMuted). The docking
  * machine never reads it. Stored on `Robot.activity`.
  */
-export type RobotActivity = 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'returning' | 'entering';
+export type RobotActivity = 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'leaving' | 'hiding';
 
 /**
  * Oscillator waveform shapes for timbral variety

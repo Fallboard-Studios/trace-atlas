@@ -598,15 +598,15 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   without quotes. Both strings were renamed and the file passes (36); exit 1 is the known `onTaskUpdate` timeout
   (backlog 66). Reviewed twice, APPROVE; the nits were acted on.
 
-- [ ] **Task 9: `Robot.ts` and its readers — `'returning'` → `'leaving'`, `'entering'` → `'hiding'`**
+- [x] **Task 9: `Robot.ts` and its readers — `'returning'` → `'leaving'`, `'entering'` → `'hiding'`**
 
   **Description:** As Task 8, for the other two values; the words stay "Returning" and "Entering" until Task 33.
 
   **Proof:** Read — as Task 8. No new test.
 
   **Acceptance criteria:**
-  - [ ] Neither old value is left in `src/` as an activity.
-  - [ ] No test's expectation changes other than the value's name.
+  - [x] Neither old value is left in `src/` as an activity.
+  - [x] No test's expectation changes other than the value's name.
 
   **Verification:** `npm run build:types`; `npm test`.
 
@@ -615,6 +615,17 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Files:** as Task 8.
 
   **Estimated scope:** M (mechanical)
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** 26 files, 172 quoted values (a scratchpad script swapped
+  only the exact strings `'returning'` and `'entering'`, line endings kept), the two `probe.status.activity` option keys
+  (words unchanged), `RobotScreen.test.tsx`'s `ACTIVITY_LABELS.entering` read (found by `build:types`), and the comments
+  in `workLoop.ts`, `siteChoice.ts` and `lifecycleSim.ts` that list the values by their bare names; `workLoop.ts`'s
+  `next` comment also had Task 8's "Charging:", now "Offstage:". Left, as Task 8 left them: local names (`entering`,
+  `enteringAt`, `RETURNING`), test titles in prose, and `workLoop.ts`'s "heading in, entering or charging" (Task 32).
+  `boardWorld.ts` changes only in comments; its report prints the value, and no expected string held either one.
+  `build:types` clean; lint 0 errors, the 4 standing warnings; `npm test` 412 files, 17,719 passed, 1 skipped, the one
+  error the known `onTaskUpdate` timeout (backlog 66). Reviewed twice, APPROVE; the first review's "an 'hiding'"
+  articles (four places) were fixed.
 
 - [ ] **Task 10: `AudioEngine.ts`, `stageCues.ts` — the fade's names**
 

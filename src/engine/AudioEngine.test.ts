@@ -1505,7 +1505,7 @@ describe('AudioEngine - audioMode enforcement (solo/mute/highlight)', () => {
     it('a Docked robot on its way home triggers; a Docked or Undocking one that is charging does not', async () => {
       const at = (id: string, docking: string, activity: string) => ({ ...robotAt(id, 'none', docking), activity });
       const [returning, entering, charging, undockingCharging, active] = await velocities(
-        [at('r', 'docked', 'returning'), at('e', 'docked', 'entering'), at('c', 'docked', 'offstage'), at('u', 'undocking', 'offstage'), at('a', 'active', 'transit')],
+        [at('r', 'docked', 'leaving'), at('e', 'docked', 'hiding'), at('c', 'docked', 'offstage'), at('u', 'undocking', 'offstage'), at('a', 'active', 'transit')],
         [{ robotId: 'r', note: 'C9' }, { robotId: 'e', note: 'D9' }, { robotId: 'c', note: 'E9' }, { robotId: 'u', note: 'F9' }, { robotId: 'a', note: 'G9' }],
       );
       expect(returning).toBe(0.8);
@@ -8463,7 +8463,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
       it('at a handover each company has its own lead, lifted over its own chairs, and a docked first member leaves the lead to the next out', async () => {
         // The leaving company on its way home (Active, returning); the arriving one out, its first member still charging.
-        const RETURNING = { docking: 'active', activity: 'returning' };
+        const RETURNING = { docking: 'active', activity: 'leaving' };
         const robots = [
           voiced(member('l1', 'leaving', RETURNING), LOUD),
           voiced(member('l2', 'leaving', RETURNING), LOUD),

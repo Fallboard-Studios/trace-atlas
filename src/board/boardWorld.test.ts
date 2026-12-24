@@ -843,7 +843,7 @@ describe('the board world', () => {
       });
     });
 
-    // Plan Task 7e (ruling 6): with no scene nobody reaches 'entering', so the board fades each robot sent home itself,
+    // Plan Task 7e (ruling 6): with no scene nobody reaches 'hiding', so the board fades each robot sent home itself,
     // on the bar line after its exit.
     describe('the fade home', () => {
       const TICK = 0.125;
@@ -885,7 +885,7 @@ describe('the board world', () => {
         buildBoardWorld();
         await playAt(pinAt('3'));
         const [home, late, active, docked] = locale().robots;
-        // Still on its way out, as Task 7's lines show the eleven: the app's system, waiting for 'entering', fades none.
+        // Still on its way out, as Task 7's lines show the eleven: the app's system, waiting for 'hiding', fades none.
         setRobot(home.id, {
           docking: DockingState.Recalled,
           dockingHoldUntilMeasure: 20,
@@ -907,7 +907,7 @@ describe('the board world', () => {
         setRobot(docked.id, {
           docking: DockingState.Docked,
           dockingHoldUntilMeasure: 20,
-          activity: 'returning',
+          activity: 'leaving',
         });
         const fadesOf = (id: string) => fade.mock.calls.filter(([robotId]) => robotId === id);
         expect(boardRepeat().interval).toBe('16n');

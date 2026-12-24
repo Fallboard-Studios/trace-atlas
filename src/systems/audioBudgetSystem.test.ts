@@ -662,7 +662,7 @@ describe('audioBudgetSystem', () => {
       roster(12).map((r) => (r.id === 'r4' ? { ...r, docking: DockingState.Docked, activity } : r));
 
     it('a Docked robot that is returning or entering is in the sounding set and not stood by', () => {
-      for (const activity of ['returning', 'entering'] as const) {
+      for (const activity of ['leaving', 'hiding'] as const) {
         stopAudioBudget();
         setRoster(homebound(activity));
         startAudioBudget();
@@ -673,9 +673,9 @@ describe('audioBudgetSystem', () => {
     });
 
     it('its charging write stands it by and takes it out of the sounding set', () => {
-      setRoster(homebound('returning'));
+      setRoster(homebound('leaving'));
       startAudioBudget();
-      update('r4', { activity: 'entering' });
+      update('r4', { activity: 'hiding' });
       expect(sounding()).toContain('r4');
 
       update('r4', { activity: 'offstage' });
@@ -704,7 +704,7 @@ describe('audioBudgetSystem', () => {
 
       update('r1', { activity: 'working' });
       update('r2', { activity: 'waiting' });
-      update('r1', { activity: 'returning' });
+      update('r1', { activity: 'leaving' });
 
       expect(isRobotAudible).not.toHaveBeenCalled();
       expect(engineSet).not.toHaveBeenCalled();

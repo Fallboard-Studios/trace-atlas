@@ -11,25 +11,25 @@ const DOCKINGS = [DockingState.Active, DockingState.Recalled, DockingState.Docke
 /** The activity a robot with this docking state rests in: in its station when Docked or Undocking, swimming home when
  *  Recalled, out otherwise. */
 const activityOf = (docking: DockingState | undefined): RobotActivity =>
-  docking === DockingState.Docked || docking === DockingState.Undocking ? 'offstage' : docking === DockingState.Recalled ? 'returning' : OUT_ACT;
+  docking === DockingState.Docked || docking === DockingState.Undocking ? 'offstage' : docking === DockingState.Recalled ? 'leaving' : OUT_ACT;
 
 describe('isDockMuted', () => {
   it('mutes a robot in the station, Docked or Undocking, and no other', () => {
     expect(isDockMuted(DockingState.Docked, 'offstage')).toBe(true);
     expect(isDockMuted(DockingState.Undocking, 'offstage')).toBe(true);
     expect(isDockMuted(DockingState.Active, OUT_ACT)).toBe(false);
-    expect(isDockMuted(DockingState.Recalled, 'returning')).toBe(false); // heard on its way home, as before
+    expect(isDockMuted(DockingState.Recalled, 'leaving')).toBe(false); // heard on its way home, as before
     expect(isDockMuted(undefined, undefined)).toBe(false);
   });
 });
 
 describe('isDockMuted reads whether the robot is in its station (backlog 84, spec §1.3)', () => {
   const IN_STATION = [DockingState.Docked, DockingState.Undocking] as const;
-  const NOT_IN = ['emerging', 'transit', 'working', 'waiting', 'returning', 'entering'] as const;
+  const NOT_IN = ['emerging', 'transit', 'working', 'waiting', 'leaving', 'hiding'] as const;
 
   it('a Docked robot still on its way home, swimming or at its port, is not dock-muted', () => {
-    expect(isDockMuted(DockingState.Docked, 'returning')).toBe(false);
-    expect(isDockMuted(DockingState.Docked, 'entering')).toBe(false);
+    expect(isDockMuted(DockingState.Docked, 'leaving')).toBe(false);
+    expect(isDockMuted(DockingState.Docked, 'hiding')).toBe(false);
   });
 
   it('a Docked or Undocking robot that is charging is dock-muted', () => {
@@ -67,22 +67,22 @@ describe('isDockMuted reads whether the robot is in its station (backlog 84, spe
   });
 
   it('isRobotAudible passes it through: a homebound Docked robot is heard, a charging one is not', () => {
-    expect(isRobotAudible('none', false, DockingState.Docked, 'returning')).toBe(true);
-    expect(isRobotAudible('highlight', false, DockingState.Docked, 'entering')).toBe(true);
+    expect(isRobotAudible('none', false, DockingState.Docked, 'leaving')).toBe(true);
+    expect(isRobotAudible('highlight', false, DockingState.Docked, 'hiding')).toBe(true);
     expect(isRobotAudible('none', false, DockingState.Docked, 'offstage')).toBe(false);
     expect(isRobotAudible('none', false, DockingState.Undocking, 'offstage')).toBe(false);
   });
 
   it('isRobotAudible: Mute still wins and Solo still beats the dock, with an activity given', () => {
-    expect(isRobotAudible('mute', false, DockingState.Docked, 'returning')).toBe(false);
+    expect(isRobotAudible('mute', false, DockingState.Docked, 'leaving')).toBe(false);
     expect(isRobotAudible('mute', false, DockingState.Active, 'transit')).toBe(false);
     expect(isRobotAudible('solo', true, DockingState.Docked, 'offstage')).toBe(true);
-    expect(isRobotAudible('none', true, DockingState.Docked, 'returning')).toBe(false); // another robot's Solo
+    expect(isRobotAudible('none', true, DockingState.Docked, 'leaving')).toBe(false); // another robot's Solo
   });
 
   it('isRobotEmitting passes it through, and still needs the sounding set', () => {
-    expect(isRobotEmitting('none', false, DockingState.Docked, 'returning', true)).toBe(true);
-    expect(isRobotEmitting('none', false, DockingState.Docked, 'returning', false)).toBe(false);
+    expect(isRobotEmitting('none', false, DockingState.Docked, 'leaving', true)).toBe(true);
+    expect(isRobotEmitting('none', false, DockingState.Docked, 'leaving', false)).toBe(false);
     expect(isRobotEmitting('none', false, DockingState.Docked, 'offstage', true)).toBe(false);
     expect(isRobotEmitting('solo', true, DockingState.Docked, 'offstage', true)).toBe(true);
   });
@@ -136,8 +136,8 @@ describe('isRobotAudible', () => {
     });
 
     it('a Recalled robot is heard on its way home, as an Active one is', () => {
-      expect(isRobotAudible('none', false, DockingState.Recalled, 'returning')).toBe(true);
-      expect(isRobotAudible('highlight', false, DockingState.Recalled, 'returning')).toBe(true);
+      expect(isRobotAudible('none', false, DockingState.Recalled, 'leaving')).toBe(true);
+      expect(isRobotAudible('highlight', false, DockingState.Recalled, 'leaving')).toBe(true);
     });
   });
 });
@@ -169,7 +169,7 @@ describe('isRobotEmitting (monitor mode spec §1.5: the light is lit only while 
       expect(isRobotEmitting('highlight', false, docking, 'offstage', true)).toBe(false);
       expect(isRobotEmitting('solo', true, docking, 'offstage', true)).toBe(true);
     }
-    expect(isRobotEmitting('none', false, DockingState.Recalled, 'returning', true)).toBe(true); // heard on its way home
+    expect(isRobotEmitting('none', false, DockingState.Recalled, 'leaving', true)).toBe(true); // heard on its way home
   });
 
   it('is false for an audible robot the budget holds standing by', () => {
@@ -182,7 +182,7 @@ describe('isRobotEmitting (monitor mode spec §1.5: the light is lit only while 
     for (const audioMode of AUDIO_MODES) {
       for (const anySolo of [false, true]) {
         for (const docking of DOCKINGS) {
-          for (const activity of ['offstage', 'returning', 'entering', OUT_ACT, undefined] as const) {
+          for (const activity of ['offstage', 'leaving', 'hiding', OUT_ACT, undefined] as const) {
             for (const isSounding of [false, true]) {
               expect(isRobotEmitting(audioMode, anySolo, docking, activity, isSounding), `${audioMode}/${anySolo}/${docking}/${activity}/${isSounding}`)
                 .toBe(isRobotAudible(audioMode, anySolo, docking, activity) && isSounding);

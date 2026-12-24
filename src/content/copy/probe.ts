@@ -124,8 +124,8 @@ export const probe = {
       transit: { human: 'In transit', lore: 'EN ROUTE TO SITE' },
       working: { human: 'Working', lore: 'PROTOCOL IN PROGRESS' },
       waiting: { human: 'Waiting', lore: 'HOLDING FOR CLEARANCE' },
-      returning: { human: 'Returning', lore: 'RETURNING TO BERTH' },
-      entering: { human: 'Entering', lore: 'BERTH ARRIVAL' },
+      leaving: { human: 'Returning', lore: 'RETURNING TO BERTH' },
+      hiding: { human: 'Entering', lore: 'BERTH ARRIVAL' },
     },
   },
   'probe.status': {

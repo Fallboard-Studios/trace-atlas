@@ -466,7 +466,7 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
     expect(get('r1').siteId).toBeUndefined();
     // Task 23: next() sends a non-Active robot home rather than to another site.
     expect(getTimeline('bob-wait-r1')).toBeUndefined();
-    expect(get('r1').activity).toBe('returning');
+    expect(get('r1').activity).toBe('leaving');
   });
 
   it('a charging robot that is not Active is left alone by next()', () => {
@@ -717,7 +717,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[1];
-      setRobots([robot('r1', { x: 200, y: 200 }, { docking, activity: 'returning', stationId: s.id })]);
+      setRobots([robot('r1', { x: 200, y: 200 }, { docking, activity: 'leaving', stationId: s.id })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       const { el } = mount('r1');
       onRobotMounted(LOCALE, 'r1');
@@ -839,12 +839,12 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       expect(getSiteState(a.id)).toEqual({ heldBy: undefined, readyAt: 140 + siteCooldown(1) });
       const s = nearestStation(siteOf(a).park);
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       expect(get('r1').stationId).toBe(s.id);
       expect(get('r1').siteId).toBeUndefined();
       finish('swim-r1');
       expect(get('r1').position).toEqual(portPos(s));
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
     });
 
     it('in transit: it turns for home at once from where it is, and the site is released with no cooldown', () => {
@@ -858,7 +858,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const mid = xy(el);
 
       land('r1', 'recalled', 'recalled');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       expect(get('r1').siteId).toBeUndefined();
       expect(getSiteState(a.id)!.heldBy).toBeUndefined();
       expect(getSiteState(a.id)!.readyAt).toBeLessThanOrEqual(clock);
@@ -881,7 +881,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r2').activity).toBe('waiting');
       land('r2', 'recalled', 'recalled');
       expect(getTimeline('bob-wait-r2')).toBeUndefined();
-      expect(get('r2').activity).toBe('returning');
+      expect(get('r2').activity).toBe('leaving');
       expect(getTimeline('swim-r2')).toBeDefined();
     });
 
@@ -893,7 +893,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(getTimeline('station-r1')).toBe(arc);
       finish('station-r1');
       // Still on the port, so the swim home is zero-length and lands at once: straight into the entry.
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(get('r1').stationId).toBe(s.id);
       enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
       expect(deco).toHaveBeenLastCalledWith('despawn', STATION_ARC_SECONDS, getTimeline('station-r1'));
@@ -905,7 +905,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const near = nearestStation(siteOf(a).park);
       const other = nearestStation(siteOf(a).park, stations().filter((s) => s !== near));
       const full = Array.from({ length: near.capacity }, (_, i) =>
-        robot(`c${i}`, near.port, { docking: 'docked', activity: i % 2 ? 'offstage' : 'entering', stationId: near.id }));
+        robot(`c${i}`, near.port, { docking: 'docked', activity: i % 2 ? 'offstage' : 'hiding', stationId: near.id }));
       setRobots([...robots(), ...full]);
       land('r1', 'recalled', 'recalled');
       finish('work-r1');
@@ -966,7 +966,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const arc = getTimeline('station-r1');
       next('r1');
       expect(getTimeline('station-r1')).toBe(arc);
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
     });
   });
 
@@ -986,18 +986,18 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').siteId).toBe(a.id); // released with no cooldown, so it's ready again
       expect(getTimeline('swim-r1')).not.toBe(home);
       // The slot no longer counts it: returning, entering and charging are the occupants.
-      const occupants = robots().filter((r) => r.stationId === s && ['returning', 'entering', 'offstage'].includes(r.activity!));
+      const occupants = robots().filter((r) => r.stationId === s && ['leaving', 'hiding', 'offstage'].includes(r.activity!));
       expect(occupants).toHaveLength(0);
     });
 
-    /** r1 recalled from work at a, home at its port and holding there ('entering', no arc); every activity it is
+    /** r1 recalled from work at a, home at its port and holding there ('hiding', no arc); every activity it is
      *  written from here on, in order. */
     function holdingAtPort() {
       const w = workingAtA();
       land('r1', 'recalled', 'recalled');
       finish('work-r1');
       finish('swim-r1');
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(getTimeline('station-r1')).toBeUndefined();
       const written: (string | undefined)[] = [];
       const unsubscribe = useLocaleStore.subscribe((state, prev) => {
@@ -1044,13 +1044,13 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       land('r1', 'active', 'active');
       expect(getTimeline('station-r1')).toBe(arc); // the same arc, not a new exit arc
       expect(arc.reversed()).toBe(true);
-      expect(get('r1').activity).toBe('entering'); // until the reverse ends
+      expect(get('r1').activity).toBe('hiding'); // until the reverse ends
       expect(deco).toHaveBeenCalledTimes(1); // no 'spawn' arc
 
       arc.progress(0.25); // on the way back: the body grows and shows again the way it went
       expect(opacity(el)).toBeCloseTo(0.75, 2);
       expect(scale(el)).toBeCloseTo(1 + (STATION_PORT_SCALE - 1) * 0.0625, 3);
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
 
       arc.progress(0);
       unsubscribe();
@@ -1099,7 +1099,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       land('r1', 'recalled', 'recalled');
       arc.progress(0);
       // Still on the port, so the swim home is zero-length and lands at once.
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(getTimeline('station-r1')).toBeUndefined();
       enterOnBar('r1', 1.5);
       expect(getTimeline('station-r1')).not.toBe(arc);
@@ -1110,7 +1110,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'entering', stationId: s.id })]);
+      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'hiding', stationId: s.id })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       enterOnBar('r1', 2);
       const arc = getTimeline('station-r1')!;
@@ -1135,9 +1135,9 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('transit');
       land('r1', 'recalled', 'recalled');
       finish('swim-r1');
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       land('r1', 'active', 'active');
-      expect(get('r1').activity).not.toBe('entering');
+      expect(get('r1').activity).not.toBe('hiding');
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     });
   });
@@ -1222,12 +1222,12 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     /** Not STATION_ARC_SECONDS nor STATION_REDUCED_ARC_SECONDS, so a duration that ignores `seconds` shows. */
     const SECONDS = 2.4;
 
-    /** r1 'entering' at a station port with no arc (the hold), mounted after the start so the loop has not adopted it. */
+    /** r1 'hiding' at a station port with no arc (the hold), mounted after the start so the loop has not adopted it. */
     function enteringAt(over: Partial<Robot> = {}, { body = true } = {}) {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'entering', stationId: s.id, ...over })]);
+      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'hiding', stationId: s.id, ...over })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mountFront(s.id);
       const el = body ? mount('r1').el : undefined;
@@ -1235,7 +1235,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       return { s, el, deco };
     }
 
-    it("an 'entering' robot with no arc shrinks and fades over the given seconds, halo and ripple with it, then charges", () => {
+    it("a 'hiding' robot with no arc shrinks and fades over the given seconds, halo and ripple with it, then charges", () => {
       const { s, el, deco } = enteringAt();
       expect(getTimeline('station-r1')).toBeUndefined();
       enterOnBar('r1', SECONDS);
@@ -1250,7 +1250,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       arc.progress(0.5);
       expect(opacity(el!)).toBeCloseTo(0.5, 2); // opacity is linear
       expect(scale(el!)).toBeCloseTo(1 + (STATION_PORT_SCALE - 1) * 0.25, 3); // scale on v², as today
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       arc.progress(1);
       expect(isHidden(el!)).toBe(true);
       expect(scale(el!)).toBeCloseTo(STATION_PORT_SCALE, 3);
@@ -1278,7 +1278,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('offstage');
     });
 
-    it.each(['returning', 'offstage', 'emerging', 'transit'] as const)('a %s robot: nothing', (activity) => {
+    it.each(['leaving', 'offstage', 'emerging', 'transit'] as const)('a %s robot: nothing', (activity) => {
       const { el } = enteringAt({ activity });
       enterOnBar('r1', SECONDS);
       expect(getTimeline('station-r1')).toBeUndefined();
@@ -1317,7 +1317,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const exit = getTimeline('station-r1')!;
       land('r1', 'recalled', 'recalled');
       exit.progress(1); // still on the port: the swim home lands at once
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(get('r1').stationId).toBe(s.id);
       expect(getTimeline('station-r1')).toBe(exit); // a finished timeline stays registered
 
@@ -1333,7 +1333,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       stopWorkLoop();
       enterOnBar('r1', SECONDS);
       expect(getTimeline('station-r1')).toBeUndefined();
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
     });
 
     it("an unknown robot, or one of another locale: nothing", () => {
@@ -1342,7 +1342,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       useLocaleStore.setState({
         locales: {
           ...useLocaleStore.getState().locales,
-          elsewhere: { ...here, id: 'elsewhere', robots: [robot('r9', stations()[0].port, { docking: 'recalled', activity: 'entering' })] },
+          elsewhere: { ...here, id: 'elsewhere', robots: [robot('r9', stations()[0].port, { docking: 'recalled', activity: 'hiding' })] },
         },
       });
       expect(() => enterOnBar('nobody', SECONDS)).not.toThrow();
@@ -1359,8 +1359,8 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       finish('swim-r1');
 
-      expect(get('r1').activity).toBe('entering');
-      expect(get('r1').stationId).toBe(s.id); // an occupant: 'entering' holds the slot
+      expect(get('r1').activity).toBe('hiding');
+      expect(get('r1').stationId).toBe(s.id); // an occupant: 'hiding' holds the slot
       expect(get('r1').position).toEqual(portPos(s));
       expect(getTimeline('station-r1')).toBeUndefined();
       expect(getTimeline(stationRippleKey(s.id))).toBeUndefined();
@@ -1368,7 +1368,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(isShown(el)).toBe(true);
       expect(scale(el)).toBe(1);
       next('r1'); // the loop's decision point leaves a holding robot alone too
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(getTimeline('station-r1')).toBeUndefined();
 
       enterOnBar('r1', SECONDS);
@@ -1427,7 +1427,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     expect(get('r1').activity).toBe('waiting');
     expect(timelineMap.size).toBe(0);
     land('r1', 'recalled', 'recalled');
-    expect(get('r1').activity).toBe('returning'); // control: its own locale reacts
+    expect(get('r1').activity).toBe('leaving'); // control: its own locale reacts
   });
 
   // Deck-camera follow, Task 3: the work loop no longer talks to the camera at all. Every export of
@@ -1518,7 +1518,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
 
       useLocaleStore.getState().updateRobot(LOCALE, chargers[0].id, { activity: 'emerging' });
       finish('bob-wait-r1');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       expect(get('r1').stationId).toBe(chargers[0].stationId);
     });
 
@@ -1531,7 +1531,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       next('r2'); // r2 holds a
       next('r1'); // r1 waits
       land('r1', 'recalled', 'recalled');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       land('r1', 'active', 'active');
       expect(get('r1').activity).toBe('waiting');
       expect(getTimeline('swim-r1')).toBeUndefined();
@@ -1542,7 +1542,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       registerLocale([a], []);
       const s = stations()[0];
       const others = Array.from({ length: s.capacity - 1 }, (_, i) => robot(`c${i}`, s.port, { docking: 'docked', activity: 'offstage', stationId: s.id }));
-      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'returning', stationId: s.id }), ...others]);
+      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'leaving', stationId: s.id }), ...others]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
       onRobotMounted(LOCALE, 'r1');
@@ -1597,7 +1597,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     it('a Docked robot adopted at start drops a stale siteId', () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
-      setRobots([robot('r1', stations()[0].port, { docking: 'docked', activity: 'returning', siteId: a.id })]);
+      setRobots([robot('r1', stations()[0].port, { docking: 'docked', activity: 'leaving', siteId: a.id })]);
       mount('r1');
       startWorkLoop(LOCALE, { now, backHosts: false });
       expect(get('r1').activity).toBe('offstage');
@@ -1620,7 +1620,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
-      setRobots([robot('r1', { x: 300, y: 600 }, { docking: 'docked', activity: 'returning', stationId: s.id })]);
+      setRobots([robot('r1', { x: 300, y: 600 }, { docking: 'docked', activity: 'leaving', stationId: s.id })]);
       const { el } = mount('r1');
       onRobotMounted(LOCALE, 'r1');
       expect(get('r1').activity).toBe('offstage');
@@ -2374,7 +2374,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     it('recalled from the back row: the trip home ends in the front row at scale 1, holding at the port; the station arc plays on the same body', () => {
       const { first, layer } = backToFront();
       land('r1', 'recalled', 'recalled');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       const port = portPos(stations().find((s) => s.id === get('r1').stationId)!);
       expect(switchSpy.mock.calls.at(-1)![1]).toEqual(port);
       finish('swim-r1');
@@ -2384,7 +2384,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(get('r1').layer).toBe('foreground');
       expect(copies(layer)).toEqual([]);
       expect(rowScale(first.row)).toBeCloseTo(1, 6);
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(getTimeline('station-r1')).toBeUndefined(); // the hold
       enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
       expect(getTimeline('station-r1')).toBeDefined();
@@ -2404,7 +2404,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       finish('swim-r1');
       finish('dissolve-r1');
       expect(get('r1').layer).toBe('foreground');
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
     });
   });
 
@@ -2512,7 +2512,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       land('r1', 'recalled', 'recalled');
       expect(copies(layer)).toEqual([]);
       expect(get('r1').layer).toBe('background');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       expect(switchSpy).toHaveBeenCalledTimes(1); // the new leg home asks for its own switch point
       fade.progress(1); // a stale fade, had it survived, would count toward the row write here
       finish('swim-r1'); // the new first swim: still in back, a fresh copy at 0
@@ -2525,7 +2525,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       finish('swim-r1'); // layer written; the out-fade and the swim to the park are running
       const outFade = getTimeline('dissolve-r1')!;
       land('r1', 'recalled', 'recalled');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       // Home from the back row: a copy fading IN (the dropped leg's would fade out) and a swim to
       // the port (the dropped leg's went to the park).
       expect(getTimeline('dissolve-r1')).not.toBe(outFade);
@@ -2660,9 +2660,9 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('turn-back at the port: an entering robot that went Active again exits from the back row', () => {
-      const { s, first } = atStation({ activity: 'entering', docking: 'recalled' });
+      const { s, first } = atStation({ activity: 'hiding', docking: 'recalled' });
       onRobotMounted(LOCALE, 'r1'); // adopt: home again from the port (a zero-length leg) and in
-      expect(get('r1').activity).toBe('entering');
+      expect(get('r1').activity).toBe('hiding');
       expect(get('r1').layer ?? 'foreground').toBe('foreground'); // entering is in the front row
       useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' });
       enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
@@ -2680,7 +2680,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       land('r1', 'recalled', 'recalled'); // exiting: the arc finishes first
       expect(get('r1').activity).toBe('emerging');
       finish('station-r1');
-      expect(get('r1').activity).toBe('returning');
+      expect(get('r1').activity).toBe('leaving');
       expect(get('r1').layer).toBe('background');
       const port = portPos(stations().find((st) => st.id === get('r1').stationId)!);
       expect(switchSpy.mock.calls.at(-1)![1]).toEqual(port);

@@ -46,7 +46,7 @@ function makeRobot(id: string, overrides: Partial<Robot> = {}): Robot {
     gemSeed: 1,
     position: { x: 100, y: 100 },
     docking: DockingState.Docked,
-    activity: 'entering',
+    activity: 'hiding',
     batteryLevel: 10,
     audioMode: 'none',
     ...overrides,
@@ -123,7 +123,7 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
     [1, 16],
     [5, 12],
     [9, 8], // exactly half a measure left: inclusive, it fades at once
-  ])("an 'entering' robot seen on step %i fades at once over the %i sixteenths to the bar, the arc with it", (step, left) => {
+  ])("a 'hiding' robot seen on step %i fades at once over the %i sixteenths to the bar, the arc with it", (step, left) => {
     startStationFades(DEFAULT_LOCALE_ID);
     const time = tick(step);
     expect(fade).toHaveBeenCalledTimes(1);
@@ -179,7 +179,7 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
     expect(enterOnBar).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['returning', 'offstage', 'emerging', 'transit', 'working', 'waiting'] as const)('a %s robot gets nothing', (a) => {
+  it.each(['leaving', 'offstage', 'emerging', 'transit', 'working', 'waiting'] as const)('a %s robot gets nothing', (a) => {
     setRoster([makeRobot('r1', { activity: a })]);
     startStationFades(DEFAULT_LOCALE_ID);
     tick(1);
@@ -188,11 +188,11 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
     expect(cancel).not.toHaveBeenCalled();
   });
 
-  it("each 'entering' robot is started once, on its own tick", () => {
-    setRoster([makeRobot('r1'), makeRobot('r2', { activity: 'returning' }), makeRobot('r3')]);
+  it("each 'hiding' robot is started once, on its own tick", () => {
+    setRoster([makeRobot('r1'), makeRobot('r2', { activity: 'leaving' }), makeRobot('r3')]);
     startStationFades(DEFAULT_LOCALE_ID);
     const first = tick(2);
-    activity('r2', 'entering');
+    activity('r2', 'hiding');
     const second = tick(3);
     expect(fade.mock.calls).toEqual([
       ['r1', first, 15 * TICK],
@@ -210,7 +210,7 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
     landedActive('r1'); // Active again: landOnActive cancelled the fade, then the exit
     activity('r1', 'emerging');
     tick(3);
-    activity('r1', 'entering');
+    activity('r1', 'hiding');
     const again = tick(4);
     expect(fade).toHaveBeenCalledTimes(2);
     expect(fade).toHaveBeenLastCalledWith('r1', again, 13 * TICK);
@@ -218,13 +218,13 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
   });
 
   describe('the system keeps no record of its own: an entry has started while the engine holds its fade or the loop runs its arc (review R1)', () => {
-    it("a robot that leaves 'entering' and re-enters between two ticks is started again (a turn-back's reverse ending on the port while recalled again)", () => {
+    it("a robot that leaves 'hiding' and re-enters between two ticks is started again (a turn-back's reverse ending on the port while recalled again)", () => {
       startStationFades(DEFAULT_LOCALE_ID);
       tick(1);
       landedActive('r1'); // the turn-back: the fade cancelled, the arc reversing
       arcEnds('r1'); // the reverse reached its start and the arc was killed; recalled meanwhile, the robot heads home
-      activity('r1', 'returning'); // ... and the zero-length swim lands at once, within one GSAP tick:
-      activity('r1', 'entering'); // no sixteenth saw the gap
+      activity('r1', 'leaving'); // ... and the zero-length swim lands at once, within one GSAP tick:
+      activity('r1', 'hiding'); // no sixteenth saw the gap
       const again = tick(2);
       expect(fade).toHaveBeenCalledTimes(2);
       expect(fade).toHaveBeenLastCalledWith('r1', again, 15 * TICK);
@@ -251,7 +251,7 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
   });
 
   describe('Solo beats the fade (spec §1.5, A8)', () => {
-    it("a soloed 'entering' robot gets the arc on the same timing and no fade", () => {
+    it("a soloed 'hiding' robot gets the arc on the same timing and no fade", () => {
       setRoster([makeRobot('r1', { audioMode: 'solo' })]);
       startStationFades(DEFAULT_LOCALE_ID);
       tick(12);

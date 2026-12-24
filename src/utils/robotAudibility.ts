@@ -6,8 +6,8 @@ import { DockingState, type Robot, type RobotActivity } from '@/types/Robot';
  * overwrote a Solo, Mute or Highlight at every landing). A Recalled robot is still heard on its way home.
  *
  * "In the station" is read from the work loop's `activity` too (backlog 84, docs/specs/PLAY_UNTIL_IN_THE_STATION.md
- * §1.3): the battery lands a robot on Docked while it is still swimming home, so a Docked robot that is `'returning'`
- * or `'entering'` is heard; the silence begins at `'offstage'`. `activity` is required so no reader can leave it out;
+ * §1.3): the battery lands a robot on Docked while it is still swimming home, so a Docked robot that is `'leaving'`
+ * or `'hiding'` is heard; the silence begins at `'offstage'`. `activity` is required so no reader can leave it out;
  * an undefined one (a robot not yet in the store) is not in the station, as an undefined `docking` is not.
  */
 export function isDockMuted(docking: DockingState | undefined, activity: RobotActivity | undefined): boolean {

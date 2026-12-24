@@ -335,9 +335,9 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       sim.castIn();
       expect(sim.runUntil(() => sim!.activity() === 'working', 4 * sim!.measureSeconds + 60)).toBe(true);
 
-      expect(hasSubsequence(sim.trace, ['emerging', 'transit', 'working', 'returning', 'entering', 'offstage', 'emerging', 'transit', 'working'])).toBe(true);
+      expect(hasSubsequence(sim.trace, ['emerging', 'transit', 'working', 'leaving', 'hiding', 'offstage', 'emerging', 'transit', 'working'])).toBe(true);
       // It goes home only once the tick has recalled it.
-      const firstReturn = sim.trace.find((e) => e.activity === 'returning')!;
+      const firstReturn = sim.trace.find((e) => e.activity === 'leaving')!;
       expect(firstReturn.docking).not.toBe('active');
       // Inside: hidden, its slot lit in its colour.
       expect(sim.charging).toEqual([{ hidden: true, lit: COLOR }]);
@@ -358,7 +358,7 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     sim = simulate(200);
     expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
     sim.castOut();
-    expect(sim.runUntil(() => sim!.activity() === 'returning', 60)).toBe(true);
+    expect(sim.runUntil(() => sim!.activity() === 'leaving', 60)).toBe(true);
     // Cast again as it sets off: it docks on its hold and comes straight back out.
     sim.castIn();
     const home = getTimeline('swim-r1')!.duration();
@@ -368,11 +368,11 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     // Throttled until it lands Active: the whole recharge passes in the first half of the swim.
     const rate = Math.ceil((measuresToActive(200) + 1) * sim.measureSeconds / (home / 2));
     expect(sim.runUntil(() => get('r1').docking === 'active', home * 0.9, rate)).toBe(true);
-    expect(sim.activity()).not.toBe('returning'); // turned back on the spot
+    expect(sim.activity()).not.toBe('leaving'); // turned back on the spot
     expect(sim.runUntil(() => sim!.activity() === 'working', 60)).toBe(true);
 
     const after = activitiesAfter(sim.trace, from);
-    expect(after).not.toContain('entering');
+    expect(after).not.toContain('hiding');
     expect(after).not.toContain('offstage');
     expect(sim.charging).toEqual([]);
   }, 30_000);
@@ -381,7 +381,7 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     sim = simulate(200);
     expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
     sim.castOut();
-    expect(sim.runUntil(() => sim!.activity() === 'entering', 120)).toBe(true);
+    expect(sim.runUntil(() => sim!.activity() === 'hiding', 120)).toBe(true);
     sim.castIn();
     const from = sim.trace.length - 1;
 
@@ -389,7 +389,7 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     const rate = Math.ceil((measuresToActive(200) + 1) * sim.measureSeconds / 0.5);
     expect(sim.runUntil(() => get('r1').docking === 'active', 0.9, rate)).toBe(true);
     // At once from the hold; from the arc, once the reverse has run back to its start (at most the arc's length).
-    expect(sim.runUntil(() => sim!.activity() !== 'entering', sim.measureSeconds + 0.5)).toBe(true);
+    expect(sim.runUntil(() => sim!.activity() !== 'hiding', sim.measureSeconds + 0.5)).toBe(true);
     expect(['transit', 'waiting']).toContain(sim.activity());
     expect(sim.runUntil(() => sim!.activity() === 'working', 60)).toBe(true);
     const after = activitiesAfter(sim.trace, from);
@@ -433,7 +433,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
       const unsubscribe = useLocaleStore.subscribe(() => {
         for (const id of MEMBERS) {
           const r = get(id);
-          if (r.activity === 'entering' && arrivedAt[id] === undefined) arrivedAt[id] = sim!.sixteenths();
+          if (r.activity === 'hiding' && arrivedAt[id] === undefined) arrivedAt[id] = sim!.sixteenths();
           if (sim!.sixteenths() < barLine && isDockMuted(r.docking, r.activity)) mutedEarly = true;
         }
       });
@@ -850,7 +850,7 @@ describe('the work loop × job decorations (Phase 52 Task 13)', () => {
 
   it('a second job leaves one group, not two', () => {
     const s = startJob();
-    expect(s.runUntil(() => s.activity() === 'returning' || s.activity() === 'waiting' || s.activity() === 'transit', 20)).toBe(true);
+    expect(s.runUntil(() => s.activity() === 'leaving' || s.activity() === 'waiting' || s.activity() === 'transit', 20)).toBe(true);
     expect(groups()).toHaveLength(0);
     expect(s.runUntil(() => s.activity() === 'working', 60)).toBe(true);
     expect(groups()).toHaveLength(1);

@@ -432,7 +432,7 @@ export interface LoopSimOptions {
   /** Called on every activity change. */
   trace?: (event: LoopSimEvent) => void;
   /** The wait at the door (roadmap 94 Task 19, spec §1.11): a robot reaching its port while Recalled waits there,
-   *  'entering' and visible, until the last bar of its hold and goes in on the hold's bar line; one arriving with under
+   *  'hiding' and visible, until the last bar of its hold and goes in on the hold's bar line; one arriving with under
    *  half a measure left, or Docked already, is late and takes today's rule, the next bar line (at once with half a
    *  measure or more left, after a hold to it otherwise). Off: the entry is STATION_ARC_SECONDS from arrival. */
   door?: boolean;
@@ -446,7 +446,7 @@ export interface LoopSimEvent {
   /** transit / working only. */
   siteId?: string;
   job?: JobType;
-  /** offstage / emerging / returning / entering only. */
+  /** offstage / emerging / leaving / hiding only. */
   stationId?: string;
 }
 
@@ -481,7 +481,7 @@ export interface LoopSimResult {
 const ON_SHIFT: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['emerging', 'transit', 'working', 'waiting']);
 
 /** Activities that take a station slot (spec §1.6). */
-const IN_STATION: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['returning', 'entering', 'offstage']);
+const IN_STATION: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['leaving', 'hiding', 'offstage']);
 
 interface SimRobot {
   id: string;
@@ -646,7 +646,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     const target = nearestFreeStation(r.pos, world.stations, occupancy) ?? stationById.get(r.stationId)!;
     r.stationId = target.id;
     swimTo(r, target.port, t);
-    setActivity(r, 'returning', t);
+    setActivity(r, 'leaving', t);
   };
 
   const next = (r: SimRobot, t: number) => {
@@ -715,12 +715,12 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
         releaseSite(r, t, true);
         next(r, t);
         break;
-      case 'returning':
+      case 'leaving':
         land(r);
-        setActivity(r, 'entering', t);
+        setActivity(r, 'hiding', t);
         r.until = door ? atTheDoor(r, t) : t + STATION_ARC_SECONDS;
         break;
-      case 'entering':
+      case 'hiding':
         r.visible = false;
         setActivity(r, 'offstage', t);
         if (docking(r) === DockingState.Active) {
@@ -748,7 +748,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   const onActive = (r: SimRobot, t: number) => {
     if (r.activity === 'offstage') {
       exitStation(r, t);
-    } else if (r.activity === 'returning' || r.activity === 'entering') {
+    } else if (r.activity === 'leaving' || r.activity === 'hiding') {
       result.turnBacks++;
       stopAt(r, t);
       r.recallPending = false;

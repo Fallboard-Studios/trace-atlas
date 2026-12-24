@@ -117,7 +117,7 @@ describe('seatsAt', () => {
   });
 
   it('a member landed Docked but still returning or entering is out; at charging it is not', () => {
-    for (const activity of ['returning', 'entering'] as const) {
+    for (const activity of ['leaving', 'hiding'] as const) {
       const roster = [bot('r1', 'a', DockingState.Docked, activity), bot('r2', 'a')];
       expect(rows(seatsAt(roster))).toEqual([
         ['r1', 'lead', 'r1'],
@@ -127,7 +127,7 @@ describe('seatsAt', () => {
   });
 
   it('a recalled member swimming home is out and keeps its seat', () => {
-    const roster = [bot('r1', 'a', DockingState.Recalled, 'returning'), bot('r2', 'a'), bot('r3', 'a')];
+    const roster = [bot('r1', 'a', DockingState.Recalled, 'leaving'), bot('r2', 'a'), bot('r3', 'a')];
     expect(rows(seatsAt(roster))).toEqual([
       ['r1', 'lead', 'r1'],
       ['r2', 'second', 'r1'],

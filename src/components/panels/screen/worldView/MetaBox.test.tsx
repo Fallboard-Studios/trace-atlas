@@ -164,8 +164,8 @@ describe('MetaBox — the world line (NavStatusBlock’s telemetry, moved verbat
         [DEFAULT_LOCALE_ID]: {
           ...s.locales[DEFAULT_LOCALE_ID],
           robots: [
-            makeRobot('r1', { docking: DockingState.Docked, activity: 'returning' }),
-            makeRobot('r2', { docking: DockingState.Docked, activity: 'entering' }),
+            makeRobot('r1', { docking: DockingState.Docked, activity: 'leaving' }),
+            makeRobot('r2', { docking: DockingState.Docked, activity: 'hiding' }),
             makeRobot('r3', { docking: DockingState.Docked, activity: 'offstage' }),
             makeRobot('r4', { docking: DockingState.Active, activity: 'transit' }),
           ],

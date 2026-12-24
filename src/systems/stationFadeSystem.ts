@@ -2,7 +2,7 @@
 // THE STATION FADE SYSTEM (backlog 84)
 // ========================================
 // A homebound robot fades out to the bar line (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, §1.4). The work
-// loop's `enter` leaves an arriving robot at its port, 'entering'; this '16n' tick decides when it goes in. With half a
+// loop's `enter` leaves an arriving robot at its port, 'hiding'; this '16n' tick decides when it goes in. With half a
 // measure or more left to the bar (STATION_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that sees
 // it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
 // engine's ramp (AudioEngine.scheduleStationFade) and the loop's entry arc (workLoop.enterOnBar) run over the same
@@ -40,11 +40,11 @@ function onTick(localeId: string, time: number): void {
   const robots = useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
 
   for (const robot of robots) {
-    if (robot.activity !== 'entering') continue;
+    if (robot.activity !== 'hiding') continue;
     const soloed = robot.audioMode === 'solo';
     // An entry has started while the engine holds the robot's fade (gone at every Active landing) or the loop runs its
     // arc (gone at 'offstage', or at the end of a turn-back's reverse). Not remembered here: a record of this system's
-    // own went stale when a robot left and re-entered 'entering' between two ticks (the reverse of a turn-back ending on
+    // own went stale when a robot left and re-entered 'hiding' between two ticks (the reverse of a turn-back ending on
     // the port while recalled again), and it then held at its port for ever (review R1).
     const fading = AudioEngine.hasStationFade(robot.id);
     if (fading && soloed) AudioEngine.cancelStationFade(robot.id, time); // a Solo mid-fade: heard at its regular volume (spec §1.5)

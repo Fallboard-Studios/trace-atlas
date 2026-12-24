@@ -146,7 +146,7 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
   it('chargingColorsKey: identity colours of the robots charging at one station, in roster order', () => {
     const robots = [
       robot('a', ACCENT_COLORS.red, 'station-0', 'offstage'),
-      robot('b', ACCENT_COLORS.teal, 'station-0', 'returning'),
+      robot('b', ACCENT_COLORS.teal, 'station-0', 'leaving'),
       robot('c', ACCENT_COLORS.lime, 'station-0', 'offstage'),
       robot('d', ACCENT_COLORS.indigo, 'station-1', 'offstage'),
     ];

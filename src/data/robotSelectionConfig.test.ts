@@ -13,7 +13,7 @@ import { CONTENT } from '@/content';
 import { JobType, DockingState, type RobotActivity } from '@/types/Robot';
 
 // RobotActivity is a type-only union (types/Robot.ts) — the seven spelled out, in lifecycle order.
-const ACTIVITIES = ['offstage', 'emerging', 'transit', 'working', 'waiting', 'returning', 'entering'] as const satisfies readonly RobotActivity[];
+const ACTIVITIES = ['offstage', 'emerging', 'transit', 'working', 'waiting', 'leaving', 'hiding'] as const satisfies readonly RobotActivity[];
 
 describe('robotSelectionConfig', () => {
   describe('ROBOT_SELECTION_ROW_SCHEMAS', () => {

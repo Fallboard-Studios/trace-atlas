@@ -905,14 +905,14 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
         const s = plan[measure]?.[r.id];
         return s ? { ...r, docking: s[0], dockingHoldUntilMeasure: s[1] } : r;
       });
-    const entering = (trace: LoopSimEvent[]) => eventsOf(trace, 'r0').filter((e) => e.activity === 'entering' || e.activity === 'offstage').map((e) => [e.activity, +e.t.toFixed(3)]);
+    const entering = (trace: LoopSimEvent[]) => eventsOf(trace, 'r0').filter((e) => e.activity === 'hiding' || e.activity === 'offstage').map((e) => [e.activity, +e.t.toFixed(3)]);
 
     it('an early arrival waits at the door, visible, until the last bar of its hold, and goes in on the bar line', () => {
       // 240 BPM, a measure a second. Recalled at 3 with its hold at 6 (its exit turn 5), at its port already: it
       // enters at 3, waits to 5, fades over the last bar and is charging at 6, as the hold lands.
       const step = holds({ 3: { r0: [DockingState.Recalled, 6] }, 6: { r0: [DockingState.Docked] } });
       const { result, trace } = runScenario({ world: port, roster: [member('r0')], step, door: true });
-      expect(entering(trace)).toEqual([['entering', 3], ['offstage', 6]]);
+      expect(entering(trace)).toEqual([['hiding', 3], ['offstage', 6]]);
       expect(result.doorWaits.map((w) => +w.toFixed(3))).toEqual([2]);
       expect(result.memberExits).toBe(1);
       expect(result.lateMembers).toBe(0);
@@ -925,7 +925,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       // 3.75 to 5.0 with 1.0 s left (over half). Its hold is 4: charging at 5.0, no wait.
       const step = holds({ 2: { r0: [DockingState.Recalled, 4] }, 4: { r0: [DockingState.Docked] } });
       const { result, trace } = runScenario({ world: far, roster: [member('r0')], step, bpm: 192, door: true });
-      expect(entering(trace)).toEqual([['entering', 4], ['offstage', 5]]);
+      expect(entering(trace)).toEqual([['hiding', 4], ['offstage', 5]]);
       expect(result.doorWaits).toEqual([0]);
       expect(result.lateMembers).toBe(0);
     });
@@ -934,7 +934,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       // As above with its hold at 3 (3.75 s): home at 4.0, Docked already; 1.0 s to the next bar line, so at once.
       const step = holds({ 2: { r0: [DockingState.Recalled, 3] }, 3: { r0: [DockingState.Docked] } });
       const { result, trace } = runScenario({ world: far, roster: [member('r0')], step, bpm: 192, door: true });
-      expect(entering(trace)).toEqual([['entering', 4], ['offstage', 5]]);
+      expect(entering(trace)).toEqual([['hiding', 4], ['offstage', 5]]);
       expect(result.doorWaits).toEqual([0]);
       expect(result.memberExits).toBe(1);
       expect(result.lateMembers).toBe(1);
@@ -945,7 +945,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       // 0.2 s before the hold's bar line (under 0.4), so it is late: it holds to 2.4 and goes in on 3.2.
       const step = holds({ 2: { r0: [DockingState.Recalled, 3] }, 3: { r0: [DockingState.Docked] } });
       const { result, trace } = runScenario({ world: far, roster: [member('r0')], step, bpm: 300, door: true });
-      expect(entering(trace)).toEqual([['entering', 2.2], ['offstage', 3.2]]);
+      expect(entering(trace)).toEqual([['hiding', 2.2], ['offstage', 3.2]]);
       expect(result.doorWaits.map((w) => +w.toFixed(3))).toEqual([0.2]);
       expect(result.lateMembers).toBe(1);
     });
@@ -961,7 +961,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
     it('with the door off, nothing changes: the entry is the arc, and no door is counted', () => {
       const step = holds({ 3: { r0: [DockingState.Recalled, 6] }, 6: { r0: [DockingState.Docked] } });
       const { result, trace } = runScenario({ world: port, roster: [member('r0')], step });
-      expect(entering(trace)).toEqual([['entering', 3], ['offstage', 3 + STATION_ARC_SECONDS]]);
+      expect(entering(trace)).toEqual([['hiding', 3], ['offstage', 3 + STATION_ARC_SECONDS]]);
       expect(result.doorWaits).toEqual([]);
       expect(result.arrivals).toBe(0);
     });
@@ -979,8 +979,8 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
         ['emerging', 0, true],
         ['transit', STATION_ARC_SECONDS, true],
         ['working', STATION_ARC_SECONDS + 1, true],
-        ['returning', +workEnd.toFixed(3), true],
-        ['entering', +(workEnd + 1).toFixed(3), true],
+        ['leaving', +workEnd.toFixed(3), true],
+        ['hiding', +(workEnd + 1).toFixed(3), true],
         ['offstage', +(workEnd + 1 + STATION_ARC_SECONDS).toFixed(3), false],
       ]);
       expect(result.waitingSeconds).toBe(0);
@@ -998,8 +998,8 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)])).toEqual([
         ['emerging', 0],
         ['transit', STATION_ARC_SECONDS],
-        ['returning', 2],
-        ['entering', 3],
+        ['leaving', 2],
+        ['hiding', 3],
         ['offstage', 3 + STATION_ARC_SECONDS],
       ]);
     });
@@ -1009,8 +1009,8 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)])).toEqual([
         ['emerging', 0],
         ['waiting', STATION_ARC_SECONDS],
-        ['returning', 3],
-        ['entering', 3],
+        ['leaving', 3],
+        ['hiding', 3],
         ['offstage', 3 + STATION_ARC_SECONDS],
       ]);
       expect(result.waits.map((w) => +w.toFixed(3))).toEqual([3 - STATION_ARC_SECONDS]);
@@ -1021,8 +1021,8 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       // 480 BPM → measure 1 at t = 0.5, mid-exit.
       expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)]).slice(0, 3)).toEqual([
         ['emerging', 0],
-        ['returning', STATION_ARC_SECONDS],
-        ['entering', STATION_ARC_SECONDS],
+        ['leaving', STATION_ARC_SECONDS],
+        ['hiding', STATION_ARC_SECONDS],
       ]);
     });
 
@@ -1033,9 +1033,9 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       const step = scripted({ 4: { r0: DockingState.Recalled }, 10: { r0: DockingState.Active } });
       const { result, trace } = runScenario({ world: mid, roster: [snap('r0', DockingState.Active)], step });
       const r0 = eventsOf(trace, 'r0');
-      const back = r0.findIndex((e) => e.activity === 'returning');
+      const back = r0.findIndex((e) => e.activity === 'leaving');
       expect(r0[back + 1].t).toBeCloseTo(10);
-      expect(r0[back + 1].activity).not.toBe('entering');
+      expect(r0[back + 1].activity).not.toBe('hiding');
       expect(r0.some((e) => e.activity === 'offstage')).toBe(false);
       expect(result.turnBacks).toBe(1);
       expect(result.stints).toBe(1);
@@ -1048,7 +1048,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       const step = scripted({ 3: { r0: DockingState.Recalled }, 10: { r0: DockingState.Active } });
       const { result, trace } = runScenario({ world: near, roster: [snap('r0', DockingState.Active)], step });
       const r0 = eventsOf(trace, 'r0');
-      const entering = r0.findIndex((e) => e.activity === 'entering');
+      const entering = r0.findIndex((e) => e.activity === 'hiding');
       expect(r0[entering].t).toBeCloseTo(3.5 + d);
       expect(r0[entering + 1].t).toBeCloseTo(10);
       expect(r0[entering + 1].activity).toBe('waiting'); // 'a' is still resting (cooldown 3 from 2.25 + d)
@@ -1085,7 +1085,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       const step = scripted({ 3: { r0: DockingState.Recalled } });
       const { trace } = runScenario({ world: twoStations, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], step });
       expect(eventsOf(trace, 'r1')).toHaveLength(1); // charging at s1 throughout
-      expect(eventsOf(trace, 'r0').find((e) => e.activity === 'returning')!.stationId).toBe('s0');
+      expect(eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!.stationId).toBe('s0');
       expect(eventsOf(trace, 'r0').find((e) => e.activity === 'offstage')!.stationId).toBe('s0');
     });
 
