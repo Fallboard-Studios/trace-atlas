@@ -21,7 +21,8 @@ built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before
 singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
 is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Gate 2 is part run: the
 eight differ audibly, no marks or export; on his word his words stand in for the export. Task 22 (round 2) is built,
-its proposal waiting on his ruling. Next: Tasks 23 and 24.**
+its proposal waiting on his ruling. Task 23 is built; Task 24 is built but for its CLAUDE.md lines, which wait on
+his word. Next: those lines, then Checkpoint B.**
 
 ## Overview
 
@@ -2756,6 +2757,20 @@ before an export exists.** Left open: the reload check and an export, both his, 
   **Files:** `docs/SONG_SYSTEM.md`, `CLAUDE.md`, `docs/todo/roadmap.md`
 
   **Estimated scope:** S (docs only)
+
+  **Built but for CLAUDE.md (2026-12-23):** on his word "write round 2 and the docs now". `SONG_SYSTEM.md` gains "The
+  parts the listening board sets (roadmap 106)" under the pin: `once` (`pinnedOnce`, `nextPlace`, `LaidSection.after`,
+  `heldSection` read by `chordAt` and the `?debug` chord line, `faded` only with no `after`), `candidate`
+  (`pinnedCandidate`, `TuneCandidate`, `Song.candidate`, `songStyles`, `tunesFor`, the memo key
+  `candidate:<key>@<stream>`, the style handed to `relanded`, `tuneWindowOf`, `tuneBar`, `counterBar` and
+  `sectionNeeds`, the `pinFaults` line) and **`develop`, which this task's description predates** (ruling 15,
+  `SungWorld.develop`, `sungBarsOn`); `setSongPin`, `pinnedOnce`, `pinnedCandidate` and `heldSection` added to its
+  "Where it lives" table. **Also, off the Files line:** `docs/MELODY_SYSTEM.md`'s `tuneBar` and `counterBar`
+  signatures gain the style (left for this task by Task 8a's Done line). Roadmap 106's head says what merged and what
+  waits, with "What shipped" and "Open" (the room's dials for phase 4, his Gate 2 boxes, the rhythm rule for phase 3,
+  the cold boot world's pin). Every name read in the source; every link checked to resolve. **CLAUDE.md is not
+  touched:** the two lines are shown to him and wait for his word (spec §3); the SONG_SYSTEM line would name three
+  parts, not two, since `develop` came after the plan. Proof: a human read (his), not done yet.
 
 ### Checkpoint B: Complete — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
