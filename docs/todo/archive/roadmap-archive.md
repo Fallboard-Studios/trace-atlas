@@ -4208,3 +4208,63 @@ modules ([the spec's §0](../../specs/AUDIO_OVERHAUL_GROUNDWORK.md#0-scope-check
 **Three PRs** (the spec's ruling 7), each closing on the sweeps' comparison shown to him, no listen: `baseline`,
 `style`, `character` and `cells`; then `start`; then `lengths` and `docs`. CLAUDE.md's Melody Logic sentence ("a
 progression is a key and roles") is extended by him, in his words, before the `lengths` slice merges (ruling 1).
+
+## 106. The Listening Board: One Section Played Eight Ways, Marked Keep, Bin or Love, and Exported
+
+**Merged via PRs #715 (`feature/listening-board-probe`, 2026-12-22) and #716 (`feature/listening-board-board`,
+2026-12-24); archived 2026-12-24.** Gate 1 passed by ear (a clean stop on the bar line); Gate 2 part run (the eight
+differ audibly; no marks, no export, his words standing in for the export); round 2 written from his words and
+accepted; Checkpoint B's checks passed
+([the plan's Checkpoint B](../../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md#checkpoint-b-complete--stop-his-pr)).
+CLAUDE.md was left unchanged on his ruling. After it, Crawford put the stations' removal ahead of the overhaul's next
+phase (2026-12-24; [the idea](../../ideas/robots-out-of-sight.md)). The text below is the record as it stood at Checkpoint B, before the last merge. Its Open list stays on
+the live stub.
+
+**Raised and interviewed 2026-12-21 (`interview-me`), intent at
+[docs/intent/audio-overhaul-listening-board.md](../../intent/audio-overhaul-listening-board.md). Spec written the same
+day ([docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md)) and its eleven
+questions ruled, each as recommended; plan approved the same day
+([docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md](../../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md), 24 tasks). Built:
+`probe` and `candidate` merged via PR #715 (`feature/listening-board-probe`, 2026-12-22, after Gate 1); `round`,
+`reading`, `board` and `docs` on `feature/listening-board-board`, waiting on Checkpoint B and his PR.** Phase 2 of
+[the audio overhaul](../../intent/audio-overhaul.md), Stage 9 of [plan.md](../plan.md) (Crawford, 2026-12-20);
+[the idea](../../ideas/audio-overhaul/02-listening-board.md). How it is used:
+[docs/LISTENING_BOARD.md](../../LISTENING_BOARD.md).
+
+**What it is.** A dev-only page, `board.html`, that plays one section of one song of a world eight ways through the
+real engine, each with the singer's tune written from a style whose numbers a round file moved inside its ranges.
+Crawford marks each candidate Keep, Bin or Love with an optional note and exports the marks as a JSON file; an agent
+reads the export and writes the next round. It is proved on Hymn, and Hymn's shipped numbers do not change. Six
+modules ([the spec's §0](../../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md#0-scope-check)):
+
+- `probe`: a world built on a plain page with no scene, playing one pinned section of its song as shipped, once,
+  then silence.
+- `candidate`: the pin carries a candidate; the song's chosen tune type is written in it; every reader of the song's
+  tunes reads the same writing.
+- `round`: the round file's type, one round for Hymn, and the function that makes eight candidates from a round.
+- `reading`: what a tune did, as plain data, from the tune sweep's own readers.
+- `board`: the page: the picks, the eight rows, Play / Replay / Previous / Next, the marks, the export.
+- `docs`: SONG_SYSTEM.md's pin parts, a short `docs/LISTENING_BOARD.md`, CLAUDE.md's reference line, this entry and
+  plan.md's Stage 9 line.
+
+**Two PRs** (the spec's ruling 10), each closing on his listen (the spec's §5.2): `probe` and `candidate` on
+`feature/listening-board-probe`, after Gate 1 (it plays); then `round`, `reading`, `board` and `docs` on
+`feature/listening-board-board`, after Gate 2 (a round on Hymn).
+
+**What shipped.**
+
+- The page, `board.html` on the dev server only (nothing outside `src/board/` imports it, and the build holds none of
+  it): the address's world (Kryndara with no `seed`; a link's `s=` dropped; the address pin's `cast` and `join`
+  carried), a song and a section type picked, the round's eight candidates in rows, each with its dials in words, its
+  tune's reading and rhythm strip, its faults, Keep / Bin / Love and a note kept in local storage, and Export to JSON.
+- A listen: Play, Undeveloped or Developed on a row (the tune as the song develops it, as written, or at its busiest;
+  ruling 15), Replay, Previous and Next. Each rebuilds the roster under the pin (about 0.35 s), plays the section once
+  through its passes, fades each robot sent home on its bar line itself (no scene is mounted; ruling 6), and pauses
+  the world four seconds into the break.
+- The pin's three board-set parts, never read from `?pin=`: `once` (`LaidSection.after`, `heldSection`),
+  `candidate` (`Song.candidate`, `songStyles`, the style handed to every tune reader from the song) and `develop`,
+  set through `setSongPin`; [SONG_SYSTEM.md](../../SONG_SYSTEM.md#the-parts-the-listening-board-sets-roadmap-106).
+- The board's own mix, on his rulings: the band a further −2.34 dB under the tune (ruling 12) and singer B lifted as
+  singer A is (ruling 13). The app's mix is unchanged.
+- Two rounds for Hymn: round 1 centred on Hymn, wide; round 2 from his Gate 2 words (fewer steps), no export having
+  been made. Hymn's record in `TUNE_STYLES` is unchanged.

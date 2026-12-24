@@ -5,7 +5,12 @@ Source spec: [docs/specs/AUDIO_OVERHAUL_LISTENING_BOARD.md](../specs/AUDIO_OVERH
 [docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md). Roadmap slot: 106,
 written by Task 1. [plan.md](../todo/plan.md) Stage 9.
 
-**Status: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
+**Status: shipped and archived, 2026-12-24.** All tasks are built and merged (PRs #715 and #716); Checkpoint B's
+checks passed; roadmap
+[106](../todo/archive/roadmap-archive.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)
+is archived at his word. What is left stands on roadmap 106's stub. The status as it stood while building follows.
+
+**Status, as it went: written and approved by Crawford on 2026-12-21 ("approved, keep both tasks"). Tasks 1 to 3c are built
 and the checkpoint "the pin at runtime" passed; Tasks 4 to 7 are built, and Tasks 7a to 7d from the review of Tasks 4
 to 7. Ruling 6 came back on 2026-12-22 and is written as Task 7e, built. Tasks 7f to 7i, from the review of Tasks 4
 to 7e, are built. Gate 1 passed on 2026-12-22 (spec §5.2; rulings 6 and 8 in §7.1). Task 8, begun, found two engine
@@ -2779,10 +2784,11 @@ before an export exists.** Left open: the reload check and an export, both his, 
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [x] Look: `dist/` holds no `board.html` and no chunk from `src/board/`.
 - [x] Look: the app on a preset link starts and sings as before.
-- [ ] `checkpoint-review` run on Tasks 12 to 24 in a fresh session; its findings acted on or answered.
+- [ ] `checkpoint-review` run on Tasks 12 to 24 in a fresh session; its findings acted on or answered. (Not recorded
+      before the merge; the slice merged on his word.)
 - [x] The intent's three success points are each ticked at Gate 2, or the one that is not is named here.
 - [x] Any look not done in a live browser is named here, never skipped in silence.
-- [ ] His PR of `feature/listening-board-board`.
+- [x] His PR of `feature/listening-board-board`. (Merged via PR #716, 2026-12-24; archived the same day at his word.)
 
 **Results (2026-12-23, at `36821d2c` plus this file's rulings, on his word "run Checkpoint B"):** `npm run
 build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npm run build` clean (the old chunk-size warning).

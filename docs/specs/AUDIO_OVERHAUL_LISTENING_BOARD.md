@@ -9,7 +9,12 @@
 > - Build check: `npm run build`
 > - Dev server: `npm run dev`, then the board at `http://localhost:5173/trace-atlas/board.html`
 
-**Status: written 2026-12-21 from the confirmed intent
+**Status: shipped and archived, 2026-12-24.** Both slices are merged (PRs #715 and #716); Gate 1 passed by ear,
+Gate 2 part run (the eight differ audibly; no export), Checkpoint B's checks passed; roadmap
+[106](../todo/archive/roadmap-archive.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)
+is archived. What is left stands on roadmap 106's stub. The history follows.
+
+**Status, as it went: written 2026-12-21 from the confirmed intent
 [docs/intent/audio-overhaul-listening-board.md](../intent/audio-overhaul-listening-board.md) (`interview-me`,
 2026-12-21). Approved by Crawford on 2026-12-21, its eleven questions ruled each as recommended (§7.1). Nothing is
 planned, nothing is built.** Phase 2 of [the audio overhaul](../intent/audio-overhaul.md),
