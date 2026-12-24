@@ -228,7 +228,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
   `svgElementSolid.test.ts` and cells where the task, rightly, names `.tsx` and points; the renderer runs are smoke
   checks, real worlds come in Task 5).
 
-- [ ] **Task 4: `cover.ts` — the mask and its summed-area table**
+- [x] **Task 4: `cover.ts` — the mask and its summed-area table**
 
   **Description:** `COVER_CELL` (4) in `src/constants/index.ts`. `coverFromShapes(shapes: readonly SolidShape[],
   groundY?: (x: number) => number): RowCover` builds a mask of the world at `COVER_CELL` units a cell (480 × 270): a
@@ -241,9 +241,9 @@ checks at every task: its Verification command, then `npm run build:types` and `
   solid; a box outside the world is not all solid.
 
   **Acceptance criteria:**
-  - [ ] A cell is solid exactly when its centre is inside a shape or under the ground (spec §1.3, §7.1 A12).
-  - [ ] `isAllSolid` and `anySolid` agree with a cell-by-cell count on random boxes over a hand-built mask.
-  - [ ] A box that leaves the world is never all solid (spec §1.3 "a box must lie inside the world").
+  - [x] A cell is solid exactly when its centre is inside a shape or under the ground (spec §1.3, §7.1 A12).
+  - [x] `isAllSolid` and `anySolid` agree with a cell-by-cell count on random boxes over a hand-built mask.
+  - [x] A box that leaves the world is never all solid (spec §1.3 "a box must lie inside the world").
 
   **Mutants:** `isAllSolid` true when any cell is solid; the cell's corner sampled in place of its centre; an
   off-by-one in the table's reads (the box's last row or column left out).
@@ -255,6 +255,17 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Files:** `src/systems/cover.ts` (new), `src/systems/cover.test.ts` (new), `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `coverFromShapes` tests each cell centre against a
+  shape's `contains` only within the cells its extent reaches, then marks every centre at or under `groundY`; the
+  summed-area table is an `Int32Array` of 481 × 271. A box's cells are those it overlaps (far edges exclusive, so a box
+  ending on a cell line stops short of the next cell); `isAllSolid` is false for a box that leaves the world or covers
+  no cell, and `anySolid` counts only the part inside the world. `RowCover` holds `cols`, `rows` and `table`; it is
+  runtime-only, never state. The test checks 600 seeded random boxes against a cell-by-cell count of the rule, and pins
+  a centre exactly on the ground line as under it. All three mutants caught (the off-by-one both in the table's reads
+  and in the box's cell span). 15 tests pass; lint and `build:types` clean. Reviewer: APPROVE twice. First nit: the
+  test's own count called a box of no cells all solid, so the test now matches the code and pins that case. Second
+  nit: `COVER_CELL` must divide the world's size, now said on the constant.
 
 - [ ] **Task 5: `cover.ts`, `midgroundSilhouettes.ts` — a world's two rows**
 
