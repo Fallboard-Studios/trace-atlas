@@ -22,7 +22,8 @@ singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin'
 is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Gate 2 is part run: the
 eight differ audibly, no marks or export; on his word his words stand in for the export. Task 22 (round 2) is built,
 its proposal waiting on his ruling. Task 23 is built; Task 24 is built but for its CLAUDE.md lines, which wait on
-his word. Next: those lines, then Checkpoint B.**
+his word; he ruled "leave CLAUDE.md" and accepted round 2. Checkpoint B's checks are run (its Results): left are the
+fresh-session checkpoint-review of Tasks 12 to 24 and his PR.**
 
 ## Overview
 
@@ -2688,8 +2689,9 @@ before an export exists.** Left open: the reload check and an export, both his, 
   Round 1's eight drew steps from .54 to .74, five of them at .68 or more (its checkpoint table); round 2's top out
   at .65. Every candidate has no fault. `npx vitest run
   src/board` 10 files, 201 passed (Task 14's tests run round 2's centre and all its corners); `npm run build:types`
-  clean; ESLint and Prettier clean on both files; `src/data/tuneStyles.ts` untouched. Not done: his ruling on the
-  proposal, and a look at the board showing round 2 in a browser.
+  clean; ESLint and Prettier clean on both files; `src/data/tuneStyles.ts` untouched. **Accepted as written by
+  Crawford (2026-12-23, "accept round 2")**, candidate 1 no longer today's Hymn tune included. Not done: a look at the
+  board showing round 2 in a browser.
 
 ---
 
@@ -2732,7 +2734,7 @@ before an export exists.** Left open: the reload check and an export, both his, 
   format (the docking states print lower case), `boardExport`, `exportFileName`, `BOARD_WORDS`. Proof: a human read
   (his), not done yet.
 
-- [ ] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
+- [x] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
 
   **Description:** `docs/SONG_SYSTEM.md`'s section on the developer's pin gains `candidate` and `once`: what each
   does, that the board sets them and the address cannot, and (Tasks 3a, 3b) that a break under `once` records the
@@ -2770,16 +2772,38 @@ before an export exists.** Left open: the reload check and an export, both his, 
   waits, with "What shipped" and "Open" (the room's dials for phase 4, his Gate 2 boxes, the rhythm rule for phase 3,
   the cold boot world's pin). Every name read in the source; every link checked to resolve. **CLAUDE.md is not
   touched:** the two lines are shown to him and wait for his word (spec §3); the SONG_SYSTEM line would name three
-  parts, not two, since `develop` came after the plan. Proof: a human read (his), not done yet.
+  parts, not two, since `develop` came after the plan. Proof: a human read (his), not done yet. **His ruling
+  (2026-12-23): "leave CLAUDE.md"**: neither line is added, so CLAUDE.md changes by no line, as the criterion asks.
 
 ### Checkpoint B: Complete — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Look: `dist/` holds no `board.html` and no chunk from `src/board/`.
-- [ ] Look: the app on a preset link starts and sings as before.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] Look: `dist/` holds no `board.html` and no chunk from `src/board/`.
+- [x] Look: the app on a preset link starts and sings as before.
 - [ ] `checkpoint-review` run on Tasks 12 to 24 in a fresh session; its findings acted on or answered.
-- [ ] The intent's three success points are each ticked at Gate 2, or the one that is not is named here.
-- [ ] Any look not done in a live browser is named here, never skipped in silence.
+- [x] The intent's three success points are each ticked at Gate 2, or the one that is not is named here.
+- [x] Any look not done in a live browser is named here, never skipped in silence.
 - [ ] His PR of `feature/listening-board-board`.
+
+**Results (2026-12-23, at `36821d2c` plus this file's rulings, on his word "run Checkpoint B"):** `npm run
+build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npm run build` clean (the old chunk-size warning).
+Full `npm test`: 410 files, 17,628 passed, 1 skipped, 0 failed; exit 1 from the onTaskUpdate worker timeout alone
+(backlog 66), named by a second run under the default reporter, as the JSON reporter omits unhandled errors. `dist/`
+holds `index.html`, `favicon.svg`, one JS and one CSS file; no `board.html`, and no file in it contains "Listening
+board", "tune-board", `candidatesOf` or `BOARD_TAIL`. App look: Vite on :5241, headless Chrome over
+`scripts/perf/powered-world.mjs`, `?debug&seed=kr1nd4ra&x=12&y=68` unpinned, powered on and its overlay read each
+second for 80 s: song 0's intro, chorus intro, then Solar Tide sings the chorus from about 56 s by the script's clock
+(53 s at earlier looks, read with a different start-up and step), Azure Seeker on the harmony from the chorus's second
+pass; 0 page errors. A board look on the same server: `board.html` opens on Kryndara's parts, shows `hymn round 2`, 8
+rows, candidate 1's moves at round 2's centre, 0 page errors.
+
+- **The intent's success points:** (1) the eight differ audibly: ticked at Gate 2. (2) A reload replays each
+  candidate the same: **not checked** (his, at a later listen). (3) An agent can read the export and write a sensible
+  next round: **not shown from an export**, as none was made; round 2 was written from his words and accepted
+  (Task 22), and `docs/LISTENING_BOARD.md` says how one is written from an export.
+- **Looks not done in a live browser:** both looks above were headless Chrome, not muted (withPoweredWorld does not
+  forward Chrome flags) and unheard; no Play, Undeveloped or Developed was pressed by Claude (his Gate 2 listen pressed
+  them by ear); no look at the board after Task 21k's buttons beyond the rows' count and round label.
+- **Not run: the checkpoint-review of Tasks 12 to 24**, which asks for a fresh session; his to start.
 
 ## Risks and Mitigations
 
