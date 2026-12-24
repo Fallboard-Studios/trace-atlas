@@ -1,12 +1,29 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 
-import { anySolid, coverFromShapes, isAllSolid } from './cover';
+import { anySolid, coverFromShapes, getRowCover, isAllSolid, rowCover, type RowCover } from './cover';
+import { placeDistrict } from './districts';
+import { getRecipeRow } from './factoryPlacementSystem';
+import { SIM_SEED_COORDS } from './lifecycleSim';
+import {
+  actorSilhouettes,
+  groundSilhouettes,
+  midgroundSilhouettes,
+  rooftopElement,
+  sceneryElement,
+} from './midgroundSilhouettes';
+import { getTerrainProfile, groundYAt, type Step } from './terrainProfile';
 import type { Box } from '../types/Box';
-import type { SolidShape } from '../utils/svgElementSolid';
+import { factoryGeometry } from '../components/actors/factoryGeometry';
+import { pipeBridgeLayout } from '../components/actors/scenery/pipeBridgeLayout';
+import { useAttenuationStyleStore } from '../stores/attenuationStyleStore';
+import { useLocaleStore } from '../stores/localeStore';
+import { getLocaleNoiseMap } from '../utils/noiseMaps';
+import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
 import { COVER_CELL, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
+import { ActorType, type Actor } from '../types/Actor';
 
 // ========================================
 // HELPERS
@@ -194,5 +211,273 @@ describe('a box that leaves the world', () => {
     expect(anySolid(cover, { x0: -10, y0: 100, x1: 30, y1: 140 })).toBe(true);
     expect(anySolid(cover, { x0: -200, y0: -200, x1: -100, y1: -100 })).toBe(false);
     expect(anySolid(cover, { x0: WORLD_WIDTH, y0: 0, x1: WORLD_WIDTH + 50, y1: 50 })).toBe(false);
+  });
+});
+
+// ========================================
+// REAL WORLDS (the 121-seed grid, as midgroundSilhouettes.test.tsx runs it)
+// ========================================
+const depthOf = (a: Actor) => getRecipeRow(a.config?.district ?? 'dense', a.config?.row ?? -1)?.depth;
+
+interface World {
+  id: string;
+  actors: Actor[];
+  ground: Step[];
+  front: RowCover;
+  back: RowCover;
+}
+
+let WORLDS: World[] = [];
+
+function registerLocale(id: string, x: number, y: number): void {
+  useLocaleStore.getState().addLocale('pelagos', {
+    id, attenuationStyleId: 'pelagos', name: id, coordinates: { x, y },
+    dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
+  });
+}
+
+const intersects = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * The part of `b` inside the world whose every overlapped cell has its centre inside `b`: half a cell in from each
+ * side. Null when nothing is left.
+ */
+function cellsWithin(b: Box): Box | null {
+  const h = COVER_CELL / 2;
+  const r = {
+    x0: Math.max(0, b.x0) + h,
+    y0: Math.max(0, b.y0) + h,
+    x1: Math.min(WORLD_WIDTH, b.x1) - h,
+    y1: Math.min(WORLD_HEIGHT, b.y1) - h,
+  };
+  return r.x1 > r.x0 && r.y1 > r.y0 ? r : null;
+}
+
+/** Every box drawn at `depth`: its actors' silhouettes and its pipe bridges, each wide enough to hold the stroke. */
+function drawnBoxes(actors: readonly Actor[], depth: 'foreground' | 'midground'): Box[] {
+  const at = actors.filter((a) => depthOf(a) === depth);
+  const bridges = pipeBridgeLayout(at.filter((a) => a.type === ActorType.FACTORY))
+    .flatMap(({ bar, post }) => [bar, post])
+    .map((r) => ({ x0: r.x - 1, y0: r.y - 1, x1: r.x + r.width + 1, y1: r.y + r.height + 1 }));
+  return [...at.flatMap(actorSilhouettes), ...bridges];
+}
+
+/** Every box drawn in front of `row` but `except`'s own: the actors and bridges, and for the back row the ground. */
+function boxesInFront(w: World, row: 'foreground' | 'background', except: Actor): Box[] {
+  const actors = w.actors.filter((a) => a !== except);
+  const fg = drawnBoxes(actors, 'foreground');
+  return row === 'foreground' ? fg : [...fg, ...drawnBoxes(actors, 'midground'), ...groundSilhouettes(w.ground)];
+}
+
+/** A shape moved by (dx, dy). */
+function movedSolid(s: SolidShape, dx: number, dy: number): SolidShape {
+  const { x0, y0, x1, y1 } = s.extent;
+  return { extent: { x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy }, contains: (x, y) => s.contains(x - dx, y - dy) };
+}
+
+/** The first cell, in the world, whose centre is inside one of `shapes` and inside none of `avoid`. Null when none. */
+function cellOnlyIn(shapes: readonly SolidShape[], avoid: readonly Box[]): [number, number] | null {
+  for (const s of shapes) {
+    const c0 = Math.max(0, Math.floor(s.extent.x0 / COVER_CELL));
+    const c1 = Math.min(WORLD_WIDTH / COVER_CELL, Math.ceil(s.extent.x1 / COVER_CELL));
+    const r0 = Math.max(0, Math.floor(s.extent.y0 / COVER_CELL));
+    const r1 = Math.min(WORLD_HEIGHT / COVER_CELL, Math.ceil(s.extent.y1 / COVER_CELL));
+    for (let r = r0; r < r1; r++) {
+      for (let c = c0; c < c1; c++) {
+        const x = (c + 0.5) * COVER_CELL;
+        const y = (r + 0.5) * COVER_CELL;
+        if (s.contains(x, y) && !avoid.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)) return [c, r];
+      }
+    }
+  }
+  return null;
+}
+
+describe('rowCover: what OceanScene draws in front of each robot row, on the 121-seed grid', () => {
+  beforeAll(() => {
+    useAttenuationStyleStore.setState({
+      attenuationStyles: [{ id: 'pelagos', name: 'Pelagos', locales: [], currentLocaleId: null }],
+      currentAttenuationStyleId: 'pelagos',
+    } as never);
+    // Building both rows of every world is also the proof that no family throws, at either depth.
+    WORLDS = SIM_SEED_COORDS.map(({ x, y }) => {
+      const id = `cover-${x}-${y}`;
+      registerLocale(id, x, y);
+      const actors = placeDistrict(id);
+      const { ground } = getTerrainProfile(id, getLocaleNoiseMap(id, x, y));
+      return { id, actors, ground, front: rowCover(actors, ground, 'foreground'), back: rowCover(actors, ground, 'background') };
+    });
+  }, 60_000);
+
+  it('puts every cell under the ground line in the back row, and none in the front row unless a foreground shape is there', () => {
+    let clearInFront = 0;
+    for (const w of WORLDS) {
+      const fg = drawnBoxes(w.actors, 'foreground');
+      for (let c = 0; c < WORLD_WIDTH / COVER_CELL; c++) {
+        const cx = (c + 0.5) * COVER_CELL;
+        const r = Math.ceil(groundYAt(w.ground, cx) / COVER_CELL - 0.5);
+        const column = { x0: c * COVER_CELL, y0: r * COVER_CELL, x1: (c + 1) * COVER_CELL, y1: WORLD_HEIGHT };
+        expect(isAllSolid(w.back, column), `${w.id} column ${c}`).toBe(true);
+        const cy = (r + 0.5) * COVER_CELL;
+        if (fg.some((b) => cx >= b.x0 && cx <= b.x1 && cy >= b.y0 && cy <= b.y1)) continue;
+        expect(anySolid(w.front, cellBox(c, r)), `${w.id} front, cell ${c},${r}`).toBe(false);
+        clearInFront++;
+      }
+    }
+    expect(clearInFront).toBeGreaterThan(0);
+  });
+
+  it("holds a factory body's box all solid in the row it stands in front of", () => {
+    let checked = 0;
+    for (const w of WORLDS) {
+      for (const a of w.actors) {
+        const depth = depthOf(a);
+        if (a.type !== ActorType.FACTORY || (depth !== 'foreground' && depth !== 'midground')) continue;
+        const body = cellsWithin(factoryGeometry(a).box);
+        if (!body) continue;
+        expect(isAllSolid(w.back, body), `${w.id} ${a.id} back`).toBe(true);
+        if (depth === 'foreground') expect(isAllSolid(w.front, body), `${w.id} ${a.id} front`).toBe(true);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('keeps a midground factory out of the front row where nothing in front overlaps it', () => {
+    let checked = 0;
+    for (const w of WORLDS) {
+      const fg = drawnBoxes(w.actors, 'foreground');
+      for (const a of w.actors) {
+        if (a.type !== ActorType.FACTORY || depthOf(a) !== 'midground') continue;
+        const { box } = factoryGeometry(a);
+        const body = cellsWithin(box);
+        if (!body || fg.some((b) => intersects(b, box))) continue;
+        expect(anySolid(w.front, body), `${w.id} ${a.id}`).toBe(false);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('leaves the background factories out of both rows', () => {
+    let checked = 0;
+    for (const w of WORLDS) {
+      const inFront = [...drawnBoxes(w.actors, 'foreground'), ...midgroundSilhouettes(w.actors, w.ground)];
+      for (const a of w.actors) {
+        if (a.type !== ActorType.FACTORY || depthOf(a) !== 'background') continue;
+        const { box } = factoryGeometry(a);
+        const body = cellsWithin(box);
+        if (!body || inFront.some((b) => intersects(b, box))) continue;
+        expect(anySolid(w.back, body), `${w.id} ${a.id}`).toBe(false);
+        expect(anySolid(w.front, body), `${w.id} ${a.id} front`).toBe(false);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("does not hold a crane's box all solid: its lattice is stroke, and a stroke is air", () => {
+    let checked = 0;
+    for (const w of WORLDS) {
+      for (const a of w.actors) {
+        if (a.type !== ActorType.SCENERY || a.config?.kind !== 'crane' || depthOf(a) !== 'foreground') continue;
+        const [drawn] = actorSilhouettes(a);
+        const box = drawn && cellsWithin(drawn);
+        if (!box) continue;
+        // A crane wholly behind the other foreground boxes (a factory in front of it) is rightly all solid.
+        const others = drawnBoxes(w.actors.filter((o) => o !== a), 'foreground').map((b) => rect(b.x0, b.y0, b.x1, b.y1));
+        if (isAllSolid(coverFromShapes(others), box)) continue;
+        expect(isAllSolid(w.front, box), `${w.id} ${a.id}`).toBe(false);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("fills a scenery actor's own shapes in the row it stands in front of, and keeps midground scenery out of the front row", () => {
+    let filled = 0;
+    let keptOut = 0;
+    for (const w of WORLDS) {
+      const fg = drawnBoxes(w.actors, 'foreground');
+      for (const a of w.actors) {
+        const depth = depthOf(a);
+        if (a.type !== ActorType.SCENERY || (depth !== 'foreground' && depth !== 'midground')) continue;
+        const row = depth === 'foreground' ? 'foreground' : 'background';
+        const cell = cellOnlyIn(svgElementSolid(sceneryElement(a)), boxesInFront(w, row, a));
+        if (cell) {
+          expect(anySolid(row === 'foreground' ? w.front : w.back, cellBox(...cell)), `${w.id} ${a.id}`).toBe(true);
+          filled++;
+        }
+        if (depth !== 'midground') continue;
+        const [drawn] = actorSilhouettes(a);
+        const box = drawn && cellsWithin(drawn);
+        if (!box || fg.some((b) => intersects(b, drawn))) continue;
+        expect(anySolid(w.front, box), `${w.id} ${a.id} front`).toBe(false);
+        keptOut++;
+      }
+    }
+    expect(filled).toBeGreaterThan(0);
+    expect(keptOut).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("fills a rooftop greeble's shapes where the renderer draws them, on top of the body", () => {
+    let checked = 0;
+    for (const w of WORLDS) {
+      for (const a of w.actors) {
+        const depth = depthOf(a);
+        if (a.type !== ActorType.FACTORY || (depth !== 'foreground' && depth !== 'midground')) continue;
+        const { box } = factoryGeometry(a);
+        const roof = svgElementSolid(rooftopElement(a)).map((s) => movedSolid(s, box.x0, box.y0));
+        const row = depth === 'foreground' ? 'foreground' : 'background';
+        const cell = cellOnlyIn(roof, [box, ...boxesInFront(w, row, a)]);
+        if (!cell) continue;
+        expect(anySolid(row === 'foreground' ? w.front : w.back, cellBox(...cell)), `${w.id} ${a.id}`).toBe(true);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("fills each pipe bridge's bar and post in the row it stands in front of", () => {
+    let checked = 0;
+    for (const w of WORLDS) {
+      for (const depth of ['foreground', 'midground'] as const) {
+        const cover = depth === 'foreground' ? w.front : w.back;
+        const factories = w.actors.filter((a) => a.type === ActorType.FACTORY && depthOf(a) === depth);
+        for (const { bar, post } of pipeBridgeLayout(factories)) {
+          for (const r of [bar, post]) {
+            const inner = cellsWithin({ x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height });
+            if (!inner) continue;
+            expect(isAllSolid(cover, inner), `${w.id} ${depth} bridge ${JSON.stringify(r)}`).toBe(true);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  describe("getRowCover: one build per placed world and row, from the locale's actors and ground", () => {
+    it('returns the same object for the same placed world, and a new one once the actors change', () => {
+      const w = WORLDS[5];
+      useLocaleStore.getState().setLocaleData(w.id, { actors: w.actors });
+      const front = getRowCover(w.id, 'foreground');
+      const back = getRowCover(w.id, 'background');
+      expect(getRowCover(w.id, 'foreground')).toBe(front);
+      expect(getRowCover(w.id, 'background')).toBe(back);
+      expect(back).not.toBe(front);
+      expect(back).toEqual(w.back);
+      expect(front).toEqual(w.front);
+
+      useLocaleStore.getState().setLocaleData(w.id, { actors: [...w.actors] });
+      const replaced = getRowCover(w.id, 'background');
+      expect(replaced).not.toBe(back);
+      expect(replaced).toEqual(w.back);
+    }, 60_000);
+
+    it('gives an unknown locale a world with nothing solid in it', () => {
+      const none = getRowCover('no-such-locale', 'background');
+      expect(anySolid(none, { x0: 0, y0: 0, x1: WORLD_WIDTH, y1: WORLD_HEIGHT })).toBe(false);
+    });
   });
 });

@@ -267,7 +267,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
   test's own count called a box of no cells all solid, so the test now matches the code and pins that case. Second
   nit: `COVER_CELL` must divide the world's size, now said on the constant.
 
-- [ ] **Task 5: `cover.ts`, `midgroundSilhouettes.ts` — a world's two rows**
+- [x] **Task 5: `cover.ts`, `midgroundSilhouettes.ts` — a world's two rows**
 
   **Description:** `rowCover(actors, ground, row)`: the front row (`'foreground'`) is the foreground actors and the
   foreground pipe bridges; the back row (`'background'`) adds the midground actors, the midground bridges and the
@@ -284,10 +284,10 @@ checks at every task: its Verification command, then `npm run build:types` and `
   of; a crane-family scenery's box is not all solid; a midground actor is solid in the back row and not in the front.
 
   **Acceptance criteria:**
-  - [ ] Each row's mask holds exactly what `OceanScene` draws in front of that row (spec §1.3).
-  - [ ] No family throws over the 121-seed grid, at either depth.
-  - [ ] `getRowCover` returns the same object for the same placed world, and a new one after the actors change.
-  - [ ] `midgroundSilhouettes.test.tsx` passes unmodified (the exports are a refactor).
+  - [x] Each row's mask holds exactly what `OceanScene` draws in front of that row (spec §1.3).
+  - [x] No family throws over the 121-seed grid, at either depth.
+  - [x] `getRowCover` returns the same object for the same placed world, and a new one after the actors change.
+  - [x] `midgroundSilhouettes.test.tsx` passes unmodified (the exports are a refactor).
 
   **Mutants:** the midground counted for the front row; the ground left out of the back row; a scenery's bounding
   box used for its shape (the crane's box all solid); the cache keyed on the locale id (a re-placed world keeps the
@@ -300,6 +300,27 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/systems/midgroundSilhouettes.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `rowCover(actors, ground, row)` takes `row` as
+  `CoverRow` (`NonNullable<Robot['layer']>`). A factory body is its `factoryGeometry` box as a solid rect, inside on its
+  edges as `svgElementSolid` reads a `<rect>`; its greeble's solids are moved into the body's frame; a bridge is its bar
+  and post rects with no hairline, since a stroke is air. The back row reads the ground through `groundYAt`.
+  `getRowCover` keeps each row in a `WeakMap` on `locale.actors`, built on first ask; an unknown locale gets a shared
+  mask with nothing solid. `midgroundSilhouettes.ts` now exports `depthOf`, `rooftopElement` (null for none or a
+  derelict antenna) and `sceneryElement`, and its own boxes read through them; `midgroundSilhouettes.test.tsx` passes
+  unmodified. One file beyond the Files line: `terrainProfile.ts`'s `yAt` and `groundYAt` now take `readonly Step[]`
+  (type only, for `rowCover`'s readonly `ground`). On the 121-seed grid the test checks each half of the task: every
+  cell under the ground is in the back row, and the top one is not in the front row unless a foreground box holds it;
+  factory bodies are all solid where drawn. A midground factory or midground scenery is not in the front row, and a
+  background factory is in neither. A crane is not all solid, unless the other foreground boxes cover it whole: one
+  stands behind two foreground factories. Each scenery actor's and greeble's shapes and each bridge fill their cells.
+  All four named mutants caught, and the reviewer's five more (scenery left out, the greeble left out or left
+  unshifted, the bridges dropped, background actors in the front row). The grid's hook and its three slowest tests (up
+  to 3.5 s alone) have a 60 s timeout for the full run. 25 tests in `cover.test.ts`, 56 in the two files; lint and
+  `build:types` clean. Reviewer: first CHANGES NEEDED, because nothing proved scenery, greebles or bridges reach the
+  mask; the positive checks above were added. Second: APPROVE, nits: the `terrainProfile.ts` line above; the hook's
+  time (the timeouts above); `CoverRow` repeats `workLoop.ts`'s local `RobotLayer`, so Task 13 should use one; the
+  test's `movedSolid` copies `shiftedSolid`.
 
 ### Phase 2: The spot search
 
