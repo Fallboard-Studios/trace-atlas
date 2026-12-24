@@ -526,11 +526,28 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   files, 333 tests, pass; `build:types` and lint clean.
 
 ### Checkpoint A: cover — STOP, his PR
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] `cover.ts` and `svgElementSolid.ts` have no caller outside their tests; nothing a viewer meets has changed.
-- [ ] The time to build one world's two rows and to run one search on a dense world, measured once in the test run
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. **Done (2026-12-24), at
+      `7dbaafda`:** `build:types` clean; lint 0 errors, 4 warnings, all `react-refresh/only-export-components` in
+      `Scenery.tsx` and `gemShape.tsx`, which this branch does not touch; `build` clean (the standing chunk-size
+      note). `npm test`: 412 files, 17,719 passed, 1 skipped, 0 failed, in 322 s; exit 1 from one unhandled error,
+      the known `onTaskUpdate` worker timeout (backlog 66), the same in a JSON-reporter run and a default-reporter
+      run.
+- [x] `cover.ts` and `svgElementSolid.ts` have no caller outside their tests; nothing a viewer meets has changed.
+      **Done:** `cover.ts` is imported only by `cover.test.ts`; `svgElementSolid.ts` only by its test and
+      `cover.ts`. The branch's other changes are Task 2's `Box` move and Tasks 3, 7a and 7c's refactors of
+      `svgElementExtent.ts` and `midgroundSilhouettes.ts`, whose tests pass unmodified.
+- [x] The time to build one world's two rows and to run one search on a dense world, measured once in the test run
       and written here (the loop will build at start and search at every Recalled decision: see Risks). Measured
-      after Task 7b, which changes the build.
+      after Task 7b, which changes the build. **Done:** from a scratch test outside the commit (desktop, jsdom, run
+      alone; the 121 grid worlds, 13 of them dense). The two-row build: a world's first build a mean of 7.2 ms,
+      worst 19.7 ms (the very first, with the code cold, 25.1 ms); warm, a mean of 5.9 ms over all worlds and
+      8.0 ms over the dense ones, worst 10.6 ms. One `findHideSpot`, a gem robot from nine starting points a world
+      (a quarter, half and three quarters across, a fifth, two fifths and three fifths down) with nothing held:
+      on the dense worlds a mean of 1.3 ms in the front row and 1.0 ms in the back, worst 3.8 ms; over all
+      worlds a mean of 2.2 ms front and 1.3 ms back, worst 6.6 ms; from the middle of a row with no cover, 5.3 ms
+      (worst 5.8 ms). A phone at 4 to 5 times slower puts the worst build near 50 ms and the worst search near
+      30 ms: one search per decision fits Tone's 100 ms lookahead, a search per site per decision would not
+      (the park-trip cache, Tasks 16 and 17).
 - [x] `/checkpoint-review` of Tasks 2 to 7 in a fresh session. **Done (2026-12-24):** APPROVE, nothing required.
       Its first Consider is written into Tasks 16 and 17; the rest are Tasks 7a to 7c. Its figures, from a scratch
       test outside the repo (desktop, jsdom, the first 30 grid worlds): a two-row build up to 33.8 ms; one search up
