@@ -44,19 +44,22 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   `robotBoxAt(gem, bodyScale × rowScale)`, which is the row's scale about the gem canvas centre, since `robotBoxAt`
   scales about that centre. `from` is the robot's position (not its centre); distances are between box centres, which
   is the same number. `taken` is boxes in scene units. `hidden` and `short` are robot positions.
-- **The cover's API (pinned).** `cover.ts` exports `RowCover`, `coverFromShapes(shapes, ground)`, `rowCover(actors,
-  ground, row)`, `getRowCover(localeId, row)` (a `WeakMap` on the placed `actors` array, as `getStations` caches
-  today), `isAllSolid(cover, box)`, `anySolid(cover, box)`, `HideSpot` and `findHideSpot`. `svgElementSolid.ts`
+- **The cover's API (pinned).** `cover.ts` exports `RowCover`, `coverFromShapes(shapes, ground)`, `rowCovers(actors,
+  ground)` (both rows from one reading of each depth; Task 7b, in place of Task 5's `rowCover(actors, ground, row)`),
+  `getRowCover(localeId, row)` (a `WeakMap` on the placed `actors` array, as `getStations` caches today),
+  `isAllSolid(cover, box)`, `anySolid(cover, box)`, `HideSpot` and `findHideSpot`. `svgElementSolid.ts`
   exports `svgElementSolid(node): SolidShape[]`, each `{ extent, contains(x, y) }`; the mask samples `contains` at
   cell centres. It reuses `svgElementExtent.ts`'s transform and path readers, which that file exports for it (never a
   copy: spec §3).
 - **The cover reads the renderers through `midgroundSilhouettes.ts`.** That module already calls each rooftop and
   scenery renderer with the right context. Task 5 exports those two calls (`rooftopElement(actor)`,
   `sceneryElement(actor)`) and `depthOf`, and `cover.ts` walks the same elements. `midgroundSilhouettes.test.tsx`
-  passing unmodified is the parity proof.
+  passing unmodified is the parity proof. Task 7a adds `drawnAtDepth(actors, depth)` and `placedWorld(localeId)`, so
+  which actors and bridges a depth draws, and a locale's actors and ground, are read in one place by both modules.
 - **The loop's new runtime state (pinned, never Zustand).** On `LoopRun`: `cover: Record<RobotLayer, RowCover>`
   (read once at start, as `midground` is), `lastBarAt: Map<string, number>` (the loop's clock), `spots: Map<string,
-  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`; the edge is never added).
+  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`; the edge is never added),
+  `parkTrips: Map<string, { box: Box; seconds: number }>` (keyed `${robotId}:${siteId}`; Task 17).
   Test readers beside `getSiteState`: `getLastBarAt(robotId)`, `getHeldSpot(robotId)`.
 - **The slide's key and its "running" read.** One key, `slide-${robotId}`, for the slide in and the slide out, in
   `LOOP_KEY_PREFIXES` and `LEG_KEY_PREFIXES`. `slideRunning(robotId)` (set and `progress() < 1`) replaces
@@ -65,6 +68,14 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   spots taken, its `short`'s distance over `SWIM_SPEED`. `trip from here`: the same search from the body with the
   spots the others hold, since it is the search `leave` is about to make. Neither includes the slide, which is the
   last bar's.
+- **What the trip estimates cost (Checkpoint A's review, 2026-12-24).** One `findHideSpot` takes up to 6 ms on desktop
+  (jsdom) in a row with no cover, where a robot in the middle has the edge's bound reach the whole world (about 58,000
+  positions); a phone is likely 4 to 5 times slower, so one search per site per decision could pass Tone's 100 ms
+  lookahead. `trip from the park` uses no held spots, so it depends only on the world, the site and the robot's box:
+  the loop keeps it in `parkTrips`, searched the first time a robot weighs a site and again only when the robot's box
+  has changed (a body-scale edit), and only for a site whose swim and job already fit (Task 17). `trip from here`
+  moves with the robot and the held spots, so it is searched at each decision, once: when the decision is to leave
+  now, `leave` takes that search's spot and does not search again (Task 16).
 - **The first sites at spawn read the same site list as the loop.** `eligibleSites` moves out of `workLoop.ts` to
   `workSites.ts` as `eligibleWorkSites(actors, { backHosts })` (pure over the actors; `workSites.ts` already imports
   `jobHosts.ts`), so `spawnSystem.ts` does not import the loop.
@@ -414,12 +425,92 @@ checks at every task: its Verification command, then `npm run build:types` and `
   shape at x 0 can cover it (Crawford's ruling, 2026-12-24: leave it as written, since the robot is not seen as it
   goes); a `from` wholly past the edge is unhandled (no caller has one).
 
+### Phase 2a: The review's follow-ups (Checkpoint A's review of Tasks 2 to 7, 2026-12-24: APPROVE)
+
+The review's first Consider, the search's cost, is written into Tasks 16 and 17 (the park-trip cache, one search per
+decision) and the Architecture Decisions. The other two Considers and three of its nits are below. Two nits stay as
+they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own as a check independent of the code
+(`midgroundSilhouettes.test.tsx` and `workSites.test.ts` do the same), and `movedSolid` (Task 5's Done note).
+
+- [ ] **Task 7a: `midgroundSilhouettes.ts`, `cover.ts` — one reading of what a depth draws**
+
+  **Description:** `cover.ts`'s `depthSolids` and `midgroundSilhouettes()` each filter the actors to a depth and lay
+  out its pipe bridges, and `getRowCover` and `getMidgroundSilhouettes` each look up a locale's actors and ground. A
+  change to OceanScene's depths would have to be made in both. `midgroundSilhouettes.ts` exports
+  `drawnAtDepth(actors, depth)` (`{ actors, bridges }`: the actors OceanScene draws at that depth, and its bridges'
+  bar and post rects in one list) and `placedWorld(localeId)` (`{ actors, ground }`, null for an unknown locale), and
+  both modules read through them. No behaviour changes.
+
+  **Proof:** Read — a refactor; `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass unmodified. No new test.
+
+  **Acceptance criteria:**
+  - [ ] Neither module's other functions filter by depth, call `pipeBridgeLayout` or look up a locale's ground.
+  - [ ] `cover.test.ts`, `midgroundSilhouettes.test.tsx` and the loop's tests pass unmodified.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx
+  src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 7.
+
+  **Files:** `src/systems/midgroundSilhouettes.ts`, `src/systems/cover.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 7b: `cover.ts` — both rows built at once**
+
+  **Description:** The back row's mask holds everything the front row's does, yet `rowCover(…, 'background')` walks
+  the foreground's renderers again after `rowCover(…, 'foreground')` has. `rowCovers(actors, ground):
+  Record<CoverRow, RowCover>` replaces `rowCover`: it reads each depth's solid shapes once and builds both masks from
+  them. `getRowCover` builds both on first ask and caches the pair (the loop reads both at start: Task 13).
+  `rowCover`, whose only caller is its test, goes. No mask changes.
+
+  **Proof:** Read and a timing — `cover.test.ts` passes with only its build call changed (one `rowCovers` for two
+  `rowCover`s), so the masks are Task 5's; the two-row build is timed before and after on the first 30 grid worlds
+  and the numbers written in the Done note. No new test.
+
+  **Acceptance criteria:**
+  - [ ] A world's renderers are walked once for both rows.
+  - [ ] `cover.test.ts` passes, its only change the build call.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts`
+
+  **Dependencies:** Task 7a.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 7c: `cover.ts`, `midgroundSilhouettes.ts`, `cover.test.ts` — the review's nits**
+
+  **Description:** Three small fixes. `cover.ts` gains the file header its neighbours have (roadmap 107, spec §1.3,
+  what it holds). A factory's geometry is derived once per actor: `rooftopElement(actor, geometry)` takes the
+  caller's `factoryGeometry` result (`factorySilhouettes` and `cover.ts`'s `actorSolids` already hold it). The purity
+  test checks the table is unchanged without a deep `toEqual` over its 130,000 entries, which took 380 to 840 ms.
+
+  **Proof:** Read — no behaviour; the tests pass. No new test.
+
+  **Acceptance criteria:**
+  - [ ] `factoryGeometry` runs once per factory in `actorSilhouettes` and in the cover's build.
+  - [ ] `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx`
+
+  **Dependencies:** Task 7b.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/midgroundSilhouettes.ts`, `src/systems/cover.test.ts`
+
+  **Estimated scope:** XS
+
 ### Checkpoint A: cover — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] `cover.ts` and `svgElementSolid.ts` have no caller outside their tests; nothing a viewer meets has changed.
 - [ ] The time to build one world's two rows and to run one search on a dense world, measured once in the test run
-      and written here (the loop will build at start and search at every Recalled decision: see Risks).
-- [ ] `/checkpoint-review` of Tasks 2 to 7 in a fresh session.
+      and written here (the loop will build at start and search at every Recalled decision: see Risks). Measured
+      after Task 7b, which changes the build.
+- [x] `/checkpoint-review` of Tasks 2 to 7 in a fresh session. **Done (2026-12-24):** APPROVE, nothing required.
+      Its first Consider is written into Tasks 16 and 17; the rest are Tasks 7a to 7c. Its figures, from a scratch
+      test outside the repo (desktop, jsdom, the first 30 grid worlds): a two-row build up to 33.8 ms; one search up
+      to 5.9 ms in a row with no cover, and up to 4.6 ms in a real front row.
 - [ ] Crawford opens and merges the PR.
 
 ---
@@ -671,20 +762,27 @@ checks at every task: its Verification command, then `npm run build:types` and `
   Active: Recalled with no `lastBarAt` → one bob, then decide; Recalled before `lastBarAt` → `left = lastBarAt −
   now`; if `trip from here < left`, a bob of `min(WAIT_RETRY_SECONDS, left − trip)`, then decide; else leave now.
   Recalled past `lastBarAt`, or Docked or Undocking and still in view → leave now. `wait` takes its duration. No
-  job is offered to a Recalled robot yet (Task 17).
+  job is offered to a Recalled robot yet (Task 17). `trip from here` is one `findHideSpot` per decision (Architecture
+  Decisions, "What the trip estimates cost"): when the decision is to leave now, `leave(loop, robot, found)` takes
+  that search's spot and box and does not search again (Task 13's `leave` gains the optional argument; a leave with
+  no decision before it, a late Docked robot, still searches).
 
   **Proof:** RED test — `src/systems/workLoop.test.ts`, with a fake clock and `lastBarIn`: at recall a transit leg
   keeps its swim and its site; a Recalled robot with slack bobs for `min(2, slack)` and with none leaves; with no
   `lastBarIn` yet it bobs once at full length and decides again; a Docked robot in view leaves at once; a Recalled
-  robot past its deadline leaves at once.
+  robot past its deadline leaves at once. With `./cover` mocked through `vi.mock` to the real module
+  (`importOriginal`) and `findHideSpot` wrapped in a `vi.fn`: a decision that leaves calls it once, and a decision
+  that bobs calls it once.
 
   **Acceptance criteria:**
   - [ ] The decisions of spec §1.4 but the job (Task 17).
   - [ ] The last bob ends when it is time to go, so the robot reaches `short` as its last bar begins (§7.1 A4).
   - [ ] A tempo change between two decisions is read (the next decision uses the overwritten `lastBarAt`).
+  - [ ] One search per decision: a leave after a decision takes the decision's spot.
 
   **Mutants:** the old recall (leaving at once); the bob at full length past the slack; the trip left out of the
-  slack; a robot with no deadline leaving at once; a late Docked robot bobbing.
+  slack; a robot with no deadline leaving at once; a late Docked robot bobbing; `leave` searching again after the
+  decision searched.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
   src/systems/robotSystems.test.ts`
@@ -702,18 +800,29 @@ checks at every task: its Verification command, then `npm run build:types` and `
   robot that reaches its site Recalled checks the fit again in `work`: a job that no longer fits releases the site
   with no cooldown (`abandonSites`) and the robot decides again.
 
+  The park trip is cached (Architecture Decisions, "What the trip estimates cost"). The swim and the job are weighed
+  first, and a site they already overrun is out with no search. Otherwise `parkTrips` gives the trip for the robot and
+  the site; it is searched, and stored with the box it was searched for, when there is no entry or the robot's box now
+  differs from the stored one (a body-scale edit). `stopWorkLoop` clears `parkTrips` with `spots` and `lastBarAt`.
+
   **Proof:** RED test — `src/systems/workLoop.test.ts`: with `left` set between two sites' totals, the robot takes
   the one that fits and never the other; with none fitting it bobs (Task 16); a robot arriving at a site with too
   little left does not start the job, the site's `readyAt` is now, and it decides again; an Active robot's choice is
-  unchanged.
+  unchanged. With Task 16's `findHideSpot` spy: a second decision weighs the same sites with no park search; a
+  changed body scale searches that robot's sites again; a site whose swim and job alone overrun `left` is never
+  searched; `stopWorkLoop` empties the cache.
 
   **Acceptance criteria:**
   - [ ] The fit of spec §1.4, with no slack (§7.1 A5).
   - [ ] A job abandoned on arrival puts no cooldown on its site.
   - [ ] The variety rule and the keep-your-job rule still apply among the sites that fit.
+  - [ ] A robot and site are searched once while the robot's box holds; the time of a robot's first Recalled decision
+        on a dense world, every site weighed, is written in the Done note.
 
   **Mutants:** the trip from the park left out of the fit; the job's seconds left out; the re-check on arrival
-  dropped; a cooldown put on the abandoned site.
+  dropped; a cooldown put on the abandoned site; the cache never read (a park search at every decision); the box
+  left out of the cache's check (a body-scale edit keeps the old trip); the search made before the swim and the job
+  are weighed.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/siteChoice.test.ts`
 
