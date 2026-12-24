@@ -411,7 +411,8 @@ checks at every task: its Verification command, then `npm run build:types` and `
   in cover; purity with frozen arguments. All five named mutants caught. 50 tests in `cover.test.ts`; lint and
   `build:types` clean. Reviewer: both runs APPROVE. Nits: the "just under" test passes through the search bound (now
   in its title); the edge's `short` is never checked against solid, as spec §1.3 step 4 defines it, so a foreground
-  shape at x 0 can cover it (raised with Crawford); a `from` wholly past the edge is unhandled (no caller has one).
+  shape at x 0 can cover it (Crawford's ruling, 2026-12-24: leave it as written, since the robot is not seen as it
+  goes); a `from` wholly past the edge is unhandled (no caller has one).
 
 ### Checkpoint A: cover — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
