@@ -758,7 +758,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
 
 ### Phase 5: Leaving
 
-- [ ] **Task 13: `workLoop.ts` — `leave`: the trip to a spot just short of cover**
+- [x] **Task 13: `workLoop.ts` — `leave`: the trip to a spot just short of cover**
 
   **Description:** `LoopRun` gains `cover` (both rows, `getRowCover`) and `spots`. `leave(loop, robot)` replaces
   `returnToStation`: `findHideSpot` in the robot's own row from its body, `taken` the boxes the other robots hold;
@@ -774,10 +774,10 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   leg, clears the spot and resumes.
 
   **Acceptance criteria:**
-  - [ ] One swim, own row, to `short` (spec §1.4 "Leave now").
-  - [ ] A held cover spot is never given to a second robot in the same row; the edge is never held (spec §7.1 A13).
-  - [ ] `boardWorld.test.ts` run and what a board robot does now written in this task's Done note (spec §7.1 A17).
-  - [ ] The loop calls no engine function (the existing Strict Separation pins, moved to the new names, pass).
+  - [x] One swim, own row, to `short` (spec §1.4 "Leave now").
+  - [x] A held cover spot is never given to a second robot in the same row; the edge is never held (spec §7.1 A13).
+  - [x] `boardWorld.test.ts` run and what a board robot does now written in this task's Done note (spec §7.1 A17).
+  - [x] The loop calls no engine function (the existing Strict Separation pins, moved to the new names, pass).
 
   **Mutants:** the front row forced; the spot not held (two robots on one spot); the swim to `hidden`; the spot
   kept after a turn-back.
@@ -790,6 +790,30 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** `LoopRun` gains `cover` (both rows from `getRowCover` at
+  start) and `spots` (by robot id, `{ spot, box }`, the robot's box at `hidden` in scene units). `leave` replaces
+  `returnToStation` and `enter`: `findHideSpot` in the robot's row from its position with `robotBoxAt(gem, bodyScale ×
+  rowScale)`, `taken` the held boxes of the other robots in that row (`takenIn`); a cover spot held, the edge never;
+  `'leaving'` with `siteId` cleared and no `stationId` write; one `swimTo` `short` at its own row's scale; `'hiding'` on
+  arrival. The spot is let go at `'active'` while leaving, at both turn-back paths in `turnBackAtPort`, in
+  `finishEntry` (both ends) and in `adopt`; stop drops it with the run. `getHeldSpot` reads it for tests.
+  `occupancy`, `portPosition` and `nearestFreeStation` stay: `hideAtStation` still calls them. RED first: a new
+  describe of 17 (front row to `short`, own row; back row at its scale; held from the decision; a second leaver
+  beside the first; a spot in the other row not counted; the edge never held; a recall in transit from the settled
+  body; `'active'` mid-swim; let go at the hold's turn-back, at the reverse's end, at `'offstage'`, at a Docked remount;
+  a remount mid-leave; stop; no engine call). All four mutants killed, plus the row filter in `takenIn` dropped and each
+  let-go removed. Old tests that pinned the station trip were moved to the new trip (site `a`'s park is already just
+  short of its cover, so a leave from it is a zero-length swim and a turn-back to `a` lands `'working'`); three that
+  pinned only the station choice went (the nearest free station, every station full, a station leg with no switch
+  point) and the leave half of "robots use the port". **The board (A17):** `boardWorld.test.ts` 36 passed, unchanged.
+  By reading, a board robot has no body, so the loop reaches it only through the seams, as before; a recalled one
+  now takes a timed swim (`distance / SWIM_SPEED`) to its spot's `short` in its own row and reaches `'hiding'` on
+  landing, where before it reached `'hiding'` at a port after a front-row trip. `fadeHome`'s comment ("nobody reaches
+  'hiding'") stays as wrong as §1.1 found it. Verification: 3 files, 244 passed; the 17 other files that start the
+  loop: 1,261 passed; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed: a robot that came out of
+  a station keeps its `stationId` through a leave (no write, as the task says), so a station can still show it lit
+  until Slice C; `legTo`'s last fallback (no switch point found) is now reached by no leg, left for Crawford's call.
 
 - [ ] **Task 14: `workLoop.ts`, `stageCues.ts` — `hideOnBar`: the slide behind cover**
 

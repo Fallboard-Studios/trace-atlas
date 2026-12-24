@@ -7,13 +7,14 @@
 // park, site held) → 'working' (buildJobTimeline: lock → run → unlock) → release with a cooldown →
 // next(). No ready site → 'waiting' (one finite bob of WAIT_RETRY_SECONDS) → next().
 //
-// Stations (Task 23): a robot that isn't Active goes home — 'leaving' (the nearest station with a
-// free slot, reserved on decision, swim to its port) → 'hiding' (it holds at the port, visible and
-// playing, until the station fade system's sixteenth tick calls enterOnBar: the arc, scale down to
-// STATION_PORT_SCALE and fade out, over the seconds left to the bar line, backlog 84) → 'offstage'
-// (hidden at the port, its slot lit). Going Active
+// Leaving (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, roadmap 107 Task 13): a robot that isn't Active
+// leaves — 'leaving' (findHideSpot in its own row from its body, the spots other robots in that row
+// hold taken; a cover spot held from the decision, the edge never; one swim to the spot's `short`,
+// no row switch) → 'hiding' (it holds at `short`, visible and playing, until the cue tick calls
+// enterOnBar: still the station arc, scale down to STATION_PORT_SCALE and fade out over the seconds
+// left to the bar line, until Task 14's slide) → 'offstage' (hidden, its spot let go). Going Active
 // again, it exits — 'emerging' (the arc reversed) → next(). Each arc carries the robot's halo
-// ripple (its registered decorateArc) and the station's own ripple (stationRipple.ts).
+// ripple (its registered decorateArc) and, from a station, the station's own (stationRipple.ts).
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -33,8 +34,9 @@
 // 1 → 0 over the second swim. Back → front: the robot stays in the back row while the copy fades
 // 0 → 1; once the swim and the fade are both done `layer` is written and the (now opaque) copy
 // removed in the same call, so no frame shows one without the other. Either way `.robot__row` eases
-// to the destination row's scale (BACK_LAYER_SCALE or 1) over the second swim. A station leg with
-// no switch point switches where the robot is.
+// to the destination row's scale (BACK_LAYER_SCALE or 1) over the second swim. A leg given no switch
+// point, with none found, switches where the robot is (since roadmap 107 Task 13 no leg reaches that:
+// a site in the other row is offered only with its point, and a leave stays in its row).
 //
 // Every decision reads the robot's `docking`, so the visuals converge on the lifecycle however far
 // the Transport ran ahead (a hidden tab). The lifecycle tick (robotSystems.ts) reaches this module
@@ -60,6 +62,7 @@ import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
 import { getStations, nearestFreeStation, type Station } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
+import { findHideSpot, getRowCover, type HideSpot, type RowCover } from './cover';
 import { createSwimTimeline } from '../animation/swimAnimation';
 import { getTimeline, killTimeline, setTimeline, timelineMap } from '../animation/timelineMap';
 import { getArcDecorator, getOrbiterWork } from '../animation/robotMotionRegistry';
@@ -129,6 +132,12 @@ interface LoopRun {
   /** When each Recalled robot's last bar (measure `dockingHoldUntilMeasure − 1`) is heard to begin, on `now`'s clock,
    *  by robot id (spec §1.4). Told every sixteenth by the cue tick (lastBarIn); dropped at 'active' and 'offstage'. */
   lastBarAt: Map<string, number>;
+  /** What is solid in front of each robot row (cover.ts): where a leaving robot hides. Read once at start. */
+  cover: Record<RobotLayer, RowCover>;
+  /** The cover spot each leaving robot holds, by robot id, with its box at `hidden` in scene units: what the search
+   *  takes for the other robots in the same row (spec §7.1 A13). Held from the decision to leave until 'offstage' or
+   *  a turn-back; the edge is never held. */
+  spots: Map<string, { spot: HideSpot; box: Box }>;
 }
 
 type RobotLayer = NonNullable<Robot['layer']>;
@@ -663,29 +672,40 @@ function exitStation(loop: LoopRun, robot: Robot): void {
   stationArc(loop, here, 'spawn', station, () => next(robot.id));
 }
 
-/** Home: reserve a slot at the nearest station with room, swim to its port, enter. */
-function returnToStation(loop: LoopRun, robot: Robot): void {
-  const station = nearestFreeStation(
-    robotCentre(robot, getRobotGem(robot.gemSeed)),
-    loop.stations,
-    occupancy(robotsOf(loop.localeId), robot.id),
-  );
-  if (!station) {
-    wait(loop, robot); // every station full (can't happen at 12 robots): ask again after a bob
-    return;
+/** The robot's drawn box relative to its position, at its body scale and its row's (spec §1.3): what the spot search
+ *  places. Read when the spot is chosen (spec §7.1 A11). */
+function hideBoxOf(robot: Robot): Box {
+  return robotBoxAt(getRobotGem(robot.gemSeed), bodyScaleOf(robot) * rowScale(rowOfRobot(robot)));
+}
+
+/** The boxes the spots held by robots other than `selfId` in row `row` cover (spec §1.4: the search's `taken`). */
+function takenIn(loop: LoopRun, row: RobotLayer, selfId: string): Box[] {
+  const taken: Box[] = [];
+  for (const [id, held] of loop.spots) {
+    if (id === selfId) continue;
+    const other = robotOf(loop, id);
+    if (other && rowOfRobot(other) === row) taken.push(held.box);
   }
-  write(loop, robot.id, { activity: 'leaving', stationId: station.id, siteId: undefined });
-  // Stations are in the front row: a back-row robot switches on the way.
-  legTo(loop, robot, portPosition(station, robot), 'foreground', () => enter(loop, robot.id));
+  return taken;
 }
 
 /**
- * At the port: 'hiding', and the robot holds there, visible at full size and still playing, its slot held. The
- * station fade system's sixteenth tick starts the arc (enterOnBar) so that it ends on the bar line with the fade
- * (backlog 84, spec §1.2 steps 2–3).
+ * Leave now (spec §1.4): the spot findHideSpot gives in the robot's own row from its body, the other robots' spots in
+ * that row taken; a cover spot is held from here (the edge never is); 'leaving', and one swim to the spot's `short` in
+ * the robot's row — no row switch, no station. On arrival 'hiding': it holds at `short`, visible and still playing,
+ * until the cue tick's enterOnBar takes it in on the bar line.
  */
-function enter(loop: LoopRun, robotId: string): void {
-  write(loop, robotId, { activity: 'hiding' });
+function leave(loop: LoopRun, robot: Robot): void {
+  const row = rowOfRobot(robot);
+  const box = hideBoxOf(robot);
+  const spot = findHideSpot(loop.cover[row], box, robot.position, takenIn(loop, row, robot.id));
+  loop.spots.delete(robot.id);
+  if (spot.kind === 'cover') {
+    const { hidden } = spot;
+    loop.spots.set(robot.id, { spot, box: { x0: hidden.x + box.x0, y0: hidden.y + box.y0, x1: hidden.x + box.x1, y1: hidden.y + box.y1 } });
+  }
+  write(loop, robot.id, { activity: 'leaving', siteId: undefined });
+  swimTo(loop, robot, spot.short, rowScale(row), () => write(loop, robot.id, { activity: 'hiding' }));
 }
 
 /** Whether the robot's station arc is part-way: a finished arc stays registered under its key until the next one
@@ -701,6 +721,7 @@ export function arcRunning(robotId: string): boolean {
 function finishEntry(loop: LoopRun, robotId: string): void {
   const robot = robotOf(loop, robotId);
   if (!robot) return;
+  loop.spots.delete(robotId);
   if (robot.docking === DockingState.Active) {
     exitStation(loop, robot);
   } else {
@@ -726,10 +747,10 @@ function hideAtStation(localeId: string, robot: Robot, stations: Station[]): voi
 // ========================================
 // DECISIONS
 // ========================================
-/** The decision, from wherever the robot is: home if it isn't Active, else a site or a wait. */
+/** The decision, from wherever the robot is: leave if it isn't Active, else a site or a wait. */
 function resume(loop: LoopRun, robot: Robot): void {
   if (robot.docking !== DockingState.Active) {
-    returnToStation(loop, robot);
+    leave(loop, robot);
     return;
   }
   const t = loop.now();
@@ -760,12 +781,13 @@ function resume(loop: LoopRun, robot: Robot): void {
 function adopt(loop: LoopRun, robot: Robot): void {
   killLegs(robot.id);
   abandonSites(loop, robot.id);
+  loop.spots.delete(robot.id);
   const current = robotOf(loop, robot.id) ?? robot;
   if (isDockedOrUndocking(current)) {
     hideAtStation(loop.localeId, current, loop.stations);
     return;
   }
-  // Its row's scale, whatever a cut-off leg left it at (the station paths are front-row: 1).
+  // Its row's scale, whatever a cut-off leg left it at (a leave stays in its row; the station paths are front-row: 1).
   placeRow(current, rowScale(rowOfRobot(current)));
   if (current.activity === 'emerging' || current.activity === 'offstage') {
     exitStation(loop, current);
@@ -799,6 +821,8 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     now: () => (pauseAtBase ?? baseNow()) - pausedSeconds,
     rand: options.rand ?? Alea(`${localeId}:work`),
     lastBarAt: new Map(),
+    cover: { foreground: getRowCover(localeId, 'foreground'), background: getRowCover(localeId, 'background') },
+    spots: new Map(),
   };
   run = loop;
   for (const robot of robotsOf(localeId)) {
@@ -849,7 +873,7 @@ export function resumeWorkLoop(): void {
 
 /**
  * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
- * in flight decides, so nothing. Offstage: exit if it's Active again. Otherwise home if it isn't
+ * in flight decides, so nothing. Offstage: exit if it's Active again. Otherwise leave if it isn't
  * Active, else a ready site (`chooseNextSite`) or a wait.
  */
 export function next(robotId: string): void {
@@ -895,14 +919,19 @@ export function getLastBarAt(robotId: string): number | undefined {
   return run?.lastBarAt.get(robotId);
 }
 
+/** The cover spot a robot holds (leave), for tests. Undefined if none (an edge, or not leaving), or with no loop. */
+export function getHeldSpot(robotId: string): HideSpot | undefined {
+  return run?.spots.get(robotId)?.spot;
+}
+
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
  * `'recalled'`: in transit, the swim is dropped and the site released with no cooldown; waiting,
- * the bob is dropped — either way it heads home now. Working or emerging, the leg finishes first
- * and its next() sends it home. `'active'`: offstage, it exits; leaving, it turns back (the slot
- * frees with the activity) and goes to work; hiding, it turns back at the port — at once while it
- * holds there, else the arc reverses and it resumes at the reverse's end (turnBackAtPort). `'docked'`:
- * nothing — the entry ends in 'offstage' on its own.
+ * the bob is dropped — either way it leaves now. Working or emerging, the leg finishes first
+ * and its next() sends it off. `'active'`: offstage, it exits; leaving, it turns back (its spot let
+ * go) and goes to work; hiding, it turns back where it holds — at once while it holds there, else
+ * the arc reverses and it resumes at the reverse's end (turnBackAtPort). `'docked'`: nothing — the
+ * entry ends in 'offstage' on its own.
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
   const loop = run;
@@ -914,13 +943,14 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
     if (robot.activity !== 'transit' && robot.activity !== 'waiting') return;
     dropLeg(robotId);
     abandonSites(loop, robotId);
-    returnToStation(loop, settle(loop, robotOf(loop, robotId)!));
+    leave(loop, settle(loop, robotOf(loop, robotId)!));
   } else if (to === 'active') {
     loop.lastBarAt.delete(robotId);
     if (robot.activity === 'offstage') {
       exitStation(loop, robot);
     } else if (robot.activity === 'leaving') {
       dropLeg(robotId);
+      loop.spots.delete(robotId);
       resume(loop, settle(loop, robot));
     } else if (robot.activity === 'hiding') {
       turnBackAtPort(loop, robot);
@@ -939,6 +969,7 @@ function turnBackAtPort(loop: LoopRun, robot: Robot): void {
   const key = `station-${robot.id}`;
   const arc = getTimeline(key);
   if (!arcRunning(robot.id) || !arc) {
+    loop.spots.delete(robot.id);
     resume(loop, settle(loop, robot));
     return;
   }
@@ -947,6 +978,7 @@ function turnBackAtPort(loop: LoopRun, robot: Robot): void {
     'onReverseComplete',
     live(loop, () => {
       killTimeline(key);
+      loop.spots.delete(robot.id);
       const here = robotOf(loop, robot.id);
       if (here) resume(loop, settle(loop, here));
     }),
