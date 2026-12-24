@@ -80,7 +80,7 @@ import { stopRobotLifecycle } from './robotSystems';
 import { stopAudioSwells } from './audioSwells';
 import * as audioSwellsModule from './audioSwells';
 import * as workLoopModule from './workLoop';
-import * as stationFadesModule from './stationFadeSystem';
+import * as stageCuesModule from './stageCues';
 import * as robotSystemsModule from './robotSystems';
 import { MAX_ROBOTS } from '../constants';
 import { computeLocaleHour, DAY_DURATION_MS } from '../constants/time';
@@ -140,7 +140,7 @@ describe('worldTransition', () => {
     stopRobotLifecycle();
     stopAudioSwells();
     workLoopModule.stopWorkLoop();
-    stationFadesModule.stopStationFades();
+    stageCuesModule.stopStageCues();
     useLoadingStore.getState().setLoading(DEFAULT_LOADING);
   });
 
@@ -215,10 +215,10 @@ describe('worldTransition', () => {
       expect(scheduleRepeat).toHaveBeenCalledTimes(4); // two systems, each started twice
     });
 
-    it('calls stopStationFades then startStationFades(localeId) right after the work loop starts (backlog 84 Task 11)', () => {
+    it('calls stopStageCues then startStageCues(localeId) right after the work loop starts (backlog 84 Task 11)', () => {
       const workStart = vi.spyOn(workLoopModule, 'startWorkLoop');
-      const fadesStop = vi.spyOn(stationFadesModule, 'stopStationFades');
-      const fadesStart = vi.spyOn(stationFadesModule, 'startStationFades');
+      const fadesStop = vi.spyOn(stageCuesModule, 'stopStageCues');
+      const fadesStart = vi.spyOn(stageCuesModule, 'startStageCues');
 
       initializeLocale(DEFAULT_LOCALE_ID);
 
@@ -836,8 +836,8 @@ describe('worldTransition', () => {
       initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
       setWorldState('paused');
       const workStop = vi.spyOn(workLoopModule, 'stopWorkLoop');
-      const fadesStop = vi.spyOn(stationFadesModule, 'stopStationFades');
-      const fadesStart = vi.spyOn(stationFadesModule, 'startStationFades');
+      const fadesStop = vi.spyOn(stageCuesModule, 'stopStageCues');
+      const fadesStart = vi.spyOn(stageCuesModule, 'startStageCues');
       const killAll = vi.spyOn(AudioEngine, 'killAll');
 
       retransmitWorld({ coordinates: { x: 500, y: 500 } });

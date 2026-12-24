@@ -191,7 +191,7 @@ function reportLine(measure: number): string {
   const parts = robots.map((robot, i) => {
     const mark = isDockMuted(robot.docking, robot.activity)
       ? ' muted'
-      : AudioEngine.hasStationFade(robot.id)
+      : AudioEngine.hasExitFade(robot.id)
         ? ' faded'
         : isRobotSounding(sounding, robot.id)
           ? ''
@@ -228,8 +228,8 @@ function fadeHome(time: number): void {
     const hold = robot.dockingHoldUntilMeasure;
     if (robot.docking !== DockingState.Recalled || hold === undefined) continue;
     const due = at.measure >= hold || (at.measure === hold - 1 && at.step === STEPS_PER_BAR);
-    if (!due || AudioEngine.hasStationFade(robot.id)) continue;
-    AudioEngine.scheduleStationFade(robot.id, time, tick);
+    if (!due || AudioEngine.hasExitFade(robot.id)) continue;
+    AudioEngine.scheduleExitFade(robot.id, time, tick);
   }
 }
 

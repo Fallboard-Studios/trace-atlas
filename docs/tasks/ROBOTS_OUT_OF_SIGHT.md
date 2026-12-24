@@ -627,7 +627,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   error the known `onTaskUpdate` timeout (backlog 66). Reviewed twice, APPROVE; the first review's "an 'hiding'"
   articles (four places) were fixed.
 
-- [ ] **Task 10: `AudioEngine.ts`, `stageCues.ts` — the fade's names**
+- [x] **Task 10: `AudioEngine.ts`, `stageCues.ts` — the fade's names**
 
   **Description:** `scheduleStationFade` → `scheduleExitFade`, `cancelStationFade` → `cancelExitFade`,
   `hasStationFade` → `hasExitFade` (and the engine's private `continueStationFade`); `STATION_FADE_MIN_STEPS` →
@@ -639,9 +639,9 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Proof:** Read — a rename; the fade's existing cases pass under the new names with no value changed. No new test.
 
   **Acceptance criteria:**
-  - [ ] The engine's fade tests pass with only names changed (spec §5.1 `AudioEngine.test.ts`).
-  - [ ] `boardWorld.test.ts` is green, unchanged but for names (spec §5.1).
-  - [ ] No `StationFade` or `STATION_FADE_` name is left in `src/`.
+  - [x] The engine's fade tests pass with only names changed (spec §5.1 `AudioEngine.test.ts`).
+  - [x] `boardWorld.test.ts` is green, unchanged but for names (spec §5.1).
+  - [x] No `StationFade` or `STATION_FADE_` name is left in `src/`.
 
   **Verification:** `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
   src/systems/stageCues.test.ts src/systems/worldTransition.test.ts src/systems/robotSystems.test.ts
@@ -655,6 +655,17 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `src/systems/robotSystems.test.ts`, `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
 
   **Estimated scope:** M (mechanical)
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** `git mv` of `stationFadeSystem.ts` and its test to
+  `stageCues.ts` / `stageCues.test.ts`; a scratchpad script swapped the named identifiers across 15 files in `src/`
+  (whole words, line endings kept), plus the engine's private `stationFades` map and `stationFadeFactor` (now
+  `exitFades`, `exitFadeFactor`), the tests' local `stationFade(s)Module` (now `stageCuesModule`), the integration
+  test's mock repeat id `'station-fades'` (now `'stage-cues'`) and `stageCues.ts`'s banner. Callers outside the Files
+  line followed: `workLoop.integration.test.ts` (import, calls, spies), `workLoop.ts` and `workLoop.test.ts` (one call
+  and comments naming the file). Values unchanged (`EXIT_FADE_MIN_STEPS` 8, `EXIT_FADE_RECOVER_SECONDS` 0.5). Prose
+  saying "station fade" (comments, test titles) left for Task 32. Verification set plus both `workLoop` test files:
+  8 files, 1,147 passed; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed once, APPROVE, two nits
+  (the Files line; the prose), neither a change.
 
 ### Phase 4: The sound's rule and the last bar's time
 

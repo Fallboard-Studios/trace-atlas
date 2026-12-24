@@ -617,7 +617,7 @@ describe('robotSystems', () => {
         const robot = makeRobot({ id: 'homebound', docking: DockingState.Undocking, job: undefined });
         setupLocaleWithRobots([robot]);
         const order: string[] = [];
-        const cancel = vi.spyOn(AudioEngine, 'cancelStationFade').mockImplementation(() => { order.push('cancel'); });
+        const cancel = vi.spyOn(AudioEngine, 'cancelExitFade').mockImplementation(() => { order.push('cancel'); });
         seam.mockImplementationOnce(() => { order.push('seam'); });
         try {
           landOnActive(DEFAULT_LOCALE_ID, robot.id);
@@ -632,7 +632,7 @@ describe('robotSystems', () => {
       it('the tick\'s Active landing cancels the fade', () => {
         const robot = makeRobot({ id: 'exiting', docking: DockingState.Undocking, dockingHoldUntilMeasure: 10, job: undefined });
         setupLocaleWithRobots([robot]);
-        const cancel = vi.spyOn(AudioEngine, 'cancelStationFade');
+        const cancel = vi.spyOn(AudioEngine, 'cancelExitFade');
         try {
           tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
 
@@ -644,7 +644,7 @@ describe('robotSystems', () => {
 
       it('a robot not in the locale cancels nothing', () => {
         setupLocaleWithRobots([]);
-        const cancel = vi.spyOn(AudioEngine, 'cancelStationFade');
+        const cancel = vi.spyOn(AudioEngine, 'cancelExitFade');
         try {
           landOnActive(DEFAULT_LOCALE_ID, 'ghost');
 
@@ -753,7 +753,7 @@ describe('robotSystems', () => {
     it('never cancels a station fade, directly or from the tick', () => {
       const robot = makeRobot({ id: 'landing', docking: DockingState.Recalled, dockingHoldUntilMeasure: 10, batteryLevel: 5 });
       setupLocaleWithRobots([robot]);
-      const cancel = vi.spyOn(AudioEngine, 'cancelStationFade');
+      const cancel = vi.spyOn(AudioEngine, 'cancelExitFade');
       try {
         landOnDocked(DEFAULT_LOCALE_ID, robot.id);
         setupLocaleWithRobots([robot]);

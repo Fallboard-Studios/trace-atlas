@@ -1,11 +1,11 @@
 // ========================================
-// THE STATION FADE SYSTEM (backlog 84)
+// THE STAGE CUES (backlog 84; renamed from the station fade system, roadmap 107)
 // ========================================
 // A homebound robot fades out to the bar line (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, §1.4). The work
 // loop's `enter` leaves an arriving robot at its port, 'hiding'; this '16n' tick decides when it goes in. With half a
-// measure or more left to the bar (STATION_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that sees
+// measure or more left to the bar (EXIT_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that sees
 // it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
-// engine's ramp (AudioEngine.scheduleStationFade) and the loop's entry arc (workLoop.enterOnBar) run over the same
+// engine's ramp (AudioEngine.scheduleExitFade) and the loop's entry arc (workLoop.enterOnBar) run over the same
 // seconds and end on the bar line, where the arc's end writes 'offstage'.
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
@@ -19,7 +19,7 @@ import { arcRunning, enterOnBar } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
-import { BEATS_PER_MEASURE, STATION_FADE_MIN_STEPS } from '../constants';
+import { BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS } from '../constants';
 import { DockingState } from '../types/Robot';
 
 // ========================================
@@ -46,9 +46,9 @@ function onTick(localeId: string, time: number): void {
     // arc (gone at 'offstage', or at the end of a turn-back's reverse). Not remembered here: a record of this system's
     // own went stale when a robot left and re-entered 'hiding' between two ticks (the reverse of a turn-back ending on
     // the port while recalled again), and it then held at its port for ever (review R1).
-    const fading = AudioEngine.hasStationFade(robot.id);
-    if (fading && soloed) AudioEngine.cancelStationFade(robot.id, time); // a Solo mid-fade: heard at its regular volume (spec §1.5)
-    if (fading || arcRunning(robot.id) || left < STATION_FADE_MIN_STEPS) continue; // started, or the hold
+    const fading = AudioEngine.hasExitFade(robot.id);
+    if (fading && soloed) AudioEngine.cancelExitFade(robot.id, time); // a Solo mid-fade: heard at its regular volume (spec §1.5)
+    if (fading || arcRunning(robot.id) || left < EXIT_FADE_MIN_STEPS) continue; // started, or the hold
     // The door (roadmap 94, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.11, kept by the song form): a Recalled
     // robot's fade ends on its hold's bar line, the one after its exit, so before the hold's last bar (measure hold − 1)
     // it waits at its port, still playing. Inside that bar, and from the hold on, the rule above stands.
@@ -56,7 +56,7 @@ function onTick(localeId: string, time: number): void {
       continue;
     }
     const seconds = left * tick;
-    if (!soloed) AudioEngine.scheduleStationFade(robot.id, time, seconds);
+    if (!soloed) AudioEngine.scheduleExitFade(robot.id, time, seconds);
     // The tick runs a lookahead ahead of its audio: the arc, which starts now, runs on until the fade is heard to end.
     enterOnBar(robot.id, seconds + AudioEngine.secondsUntilHeard(time));
   }
@@ -67,14 +67,14 @@ function onTick(localeId: string, time: number): void {
 // ========================================
 
 /** Start the '16n' tick for `localeId`. Idempotent: a no-op while it runs. */
-export function startStationFades(localeId: string): void {
+export function startStageCues(localeId: string): void {
   if (scheduleId !== null) return;
   scheduleId = scheduleRepeat('16n', (time) => onTick(localeId, time));
 }
 
 /** Stop the tick. Idempotent. An entry in flight keeps its fade and its arc: the engine's records go with its own
- *  teardown (killAll) or the robot's next Active landing (cancelStationFade); the loop's arcs go with stopWorkLoop. */
-export function stopStationFades(): void {
+ *  teardown (killAll) or the robot's next Active landing (cancelExitFade); the loop's arcs go with stopWorkLoop. */
+export function stopStageCues(): void {
   if (scheduleId === null) return;
   cancelSchedule(scheduleId);
   scheduleId = null;

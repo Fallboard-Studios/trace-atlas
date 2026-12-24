@@ -907,7 +907,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
  * the arc runs backwards from where it is: its 'offstage' end is unhooked, and the robot resumes when the reverse
  * reaches the start, the reversed arc killed so a later entry can start a fresh one. Already reversing, the same again
  * (GSAP's reverse() sets the direction, it does not toggle it). The station ripple is left to finish; the volume's
- * return is the engine's (landOnActive → cancelStationFade).
+ * return is the engine's (landOnActive → cancelExitFade).
  */
 function turnBackAtPort(loop: LoopRun, robot: Robot): void {
   const key = `station-${robot.id}`;

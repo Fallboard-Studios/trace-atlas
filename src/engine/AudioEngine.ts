@@ -18,7 +18,7 @@ import { partsOn, sungBarsOn } from './songSingers';
 import { developmentOptionsOf } from './melodyDevelopment';
 import type { Song, SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
-import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
+import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, EXIT_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
@@ -231,8 +231,8 @@ let _transport: ReturnType<typeof Tone.getTransport> | null = null;
 const compositeVoices: Map<string, VoiceEntry> = new Map();
 
 // The station fades live (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): robotId → the audio times its bus ramp starts
-// and reaches 0. Outlives a released voice; goes only through cancelStationFade and killAll.
-const stationFades = new Map<string, { start: number; end: number }>();
+// and reaches 0. Outlives a released voice; goes only through cancelExitFade and killAll.
+const exitFades = new Map<string, { start: number; end: number }>();
 
 /**
  * The share of its regular level a robot's bus has under its station fade at the engine's now (§1.5): 1 with no fade or
@@ -240,8 +240,8 @@ const stationFades = new Map<string, { start: number; end: number }>();
  * where the ramp is. The clock is read only for a robot with a fade, so the per-tick Volume writes and the headless
  * stub path never touch it.
  */
-function stationFadeFactor(robotId: string): number {
-  const fade = stationFades.get(robotId);
+function exitFadeFactor(robotId: string): number {
+  const fade = exitFades.get(robotId);
   if (fade === undefined) return 1;
   const now = Tone.now();
   if (now >= fade.end) return 0;
@@ -255,8 +255,8 @@ function stationFadeFactor(robotId: string): number {
  * share, so the ramp continues from where it is. A bus that can neither ramp nor take a timed point (the headless
  * stub) is left at its built level rather than cut to 0.
  */
-function continueStationFade(robotId: string, busGain: Tone.Gain): void {
-  const fade = stationFades.get(robotId);
+function continueExitFade(robotId: string, busGain: Tone.Gain): void {
+  const fade = exitFades.get(robotId);
   if (fade === undefined) return;
   const gain = busGain.gain as unknown as RampableParam;
   if (typeof gain.rampTo !== 'function' && typeof gain.setValueAtTime !== 'function') return;
@@ -280,7 +280,7 @@ function busGainTarget(robotId: string, masterVolume: number): number {
   const level = groupLevelOf(robotId);
   const share = level.share * songShareOf();
   return robotBusGain(masterVolume * level.volume) * share * underHighlight * singerRoomOf(robotId) * liftOf(robotId)
-    * stationFadeFactor(robotId);
+    * exitFadeFactor(robotId);
 }
 
 /**
@@ -319,7 +319,7 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
   }
   const { roster } = read;
   const { seats, parts, share, tune } = readOn(at.measure, read);
-  const unfaded = [...compositeVoices.keys()].filter((robotId) => !stationFades.has(robotId));
+  const unfaded = [...compositeVoices.keys()].filter((robotId) => !exitFades.has(robotId));
   const voiced = (id: string) => compositeVoices.has(id);
   if (!floorOff) {
     for (const [robotId, first] of takeFloorLifts(unfaded, roster)) moved.set(robotId, first);
@@ -355,7 +355,7 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
 function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void {
   for (const [robotId, first] of moved) {
     const entry = compositeVoices.get(robotId);
-    if (!entry || stationFades.has(robotId)) continue;
+    if (!entry || exitFades.has(robotId)) continue;
     try {
       const target = busGainTarget(robotId, entry.masterVolume);
       const gain = entry.busGain.gain as unknown as RampableParam;
@@ -370,13 +370,13 @@ function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void 
 /**
  * Write a robot's bus gain: ramp to `target` over `seconds` (`rampOrSet`, from `time` when a tick gives one). A robot
  * with a station fade recorded is left alone (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, §8.4): its bus is on the
- * fade's ramp, at 0 past its end, or built where the ramp is (`continueStationFade`), and nothing may raise it, so there
+ * fade's ramp, at 0 past its end, or built where the ramp is (`continueExitFade`), and nothing may raise it, so there
  * is nothing to write. Re-issuing the ramp from each write's time, as first built, kept the same line and added a ramp
  * point per swell tick for it (review F1). The Volume itself still lands in `entry.masterVolume` (the caller's), which
  * the cancel returns to. Volume and Highlight writes both come through here.
  */
 function writeBusGain(robotId: string, entry: VoiceEntry, target: number, seconds: number, time?: number): void {
-  if (stationFades.has(robotId)) return;
+  if (exitFades.has(robotId)) return;
   rampOrSet(entry.busGain.gain as unknown as RampableParam, target, seconds, time);
 }
 
@@ -1440,7 +1440,7 @@ export const AudioEngine = {
       }
 
       storeVoice(robotId, { composite, panner, busGain, masterVolume: volume, busFilter, sends });
-      continueStationFade(robotId, busGain);
+      continueExitFade(robotId, busGain);
       // Apply optional top-level detune/phase/pulseWidth across composite layers when provided
       try {
         if (typeof detune === 'number' || typeof phase === 'number' || typeof pulseWidth === 'number') {
@@ -1965,44 +1965,44 @@ export const AudioEngine = {
    * `time` over `seconds`, and `busGainTarget` keeps it at 0 once the fade has run its course, so a later Volume or
    * Highlight write, or a voice rebuilt in the station, stays silent. A robot with no voice is recorded only.
    */
-  scheduleStationFade(robotId: string, time: number, seconds: number): void {
-    stationFades.set(robotId, { start: time, end: time + seconds });
+  scheduleExitFade(robotId: string, time: number, seconds: number): void {
+    exitFades.set(robotId, { start: time, end: time + seconds });
     const entry = compositeVoices.get(robotId);
     if (!entry) return;
     try {
       rampOver(entry.busGain.gain as unknown as RampableParam, 0, seconds, time);
     } catch (err) {
-      devWarn('[AudioEngine] scheduleStationFade failed', err);
+      devWarn('[AudioEngine] scheduleExitFade failed', err);
     }
   },
 
   /**
    * The station fade is off (§1.5): the record goes and the bus ramps back to its target over
-   * `STATION_FADE_RECOVER_SECONDS`, from `time` (a Transport tick's, the fade system's Solo cancel) or else from
+   * `EXIT_FADE_RECOVER_SECONDS`, from `time` (a Transport tick's, the fade system's Solo cancel) or else from
    * `Tone.now()`, named rather than left out: both callers run inside Transport callbacks, where an untimed ramp is
    * what Tone warns about, and `landOnActive`'s measure tick stays on "now" by decision (robotSystems.ts). A no-op with
    * no fade recorded, so every `Active` landing may call it.
    */
-  cancelStationFade(robotId: string, time?: number): void {
-    if (!stationFades.delete(robotId)) return;
+  cancelExitFade(robotId: string, time?: number): void {
+    if (!exitFades.delete(robotId)) return;
     const entry = compositeVoices.get(robotId);
     if (!entry) return;
     try {
       const target = busGainTarget(robotId, entry.masterVolume);
-      rampOver(entry.busGain.gain as unknown as RampableParam, target, STATION_FADE_RECOVER_SECONDS, time ?? Tone.now());
+      rampOver(entry.busGain.gain as unknown as RampableParam, target, EXIT_FADE_RECOVER_SECONDS, time ?? Tone.now());
     } catch (err) {
-      devWarn('[AudioEngine] cancelStationFade failed', err);
+      devWarn('[AudioEngine] cancelExitFade failed', err);
     }
   },
 
   /**
-   * Whether a station fade is recorded for the robot: set by `scheduleStationFade` (voice or none), kept through
-   * `'offstage'` and a released voice, gone at `cancelStationFade` and `killAll`. The station fade system reads it for
+   * Whether a station fade is recorded for the robot: set by `scheduleExitFade` (voice or none), kept through
+   * `'offstage'` and a released voice, gone at `cancelExitFade` and `killAll`. The station fade system reads it for
    * a `'hiding'` robot as "this entry's fade has started": every Active landing cancels, so no record outlives an
    * entry into the next one.
    */
-  hasStationFade(robotId: string): boolean {
-    return stationFades.has(robotId);
+  hasExitFade(robotId: string): boolean {
+    return exitFades.has(robotId);
   },
 
   /**
@@ -2135,7 +2135,7 @@ export const AudioEngine = {
 
       activeVoices = 0;
       initialized = false;
-      stationFades.clear();
+      exitFades.clear();
       // The bus lifts go with the world (backlog 96, §1.7), and the measures' reads and the lead's lifts with the
       // transport's position (roadmap 99 Tasks 13, 15; HOW_BUSY Task 25): measure numbers start again.
       clearBusLifts();

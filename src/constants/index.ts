@@ -490,12 +490,12 @@ export const STATION_ARC_SECONDS = 1;
 /** How long a cancelled station fade takes to bring a robot's bus back to its regular volume, in seconds: a turn-back
  *  or an exit (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long enough to be a ramp, short enough
  *  that a robot swimming off is at full volume before it has left the port. The gate hears it. */
-export const STATION_FADE_RECOVER_SECONDS = 0.5;
+export const EXIT_FADE_RECOVER_SECONDS = 0.5;
 
 /** The fewest sixteenths left to the bar line for a homebound robot's station fade to start at once, inclusive: half
  *  a measure (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, assumption A3). With fewer left the robot holds at
  *  its port, still playing, and the bar-line tick starts it over the whole measure. The gate's to move. */
-export const STATION_FADE_MIN_STEPS = 8;
+export const EXIT_FADE_MIN_STEPS = 8;
 
 /** A robot's scale at the station port, where it vanishes on entry and appears on exit (spec §1.6,
  *  the station sketch's 0.15 — superseding §1.7's first-draft 0.4). */

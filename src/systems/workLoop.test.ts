@@ -895,7 +895,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       // Still on the port, so the swim home is zero-length and lands at once: straight into the entry.
       expect(get('r1').activity).toBe('hiding');
       expect(get('r1').stationId).toBe(s.id);
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
       expect(deco).toHaveBeenLastCalledWith('despawn', STATION_ARC_SECONDS, getTimeline('station-r1'));
       expect(getSiteState(a.id)).toBeUndefined();
     });
@@ -921,7 +921,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       finish('swim-r1');
       const s = nearestStation(siteOf(a).park);
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
 
       const arc = getTimeline('station-r1')!;
       expect(arc.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6);
@@ -1035,7 +1035,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a, el, written, unsubscribe } = holdingAtPort();
       const deco = decorate('r1');
       mountFront(nearestStation(siteOf(a).park).id);
-      enterOnBar('r1', 2); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', 2); // the grid's call (stageCues.ts)
       const arc = getTimeline('station-r1')!;
       arc.progress(0.5);
       expect(opacity(el)).toBeCloseTo(0.5, 2);
@@ -1173,7 +1173,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(getTimeline(stationRippleKey(s.id))).toBeUndefined();
       finish('swim-r1');
       expect(getTimeline(stationRippleKey(s.id))).toBeUndefined(); // the hold at the port: not yet
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
       expect(getTimeline(stationRippleKey(s.id))).toBeDefined();
     });
   });
@@ -1194,7 +1194,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       exit.progress(1);
       land('r1', 'recalled', 'recalled');
       finish('swim-r1');
-      enterOnBar('r1', 1.6); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', 1.6); // the grid's call (stageCues.ts)
       const enter = getTimeline('station-r1')!;
       expect(enter.duration()).toBeCloseTo(1.6, 6);
       enter.progress(0.5);
@@ -1488,7 +1488,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     land('r1', 'recalled', 'recalled');
     finish('work-r1');
     finish('swim-r1');
-    enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts), after the hold
+    enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts), after the hold
     finish('station-r1');
     expect(get('r1').activity).toBe('offstage');
     land('r1', 'docked', 'docked');
@@ -2386,7 +2386,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(rowScale(first.row)).toBeCloseTo(1, 6);
       expect(get('r1').activity).toBe('hiding');
       expect(getTimeline('station-r1')).toBeUndefined(); // the hold
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
       expect(getTimeline('station-r1')).toBeDefined();
       expect(get('r1').layer).toBe('foreground');
     });
@@ -2665,7 +2665,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(get('r1').activity).toBe('hiding');
       expect(get('r1').layer ?? 'foreground').toBe('foreground'); // entering is in the front row
       useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' });
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
+      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
       finish('station-r1'); // the entry ends Active: it turns back
       expect(get('r1').activity).toBe('emerging');
       expect(get('r1').stationId).toBe(s.id);

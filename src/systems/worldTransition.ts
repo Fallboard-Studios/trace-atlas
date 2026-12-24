@@ -16,7 +16,7 @@ import { spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
 import { applyAspectDeal, rederiveLoading } from './aspectDeal';
 import { startRobotLifecycle, stopRobotLifecycle } from './robotSystems';
 import { startWorkLoop, stopWorkLoop } from './workLoop';
-import { startStationFades, stopStationFades } from './stationFadeSystem';
+import { startStageCues, stopStageCues } from './stageCues';
 import { startAudioSwells, stopAudioSwells, cancelGlobalSwellsMovedBy, cancelSwellForRobotAttribute } from './audioSwells';
 import { getWorldState, setWorldState } from './worldState';
 import { AudioEngine } from '../engine/AudioEngine';
@@ -167,8 +167,8 @@ export function startLocaleSystems(localeId: string): void {
   startWorkLoop(localeId);
   // The grid that sends a homebound robot into its station on the bar (backlog 84): with the loop, whose
   // enterOnBar it calls, and never from inside it (the loop must not reach the engine).
-  stopStationFades();
-  startStationFades(localeId);
+  stopStageCues();
+  startStageCues(localeId);
   stopAudioSwells();
   startAudioSwells(localeId);
   setWorldState('running');
@@ -187,7 +187,7 @@ export function startLocaleSystems(localeId: string): void {
 export function tearDownPausedWorld(): void {
   stopRobotLifecycle();
   stopWorkLoop();
-  stopStationFades();
+  stopStageCues();
   stopAudioSwells();
   AudioEngine.killAll();
   resumeWorldTimelines();

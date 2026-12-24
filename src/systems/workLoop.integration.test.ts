@@ -14,7 +14,7 @@ import gsap from 'gsap';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 
 import { startWorkLoop, stopWorkLoop, onRobotMounted } from './workLoop';
-import { startStationFades, stopStationFades } from './stationFadeSystem';
+import { startStageCues, stopStageCues } from './stageCues';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
 import { recallLeadBars, tickRobotLifecycle } from './robotSystems';
 import { placeDistrict } from './districts';
@@ -53,7 +53,7 @@ vi.mock('../engine/beatClock', async (importOriginal) => {
     ...actual,
     scheduleRepeat: vi.fn((_interval: string, callback: (time: number) => void) => {
       grid.onTick = callback;
-      return 'station-fades';
+      return 'stage-cues';
     }),
     cancelSchedule: vi.fn(),
     positionAt: (time: number) => actual.positionFromTicks(Math.round(time / grid.seconds) * (PPQ / 4), PPQ),
@@ -167,7 +167,7 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
   const measureSeconds = (4 * 60) / bpm;
   grid.seconds = measureSeconds / 16;
   startWorkLoop(LOCALE, { now: () => gsapT, rand: () => 0.5 });
-  startStationFades(LOCALE);
+  startStageCues(LOCALE);
 
   // r1's body: a mover (Phase 53 Task 13) holding a `.robot` group with a `.robot__row` holding two
   // orbiters, as Robot.tsx draws it. The mover is what the loop moves, hides and registers.
@@ -306,7 +306,7 @@ beforeEach(() => {
 
 afterEach(() => {
   sim?.unsubscribe();
-  stopStationFades();
+  stopStageCues();
   stopWorkLoop();
   killAllTimelines();
   clearRefs();
@@ -422,8 +422,8 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
       let mutedEarly = false;
       // The engine's side of the fade, read at the call: the start and length the fade system hands it.
       const fades: { id: string; time: number; seconds: number }[] = [];
-      const realFade = AudioEngine.scheduleStationFade.bind(AudioEngine);
-      const fadeSpy = vi.spyOn(AudioEngine, 'scheduleStationFade').mockImplementation((id, time, seconds) => {
+      const realFade = AudioEngine.scheduleExitFade.bind(AudioEngine);
+      const fadeSpy = vi.spyOn(AudioEngine, 'scheduleExitFade').mockImplementation((id, time, seconds) => {
         fades.push({ id, time, seconds });
         return realFade(id, time, seconds);
       });
@@ -443,7 +443,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
         unsubscribe();
         fadeSpy.mockRestore();
         // The engine keeps a fade's record until the robot next lands Active; the next case reuses these ids.
-        for (const id of MEMBERS) AudioEngine.cancelStationFade(id);
+        for (const id of MEMBERS) AudioEngine.cancelExitFade(id);
       }
 
       // Each reached its port before the hold's last bar, the three at different times, and waited there.
@@ -490,8 +490,8 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       }
     });
     const fades: { id: string; time: number; seconds: number }[] = [];
-    const realFade = AudioEngine.scheduleStationFade.bind(AudioEngine);
-    const fadeSpy = vi.spyOn(AudioEngine, 'scheduleStationFade').mockImplementation((id, time, seconds) => {
+    const realFade = AudioEngine.scheduleExitFade.bind(AudioEngine);
+    const fadeSpy = vi.spyOn(AudioEngine, 'scheduleExitFade').mockImplementation((id, time, seconds) => {
       fades.push({ id, time, seconds });
       return realFade(id, time, seconds);
     });
@@ -499,7 +499,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       unsubscribe();
       fadeSpy.mockRestore();
       // The engine keeps a fade's record until the robot next lands Active; the next case reuses these ids.
-      for (const id of ALL) AudioEngine.cancelStationFade(id);
+      for (const id of ALL) AudioEngine.cancelExitFade(id);
     };
     const initial = { ...last };
     /** The sixteenth `id` first became `activity` (with `leaving`, first left it), or -1. */

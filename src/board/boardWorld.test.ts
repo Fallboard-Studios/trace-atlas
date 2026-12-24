@@ -98,7 +98,7 @@ import { powerController, __resetPowerControllerForTest } from '../systems/power
 import * as robotSystemsModule from '../systems/robotSystems';
 import * as workLoopModule from '../systems/workLoop';
 import * as audioSwellsModule from '../systems/audioSwells';
-import * as stationFadeModule from '../systems/stationFadeSystem';
+import * as stageCuesModule from '../systems/stageCues';
 import { AudioEngine } from '../engine/AudioEngine';
 import { outOn } from '../engine/sectionGroups';
 import { setSongPin } from '../utils/debugParams';
@@ -156,7 +156,7 @@ describe('the board world', () => {
     robotSystemsModule.stopRobotLifecycle();
     audioSwellsModule.stopAudioSwells();
     workLoopModule.stopWorkLoop();
-    stationFadeModule.stopStationFades();
+    stageCuesModule.stopStageCues();
     setSongPin(null, true);
     killTimeline(STAND_IN_TIMELINE);
     clearBusLifts();
@@ -852,9 +852,9 @@ describe('the board world', () => {
       function recordFades(): { fades: Set<string>; fade: ReturnType<typeof vi.spyOn> } {
         const fades = new Set<string>();
         const fade = vi
-          .spyOn(AudioEngine, 'scheduleStationFade')
+          .spyOn(AudioEngine, 'scheduleExitFade')
           .mockImplementation((robotId: string) => void fades.add(robotId));
-        vi.spyOn(AudioEngine, 'hasStationFade').mockImplementation((robotId: string) =>
+        vi.spyOn(AudioEngine, 'hasExitFade').mockImplementation((robotId: string) =>
           fades.has(robotId)
         );
         return { fades, fade };
