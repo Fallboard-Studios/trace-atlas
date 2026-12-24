@@ -815,7 +815,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   a station keeps its `stationId` through a leave (no write, as the task says), so a station can still show it lit
   until Slice C; `legTo`'s last fallback (no switch point found) is now reached by no leg, left for Crawford's call.
 
-- [ ] **Task 14: `workLoop.ts`, `stageCues.ts` — `hideOnBar`: the slide behind cover**
+- [x] **Task 14: `workLoop.ts`, `stageCues.ts` — `hideOnBar`: the slide behind cover**
 
   **Description:** `hideOnBar(robotId, seconds)` replaces `enterOnBar`: a no-op unless the loop is live for the
   robot, which is `'hiding'` with no slide running. It tweens the body's `x` and `y` from `short` to `hidden` over
@@ -834,11 +834,11 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `hideOnBar` and `slideRunning`.
 
   **Acceptance criteria:**
-  - [ ] The body is never faded or scaled while in view; `autoAlpha: 0` only once at `hidden` (spec §1.4, §3
+  - [x] The body is never faded or scaled while in view; `autoAlpha: 0` only once at `hidden` (spec §1.4, §3
         "Never").
-  - [ ] The slide ends when the fade is heard to end: the tick passes `seconds + secondsUntilHeard` (spec §1.5).
-  - [ ] Reduced motion plays the same slide (spec §1.4, §7.1 A16).
-  - [ ] The slide's end calls no engine function (Strict Separation pin with a hide in the cycle).
+  - [x] The slide ends when the fade is heard to end: the tick passes `seconds + secondsUntilHeard` (spec §1.5).
+  - [x] Reduced motion plays the same slide (spec §1.4, §7.1 A16).
+  - [x] The slide's end calls no engine function (Strict Separation pin with a hide in the cycle).
 
   **Mutants:** an `autoAlpha` tween in the slide; the spot never let go; `'offstage'` written at the slide's start;
   a shorter fade under reduced motion; the guard dropped (an Active robot left `'offstage'`).
@@ -852,6 +852,31 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `src/systems/stageCues.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** `hideOnBar` replaces `enterOnBar`, `slideRunning` replaces
+  `arcRunning` (running = registered and part-way, or reversed: a reversed slide is killed at its reverse's end, so the
+  cues never start a fresh one over a reverse), `endSlide` and `slideBack` replace `finishEntry`. The slide is one
+  `fromTo` on the body's `x` and `y`, `short` → `hidden`, `sine.in`, `slide-${id}` in `'world'`; no decorator, no
+  ripple, no reduced-motion branch; with no body, `timed`. Its end: `autoAlpha: 0` and the position placed at `hidden`,
+  the spot and `lastBarAt` dropped, `'offstage'` with `position: hidden`; Active by then, `slideBack` (end unhooked,
+  reverse, at its end killed, spot let go, `resume` from the settled body). `slide-` is in both prefix lists. `spots`
+  now keeps every leaver's spot (the slide needs the edge's `hidden` too), `box` only on a cover one: `takenIn` and
+  `getHeldSpot` skip an entry with none, so the edge is still never held. A robot written `'hiding'` from outside the
+  loop, with no kept spot, slides to the spot `findHideSpot` gives from where it holds (not held). `stationArc` lost its
+  `seconds` parameter (only the exit plays it). RED first: a new describe of 19 (the one tween moves only `x`/`y` to
+  `hidden`, its keys and `startAt` free of alpha and scale; `sine.in` at 0.25/0.5/0.999, shown at full size and
+  `'hiding'` throughout; the end; the edge; reduced motion; no body; a second call; `'leaving'` and five other
+  activities; no loop, unknown, other locale; `slideRunning`; the guard; stop; a remount; no engine call). All five
+  mutants killed, plus `slide-` dropped from each prefix list. Old tests moved from the arc to the slide (the entry, the
+  hold, the turn-backs, the back row, the reduced-motion exit, the last-bar and spot drops, the cycle pins); the
+  `enterOnBar` describe went but for the hold and its pin, its other cases now the new describe's; the back-row guard
+  test now pins a slide back out in its own row, not an exit arc. `stageCues.test.ts` renamed through, unchanged cases.
+  The integration cycle's decorator sees `['spawn', 'spawn']` (no `'despawn'`). **For Task 15:** `arcRunning` went, so
+  `turnBackAtPort` already reads the slide and reverses it through `slideBack` (left on the `station-` key, a turn-back
+  mid-slide would have resumed under a moving body); its rename and its tests are left, and they may pass on first run.
+  Verification: 3 files, 269 passed; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed twice, APPROVE
+  both; nits left for Crawford's call: `worldTransition.ts:169`'s comment still names `enterOnBar` (out of Files);
+  `stationArc`'s `'despawn'` path has no caller now (Slice C); the outside-write fallback spot is not held.
 
 - [ ] **Task 15: `workLoop.ts` — turn-back at the cover**
 

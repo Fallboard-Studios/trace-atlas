@@ -11,10 +11,10 @@
 // leaves — 'leaving' (findHideSpot in its own row from its body, the spots other robots in that row
 // hold taken; a cover spot held from the decision, the edge never; one swim to the spot's `short`,
 // no row switch) → 'hiding' (it holds at `short`, visible and playing, until the cue tick calls
-// enterOnBar: still the station arc, scale down to STATION_PORT_SCALE and fade out over the seconds
-// left to the bar line, until Task 14's slide) → 'offstage' (hidden, its spot let go). Going Active
-// again, it exits — 'emerging' (the arc reversed) → next(). Each arc carries the robot's halo
-// ripple (its registered decorateArc) and, from a station, the station's own (stationRipple.ts).
+// hideOnBar: the slide `short` → `hidden` over the seconds until the fade is heard to end, no fade
+// and no scale, Task 14) → 'offstage' (autoAlpha 0 at `hidden`, its spot let go). Going Active
+// again, it exits — 'emerging' (still the station arc, until Task 18) → next(). Each arc carries the
+// robot's halo ripple (its registered decorateArc) and, from a station, the station's own (stationRipple.ts).
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -134,10 +134,10 @@ interface LoopRun {
   lastBarAt: Map<string, number>;
   /** What is solid in front of each robot row (cover.ts): where a leaving robot hides. Read once at start. */
   cover: Record<RobotLayer, RowCover>;
-  /** The cover spot each leaving robot holds, by robot id, with its box at `hidden` in scene units: what the search
-   *  takes for the other robots in the same row (spec §7.1 A13). Held from the decision to leave until 'offstage' or
-   *  a turn-back; the edge is never held. */
-  spots: Map<string, { spot: HideSpot; box: Box }>;
+  /** The spot each leaving robot is headed for, by robot id, kept from the decision to leave until 'offstage' or a
+   *  turn-back: where its slide goes. A cover spot carries its box at `hidden` in scene units and is held: the box is
+   *  what the search takes for the other robots in the same row (spec §7.1 A13). The edge carries none: never held. */
+  spots: Map<string, { spot: HideSpot; box?: Box }>;
 }
 
 type RobotLayer = NonNullable<Robot['layer']>;
@@ -146,11 +146,11 @@ type RobotLayer = NonNullable<Robot['layer']>;
 // CONSTANTS
 // ========================================
 /** The timeline keys this loop owns. `station-` covers each robot's arcs and each station's ripple;
- *  `dissolve-` a layer switch's copy fade. */
-const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'station-', 'dissolve-'] as const;
+ *  `slide-` each robot's slide behind cover; `dissolve-` a layer switch's copy fade. */
+const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'station-', 'slide-', 'dissolve-'] as const;
 
 /** A robot's own legs other than its job and its dissolve, by key prefix. */
-const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'station-'] as const;
+const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'station-', 'slide-'] as const;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -612,10 +612,10 @@ function wait(loop: LoopRun, robot: Robot): void {
 /**
  * The station arc, keyed `station-${robotId}`: `'spawn'` appears at the port (scale
  * STATION_PORT_SCALE → 1 on √v, autoAlpha 0 → 1), `'despawn'` vanishes into it (scale 1 →
- * STATION_PORT_SCALE on v², autoAlpha 1 → 0), both over STATION_ARC_SECONDS unless `seconds` is
- * given (the entry over the station fade, backlog 84). The robot's halo ripple rides on the arc and
- * the station's ripple plays beside it, both over the same duration. Reduced motion: a fade in place
- * over `seconds`, or STATION_REDUCED_ARC_SECONDS without it, no scale and no station ripple.
+ * STATION_PORT_SCALE on v², autoAlpha 1 → 0), both over STATION_ARC_SECONDS. Since roadmap 107
+ * Task 14 only the exit plays it (a leaving robot slides behind cover: hideOnBar). The robot's halo
+ * ripple rides on the arc and the station's ripple plays beside it, both over the same duration.
+ * Reduced motion: a fade in place over STATION_REDUCED_ARC_SECONDS, no scale and no station ripple.
  */
 function stationArc(
   loop: LoopRun,
@@ -623,12 +623,11 @@ function stationArc(
   kind: ArcKind,
   station: Station | undefined,
   onDone: () => void,
-  seconds?: number,
 ): void {
   const key = `station-${robot.id}`;
   const done = live(loop, onDone);
   const reduced = prefersReducedMotion();
-  const duration = seconds ?? (reduced ? STATION_REDUCED_ARC_SECONDS : STATION_ARC_SECONDS);
+  const duration = reduced ? STATION_REDUCED_ARC_SECONDS : STATION_ARC_SECONDS;
   const el = bodyOf(robot.id);
   if (!el) {
     const tl = timed(duration, done);
@@ -682,7 +681,7 @@ function hideBoxOf(robot: Robot): Box {
 function takenIn(loop: LoopRun, row: RobotLayer, selfId: string): Box[] {
   const taken: Box[] = [];
   for (const [id, held] of loop.spots) {
-    if (id === selfId) continue;
+    if (id === selfId || !held.box) continue;
     const other = robotOf(loop, id);
     if (other && rowOfRobot(other) === row) taken.push(held.box);
   }
@@ -691,43 +690,92 @@ function takenIn(loop: LoopRun, row: RobotLayer, selfId: string): Box[] {
 
 /**
  * Leave now (spec §1.4): the spot findHideSpot gives in the robot's own row from its body, the other robots' spots in
- * that row taken; a cover spot is held from here (the edge never is); 'leaving', and one swim to the spot's `short` in
- * the robot's row — no row switch, no station. On arrival 'hiding': it holds at `short`, visible and still playing,
- * until the cue tick's enterOnBar takes it in on the bar line.
+ * that row taken; the spot is kept for the slide, and a cover one is held from here (its box taken; the edge never
+ * is); 'leaving', and one swim to the spot's `short` in the robot's row — no row switch, no station. On arrival
+ * 'hiding': it holds at `short`, visible and still playing, until the cue tick's hideOnBar slides it in on the bar line.
  */
 function leave(loop: LoopRun, robot: Robot): void {
   const row = rowOfRobot(robot);
   const box = hideBoxOf(robot);
   const spot = findHideSpot(loop.cover[row], box, robot.position, takenIn(loop, row, robot.id));
-  loop.spots.delete(robot.id);
-  if (spot.kind === 'cover') {
-    const { hidden } = spot;
-    loop.spots.set(robot.id, { spot, box: { x0: hidden.x + box.x0, y0: hidden.y + box.y0, x1: hidden.x + box.x1, y1: hidden.y + box.y1 } });
-  }
+  const { hidden } = spot;
+  loop.spots.set(robot.id, spot.kind === 'cover'
+    ? { spot, box: { x0: hidden.x + box.x0, y0: hidden.y + box.y0, x1: hidden.x + box.x1, y1: hidden.y + box.y1 } }
+    : { spot });
   write(loop, robot.id, { activity: 'leaving', siteId: undefined });
   swimTo(loop, robot, spot.short, rowScale(row), () => write(loop, robot.id, { activity: 'hiding' }));
 }
 
-/** Whether the robot's station arc is part-way: a finished arc stays registered under its key until the next one
- *  replaces it, so being set is not enough. A paused one (power off) is still running. Exported for the station fade
- *  system, which reads it for a 'hiding' robot as "this entry's arc has started" (an arc ends at 'offstage', or is
- *  killed at the end of a turn-back's reverse, so none outlives an entry into the next one). */
-export function arcRunning(robotId: string): boolean {
-  const arc = getTimeline(`station-${robotId}`);
-  return arc !== undefined && arc.progress() < 1;
+/** Whether the robot's slide behind cover is under way: part-way forward, or reversing. A finished slide stays
+ *  registered under its key until the next one replaces it, so being set is not enough; a reversed one is killed at the
+ *  reverse's end, so being reversed is. A paused one (power off) is still running. Exported for the stage cues, which
+ *  read it for a 'hiding' robot as "this hide has started". */
+export function slideRunning(robotId: string): boolean {
+  const slide = getTimeline(`slide-${robotId}`);
+  return slide !== undefined && (slide.progress() < 1 || slide.reversed());
 }
 
-/** The entry arc's end: offstage, or out again if the robot went Active on the way in (a guard). */
-function finishEntry(loop: LoopRun, robotId: string): void {
+/** Where a 'hiding' robot slides to: the spot it left for, or (with none kept, a robot written 'hiding' from outside the
+ *  loop) the one findHideSpot gives from where it holds. */
+function hiddenOf(loop: LoopRun, robot: Robot): Vec2 {
+  const kept = loop.spots.get(robot.id)?.spot;
+  if (kept) return kept.hidden;
+  const row = rowOfRobot(robot);
+  return findHideSpot(loop.cover[row], hideBoxOf(robot), robot.position, takenIn(loop, row, robot.id)).hidden;
+}
+
+/**
+ * The slide behind cover (spec §1.4), keyed `slide-${robotId}` in the `'world'` scope: the body's `x` and `y` from where
+ * it holds to `hidden` over `seconds` on sine.in (it starts from rest) — no fade, no scale, no halo ripple, and the same
+ * under reduced motion. With no body, the same time on a stand-in. Its end is endSlide.
+ */
+function slideIn(loop: LoopRun, robot: Robot, seconds: number): void {
+  const hidden = hiddenOf(loop, robot);
+  const done = live(loop, () => endSlide(loop, robot.id, hidden));
+  const el = bodyOf(robot.id);
+  const tl = el
+    ? gsap.timeline({ paused: true, onComplete: done }).fromTo(
+      el,
+      { x: robot.position.x, y: robot.position.y },
+      { x: hidden.x, y: hidden.y, duration: seconds, ease: 'sine.in' },
+    )
+    : timed(seconds, done);
+  setTimeline(`slide-${robot.id}`, tl, 'world');
+  tl.play();
+}
+
+/** The slide's end. Fully hidden: `autoAlpha` 0 (it can't be seen through a gap or clicked), the position written, the
+ *  spot let go and the deadline dropped, 'offstage'. Active again by then (the guard): it slides back out instead. */
+function endSlide(loop: LoopRun, robotId: string, hidden: Vec2): void {
   const robot = robotOf(loop, robotId);
+  const slide = getTimeline(`slide-${robotId}`);
   if (!robot) return;
-  loop.spots.delete(robotId);
-  if (robot.docking === DockingState.Active) {
-    exitStation(loop, robot);
-  } else {
-    loop.lastBarAt.delete(robotId);
-    write(loop, robotId, { activity: 'offstage' });
+  if (robot.docking === DockingState.Active && slide) {
+    slideBack(loop, robotId, slide);
+    return;
   }
+  const el = bodyOf(robotId);
+  if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 0 });
+  loop.spots.delete(robotId);
+  loop.lastBarAt.delete(robotId);
+  write(loop, robotId, { activity: 'offstage', position: hidden });
+}
+
+/** Back out from where the slide is: its end unhooked, it reverses, and at the reverse's end it is killed (so a later
+ *  hide starts a fresh one), the spot let go and the robot decides from where it held. Already reversing, the same
+ *  again (GSAP's reverse() sets the direction, it does not toggle it). */
+function slideBack(loop: LoopRun, robotId: string, slide: gsap.core.Timeline): void {
+  slide.eventCallback('onComplete', null);
+  slide.eventCallback(
+    'onReverseComplete',
+    live(loop, () => {
+      killTimeline(`slide-${robotId}`);
+      loop.spots.delete(robotId);
+      const here = robotOf(loop, robotId);
+      if (here) resume(loop, settle(loop, here));
+    }),
+  );
+  slide.reverse();
 }
 
 /** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), offstage. */
@@ -831,8 +879,8 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
 }
 
 /**
- * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `station-*` and `dissolve-*` timeline is
- * killed and the site state and last-bar deadlines cleared (they go with the run). A job in
+ * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `station-*`, `slide-*` and `dissolve-*` timeline
+ * is killed and the site state, spots and last-bar deadlines cleared (they go with the run). A job in
  * progress is first run to its end without its callback, so the orbiters are back on their docks
  * and the bob at rest before they're unlocked.
  * Every dissolve copy goes. A robot written to the other row stays there (a slot is not undone).
@@ -890,18 +938,17 @@ export function next(robotId: string): void {
 }
 
 /**
- * The entry arc over the station fade (backlog 84, spec §1.6), called by the station fade system on
- * the sixteenth that starts the robot's fade: the `'despawn'` arc over `seconds`, ending in
- * `'offstage'` (or out again if the robot is Active by then). A no-op unless the loop is running, the
- * robot is one of its locale's, `'hiding'`, and has no `station-${id}` arc already playing.
+ * The slide behind cover (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5), called by the stage cues on the sixteenth that
+ * starts the robot's fade, with the seconds until the fade is heard to end: `short` → `hidden` over `seconds`, ending
+ * in `'offstage'` (or back out if the robot is Active by then). A no-op unless the loop is running, the robot is one of
+ * its locale's, `'hiding'`, and has no slide under way.
  */
-export function enterOnBar(robotId: string, seconds: number): void {
+export function hideOnBar(robotId: string, seconds: number): void {
   const loop = run;
   if (!loop) return;
   const robot = robotOf(loop, robotId);
-  if (!robot || robot.activity !== 'hiding' || arcRunning(robotId)) return;
-  const station = loop.stations.find((s) => s.id === robot.stationId);
-  stationArc(loop, robot, 'despawn', station, () => finishEntry(loop, robotId), seconds);
+  if (!robot || robot.activity !== 'hiding' || slideRunning(robotId)) return;
+  slideIn(loop, robot, seconds);
 }
 
 /**
@@ -921,7 +968,8 @@ export function getLastBarAt(robotId: string): number | undefined {
 
 /** The cover spot a robot holds (leave), for tests. Undefined if none (an edge, or not leaving), or with no loop. */
 export function getHeldSpot(robotId: string): HideSpot | undefined {
-  return run?.spots.get(robotId)?.spot;
+  const kept = run?.spots.get(robotId);
+  return kept?.box ? kept.spot : undefined;
 }
 
 /**
@@ -930,8 +978,8 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
  * the bob is dropped — either way it leaves now. Working or emerging, the leg finishes first
  * and its next() sends it off. `'active'`: offstage, it exits; leaving, it turns back (its spot let
  * go) and goes to work; hiding, it turns back where it holds — at once while it holds there, else
- * the arc reverses and it resumes at the reverse's end (turnBackAtPort). `'docked'`: nothing — the
- * entry ends in 'offstage' on its own.
+ * the slide reverses and it resumes at the reverse's end (turnBackAtPort). `'docked'`: nothing — the
+ * slide ends in 'offstage' on its own.
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
   const loop = run;
@@ -959,31 +1007,18 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
 }
 
 /**
- * Active again before it is inside (backlog 84, spec §1.2 step 5). Holding at the port, it resumes at once. Mid-arc,
- * the arc runs backwards from where it is: its 'offstage' end is unhooked, and the robot resumes when the reverse
- * reaches the start, the reversed arc killed so a later entry can start a fresh one. Already reversing, the same again
- * (GSAP's reverse() sets the direction, it does not toggle it). The station ripple is left to finish; the volume's
+ * Active again before it is hidden (spec §1.4 "Turn-back"). Holding at `short`, it resumes at once, its spot let go.
+ * Mid-slide, the slide backs out from where it is and the robot resumes at the reverse's end (slideBack). The volume's
  * return is the engine's (landOnActive → cancelExitFade).
  */
 function turnBackAtPort(loop: LoopRun, robot: Robot): void {
-  const key = `station-${robot.id}`;
-  const arc = getTimeline(key);
-  if (!arcRunning(robot.id) || !arc) {
+  const slide = getTimeline(`slide-${robot.id}`);
+  if (!slideRunning(robot.id) || !slide) {
     loop.spots.delete(robot.id);
     resume(loop, settle(loop, robot));
     return;
   }
-  arc.eventCallback('onComplete', null);
-  arc.eventCallback(
-    'onReverseComplete',
-    live(loop, () => {
-      killTimeline(key);
-      loop.spots.delete(robot.id);
-      const here = robotOf(loop, robot.id);
-      if (here) resume(loop, settle(loop, here));
-    }),
-  );
-  arc.reverse();
+  slideBack(loop, robot.id, slide);
 }
 
 /**

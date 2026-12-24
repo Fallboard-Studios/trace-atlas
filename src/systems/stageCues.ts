@@ -2,21 +2,21 @@
 // THE STAGE CUES (backlog 84; renamed from the station fade system, roadmap 107)
 // ========================================
 // A homebound robot fades out to the bar line (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, §1.4). The work
-// loop's `enter` leaves an arriving robot at its port, 'hiding'; this '16n' tick decides when it goes in. With half a
-// measure or more left to the bar (EXIT_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that sees
-// it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
-// engine's ramp (AudioEngine.scheduleExitFade) and the loop's entry arc (workLoop.enterOnBar) run over the same
-// seconds and end on the bar line, where the arc's end writes 'offstage'. Each tick it also tells the loop when every
+// loop's `leave` leaves an arriving robot just short of cover, 'hiding'; this '16n' tick decides when it goes in. With
+// half a measure or more left to the bar (EXIT_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that
+// sees it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
+// engine's ramp (AudioEngine.scheduleExitFade) and the loop's slide behind cover (workLoop.hideOnBar) run over the same
+// seconds and end on the bar line, where the slide's end writes 'offstage'. Each tick it also tells the loop when every
 // Recalled robot's last bar is heard to begin (workLoop.lastBarIn; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5).
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). No record of its own beyond the repeat's
-// id: whether an entry has started is read where it is kept, the engine's fade record and the loop's running arc.
+// id: whether a hide has started is read where it is kept, the engine's fade record and the loop's running slide.
 
 // ========================================
 // IMPORTS
 // ========================================
-import { arcRunning, enterOnBar, lastBarIn } from './workLoop';
+import { hideOnBar, lastBarIn, slideRunning } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
@@ -52,13 +52,13 @@ function onTick(localeId: string, time: number): void {
     }
     if (robot.activity !== 'hiding') continue;
     const soloed = robot.audioMode === 'solo';
-    // An entry has started while the engine holds the robot's fade (gone at every Active landing) or the loop runs its
-    // arc (gone at 'offstage', or at the end of a turn-back's reverse). Not remembered here: a record of this system's
-    // own went stale when a robot left and re-entered 'hiding' between two ticks (the reverse of a turn-back ending on
-    // the port while recalled again), and it then held at its port for ever (review R1).
+    // A hide has started while the engine holds the robot's fade (gone at every Active landing) or the loop runs its
+    // slide (finished at 'offstage', or killed at the end of a reverse). Not remembered here: a record of this system's
+    // own went stale when a robot left and re-entered 'hiding' between two ticks (the reverse of a turn-back ending at
+    // its spot while recalled again), and it then held there for ever (review R1).
     const fading = AudioEngine.hasExitFade(robot.id);
     if (fading && soloed) AudioEngine.cancelExitFade(robot.id, time); // a Solo mid-fade: heard at its regular volume (spec §1.5)
-    if (fading || arcRunning(robot.id) || left < EXIT_FADE_MIN_STEPS) continue; // started, or the hold
+    if (fading || slideRunning(robot.id) || left < EXIT_FADE_MIN_STEPS) continue; // started, or the hold
     // The door (roadmap 94, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.11, kept by the song form): a Recalled
     // robot's fade ends on its hold's bar line, the one after its exit, so before the hold's last bar (measure hold − 1)
     // it waits at its port, still playing. Inside that bar, and from the hold on, the rule above stands.
@@ -67,8 +67,8 @@ function onTick(localeId: string, time: number): void {
     }
     const seconds = left * tick;
     if (!soloed) AudioEngine.scheduleExitFade(robot.id, time, seconds);
-    // The tick runs a lookahead ahead of its audio: the arc, which starts now, runs on until the fade is heard to end.
-    enterOnBar(robot.id, seconds + lead);
+    // The tick runs a lookahead ahead of its audio: the slide, which starts now, runs on until the fade is heard to end.
+    hideOnBar(robot.id, seconds + lead);
   }
 }
 
@@ -82,8 +82,8 @@ export function startStageCues(localeId: string): void {
   scheduleId = scheduleRepeat('16n', (time) => onTick(localeId, time));
 }
 
-/** Stop the tick. Idempotent. An entry in flight keeps its fade and its arc: the engine's records go with its own
- *  teardown (killAll) or the robot's next Active landing (cancelExitFade); the loop's arcs go with stopWorkLoop. */
+/** Stop the tick. Idempotent. A hide in flight keeps its fade and its slide: the engine's records go with its own
+ *  teardown (killAll) or the robot's next Active landing (cancelExitFade); the loop's slides go with stopWorkLoop. */
 export function stopStageCues(): void {
   if (scheduleId === null) return;
   cancelSchedule(scheduleId);

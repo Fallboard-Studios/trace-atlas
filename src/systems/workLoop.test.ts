@@ -17,8 +17,8 @@ import {
   getSiteState,
   onLifecycleChange,
   onRobotMounted,
-  enterOnBar,
-  arcRunning,
+  hideOnBar,
+  slideRunning,
   lastBarIn,
   getLastBarAt,
   getHeldSpot,
@@ -928,37 +928,36 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('swim-r1');
       expect(get('r1').position).toEqual(short);
       expect(get('r1').activity).toBe('hiding');
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
-      expect(deco).toHaveBeenLastCalledWith('despawn', STATION_ARC_SECONDS, getTimeline('station-r1'));
+      hideOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
+      expect(getTimeline('slide-r1')).toBeDefined();
+      expect(deco).toHaveBeenCalledTimes(1); // the exit's 'spawn' only: a slide carries no halo ripple
       expect(getSiteState(a.id)).toBeUndefined();
     });
   });
 
   describe('entering and charging', () => {
-    it('at its spot it shrinks to STATION_PORT_SCALE and fades out over the arc, then is offstage, hidden where it held', () => {
+    it('at its spot it slides behind cover over the given seconds at full size, a dock changing nothing, then is offstage and hidden', () => {
       const { el } = workingAtA();
-      const deco = decorate('r1');
       land('r1', 'recalled', 'recalled');
       finish('work-r1');
       finish('swim-r1');
       const held = get('r1').position;
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
+      hideOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
 
-      const arc = getTimeline('station-r1')!;
-      expect(arc.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6);
-      expect(deco).toHaveBeenCalledWith('despawn', STATION_ARC_SECONDS, arc);
-      arc.progress(0.5);
-      expect(opacity(el)).toBeCloseTo(0.5, 2); // opacity is linear
-      expect(scale(el)).toBeCloseTo(1 + (STATION_PORT_SCALE - 1) * 0.25, 3); // scale on v² (the sketch)
+      const slide = getTimeline('slide-r1')!;
+      expect(slide.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6);
+      slide.progress(0.5);
+      expect(isShown(el)).toBe(true);
+      expect(scale(el)).toBe(1);
 
       land('r1', 'docked', 'docked'); // no visual change
-      expect(getTimeline('station-r1')).toBe(arc);
-      arc.progress(1);
+      expect(getTimeline('slide-r1')).toBe(slide);
+      slide.progress(1);
       expect(get('r1').activity).toBe('offstage');
-      expect(get('r1').position).toEqual(held);
+      expect(get('r1').position).not.toEqual(held); // behind cover, past where it held
       expect(get('r1').stationId).toBeUndefined();
       expect(isHidden(el)).toBe(true);
-      expect(scale(el)).toBeCloseTo(STATION_PORT_SCALE, 3);
+      expect(scale(el)).toBe(1);
     });
 
     it("'active' while charging: it exits the station", () => {
@@ -983,9 +982,12 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       next('r1');
       expect(getTimeline('swim-r1')).toBe(swim);
       finish('swim-r1');
-      const arc = getTimeline('station-r1');
       next('r1');
-      expect(getTimeline('station-r1')).toBe(arc);
+      expect(get('r1').activity).toBe('hiding');
+      hideOnBar('r1', 2);
+      const slide = getTimeline('slide-r1');
+      next('r1');
+      expect(getTimeline('slide-r1')).toBe(slide);
       expect(get('r1').activity).toBe('hiding');
     });
   });
@@ -1008,7 +1010,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(getHeldSpot('r1')).toBeUndefined();
     });
 
-    /** r1 recalled from work at a and holding at its spot ('hiding', no arc) — on a's park, just short of its cover, so
+    /** r1 recalled from work at a and holding at its spot ('hiding', no slide) — on a's park, just short of its cover, so
      *  a turn-back to a lands on a at once ('working'); every activity it is written from here on, in order. */
     function holdingAtSpot() {
       const w = workingAtA();
@@ -1016,7 +1018,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       finish('swim-r1');
       expect(get('r1').activity).toBe('hiding');
-      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(getTimeline('slide-r1')).toBeUndefined();
       const written: (string | undefined)[] = [];
       const unsubscribe = useLocaleStore.subscribe((state, prev) => {
         const now = state.locales[LOCALE]?.robots.find((r) => r.id === 'r1')?.activity;
@@ -1026,14 +1028,14 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       return { ...w, written, unsubscribe };
     }
 
-    it("'active' during the hold: it leaves its spot at once for a ready site, with no arc (backlog 84 Task 13)", () => {
+    it("'active' during the hold: it leaves its spot at once for a ready site, with no slide (backlog 84 Task 13)", () => {
       const { a, el, written, unsubscribe } = holdingAtSpot();
       clock = 1e6; // past a's cooldown from the job
       land('r1', 'active', 'active');
       unsubscribe();
       expect(get('r1').activity).toBe('working'); // a's park is where it held: the swim lands at once
       expect(get('r1').siteId).toBe(a.id);
-      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(getTimeline('slide-r1')).toBeUndefined();
       expect(isShown(el)).toBe(true);
       expect(scale(el)).toBe(1);
       expect(written).toEqual(['transit', 'working']);
@@ -1044,28 +1046,30 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       land('r1', 'active', 'active'); // a is still cooling down from the job
       unsubscribe();
       expect(get('r1').activity).toBe('waiting');
-      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(getTimeline('slide-r1')).toBeUndefined();
       expect(written).toEqual(['waiting']);
     });
 
-    it("'active' mid-arc: the arc reverses from where it is, never writes 'offstage', and the robot resumes at its start", () => {
+    it("'active' mid-slide: the slide reverses from where it is, never writes 'offstage', and the robot resumes at its start", () => {
       const { a, el, written, unsubscribe } = holdingAtSpot();
       const deco = decorate('r1');
-      enterOnBar('r1', 2); // the grid's call (stageCues.ts)
-      const arc = getTimeline('station-r1')!;
+      const held = get('r1').position;
+      hideOnBar('r1', 2); // the grid's call (stageCues.ts)
+      const arc = getTimeline('slide-r1')!;
       arc.progress(0.5);
-      expect(opacity(el)).toBeCloseTo(0.5, 2);
+      const mid = xy(el);
+      expect(distance(mid, held)).toBeGreaterThan(0.5);
 
       clock = 1e6;
       land('r1', 'active', 'active');
-      expect(getTimeline('station-r1')).toBe(arc); // the same arc, not a new exit arc
+      expect(getTimeline('slide-r1')).toBe(arc); // the same slide, not a new exit arc
       expect(arc.reversed()).toBe(true);
       expect(get('r1').activity).toBe('hiding'); // until the reverse ends
-      expect(deco).toHaveBeenCalledTimes(1); // no 'spawn' arc
+      expect(deco).not.toHaveBeenCalled(); // no 'spawn' arc
 
-      arc.progress(0.25); // on the way back: the body grows and shows again the way it went
-      expect(opacity(el)).toBeCloseTo(0.75, 2);
-      expect(scale(el)).toBeCloseTo(1 + (STATION_PORT_SCALE - 1) * 0.0625, 3);
+      arc.progress(0.25); // on the way back: the way it went
+      expect(distance(xy(el), held)).toBeLessThan(distance(mid, held));
+      expect(isShown(el)).toBe(true);
       expect(get('r1').activity).toBe('hiding');
 
       arc.progress(0);
@@ -1074,14 +1078,14 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(scale(el)).toBe(1);
       expect(get('r1').activity).toBe('working'); // a's park is where it held: the swim lands at once
       expect(get('r1').siteId).toBe(a.id);
-      expect(getTimeline('station-r1')).toBeUndefined(); // the reversed arc is done and gone
+      expect(getTimeline('slide-r1')).toBeUndefined(); // the reversed slide is done and gone
       expect(written).toEqual(['transit', 'working']); // never 'offstage', never 'emerging'
     });
 
-    it('a power-off during the reverse: the arc keeps running backwards after the power-on, and the robot resumes', () => {
+    it('a power-off during the reverse: the slide keeps running backwards after the power-on, and the robot resumes', () => {
       const { el } = holdingAtSpot();
-      enterOnBar('r1', 2);
-      const arc = getTimeline('station-r1')!;
+      hideOnBar('r1', 2);
+      const arc = getTimeline('slide-r1')!;
       arc.progress(0.5);
       clock = 1e6;
       land('r1', 'active', 'active');
@@ -1089,7 +1093,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(arc.paused()).toBe(true);
       resumeWorldTimelines();
       expect(arc.paused()).toBe(false);
-      expect(arc.reversed()).toBe(true); // GSAP's play() would have turned it forward, to a hidden robot that never charges
+      expect(arc.reversed()).toBe(true); // GSAP's play() would have turned it forward, to a hidden robot that is Active
       arc.progress(0);
       expect(isShown(el)).toBe(true);
       expect(get('r1').activity).toBe('working'); // resumed: a, where it held
@@ -1097,39 +1101,39 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
 
     it('a second Active landing during the reverse does not turn it forward again', () => {
       holdingAtSpot();
-      enterOnBar('r1', 2);
-      const arc = getTimeline('station-r1')!;
+      hideOnBar('r1', 2);
+      const arc = getTimeline('slide-r1')!;
       arc.progress(0.5);
       land('r1', 'active', 'active');
-      land('r1', 'recalled', 'recalled'); // 'recalled' leaves an entering robot alone
+      land('r1', 'recalled', 'recalled'); // 'recalled' leaves a hiding robot alone
       land('r1', 'active', 'active');
       expect(arc.reversed()).toBe(true);
     });
 
-    it('recalled again during the reverse: at its end it leaves again and holds at its spot for a fresh entry', () => {
+    it('recalled again during the reverse: at its end it leaves again and holds at its spot for a fresh slide', () => {
       holdingAtSpot();
-      enterOnBar('r1', 2);
-      const arc = getTimeline('station-r1')!;
+      hideOnBar('r1', 2);
+      const arc = getTimeline('slide-r1')!;
       arc.progress(0.5);
       land('r1', 'active', 'active');
       land('r1', 'recalled', 'recalled');
       arc.progress(0);
       // Still just short of its cover, so the swim there is zero-length and lands at once.
       expect(get('r1').activity).toBe('hiding');
-      expect(getTimeline('station-r1')).toBeUndefined();
-      enterOnBar('r1', 1.5);
-      expect(getTimeline('station-r1')).not.toBe(arc);
-      expect(getTimeline('station-r1')!.duration()).toBeCloseTo(1.5, 6);
+      expect(getTimeline('slide-r1')).toBeUndefined();
+      hideOnBar('r1', 1.5);
+      expect(getTimeline('slide-r1')).not.toBe(arc);
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(1.5, 6);
     });
 
-    it('with no mounted body the arc reverses and the robot resumes all the same', () => {
+    it('with no mounted body (and no spot kept: written hiding from outside) the slide reverses and the robot resumes all the same', () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
       setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'hiding', stationId: s.id })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
-      enterOnBar('r1', 2);
-      const arc = getTimeline('station-r1')!;
+      hideOnBar('r1', 2);
+      const arc = getTimeline('slide-r1')!;
       arc.progress(0.5);
       land('r1', 'active', 'active');
       expect(arc.reversed()).toBe(true);
@@ -1137,17 +1141,17 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('transit');
     });
 
-    it('never touches AudioEngine through a turn-back in the hold or in the arc (Strict Separation)', () => {
+    it('never touches AudioEngine through a turn-back in the hold or in the slide (Strict Separation)', () => {
       const spies = Object.entries(AudioEngine)
         .filter(([, v]) => typeof v === 'function')
         .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
       const { unsubscribe } = holdingAtSpot();
       unsubscribe();
-      enterOnBar('r1', 2);
-      getTimeline('station-r1')!.progress(0.5);
+      hideOnBar('r1', 2);
+      getTimeline('slide-r1')!.progress(0.5);
       clock = 1e6;
       land('r1', 'active', 'active');
-      getTimeline('station-r1')!.progress(0);
+      getTimeline('slide-r1')!.progress(0);
       expect(get('r1').activity).toBe('working');
       land('r1', 'recalled', 'recalled');
       finish('work-r1');
@@ -1180,21 +1184,21 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(stops[2].getAttribute('stop-color')).toBe('#ff8800');
     });
 
-    it('an entry from a spot plays none: a leaving robot has no station (roadmap 107 Task 13)', () => {
+    it('a slide from a spot plays none: a leaving robot has no station (roadmap 107 Tasks 13, 14)', () => {
       const { a } = workingAtA();
       const s = nearestStation(siteOf(a).park);
       mountFront(s.id);
       land('r1', 'recalled', 'recalled');
       finish('work-r1');
       finish('swim-r1');
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
-      expect(getTimeline('station-r1')).toBeDefined();
+      hideOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
+      expect(getTimeline('slide-r1')).toBeDefined();
       expect(get('r1').stationId).toBeUndefined();
       expect(getTimeline(stationRippleKey(s.id))).toBeUndefined();
     });
   });
 
-  it('reduced motion: the arcs are fades in place at full size, with no station ripple (the exit STATION_REDUCED_ARC_SECONDS, the entry the given seconds)', () => {
+  it('reduced motion: the exit arc is a fade in place at full size over STATION_REDUCED_ARC_SECONDS, with no station ripple; the slide in is the same slide, never a fade', () => {
     withReducedMotion(() => {
       const { s, el } = exitingAt();
       mountFront(s.id);
@@ -1210,11 +1214,12 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       exit.progress(1);
       land('r1', 'recalled', 'recalled');
       finish('swim-r1');
-      enterOnBar('r1', 1.6); // the grid's call (stageCues.ts)
-      const enter = getTimeline('station-r1')!;
+      hideOnBar('r1', 1.6); // the grid's call (stageCues.ts)
+      const enter = getTimeline('slide-r1')!;
       expect(enter.duration()).toBeCloseTo(1.6, 6);
       enter.progress(0.5);
       expect(scale(el)).toBe(1);
+      expect(isShown(el)).toBe(true);
       enter.progress(1);
       expect(isHidden(el)).toBe(true);
       expect(get('r1').activity).toBe('offstage');
@@ -1234,139 +1239,28 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     expect(get('r1').activity).toBe('transit');
   });
 
-  describe('enterOnBar — the entry arc over the fade (backlog 84 Task 10, spec §1.6)', () => {
-    /** Not STATION_ARC_SECONDS nor STATION_REDUCED_ARC_SECONDS, so a duration that ignores `seconds` shows. */
+  describe('the hold at short and the slide in (roadmap 107 Tasks 12, 14; the slide itself: the hideOnBar suite)', () => {
     const SECONDS = 2.4;
 
-    /** r1 'hiding' at a station port with no arc (the hold), mounted after the start so the loop has not adopted it. */
-    function enteringAt(over: Partial<Robot> = {}, { body = true } = {}) {
-      const { a } = sitesForSwitch();
-      registerLocale([a], []);
-      const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'hiding', stationId: s.id, ...over })]);
-      startWorkLoop(LOCALE, { now, backHosts: false });
-      mountFront(s.id);
-      const el = body ? mount('r1').el : undefined;
-      const deco = decorate('r1');
-      return { s, el, deco };
-    }
-
-    it("a 'hiding' robot with no arc shrinks and fades over the given seconds, halo and ripple with it, then charges", () => {
-      const { s, el, deco } = enteringAt();
-      expect(getTimeline('station-r1')).toBeUndefined();
-      enterOnBar('r1', SECONDS);
-
-      const arc = getTimeline('station-r1')!;
-      expect(arc.duration()).toBeCloseTo(SECONDS, 6);
-      expect(getTimelineScope('station-r1')).toBe('world');
-      expect(deco).toHaveBeenCalledTimes(1);
-      expect(deco).toHaveBeenCalledWith('despawn', SECONDS, arc);
-      expect(getTimeline(stationRippleKey(s.id))!.duration()).toBeCloseTo(SECONDS, 6);
-
-      arc.progress(0.5);
-      expect(opacity(el!)).toBeCloseTo(0.5, 2); // opacity is linear
-      expect(scale(el!)).toBeCloseTo(1 + (STATION_PORT_SCALE - 1) * 0.25, 3); // scale on v², as today
-      expect(get('r1').activity).toBe('hiding');
-      arc.progress(1);
-      expect(isHidden(el!)).toBe(true);
-      expect(scale(el!)).toBeCloseTo(STATION_PORT_SCALE, 3);
-      expect(get('r1').activity).toBe('offstage');
-      expect(chargingColorsKey(robots(), s.id)).toBe('#88ccff');
-    });
-
-    it('an Active robot at the end of the arc exits again instead of charging (the guard)', () => {
-      const { deco } = enteringAt({ docking: 'active' });
-      enterOnBar('r1', SECONDS);
-      const enter = getTimeline('station-r1')!;
-      enter.progress(1);
-      expect(get('r1').activity).toBe('emerging');
-      const exit = getTimeline('station-r1')!;
-      expect(exit).not.toBe(enter);
-      expect(exit.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6); // the exit arc keeps its own length
-      expect(deco).toHaveBeenLastCalledWith('spawn', STATION_ARC_SECONDS, exit);
-    });
-
-    it('with no mounted body it still takes the given seconds, then charges', () => {
-      enteringAt({}, { body: false });
-      enterOnBar('r1', SECONDS);
-      expect(getTimeline('station-r1')!.duration()).toBeCloseTo(SECONDS, 6);
-      finish('station-r1');
-      expect(get('r1').activity).toBe('offstage');
-    });
-
-    it.each(['leaving', 'offstage', 'emerging', 'transit'] as const)('a %s robot: nothing', (activity) => {
-      const { el } = enteringAt({ activity });
-      enterOnBar('r1', SECONDS);
-      expect(getTimeline('station-r1')).toBeUndefined();
-      expect(get('r1').activity).toBe(activity);
-      expect(isShown(el!)).toBe(true);
-    });
-
-    it('arcRunning (the station fade system reads it): false with no arc or a finished one, true part-way, paused too', () => {
-      enteringAt();
-      expect(arcRunning('r1')).toBe(false);
-      enterOnBar('r1', SECONDS);
-      const arc = getTimeline('station-r1')!;
-      expect(arcRunning('r1')).toBe(true);
-      arc.progress(0.5);
-      arc.pause();
-      expect(arcRunning('r1')).toBe(true);
-      arc.progress(1);
-      expect(arcRunning('r1')).toBe(false);
-    });
-
-    it('an arc already running: nothing (the first arc is kept)', () => {
-      const { deco } = enteringAt();
-      enterOnBar('r1', SECONDS);
-      const arc = getTimeline('station-r1')!;
-      arc.progress(0.5);
-      enterOnBar('r1', 1.7);
-      expect(getTimeline('station-r1')).toBe(arc);
-      expect(arc.duration()).toBeCloseTo(SECONDS, 6);
-      expect(arc.progress()).toBeCloseTo(0.5, 6);
-      expect(deco).toHaveBeenCalledTimes(1);
-    });
-
-    it('an arc that has finished is not a running one: a robot that exited earlier still gets its entry arc', () => {
-      const { deco } = exitingAt();
-      onRobotMounted(LOCALE, 'r1');
-      const exit = getTimeline('station-r1')!;
+    it('a slide that has finished is not a running one: hiding again later, the robot gets a fresh slide', () => {
+      workingAtA();
       land('r1', 'recalled', 'recalled');
-      exit.progress(1); // then it leaves for its spot
+      finish('work-r1');
       finish('swim-r1');
-      expect(get('r1').activity).toBe('hiding');
-      expect(getTimeline('station-r1')).toBe(exit); // a finished timeline stays registered
+      hideOnBar('r1', SECONDS);
+      const first = getTimeline('slide-r1')!;
+      first.progress(1);
+      expect(get('r1').activity).toBe('offstage');
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { activity: 'hiding' }); // as a later leave would land it
+      expect(getTimeline('slide-r1')).toBe(first); // a finished timeline stays registered
 
-      enterOnBar('r1', SECONDS);
-      const arc = getTimeline('station-r1')!;
-      expect(arc).not.toBe(exit);
-      expect(arc.duration()).toBeCloseTo(SECONDS, 6);
-      expect(deco).toHaveBeenLastCalledWith('despawn', SECONDS, arc);
+      hideOnBar('r1', 1.7);
+      const second = getTimeline('slide-r1')!;
+      expect(second).not.toBe(first);
+      expect(second.duration()).toBeCloseTo(1.7, 6);
     });
 
-    it('no loop running: nothing', () => {
-      enteringAt();
-      stopWorkLoop();
-      enterOnBar('r1', SECONDS);
-      expect(getTimeline('station-r1')).toBeUndefined();
-      expect(get('r1').activity).toBe('hiding');
-    });
-
-    it("an unknown robot, or one of another locale: nothing", () => {
-      enteringAt();
-      const here = useLocaleStore.getState().locales[LOCALE];
-      useLocaleStore.setState({
-        locales: {
-          ...useLocaleStore.getState().locales,
-          elsewhere: { ...here, id: 'elsewhere', robots: [robot('r9', stations()[0].port, { docking: 'recalled', activity: 'hiding' })] },
-        },
-      });
-      expect(() => enterOnBar('nobody', SECONDS)).not.toThrow();
-      enterOnBar('r9', SECONDS);
-      expect(timelineMap.size).toBe(0);
-    });
-
-    it('arrival at its spot holds: hiding, visible at full size, no arc until enterOnBar (Task 12)', () => {
+    it('arrival at its spot holds: hiding, visible at full size, no slide until hideOnBar (Task 12)', () => {
       const { el } = workingAtA();
       const deco = decorate('r1');
       land('r1', 'recalled', 'recalled');
@@ -1376,24 +1270,24 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
 
       expect(get('r1').activity).toBe('hiding');
       expect(get('r1').position).toEqual(short);
-      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(getTimeline('slide-r1')).toBeUndefined();
       expect(deco).not.toHaveBeenCalled();
       expect(isShown(el)).toBe(true);
       expect(scale(el)).toBe(1);
       next('r1'); // the loop's decision point leaves a holding robot alone too
       expect(get('r1').activity).toBe('hiding');
-      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(getTimeline('slide-r1')).toBeUndefined();
 
-      enterOnBar('r1', SECONDS);
-      const arc = getTimeline('station-r1')!;
-      expect(arc.duration()).toBeCloseTo(SECONDS, 6);
-      expect(deco).toHaveBeenCalledWith('despawn', SECONDS, arc);
-      arc.progress(1);
+      hideOnBar('r1', SECONDS);
+      const slide = getTimeline('slide-r1')!;
+      expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+      expect(deco).not.toHaveBeenCalled();
+      slide.progress(1);
       expect(get('r1').activity).toBe('offstage');
       expect(isHidden(el)).toBe(true);
     });
 
-    it('never touches AudioEngine through a recall, its hold, its enterOnBar and its charge (Strict Separation)', () => {
+    it('never touches AudioEngine through a recall, its hold, its hideOnBar and its slide (Strict Separation)', () => {
       const spies = Object.entries(AudioEngine)
         .filter(([, v]) => typeof v === 'function')
         .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
@@ -1402,30 +1296,13 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       finish('swim-r1');
       land('r1', 'docked', 'docked');
-      enterOnBar('r1', SECONDS);
-      finish('station-r1');
+      hideOnBar('r1', SECONDS);
+      finish('slide-r1');
       expect(get('r1').activity).toBe('offstage');
       land('r1', 'active', 'active');
       finish('station-r1');
       stopWorkLoop();
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-    });
-
-    it('reduced motion: the alpha fades over the whole seconds at full size, with no station ripple', () => {
-      withReducedMotion(() => {
-        const { s, el } = enteringAt();
-        enterOnBar('r1', SECONDS);
-        const arc = getTimeline('station-r1')!;
-        expect(arc.duration()).toBeCloseTo(SECONDS, 6);
-        expect(getTimeline(stationRippleKey(s.id))).toBeUndefined();
-        arc.progress(0.5);
-        expect(opacity(el!)).toBeCloseTo(0.5, 2);
-        expect(scale(el!)).toBe(1);
-        arc.progress(1);
-        expect(isHidden(el!)).toBe(true);
-        expect(scale(el!)).toBe(1);
-        expect(get('r1').activity).toBe('offstage');
-      });
     });
   });
 
@@ -1489,7 +1366,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     expect(timelineMap.size).toBe(0);
   });
 
-  it('never touches AudioEngine through exit, work, recall, return, enter, charge and exit again (Strict Separation)', () => {
+  it('never touches AudioEngine through exit, work, recall, leave, hide, slide and exit again (Strict Separation)', () => {
     const spies = Object.entries(AudioEngine)
       .filter(([, v]) => typeof v === 'function')
       .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
@@ -1501,14 +1378,15 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     land('r1', 'recalled', 'recalled');
     finish('work-r1');
     finish('swim-r1');
-    enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts), after the hold
-    finish('station-r1');
+    hideOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts), after the hold
+    finish('slide-r1');
     expect(get('r1').activity).toBe('offstage');
     land('r1', 'docked', 'docked');
     land('r1', 'active', 'active');
     clock = 1e6; // past the cooldown from the first job
     finish('station-r1');
-    expect(get('r1').activity).toBe('working'); // back to a, whose park is where it hid
+    finish('swim-r1'); // from behind cover, back to a
+    expect(get('r1').activity).toBe('working');
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 
@@ -2358,7 +2236,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(copies(layer)).toEqual([]);
     });
 
-    it('recalled from the back row: it leaves in the back row, no switch point and no copy, and holds at its spot at the back row\'s scale; the arc plays on the same body (roadmap 107 Task 13)', () => {
+    it('recalled from the back row: it leaves in the back row, no switch point and no copy, and holds at its spot at the back row\'s scale; the slide plays on the same body, in that row (roadmap 107 Tasks 13, 14)', () => {
       const { first, layer } = backToFront();
       getTimeline('swim-r1')!.progress(0.5); // part-way to the switch point, still in the back row
       switchSpy.mockClear();
@@ -2372,10 +2250,13 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(get('r1').layer).toBe('background');
       expect(rowScale(first.row)).toBeCloseTo(BACK_LAYER_SCALE, 6);
       expect(get('r1').activity).toBe('hiding');
-      expect(getTimeline('station-r1')).toBeUndefined(); // the hold
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
-      expect(getTimeline('station-r1')).toBeDefined();
+      expect(getTimeline('slide-r1')).toBeUndefined(); // the hold
+      hideOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
+      expect(getTimeline('slide-r1')).toBeDefined();
+      finish('slide-r1');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').layer).toBe('background');
+      expect(rowScale(first.row)).toBeCloseTo(BACK_LAYER_SCALE, 6);
     });
   });
 
@@ -2647,19 +2528,23 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(getTimeline('station-r1')).toBeDefined();
     });
 
-    it('turn-back at the end of the entry: a hiding robot that went Active again exits from the back row', () => {
+    it('turn-back at the end of the slide: a hiding robot that went Active again slides back out in its own row, no exit arc (roadmap 107 Task 14)', () => {
       const { first } = atStation({ activity: 'hiding', docking: 'recalled' });
       onRobotMounted(LOCALE, 'r1'); // adopt: it leaves afresh from the port, in its own (front) row
       finish('swim-r1');
       expect(get('r1').activity).toBe('hiding');
       expect(get('r1').layer ?? 'foreground').toBe('foreground'); // it left in its own row
       useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' });
-      enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
-      finish('station-r1'); // the entry ends Active: it turns back
-      expect(get('r1').activity).toBe('emerging');
-      expect(get('r1').layer).toBe('background');
-      expect(getTimeline('station-r1')).toBeDefined(); // the new arc, started in the same call
-      expect(rowScale(first.row)).toBeCloseTo(BACK_LAYER_SCALE, 6);
+      hideOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stageCues.ts)
+      const slide = getTimeline('slide-r1')!;
+      slide.progress(1); // the slide ends Active: it turns back
+      expect(slide.reversed()).toBe(true);
+      expect(get('r1').activity).toBe('hiding');
+      slide.progress(0);
+      expect(get('r1').activity).not.toBe('emerging');
+      expect(get('r1').activity).not.toBe('offstage');
+      expect(get('r1').layer ?? 'foreground').toBe('foreground');
+      expect(rowScale(first.row)).toBeCloseTo(1, 6);
     });
 
     it('recalled mid-arc: the arc finishes, then it leaves in the back row, asking for no switch point', () => {
@@ -2866,7 +2751,7 @@ describe('workLoop — the last bar\'s time (roadmap 107 Task 12, spec §1.4)', 
     expect(getLastBarAt('r1')).toBe(103);
   });
 
-  it("the record is dropped when the robot reaches 'offstage' at the end of its entry", () => {
+  it("the record is dropped when the robot reaches 'offstage' at the end of its slide", () => {
     const { a } = workingAtA();
     land('r1', 'recalled', 'recalled');
     finish('work-r1');
@@ -2874,10 +2759,10 @@ describe('workLoop — the last bar\'s time (roadmap 107 Task 12, spec §1.4)', 
     expect(get('r1').activity).toBe('hiding');
     expect(getSiteState(a.id)?.heldBy).toBeUndefined();
     lastBarIn('r1', 3);
-    enterOnBar('r1', 2);
+    hideOnBar('r1', 2);
     expect(getLastBarAt('r1')).toBe(103); // still hiding: kept
     land('r1', 'docked', 'docked');
-    finish('station-r1');
+    finish('slide-r1');
     expect(get('r1').activity).toBe('offstage');
     expect(getLastBarAt('r1')).toBeUndefined();
   });
@@ -2924,19 +2809,19 @@ describe('workLoop — the last bar\'s time (roadmap 107 Task 12, spec §1.4)', 
 // ========================================
 // ROADMAP 107 TASK 13 — LEAVE
 // ========================================
+/** The whole placed world (so both rows have cover), and `rs` mounted (unless `body` is false), the loop running. */
+function world(rs: Robot[], { body = true } = {}) {
+  registerLocale(WORLD, rs);
+  startWorkLoop(LOCALE, { now, backHosts: false });
+  return body ? rs.map((r) => mount(r.id)) : [];
+}
+
+const recalledAt = (id: string, position: Vec2, over: Partial<Robot> = {}) =>
+  ({ ...robot(id, { x: 0, y: 0 }, { docking: 'recalled', activity: 'waiting', ...over }), position });
+
 describe('workLoop — leave: the trip to a spot just short of cover (roadmap 107 Task 13, spec §1.4)', () => {
   const placed = (box: Box, p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
   const overlaps = (p: Box, q: Box) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
-
-  /** The whole placed world (so both rows have cover), and `rs` mounted, the loop running. */
-  function world(rs: Robot[]) {
-    registerLocale(WORLD, rs);
-    startWorkLoop(LOCALE, { now, backHosts: false });
-    for (const r of rs) mount(r.id);
-  }
-
-  const recalledAt = (id: string, position: Vec2, over: Partial<Robot> = {}) =>
-    ({ ...robot(id, { x: 0, y: 0 }, { docking: 'recalled', activity: 'waiting', ...over }), position });
 
   it('a Recalled front-row robot swims once to findHideSpot\'s short, stays in the front row, then hides there', () => {
     registerLocale(WORLD, []);
@@ -3071,16 +2956,16 @@ describe('workLoop — leave: the trip to a spot just short of cover (roadmap 10
     expect(get('r1').position).not.toEqual(from); // settled where the body was, not where it started
   });
 
-  it("the spot is let go at 'offstage', the end of the entry", () => {
+  it("the spot is let go at 'offstage', the end of the slide", () => {
     registerLocale(WORLD, []);
     const from = startFor('foreground', 'cover');
     world([recalledAt('r1', from)]);
     next('r1');
     finish('swim-r1');
-    enterOnBar('r1', 1);
+    hideOnBar('r1', 1);
     expect(getHeldSpot('r1')).toBeDefined();
     land('r1', 'docked', 'docked');
-    finish('station-r1');
+    finish('slide-r1');
     expect(get('r1').activity).toBe('offstage');
     expect(getHeldSpot('r1')).toBeUndefined();
   });
@@ -3097,14 +2982,14 @@ describe('workLoop — leave: the trip to a spot just short of cover (roadmap 10
     expect(getHeldSpot('r1')).toBeUndefined();
   });
 
-  it("'active' mid-arc keeps the spot through the reverse and lets it go at the reverse's end", () => {
+  it("'active' mid-slide keeps the spot through the reverse and lets it go at the reverse's end", () => {
     registerLocale(WORLD, []);
     const from = startFor('foreground', 'cover');
     world([recalledAt('r1', from)]);
     next('r1');
     finish('swim-r1');
-    enterOnBar('r1', 2);
-    const arc = getTimeline('station-r1')!;
+    hideOnBar('r1', 2);
+    const arc = getTimeline('slide-r1')!;
     arc.progress(0.5);
     land('r1', 'active', 'active');
     expect(getHeldSpot('r1')).toBeDefined(); // still sliding back out of it
@@ -3150,6 +3035,267 @@ describe('workLoop — leave: the trip to a spot just short of cover (roadmap 10
     next('r2');
     finish('swim-r1');
     land('r2', 'active', 'active');
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    for (const spy of spies) spy.mockRestore();
+  });
+});
+
+// ========================================
+// ROADMAP 107 TASK 14 — THE SLIDE BEHIND COVER
+// ========================================
+describe('workLoop — hideOnBar: the slide behind cover (roadmap 107 Task 14, spec §1.4)', () => {
+  /** Not a round number, so a duration that ignores `seconds` shows. */
+  const SECONDS = 2.4;
+  const sineIn = (t: number) => 1 - Math.cos((t * Math.PI) / 2);
+  /** The transform and alpha properties a slide must never tween (spec §3 "Never"). */
+  const FADE_OR_SCALE = ['autoAlpha', 'opacity', 'alpha', 'scale', 'scaleX', 'scaleY'];
+
+  /** r1 Recalled, gone from a start whose spot in the front row is `kind` and holding at its `short` ('hiding'). */
+  function holding(kind: 'cover' | 'edge' = 'cover', { body = true } = {}) {
+    registerLocale(WORLD, []);
+    const from = startFor('foreground', kind);
+    const spot = spotFor('foreground', from);
+    expect(distance(spot.short, spot.hidden)).toBeGreaterThan(1); // a slide of some length
+    const [m] = world([recalledAt('r1', from)], { body });
+    next('r1');
+    finish('swim-r1');
+    expect(get('r1').activity).toBe('hiding');
+    expect(get('r1').position).toEqual(spot.short);
+    return { spot, el: m?.el };
+  }
+
+  /** Every activity r1 is written from here on, in order. */
+  function record() {
+    const written: (string | undefined)[] = [];
+    const unsubscribe = useLocaleStore.subscribe((state, prev) => {
+      const is = state.locales[LOCALE]?.robots.find((r) => r.id === 'r1')?.activity;
+      const was = prev.locales[LOCALE]?.robots.find((r) => r.id === 'r1')?.activity;
+      if (is !== was) written.push(is);
+    });
+    return { written, unsubscribe };
+  }
+
+  it("a 'world' timeline keyed slide-, of the given seconds, whose one tween moves only x and y to hidden", () => {
+    const { spot, el } = holding();
+    const deco = decorate('r1');
+    hideOnBar('r1', SECONDS);
+
+    const slide = getTimeline('slide-r1')!;
+    expect(slide).toBeDefined();
+    expect(getTimelineScope('slide-r1')).toBe('world');
+    expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+    const tweens = slide.getChildren(true, true, false) as gsap.core.Tween[];
+    expect(tweens).toHaveLength(1);
+    expect(tweens[0].targets()).toEqual([el]);
+    expect(tweens[0].vars.x).toBeCloseTo(spot.hidden.x, 6);
+    expect(tweens[0].vars.y).toBeCloseTo(spot.hidden.y, 6);
+    const tweened = [...Object.keys(tweens[0].vars), ...Object.keys((tweens[0].vars.startAt ?? {}) as object)];
+    for (const key of FADE_OR_SCALE) expect(tweened).not.toContain(key);
+    expect(deco).not.toHaveBeenCalled(); // no halo ripple on a slide
+    expect(getTimeline('station-r1')).toBeUndefined();
+  });
+
+  it('on its way the body moves on sine.in and is never faded or scaled; it stays hiding', () => {
+    const { spot, el } = holding();
+    hideOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    for (const t of [0.25, 0.5, 0.999]) {
+      slide.progress(t);
+      expect(xy(el!).x).toBeCloseTo(spot.short.x + (spot.hidden.x - spot.short.x) * sineIn(t), 2);
+      expect(xy(el!).y).toBeCloseTo(spot.short.y + (spot.hidden.y - spot.short.y) * sineIn(t), 2);
+      expect(isShown(el!)).toBe(true);
+      expect(scale(el!)).toBe(1);
+      expect(get('r1').activity).toBe('hiding'); // never 'offstage' before the end
+      expect(getHeldSpot('r1')).toEqual(spot);
+    }
+  });
+
+  it("at its end: hidden (autoAlpha 0) at hidden, the position written, the spot let go, the deadline dropped, 'offstage'", () => {
+    const { spot, el } = holding();
+    lastBarIn('r1', 3);
+    hideOnBar('r1', SECONDS);
+    getTimeline('slide-r1')!.progress(0.5);
+    expect(getLastBarAt('r1')).toBe(103); // still hiding: kept
+    getTimeline('slide-r1')!.progress(1);
+
+    expect(isHidden(el!)).toBe(true);
+    expect(scale(el!)).toBe(1);
+    expect(xy(el!).x).toBeCloseTo(spot.hidden.x, 3);
+    expect(xy(el!).y).toBeCloseTo(spot.hidden.y, 3);
+    expect(get('r1').position).toEqual(spot.hidden);
+    expect(get('r1').activity).toBe('offstage');
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(getLastBarAt('r1')).toBeUndefined();
+  });
+
+  it("a robot by the edge slides out past it all the same, holding no spot", () => {
+    const { spot, el } = holding('edge');
+    expect(getHeldSpot('r1')).toBeUndefined();
+    hideOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+    slide.progress(1);
+    expect(isHidden(el!)).toBe(true);
+    expect(get('r1').position).toEqual(spot.hidden);
+    expect(get('r1').activity).toBe('offstage');
+  });
+
+  it('with reduced motion preferred, the same slide: no fade in place, no shorter path (spec §7.1 A16)', () => {
+    withReducedMotion(() => {
+      const { spot, el } = holding();
+      hideOnBar('r1', SECONDS);
+      const slide = getTimeline('slide-r1')!;
+      expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+      slide.progress(0.5);
+      expect(xy(el!).x).toBeCloseTo(spot.short.x + (spot.hidden.x - spot.short.x) * sineIn(0.5), 2);
+      expect(isShown(el!)).toBe(true);
+      expect(scale(el!)).toBe(1);
+      slide.progress(1);
+      expect(isHidden(el!)).toBe(true);
+      expect(get('r1').activity).toBe('offstage');
+    });
+  });
+
+  it('with no mounted body it still takes the given seconds, then ends offstage at hidden', () => {
+    const { spot } = holding('cover', { body: false });
+    hideOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(SECONDS, 6);
+    expect(getTimelineScope('slide-r1')).toBe('world');
+    finish('slide-r1');
+    expect(get('r1').position).toEqual(spot.hidden);
+    expect(get('r1').activity).toBe('offstage');
+    expect(getHeldSpot('r1')).toBeUndefined();
+  });
+
+  it('a second call mid-slide: nothing (the first slide is kept)', () => {
+    holding();
+    hideOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    slide.progress(0.5);
+    hideOnBar('r1', 1.7);
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+    expect(slide.progress()).toBeCloseTo(0.5, 6);
+  });
+
+  it("a 'leaving' robot, still on its way to short: nothing", () => {
+    registerLocale(WORLD, []);
+    world([recalledAt('r1', startFor('foreground', 'cover'))]);
+    next('r1');
+    expect(get('r1').activity).toBe('leaving');
+    hideOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(get('r1').activity).toBe('leaving');
+  });
+
+  it.each(['offstage', 'emerging', 'transit', 'waiting', 'working'] as const)('a %s robot: nothing', (activity) => {
+    const { el } = holding();
+    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { activity });
+    hideOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(get('r1').activity).toBe(activity);
+    expect(isShown(el!)).toBe(true);
+  });
+
+  it('no loop running, an unknown robot, or one of another locale: nothing', () => {
+    holding();
+    const here = useLocaleStore.getState().locales[LOCALE];
+    useLocaleStore.setState({
+      locales: {
+        ...useLocaleStore.getState().locales,
+        elsewhere: { ...here, id: 'elsewhere', robots: [robot('r9', { x: 300, y: 300 }, { docking: 'recalled', activity: 'hiding' })] },
+      },
+    });
+    expect(() => hideOnBar('nobody', SECONDS)).not.toThrow();
+    hideOnBar('r9', SECONDS);
+    expect(getTimeline('slide-r9')).toBeUndefined();
+    stopWorkLoop();
+    hideOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(get('r1').activity).toBe('hiding');
+  });
+
+  it('slideRunning (the stage cues read it): false with none or a finished one, true part-way and paused (reversing: the guard test)', () => {
+    holding();
+    expect(slideRunning('r1')).toBe(false);
+    hideOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    expect(slideRunning('r1')).toBe(true);
+    slide.progress(0.5);
+    slide.pause();
+    expect(slideRunning('r1')).toBe(true);
+    slide.progress(1);
+    expect(slideRunning('r1')).toBe(false);
+  });
+
+  it('Active by the end (the guard): the slide reverses and the robot resumes at the reverse\'s end, never offstage', () => {
+    const { spot, el } = holding();
+    hideOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    const { written, unsubscribe } = record();
+    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' }); // no seam call: only the end's guard sees it
+    slide.progress(1);
+
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(slide.reversed()).toBe(true);
+    expect(slideRunning('r1')).toBe(true); // reversing: the stage cues must not start a fresh one
+    expect(get('r1').activity).toBe('hiding');
+    expect(isShown(el!)).toBe(true);
+    expect(getHeldSpot('r1')).toEqual(spot); // until the resume
+
+    slide.progress(0.5);
+    expect(get('r1').activity).toBe('hiding'); // nothing resumes until the reverse completes
+    slide.progress(0);
+    unsubscribe();
+    expect(xy(el!).x).toBeCloseTo(spot.short.x, 3);
+    expect(isShown(el!)).toBe(true);
+    expect(getTimeline('slide-r1')).toBeUndefined(); // killed, so a later hide starts a fresh slide
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(['transit', 'waiting', 'working']).toContain(get('r1').activity);
+    expect(written).not.toContain('offstage');
+  });
+
+  it('stop kills a slide in flight with the run', () => {
+    holding();
+    hideOnBar('r1', SECONDS);
+    getTimeline('slide-r1')!.progress(0.5);
+    stopWorkLoop();
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(getHeldSpot('r1')).toBeUndefined();
+  });
+
+  it('a remount mid-slide drops the slide with the other legs and takes the robot over afresh', () => {
+    const { el } = holding();
+    hideOnBar('r1', SECONDS);
+    getTimeline('slide-r1')!.progress(0.5);
+    onRobotMounted(LOCALE, 'r1');
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    // A fresh leave from where the body was cut off: a swim back to a spot's short, or held there at once.
+    expect(['leaving', 'hiding']).toContain(get('r1').activity);
+    if (get('r1').activity === 'leaving') expect(getTimeline('swim-r1')).toBeDefined();
+    expect(isShown(el!)).toBe(true);
+  });
+
+  it('a hide, its slide and its end, and a slide reversed by the guard, touch no AudioEngine function (Strict Separation)', () => {
+    const spies = Object.entries(AudioEngine)
+      .filter(([, v]) => typeof v === 'function')
+      .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+    expect(spies.length).toBeGreaterThan(10);
+    holding();
+    hideOnBar('r1', SECONDS);
+    getTimeline('slide-r1')!.progress(0.5);
+    finish('slide-r1');
+    expect(get('r1').activity).toBe('offstage');
+    stopWorkLoop();
+    killAllTimelines();
+    clearRefs();
+    document.body.innerHTML = '';
+    holding();
+    hideOnBar('r1', SECONDS);
+    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' });
+    getTimeline('slide-r1')!.progress(1);
+    getTimeline('slide-r1')!.progress(0);
+    expect(get('r1').activity).not.toBe('hiding');
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     for (const spy of spies) spy.mockRestore();
   });

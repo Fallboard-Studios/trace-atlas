@@ -343,8 +343,8 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       expect(sim.charging).toEqual([{ hidden: true, lit: COLOR }]);
       // Every job ran its full length — a recall mid-job lets it finish.
       for (const w of workStretches(sim.trace)) expect(w.length).toBeGreaterThanOrEqual(jobDuration(bpm) - 2 * DT);
-      // The decorator saw the exit, the entry and the exit again.
-      expect(sim.decorate.mock.calls.map(([kind]) => kind)).toEqual(['spawn', 'despawn', 'spawn']);
+      // The decorator saw the exit and the exit again: the slide behind cover carries no halo ripple (roadmap 107 Task 14).
+      expect(sim.decorate.mock.calls.map(([kind]) => kind)).toEqual(['spawn', 'spawn']);
       if (bpm >= 110) {
         // A measure is shorter than a job here, so the recall lands mid-job.
         const recall = sim.trace.slice(recalledFrom).find((e) => e.docking === 'recalled')!;
