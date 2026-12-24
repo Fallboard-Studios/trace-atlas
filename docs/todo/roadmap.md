@@ -756,3 +756,18 @@ Moved to
   3's, in [03-tune-styles.md](../ideas/audio-overhaul/03-tune-styles.md) on `docs/audio-overhaul-phase3-notes`.
 - The whole address pin still reaches the board's cold boot world, which logs its `pinFaults` and is never heard.
 
+## 107. Robots Out of Sight: The Charging Stations Go, a Robot Leaves Behind Cover or by the Edge
+
+**Raised 2026-12-22 ([the idea](../ideas/robots-out-of-sight.md)), interviewed 2026-12-24 (`interview-me`), intent at
+[docs/intent/robots-out-of-sight.md](../intent/robots-out-of-sight.md); its open questions ruled the same day. Spec
+written and approved the same day: [docs/specs/ROBOTS_OUT_OF_SIGHT.md](../specs/ROBOTS_OUT_OF_SIGHT.md). No plan yet.
+Nothing is built.** Ahead of the audio overhaul's Stage 10 in [plan.md](plan.md) (Crawford, 2026-12-24).
+
+**What it is.** The charging stations are removed. A robot going home swims to the nearest thing in its own row that
+hides its whole body, or to the world's left or right edge. It slides fully out of sight over its last bar as its
+sound fades, as the station fade does today. It comes back by sliding out silently in the bar before its entrance.
+Nothing warps: no shrink, no opacity fade, no ripple. The song form, the recall lead, the docking states, the battery
+gauge, replay, saves, links and every seed's sound are unchanged. The robot screen's station and dock words become
+placeholders until UI Phase B. It closes on Crawford's watch of song endings and starts in a dense, a habitat and a
+construction world, at about 40 and 160 BPM, on desktop and on a portrait phone.
+

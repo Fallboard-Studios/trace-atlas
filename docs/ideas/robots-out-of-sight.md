@@ -1,8 +1,9 @@
 # Decision: Robots leave by going out of sight — the charging station goes
 
-**Status: direction agreed with Crawford, 2026-12-22, ahead of `interview-me` and `spec-driven-development`. Nothing is
-specced or built.** Read against `main` at PR #714. No roadmap number yet: it takes the next one when its interview
-opens.
+**Status: direction agreed with Crawford, 2026-12-22; interviewed 2026-12-24 as roadmap
+[107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
+[intent](../intent/robots-out-of-sight.md). The intent supersedes this file where they differ (no visual fade, a silent
+slide-out, reduce motion keeps the slide). Nothing is specced or built.** Read against `main` at PR #714.
 
 Crawford's decisions, Claude's leans and the open questions are kept apart. A lean is not a decision.
 

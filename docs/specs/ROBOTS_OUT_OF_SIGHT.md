@@ -1,0 +1,689 @@
+# Phase Spec: Robots out of sight — the charging stations go; a robot leaves behind cover or by the edge
+
+> **Execution Commands**
+>
+> - Type check: `npm run build:types` (`tsc --noEmit`)
+> - Lint: `npm run lint`
+> - Focused tests: `npx vitest run src/systems/cover.test.ts src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts src/systems/stageCues.test.ts src/systems/spawnSystem.test.ts src/utils/robotAudibility.test.ts src/systems/audioBudgetSystem.test.ts src/engine/AudioEngine.test.ts src/animation/deckCamera.test.ts src/systems/lifecycleSim.test.ts src/board/boardWorld.test.ts`
+> - Unit tests: `npm test`
+> - The sim's report: `npm run sketch:out-of-sight` (new, §5.3)
+> - Build check: `npm run build`
+> - Dev server: `npm run dev`
+
+**Status:** spec written 2026-12-24 from the confirmed intent
+[docs/intent/robots-out-of-sight.md](../intent/robots-out-of-sight.md) (`interview-me`, 2026-12-24, eight questions
+and the restate; its five open questions ruled the same day) and [the idea file](../ideas/robots-out-of-sight.md).
+Roadmap [107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
+ahead of the audio overhaul's Stage 10 in [plan.md](../todo/plan.md). **Approved by Crawford 2026-12-24, with every
+recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing. No plan yet.**
+
+**Where the facts come from.** Everything marked **(code)** was read in the repo on 2026-12-24 at `main` = PR #716
+(`de4ee2bf`) while writing this spec. The idea file's figures (121 worlds, swim times, overlaps) were measured in a
+scratch harness that was not kept; they are quoted, not re-run. §5.3's sim re-measures them on the shipped code.
+
+---
+
+## 0. Scope check
+
+One capability: a robot comes and goes out of sight, with no station. Leaving, coming back and the measure of what
+hides a robot cannot be judged apart (a slide needs cover, cover is only used by a slide), and the stations' removal
+and the words are what the capability leaves behind. So no capability map. The plan builds it in four slices, each
+ending green:
+
+1. **Cover** — the solid shape each robot row hides behind, and the spot search (§1.3). Pure, no behaviour change.
+2. **Leaving** — keep working until it's time, the trip, the slide behind cover on the last bar, the renamed fade
+   system and audibility (§1.4, §1.5, §1.7).
+3. **Coming back** — the silent slide out in the Undocking bar, the world's first bar, the camera (§1.6, §1.8).
+4. **What goes, the words, the sim, the docs** — the stations, the halo waves, the placeholders, the sim re-run, the
+   docs and CLAUDE.md lines (§1.9–§1.12).
+
+---
+
+## 1. Overview & Claude Explanation
+
+### 1.1 Today (code)
+
+**The station**
+- `deriveStations` / `getStations` (`src/systems/stations.ts`) derive 2 or 3 stations (`STATION_COUNT_MIN`/`MAX`) of
+  `STATION_CAPACITY` (6) slots per world from its noise map, cached per placed `actors` array. Never saved or linked:
+  no session code reads `stationId` (`src/utils/sessionDiff.ts` never inspects docking or activity either). Every
+  station draw is a named `getUniformSeededVal` key (`station.*`, `src/utils/getSeededVal.ts`), so removing them moves
+  no other draw.
+- `spawnInitialRoster` → `placeRosterAtStations` (`src/systems/spawnSystem.ts`) puts every robot at its station's port
+  (`assignStationsAtLoad`, roster index modulo station count): Docked `'charging'`, Active `'exiting'`.
+- `stationArc` (`src/systems/workLoop.ts`): `'spawn'` scales the body `STATION_PORT_SCALE` (0.15) → 1 and fades
+  `autoAlpha` 0 → 1 over `STATION_ARC_SECONDS` (1 s); `'despawn'` the reverse over the fade's seconds. Each arc calls
+  the robot's arc decorator (`getArcDecorator`, `src/animation/robotMotionRegistry.ts`; `useHaloMotion`'s
+  `decorateArc`, which plays `playHaloWaves`, `src/components/robot/gem/haloWavesMotion.ts`) and
+  `playStationRipple` (`src/animation/stationRipple.ts`, which shares `haloRipple.ts`'s envelope). Under reduced motion
+  the exit is a `STATION_REDUCED_ARC_SECONDS` (0.3 s) fade and the entry a fade over the fade's seconds (backlog 84's
+  A4; the intent's "0.3 s fade" is the exit's only).
+- The halo waves play nowhere else: `decorateArc` is called only from `stationArc`, and `RobotGem` renders the halo
+  layer (`HaloLayer`, `src/components/robot/gem/RobotGem.tsx`) only for it (`RobotBody.tsx`'s comment: "the halo's
+  waves show only as a robot exits or enters a station").
+- Readers of the station: `workLoop.ts`, `spawnSystem.ts`, `OceanScene.tsx` (L4 plates in `back`, the `stations`
+  sheet, front fragments in `front`, via `ChargingStation`), `sceneStack.ts`'s `'stations'` slot, `lifecycleSim.ts`,
+  `src/components/stations/*`, the perf harness (`scripts/perf/idle-paint.mjs`'s `no-stations` variant and stack count,
+  `scripts/perf/scene-markup-lib.mjs`'s slot list), and `Box`, a type `midgroundSilhouettes.ts` and the loop import
+  from `stations.ts`.
+
+**Going home**
+- `stepSongDocking` (`src/systems/robotSystems.ts`) recalls an Active robot `recallLeadBars(bpm)` before its exit
+  (`RECALL_LEAD_SECONDS` = 24 in bars, rounded up), with `dockingHoldUntilMeasure = max(exit + 1, measure + 1)`.
+  `SPELL_EDGE_SECONDS = RECALL_LEAD_SECONDS` (`src/constants/index.ts`), so the 24 seconds shape songs. A robot whose
+  exit the form writes sooner than the lead gets less warning (`writeSongMoves`'s "an exit it has that is sooner").
+- `beginRecall` calls `onLifecycleChange(…, 'recalled')`: in `'transit'` or `'waiting'` the leg drops and the robot
+  goes home at once (`returnToStation`); `'working'` and `'exiting'` finish first, then `next()` sends it home.
+- `returnToStation` reserves the nearest station with a free slot (`nearestFreeStation`), forces the front row and
+  swims to the port, `'returning'`; `enter` writes `'entering'`, and the robot holds there, visible and playing.
+- `stationFadeSystem.ts`'s `'16n'` tick (`onTick`): for each `'entering'` robot not started (`hasStationFade` /
+  `arcRunning`), with `left = 16 − (step − 1)` sixteenths to the bar line: a Recalled robot before its hold's last bar
+  (`measure < dockingHoldUntilMeasure − 1`) waits; otherwise with `left ≥ STATION_FADE_MIN_STEPS` (8) it starts
+  `AudioEngine.scheduleStationFade(id, time, left × tick)` (none for a soloed robot) and `enterOnBar(id, seconds +
+  AudioEngine.secondsUntilHeard(time))`; with fewer it holds and the bar-line tick starts it over a whole bar. A Solo
+  mid-fade cancels it (`cancelStationFade`). The arc's end (`finishEntry`) writes `'charging'`.
+- `isDockMuted(docking, activity)` (`src/utils/robotAudibility.ts`) = Docked or Undocking **and** `'charging'`. Its
+  readers: `isRobotAudible` (`AudioEngine.triggerWithCap`, `audioDiagnostics.ts`, `audioBudgetSystem.ts`'s eligible
+  list, `useRobotMeta`'s `lit`, `MetaBox`'s count via `isRobotEmitting`), `audioBudgetSystem.ts`'s `mutedIds`,
+  `companySeats.ts`, `boardWorld.ts`'s report. The budget's key (`signature()`) carries one bit, `activity ===
+  'charging'`.
+- Turn-back: `'active'` during `'returning'` drops the leg and resumes; during `'entering'` `turnBackAtPort` resumes at
+  once in the hold, or reverses the arc; `landOnActive` calls `AudioEngine.cancelStationFade`, which ramps back over
+  `STATION_FADE_RECOVER_SECONDS` (0.5).
+
+**Coming out**
+- Docked turns Undocking on the measure before the entrance with `dockingHoldUntilMeasure = max(entersAt, measure +
+  1)` (`stepSongDocking`); since it turns only once `measure ≥ entersAt − 1`, the hold is always the next measure: the
+  Undocking bar is exactly one bar. `beginUndocking` has no seam call (`LifecycleChange` is `'recalled' | 'active' |
+  'docked'`). The robot stays `'charging'`, hidden and dock-muted, through it. `landOnActive` → `'active'` →
+  `exitStation`: back row, `'exiting'`, the 1 s spawn arc, then `next()`. It is heard from the landing.
+- `subscribeToMeasure` listeners run inside BeatClock's own `'16n'` repeat on the bar's tick (`initBeatClock`,
+  `src/engine/beatClock.ts`), so a measure listener runs about a lookahead before its bar is heard, on the same grid
+  time as the other `'16n'` repeats (`scheduleRepeat` starts them one interval in, on the same grid). Their order
+  within one tick was not checked, and nothing here relies on it.
+
+**The world's first bar**
+- `onRobotMounted` with no loop (a cold world, `src/systems/workLoop.ts`) hides Docked robots at their station and
+  `'exiting'` / `'charging'` ones in place, so on a fresh page the still world under the off screen's veil shows no
+  robot. At power-on `startWorkLoop` adopts each robot and Active ones play the spawn arc at their port.
+
+**The scene**
+- `SCENE_SLOTS` (`src/components/panels/screen/worldView/sceneStack.ts`), back to front: `back`, `robots-back`, `mid`,
+  `bubbles`, `stations`, `robots`, `dissolve`, `front`, `marker`. `mid` holds tint B, the midground actors and pipe
+  bridges, tint C and the ground line (`TerrainLayer part="ground"`); `front` holds the station fronts, tint D, the
+  foreground actors and pipe bridges (`OceanScene.tsx`). So a front-row robot passes behind foreground actors and
+  bridges only; a back-row robot behind those and the midground actors, bridges and ground.
+- `.ocean-scene` clips the stage at its own box (`OceanScene.css`), so a robot past the world's left or right edge is
+  never drawn and never widens the deck's scroll.
+- `midgroundSilhouettes` (`src/systems/midgroundSilhouettes.ts`) measures boxes from the renderers' own output
+  (`svgElementExtent`, `src/utils/svgElementExtent.ts`: rect, circle, ellipse, polygon, line, M/L/A/Z paths, `rotate`
+  groups; light and water skipped by `SILHOUETTE_DECORATION`; anything else throws) and the factory body from
+  `factoryGeometry(actor).box`, which `Factory.tsx` draws as a solid scaled rect. Bounding boxes, not solid shape.
+- `robotBoxAt(gem, bodyScale)` (`src/animation/layerSwitch.ts`) is a robot's drawn box relative to its position; the
+  back row draws it `BACK_LAYER_SCALE` (0.75) smaller about the gem canvas centre (`rowOrigin`, `workLoop.ts`).
+- `createSwimTimeline` (`src/animation/swimAnimation.ts`): `distance / SWIM_SPEED` (120) seconds, `sine.inOut`, a
+  tilt; no reduced-motion path.
+- The deck camera (`src/animation/deckCamera.ts`) picks from `undockedRobotIds` (Active or Recalled) and lets go in
+  `followSubject` when its subject is Docked. The marker (`FollowedRobotMarker`) is drawn in front of every building.
+
+**The words** (`src/content/copy/probe.ts`)
+- `probe.status.docking`: field "Docked Status" / "DOCKING STATE"; options Docked / DOCKED, Undocking / UNDOCKING,
+  Active, Recalled. `probe.status.activity`: Charging / CELL REPLENISHMENT, Exiting / BERTH DEPARTURE, In transit,
+  Working, Waiting, Returning / RETURNING TO BERTH, Entering / BERTH ARRIVAL. Read through `optionsRecord`
+  (`src/data/robotSelectionConfig.ts`'s `DOCKING_STATE_LABELS`, `ACTIVITY_LABELS`, keyed by the `DockingState` and
+  `RobotActivity` values). The status line: `{status} · {job} · {dockingState} · {activity} · {battery}`.
+
+**The listening board** (`src/board/boardWorld.ts`) builds a world with `initializeLocale(…, { startSystems: false })`,
+then `startLocaleSystems`, so the work loop and the station fade system run, with no scene. Its own `'16n'` tick
+`fadeHome` fades a Recalled robot over its hold's last sixteenth with `scheduleStationFade`, and its report reads
+`isDockMuted` and `hasStationFade`. By reading (not run): a robot with no body takes the loop's timed legs (`timed`,
+`swimTo`'s fallback) once a seam reaches it (a spawn-Docked robot's first `'active'` → `exitStation`), so a board
+robot can reach `'entering'`, which `fadeHome`'s comment ("with no scene nobody reaches 'entering'") reads otherwise.
+This spec keeps whatever the board does today and only renames what it calls (§7.1 A17).
+
+### 1.2 What a viewer meets (the behaviour)
+
+A robot sent home keeps working while there is time. When no job fits, it bobs where it is. Late enough to arrive just
+as its last bar begins, it swims to a spot just beside something in its own row that can hide all of it, or to the
+world's left or right edge. Over its last bar, as its sound fades, it slides behind the cover (or past the edge) and
+is fully hidden as the volume reaches zero on the bar line. Then it is gone: hidden, silent, not clickable. In the bar
+before it is next heard it slides silently out from behind a cover near its first job, and is in full view when its
+first note sounds. A world opens with the robots that are out already at their first jobs. Nothing shrinks, fades,
+ripples or flashes.
+
+### 1.3 Cover (new, `src/systems/cover.ts`)
+
+**The solid shape of a row.** Per world and per robot row, a mask of the world at `COVER_CELL` (4) scene units a cell
+(480 × 270 cells). A cell is solid when its centre lies inside an opaque filled shape drawn in front of that row:
+
+| Row | Drawn in front of it (OceanScene's order) |
+|---|---|
+| front (`'foreground'`) | the foreground actors and the foreground pipe bridges (`front`) |
+| back (`'background'`) | the midground actors, the midground pipe bridges and the ground line (`mid`), and everything the front row has |
+
+- Measured from what is drawn, as `midgroundSilhouettes.ts` measures, by solid shape: a factory body from
+  `factoryGeometry(actor).box` (a solid rect as drawn), its rooftop greeble and every scenery family from the
+  renderer's own JSX, the bridges from `pipeBridgeLayout`, the ground from `getTerrainProfile`'s steps. A new pure
+  walker beside `svgElementExtent` (`src/utils/svgElementSolid.ts`) fills cells from the same elements it measures
+  (rect, circle, ellipse, polygon, M/L/A/Z paths through `rotate` groups), and throws on what it cannot fill, as
+  `svgElementExtent` does.
+- Not solid: `SILHOUETTE_DECORATION` (plumes, beams, pools), `defs`, an element with no fill or `fill="none"` (a
+  stroke-only lattice, so a crane's box is mostly air), and an element drawn with `opacity` or `fill-opacity` under 1.
+  The depth tints are not actors and never count.
+- Built once per world and row, cached per placed `actors` array (as `getStations` caches today), with a summed-area
+  table so "is this box all solid" is four reads.
+
+**A robot's box** at a position: `robotBoxAt(getRobotGem(gemSeed), bodyScaleOf(robot))`, scaled by the row's scale
+about the gem canvas centre, as drawn. Read once when the spot is chosen (§7.1 A11).
+
+**The spot search** — `findHideSpot(robot, row, from, taken)`, pure:
+1. **Cover.** The nearest position `H` (its box's centre to `from`, the robot's centre) at which the robot's box is
+   all solid in its row's mask and overlaps no box in `taken`. Candidates on a `COVER_STEP` (8-unit) grid, searched in
+   rings outward from `from`, stopping at the first ring past the nearest hit; a box must lie inside the world.
+2. **Edge.** The left or right edge, whichever is nearer: `H` is the box wholly past it (its near side on `x = 0` or
+   `x = WORLD_WIDTH`) at the robot's own height; its distance is that horizontal run from `from`. The edge is never
+   taken.
+3. **The choice.** The edge when there is no cover, or when the edge's distance is under `EDGE_PREFERENCE` (0.5) times
+   the cover's (the intent's Q8: one named constant, tuned at the gate). The ring search stops at the edge's distance divided by
+   `EDGE_PREFERENCE`, since nothing farther can win, which bounds its cost.
+4. **Just short.** `S`, where the robot stops: the first position on the line from `H` toward `from` at which its box
+   overlaps no solid cell; for the edge, the box just inside the edge. If the line reaches `from` first, `S = from`.
+   The slide is `S → H`: fully in view at `S`, fully hidden at `H`.
+
+Returns `{ kind: 'cover' | 'edge', hidden: H, short: S }` as robot positions (`positionForCentre`). `taken` is the
+boxes the loop holds for other robots in the same row (§1.4).
+
+### 1.4 Leaving (`workLoop.ts`)
+
+**The last bar's time reaches the loop from the music.** The stage cue tick (§1.5) calls `workLoop.lastBarIn(robotId,
+seconds)` every sixteenth for each Recalled robot with a hold: the seconds from now until its hold's last bar (measure
+`dockingHoldUntilMeasure − 1`) is heard to begin. The loop keeps `lastBarAt` per robot in its own clock (`loop.now() +
+seconds`), runtime only, overwritten each tick (so a tempo change reaches it on the next sixteenth) and dropped at
+`'active'`, at `'offstage'` and on stop. The loop never reads the transport; both clocks pause together on power-off.
+
+**The decisions** (`next()` / `resume()`), for a robot that is not Active:
+- **Recalled, `lastBarAt` known, still before it.** `left = lastBarAt − now`.
+  - A job, if one fits: `chooseNextSite` is offered only sites where `swim to the park + jobDuration(bpm) + trip from
+    the park` is at most `left`. The trip from the park is `findHideSpot` from the park in the site's row, at
+    `SWIM_SPEED`, with no spots taken (an estimate; the real spot is chosen on leaving).
+  - Else, if `trip from here < left`: a bob in place (`wait`), lasting `min(WAIT_RETRY_SECONDS, left − trip)`, then
+    decide again. So the last bob ends when it is time to go.
+  - Else: **leave now.**
+- **Recalled with no `lastBarAt` yet** (between the recall and the next sixteenth): one bob, then decide.
+- **Recalled past `lastBarAt`, or Docked or Undocking and still in view** (a late robot): leave now.
+
+**At recall** (`onLifecycleChange(…, 'recalled')`) nothing changes on the spot: a robot in transit swims on, one
+working finishes, one waiting finishes its bob. A robot that reaches its site Recalled checks the fit again before the
+job starts (`work`): a job that no longer fits releases the site with no cooldown and the robot decides again.
+
+**Leave now** (`leave`, replacing `returnToStation`): `findHideSpot` in the robot's own row from its body's centre,
+`taken` = the spots held by the other robots; the spot is held from here until `'offstage'`; `'leaving'`; one swim to
+`S` in the robot's row (no row switch, no station, no forced front row). On arrival, `'hiding'`: it stays at `S`,
+visible and playing, until the cue tick slides it (§1.5).
+
+**The slide in** (`hideOnBar(robotId, seconds)`, replacing `enterOnBar`): a no-op unless the loop is live for the
+robot, which is `'hiding'` with no slide running. It plays `S → H` over `seconds` on `sine.in` (it starts from rest)
+as a `'world'` timeline keyed `slide-${robotId}`; no `autoAlpha`, no scale, no decorator, no ripple. At its end the
+body is fully hidden: `autoAlpha: 0` (so it can't be clicked or seen through a gap), the spot is let go, and the
+robot is `'offstage'`, or slides back out if it is Active by then (the guard `finishEntry` is today).
+
+**Turn-back.** `'active'` during `'leaving'`: the swim drops and the robot resumes, as `'returning'` does today.
+During `'hiding'` with no slide running: it resumes at once. Mid-slide: the slide reverses from where it is
+(`tl.reverse()`, as `turnBackAtPort` reverses the arc today) and the robot resumes at the reverse's end; the volume
+ramps back over `EXIT_FADE_RECOVER_SECONDS` (`landOnActive` → `cancelExitFade`). The spot is let go at the resume.
+
+**Reduced motion** (the intent's Q7): the same slide. No fade in place, no shorter path.
+
+### 1.5 The stage cue tick (`stageCues.ts`, renamed from `stationFadeSystem.ts`)
+
+The same `'16n'` transport repeat, started and stopped where it is today (`startLocaleSystems`,
+`tearDownPausedWorld`, `src/systems/worldTransition.ts`). A transport callback, so it may call the engine and the loop;
+the loop still never calls the engine. Per tick, with `at = positionAt(time)` and `tick = getTickSeconds(time)`:
+
+1. **The last bar's time.** For each Recalled robot with a hold: `lastBarIn(id, ((hold − 1) × 16 − at.sixteenth) ×
+   tick + AudioEngine.secondsUntilHeard(time))`.
+2. **The slide in and the fade** — today's rule unchanged, for `'hiding'` in place of `'entering'`: a Recalled robot
+   before its hold's last bar waits; with `left ≥ EXIT_FADE_MIN_STEPS` (8) the fade (`scheduleExitFade`, not for a
+   soloed robot) and the slide (`hideOnBar(id, seconds + secondsUntilHeard)`) start now and end on the bar line; with
+   fewer the robot holds at full volume and both take the next whole bar. A Solo mid-fade cancels the fade; the slide
+   goes on.
+3. **The slide out** (§1.6). For each Undocking robot that is `'offstage'` and not yet emerging:
+   `emergeOnBar(id, (hold × 16 − at.sixteenth) × tick + secondsUntilHeard(time))` — the seconds until its entrance is
+   heard. It is seen on the Undocking bar's own tick or the one after (§1.1); the seconds are counted from the tick
+   that sees it, so the slide ends when the entrance is heard either way.
+
+### 1.6 Coming back (`workLoop.ts`)
+
+**The slide out** (`emergeOnBar(robotId, seconds)`), a no-op unless the loop is live for the robot, which is
+Undocking, `'offstage'` and not emerging:
+1. Its first site, now: `chooseNextSite` from its hidden position, held (`siteState`) and its job written, as `transit`
+   does. No ready site: it emerges toward the nearest site's park instead and decides on arrival, as a robot with no
+   ready site does.
+2. Its spot: `findHideSpot` from that site's park, in the site's row, `taken` as in §1.4; held until the slide ends.
+3. Placed at `H` in that row (its `layer` written, its row's scale set), shown (`autoAlpha: 1`, behind cover or past
+   the edge), `'emerging'`; `H → S` over `seconds` on `sine.out` (it ends at rest in view), keyed `slide-${robotId}`.
+4. At the end the spot is let go. Active by then: it swims to its site (`transit`). Still Undocking: it waits at `S`
+   for the `'active'` seam, which sends it.
+
+It is silent all the way (§1.7) and in full view when its first note is heard, since the slide ends when the entrance
+is heard.
+
+**Missed cue** (a real re-mount mid-bar, or an Undocking bar shorter than the slide could use): `'active'` finds the
+robot `'offstage'`. It emerges at once over half a bar (`EXIT_FADE_MIN_STEPS` sixteenths at the live tempo), heard as
+it comes out, then goes to work. Rare; the sim counts it (§5.3, "late entrances").
+
+**The world's first bar** (the intent's Q5). `placeRosterAtStations` becomes `placeRosterAtStart` (`spawnSystem.ts`): in roster
+order, each Active robot takes a first site with `chooseNextSite` (the world's eligible sites, as `eligibleSites` lists
+them with `BACK_HOSTS_ENABLED`; sites already taken left out; a seeded `rand`, `Alea(\`${localeId}:first-sites\`)`; its
+centre a seeded point), and is placed at that site's park, in that site's row, with its job, `'transit'`. Each Docked
+robot is `'offstage'` at its seeded spawn point below the world (`generateSpawnPosition`, as today for a lone spawn).
+`onRobotMounted` with no loop shows Active robots where they stand and hides only `'offstage'` ones, so the still
+world under the veil already has them; `adopt` at power-on finds each at its park and it keeps its job there
+(`chooseNextSite` keeps a job at the nearest ready site hosting it, here distance 0) and works. No slide, no lead-in
+bar.
+
+**Adopt** (a power-on or a real re-mount): Docked or Undocking and `'offstage'` → hidden where it is. Active or
+Recalled → shown and decides from where its body is. `'emerging'` and `'hiding'` → treated as their nearest settled
+state (`'emerging'`: shown at its position and decides; `'hiding'`: decides, which for a Recalled robot is a fresh
+leave). `hideAtStation`, `exitStation` and the forced front row go.
+
+### 1.7 The sound (`robotAudibility.ts`, `AudioEngine.ts`, `audioBudgetSystem.ts`)
+
+- **Leaving: unchanged.** The fade is today's station fade, renamed: `scheduleStationFade` → `scheduleExitFade`,
+  `cancelStationFade` → `cancelExitFade`, `hasStationFade` → `hasExitFade`, `STATION_FADE_MIN_STEPS` →
+  `EXIT_FADE_MIN_STEPS`, `STATION_FADE_RECOVER_SECONDS` → `EXIT_FADE_RECOVER_SECONDS`. Same arithmetic, same
+  values. No seed's sound changes.
+- **The dock's silence covers the slide out.** `isDockMuted(docking, activity)` = Docked or Undocking **and**
+  `activity` is `'offstage'` or `'emerging'`. A Docked robot still `'leaving'` or `'hiding'` (a late robot) is heard, as
+  a Docked `'returning'` or `'entering'` one is today. The budget key's bit becomes "`activity` is `'offstage'` or
+  `'emerging'`", so the move between the two recomputes nothing.
+- **Solo keeps playing, hidden** (ruled 2026-12-24): Solo beats the dock as today; a soloed robot out of sight is
+  heard; a Solo mid-fade cancels the fade and the body keeps sliding. The body never shows for a Solo.
+- Nothing else: `RECALL_LEAD_SECONDS`, the song form, the docking machine and its holds, the battery gauge, the replay,
+  the melody, `audioMode`.
+
+### 1.8 The camera (`deckCamera.ts`)
+
+- **Lets go as the robot starts to slip behind:** `followSubject` ends the follow when its subject is `'hiding'` or
+  `'offstage'` (or gone), in place of "Docked". A late robot still swimming while Docked stays followed.
+- **The pool:** `undockedRobotIds` keeps Active or Recalled robots that are not `'hiding'`, `'offstage'` or
+  `'emerging'`.
+
+### 1.9 What goes
+
+- `src/systems/stations.ts` (the `Box` type moves to `src/types/Box.ts`; `midgroundSilhouettes.ts`, the loop and
+  `cover.ts` import it from there), `src/components/stations/` (all four modules and their tests),
+  `src/animation/stationRipple.ts`.
+- `OceanScene.tsx`'s three station groups and the `stations` sheet; `'stations'` from `SCENE_SLOTS` and its
+  `z-index` in `OceanScene.css`; `idle-paint.mjs`'s `no-stations` variant and station count, and `'stations'` from
+  `scene-markup-lib.mjs`'s slot list.
+- The constants `STATION_COUNT_MIN`, `STATION_COUNT_MAX`, `STATION_CAPACITY`, `STATION_MIN_SPACING`,
+  `STATION_X_RANGE`, `STATION_Y_RANGE`, `STATION_BOX_W`, `STATION_BOX_H`, `STATION_SHAPE_BUDGET`,
+  `STATION_HALO_RADIUS`, `STATION_ARC_SECONDS`, `STATION_REDUCED_ARC_SECONDS`, `STATION_PORT_SCALE`.
+- `Robot.stationId`.
+- The halo waves, which play only on station arcs (the intent's "What goes"): `haloWaves.ts`, `haloWavesMotion.ts`,
+  `useHaloMotion.ts`, `haloRipple.ts`, `RobotGem`'s `HaloLayer` and `halo` prop, `RobotBody`'s halo, the arc
+  decorator in `robotMotionRegistry.ts`, and their tests.
+- In the loop: `stationArc`, `exitStation`, `returnToStation`, `enter`, `enterOnBar`, `arcRunning` (replaced by the
+  slide's own "running" read), `hideAtStation`, `occupancy`, `portPosition`, `sqrtEase`, the `station-` key prefix.
+
+### 1.10 The words (the intent's Q6; placeholders until UI Phase B)
+
+Every word that speaks of a station or a dock changes, so nothing on screen claims a station that isn't there. The
+battery word and number stay. The `DockingState` values (`docked`, `undocking`, …) stay as code; only their words
+change. The `RobotActivity` values are renamed with their meaning (§7.1 A1), and the option keys follow them.
+
+| Key | Today | Placeholder (human / lore) |
+|---|---|---|
+| `probe.status.docking` (field) | Docked Status / DOCKING STATE | Shift / SHIFT STATE |
+| `docked` | Docked / DOCKED | Off shift / OFF SHIFT |
+| `undocking` | Undocking / UNDOCKING | Clocking on / SHIFT START |
+| `active`, `recalled` | Active, Recalled | unchanged |
+| activity `offstage` (was `charging`) | Charging / CELL REPLENISHMENT | Out of sight / OUT OF SIGHT |
+| activity `emerging` (was `exiting`) | Exiting / BERTH DEPARTURE | Heading out / ENTERING SECTOR |
+| activity `leaving` (was `returning`) | Returning / RETURNING TO BERTH | Heading off / LEAVING SECTOR |
+| activity `hiding` (was `entering`) | Entering / BERTH ARRIVAL | Heading off / CLEARING SECTOR |
+| `transit`, `working`, `waiting` | unchanged | unchanged |
+
+The interview's examples were Docked → "Off shift", Charging → "Off shift", Exiting → "Heading out", Returning and
+Entering → "Heading off". This table keeps them except Charging: with both at "Off shift" a hidden robot's status line
+reads "… · Off shift · Off shift · 85%" (§7.2 Q1). `probe.band.statusLine`'s example comment follows.
+
+### 1.11 The sim (`lifecycleSim.ts`)
+
+`runLoopSim` moves to the new trips: `buildLoopWorld` returns the sites and each row's cover (from the same
+`cover.ts`, pure over the actors), the loop's decisions of §1.4 (fit, bob to the slack, leave), the spot search with
+spots held, the slide in on the last bar by today's door rule, and the slide out in the Undocking bar. `deriveStations`,
+`assignStationsAtLoad`, the station occupancy and `STATION_ARC_SECONDS` go. Its result adds, beside `lateMembers` and
+the door wait (now the seconds a robot stands at `S` before its slide): every leave's trip seconds, the edge share, the
+missed cues ("late entrances") and the most robots hidden on one spot. `chargingWhileVisible` becomes
+`offstageWhileVisible`, still pinned at 0.
+
+### 1.12 Docs and CLAUDE.md (ruled 2026-12-24: "update CLAUDE.md")
+
+Reworded with the docs they point at, in the build's docs slice, never ahead of the code. Claude's proposal; Crawford
+approves the wording at the docs task:
+
+| CLAUDE.md reference line | Today | Proposed |
+|---|---|---|
+| `docs/ANIMATION_SYSTEM.md` | "the robots' swim, job, station-arc and layer-switch timelines (Phase 43)" | "the robots' swim, job, slide and layer-switch timelines (Phase 43, roadmap 107)" |
+| `docs/BUILDING_DESIGN.md` | "the robot-job hosts, work sites, coverage guarantee, station placement and midground silhouettes (Phase 43)" | "the robot-job hosts, work sites, coverage guarantee and midground silhouettes (Phase 43), and the cover a robot hides behind (roadmap 107)" |
+| `docs/ROBOT_LIFECYCLE.md` | "activity (the work loop on wall-clock time: work sites, charging stations, recall, the wait at the port and turn-back)" | "activity (the work loop on wall-clock time: work sites, working until it's time, leaving behind cover or by the edge on the last bar, the silent slide out in the Undocking bar, and turn-back)" |
+
+`docs/ROBOT_DESIGN.md`'s CLAUDE.md line names no station and stays; its halo section goes. The docs that describe
+stations follow: ROBOT_LIFECYCLE (Charging Stations, Recall, Turn-back, Roster Creation, Audibility, Mounts, Headless
+Sims), BUILDING_DESIGN, ANIMATION_SYSTEM, ROBOT_DESIGN, AUDIO_SYSTEM (the budget paragraph and the fade), and every
+other doc that names a station (LISTENING_BOARD, MELODY_SYSTEM, PERFORMANCE, POLYPHONY_GUIDE, PROCEDURAL_GENERATION,
+SESSION_STORAGE, SONG_SYSTEM, CONSOLE_THEMING: the plan lists each line).
+
+---
+
+## 2. Target File Structure
+
+```text
+src/systems/
+├── cover.ts                      # NEW (§1.3): each row's solid mask, the summed-area table, findHideSpot
+├── cover.test.ts                 # NEW
+├── stageCues.ts                  # RENAMED from stationFadeSystem.ts (§1.5): lastBarIn, the slide in + fade, the slide out
+├── stageCues.test.ts             # RENAMED from stationFadeSystem.test.ts
+├── workLoop.ts                   # §1.4, §1.6: lastBarIn, the fit, the bob to the slack, leave, hideOnBar, emergeOnBar,
+│                                 #   the held spots, turn-back on the slide, adopt/onRobotMounted; the station code goes
+├── workLoop.test.ts / workLoop.integration.test.ts
+├── spawnSystem.ts                # placeRosterAtStart (§1.6): Active at their first sites, Docked offstage
+├── spawnSystem.test.ts
+├── siteChoice.ts                 # HOLDING_ACTIVITIES: 'emerging' in place of 'exiting'
+├── audioBudgetSystem.ts          # the key's bit (§1.7)
+├── midgroundSilhouettes.ts       # Box from src/types/Box.ts
+├── lifecycleSim.ts               # §1.11
+├── worldTransition.ts            # start/stop the renamed tick
+└── stations.ts                   # DELETED
+src/utils/
+├── svgElementSolid.ts            # NEW (§1.3): fills cells from renderer JSX, beside svgElementExtent
+├── svgElementSolid.test.ts       # NEW
+└── robotAudibility.ts            # isDockMuted: 'offstage' or 'emerging' (§1.7)
+src/engine/AudioEngine.ts         # the fade's renames (§1.7)
+src/animation/
+├── deckCamera.ts                 # §1.8
+├── robotMotionRegistry.ts        # the arc decorator goes
+└── stationRipple.ts              # DELETED
+src/components/
+├── stations/                     # DELETED
+├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; comments
+├── robot/gem/haloWaves.ts, haloWavesMotion.ts, useHaloMotion.ts, haloRipple.ts   # DELETED
+└── panels/screen/worldView/OceanScene.tsx, OceanScene.css, sceneStack.ts      # the stations' layers and slot go
+src/board/boardWorld.ts           # the fade's renames only
+src/types/Robot.ts                # RobotActivity renamed (§7.1 A1), stationId gone
+src/types/Box.ts                  # NEW: Box, moved from stations.ts
+src/constants/index.ts            # COVER_CELL, COVER_STEP, EDGE_PREFERENCE new; EXIT_FADE_* renamed; STATION_* gone
+src/content/copy/probe.ts         # §1.10
+scripts/perf/idle-paint.mjs, scripts/perf/scene-markup-lib.mjs   # the stations go
+scripts/sketch/outOfSight.harness.ts   # NEW (§5.3): the sim's report
+package.json                      # "sketch:out-of-sight"
+
+CLAUDE.md                         # three reference lines (§1.12)
+docs/ROBOT_LIFECYCLE.md, BUILDING_DESIGN.md, ANIMATION_SYSTEM.md, ROBOT_DESIGN.md, AUDIO_SYSTEM.md, and the other
+docs naming a station (§1.12)
+docs/todo/roadmap.md, docs/todo/plan.md   # 107's status; archive after the merge
+docs/specs/ROBOTS_OUT_OF_SIGHT.md         # an "As built" section
+```
+
+---
+
+## 3. Implementation Boundaries & Constraints
+
+**Always**
+
+- RED first for every behaviour, one commit per task, the suite green at each (Crawford's TDD rule). Each rule in §1.3
+  to §1.8 a test can reach is a test that fails on today's code.
+- The slide is a GSAP timeline in `timelineMap`'s `'world'` scope. The fade is the engine's, scheduled from the cue
+  tick's `time`. The loop never calls `AudioEngine` (its "never touches the engine through a full cycle" test keeps
+  pinning that, with a leave, a hide, a slide out and a turn-back in the cycle).
+- The loop learns the music's time only from `lastBarIn` and the cue's `seconds`; it never reads the transport.
+- Cover is measured from the renderers' own output or their own layout functions, never a copy of their maths.
+- The docking machine, `RECALL_LEAD_SECONDS`, `SPELL_EDGE_SECONDS` and the replay are untouched.
+- Run the focused tests per task, then the full suite, `build:types`, `lint` and `build` at each checkpoint.
+
+**Ask first**
+
+- A new drawn layer, a new piece of art, or a robot moving to the other row to hide.
+- Any change to the fade's rule, its length or its half-bar boundary.
+- A slack in the fit or a trip estimate other than §1.4's.
+- Keeping any piece of the station or the halo.
+- Renaming a `DockingState` value.
+
+**Never**
+
+- `setTimeout`, `setInterval`, `requestAnimationFrame` or `queueMicrotask` for any of this.
+- Audio scheduling from a GSAP callback (the slide's end writes `'offstage'`; the budget reacts to the store).
+- An opacity fade or a scale on a body that is in view. `autoAlpha: 0` only once fully hidden.
+- A sound heard from a robot sliding out in its Undocking bar (barring Solo).
+- A spot, a deadline or a cover mask in Zustand: runtime only, in the loop and the cover cache.
+- A file-text test. The look of the slide, the trips and the words are the gate's, named on each task's Proof line.
+- A "keep existing sound" or compatibility clause in any doc (pre-v1 rule).
+
+---
+
+## 4. Code Style & Architecture Conventions
+
+The spot search's shape, as it would read in `cover.ts` (names provisional; the plan pins them):
+
+```typescript
+/** Where a robot hides, as robot positions: fully hidden at `hidden`, fully in view at `short` (spec §1.3). */
+export interface HideSpot {
+  kind: 'cover' | 'edge';
+  hidden: Vec2;
+  short: Vec2;
+}
+
+/**
+ * The nearest spot in `row` that hides all of `box` from `from` (the robot's centre), clear of `taken`; the edge when
+ * there is no cover or the edge is under EDGE_PREFERENCE times as far (spec §1.3, intent Q8). Pure.
+ */
+export function findHideSpot(cover: RowCover, box: Box, from: Vec2, taken: readonly Box[]): HideSpot {
+  const edge = nearestEdge(box, from);
+  const hit = nearestCover(cover, box, from, taken, edge.distance / EDGE_PREFERENCE);
+  return hit && edge.distance >= EDGE_PREFERENCE * hit.distance ? spotFor(cover, box, from, hit) : edge.spot;
+}
+```
+
+The slide, as it would read in the loop:
+
+```typescript
+/** Behind cover or past the edge over `seconds` (spec §1.4): no fade, no scale; hidden and switched off at the end. */
+function slideIn(loop: LoopRun, robot: Robot, spot: HideSpot, seconds: number, onDone: () => void): void {
+  const el = bodyOf(robot.id);
+  const tl = el
+    ? gsap.timeline({ paused: true, onComplete: live(loop, onDone) })
+        .to(el, { x: spot.hidden.x, y: spot.hidden.y, duration: seconds, ease: 'sine.in' }, 0)
+        .set(el, { autoAlpha: 0 })
+    : timed(seconds, live(loop, onDone));
+  setTimeline(`slide-${robot.id}`, tl, 'world');
+  tl.play();
+}
+```
+
+- Names follow the neighbours': `stageCues.ts` with `startStageCues` / `stopStageCues` in place of the station fade
+  pair; `hideOnBar` and `emergeOnBar` beside `onLifecycleChange` in the loop's exports; `scheduleExitFade` beside
+  `setHighlightedRobots`.
+- Each new function's doc comment names the spec section it implements.
+- Headless-safe: with no body every leg is the loop's `timed` stand-in, as today; with no transport the cue tick
+  registers nothing.
+
+---
+
+## 5. Testing & Verification Requirements
+
+### 5.1 Unit tests (RED first; Vitest, the existing mocks)
+
+**`svgElementSolid.test.ts`** — a rect, a polygon, a circle, a rotated group and an M/L/A/Z path fill exactly the cells
+whose centres they contain; `fill="none"`, `opacity < 1`, `fill-opacity < 1`, `SILHOUETTE_DECORATION` and `defs` fill
+nothing; an unsupported transform throws. Mutants: bounding box in place of shape; a stroke-only element counted.
+
+**`cover.test.ts`** — on a hand-built mask: the nearest all-solid box is found; a box overlapping `taken` is skipped
+for the next; no cover gives the edge; the edge wins at a distance under `EDGE_PREFERENCE` × the cover's and loses at
+or over it; `short` is fully clear and `hidden` fully solid, and `short` falls back to `from`; the edge's `hidden` is
+wholly past the edge at the robot's height. On real worlds (the 121-seed grid, as `midgroundSilhouettes.test.tsx`
+runs): the back row's mask holds the ground (every cell under the ground line is solid), a crane-family scenery's box
+is not all solid, and a factory body's box is. Mutants: the ratio inverted; `taken` ignored; the ring search stopping
+before the nearest hit.
+
+**`stageCues.test.ts`** — today's fade cases, renamed (`'hiding'` for `'entering'`): steps 1, 5, 9 and 10, the Recalled
+wait before the hold's last bar, Solo, started-once. New: a Recalled robot gets `lastBarIn(id, s)` every tick with `s`
+from its hold, the step and the tick; an Undocking `'offstage'` robot gets one `emergeOnBar(id, s)` with `s` to its
+entrance heard, and none once it is `'emerging'`; a Docked `'offstage'` robot gets nothing. Mutants: the last bar
+taken as the hold; the slide out timed to the Undocking bar's end not the entrance.
+
+**`workLoop.test.ts`** — with a fake clock and a fake `lastBarIn`:
+- Leaving: a Recalled robot takes a job that fits and not one that doesn't; with none, it bobs for `min(2, slack)`;
+  with no slack it leaves; with no `lastBarIn` yet it bobs once; a late (Docked, in view) robot leaves at once; at
+  recall a transit leg swims on, and a job that no longer fits on arrival releases the site with no cooldown.
+- The trip: `leave` swims to `findHideSpot`'s `short` in its own row (no row change); the spot is held until
+  `'offstage'`, so a second leaver gets another; `'hiding'` on arrival.
+- The slide in: `hideOnBar(id, s)` tweens `x`/`y` to `hidden` over `s` with no `autoAlpha` or `scale` tween before
+  the end; the end sets `autoAlpha: 0`, lets the spot go and writes `'offstage'`; a no-op unless `'hiding'` with no
+  slide running. Reduced motion: the same slide.
+- Turn-back: `'active'` during `'leaving'` drops the swim and resumes; during `'hiding'` resumes at once; mid-slide
+  reverses and resumes at the reverse's end, the spot let go.
+- Coming back: `emergeOnBar(id, s)` holds a first site, writes its job and row, places the body at `hidden` shown,
+  tweens to `short` over `s`, then at `'active'` swims to the site; at `'active'` with the slide done first it goes at
+  once; `'active'` on an `'offstage'` robot emerges over half a bar.
+- Adopt and mount: an `'offstage'` robot is hidden where it is; an Active `'transit'` robot at a park is shown and
+  keeps its job there; no station code runs.
+- The "never touches AudioEngine through a full cycle" pin passes with all of the above in the cycle; `stopWorkLoop`
+  kills `slide-*` and clears the held spots and deadlines.
+
+Mutants: the old recall (leaving at once); the bob at full length past the slack; an `autoAlpha` tween in the slide;
+the spot never let go; the reverse replaced by finishing the slide.
+
+**`spawnSystem.test.ts`** — a fresh roster: every Active robot at the park of a distinct eligible site, in that site's
+row, with its job, `'transit'`; every Docked robot `'offstage'` below the world; no `stationId`; the same world gives
+the same placement. Mutant: two Active robots on one site.
+
+**`robotAudibility.test.ts`** — `isDockMuted` true for Docked or Undocking with `'offstage'` or `'emerging'`, false
+for `'leaving'`, `'hiding'` and every Active or Recalled robot; Mute and Solo as today. Mutant: `'emerging'` left out
+(an Undocking slide heard).
+
+**`audioBudgetSystem.test.ts`** — an Undocking `'emerging'` robot is in `mutedIds`; the move `'offstage'` →
+`'emerging'` does not change the key; `'hiding'` → `'offstage'` does.
+
+**`AudioEngine.test.ts`** — the fade's existing cases under the new names, values unchanged.
+
+**`deckCamera.test.ts`** — the follow ends when the subject turns `'hiding'` and not when a `'leaving'` subject lands
+Docked; the pool leaves out `'hiding'`, `'offstage'` and `'emerging'` robots.
+
+**`lifecycleSim.test.ts`** — the loop sim on a few worlds: nobody `'offstage'` while visible, every leave's trip
+recorded, the edge share and the late counts in the result, deterministic and store-free.
+
+**`boardWorld.test.ts`** — green after the renames, unchanged otherwise.
+
+### 5.2 Checks
+
+`npm run build:types`, `npm run lint` (the content rule: no literal string), `npm run build`, `npm test` green at each
+checkpoint.
+
+### 5.3 Runs (the proof; not tests)
+
+- **The sim, re-run** (`npm run sketch:out-of-sight`, a `scripts/sketch` harness like `sketch:songs`): the 121-seed
+  grid at 20, 110 and 200 BPM, the song form stepping. Reported per tempo: late members and their share, missed cues,
+  the door wait at `S` (median, p90, longest), trip seconds (median, p90, longest), the edge share, the most robots
+  hidden on one spot. **Before the build**, the same report on `main`'s door model (today's `formatDoorReport` rows)
+  is the baseline. The intent's bar: late robots stay at or near zero (§7.2 Q3).
+- **In the browser**, `?debug` on: a song ending and a song start watched in the console's robot lines (each robot's
+  `docking/activity`); no robot visible while `'offstage'`; an Undocking robot silent (the Deck's "n of m" and its mode
+  light dark) until its entrance.
+
+### 5.4 Gate: Crawford's eye (stop)
+
+From the intent: he watches a song ending and a song start in a dense world, a habitat world and a construction world,
+at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
+
+- the slide behind cover and past the edge: does it read as "went somewhere", at both tempos; is the body hidden as
+  the sound ends;
+- twelve robots leaving at a song's end: a shift ending, not a scramble; robots diving to the bottom third;
+- the edge's share: `EDGE_PREFERENCE` tuned here;
+- the slide out: in view when first heard; nothing pops;
+- the words (§1.10) read as placeholders, not as a station.
+
+### 5.5 Done when
+
+- §5.1 green, §5.2 clean, §5.3 run and recorded, §5.4 passed with its answers recorded in an "As built" section.
+- Docs of §1.12 updated with Crawford's approved CLAUDE.md wording; roadmap 107 archived with its plan.md line.
+
+---
+
+## 6. Git & Workflow Context
+
+- Branch `feature/robots-out-of-sight` from `main` once this spec and its plan merge (they sit on `docs/archive-106`
+  with the intent, unpushed: Crawford's PR).
+- Commit per task, the RED test in the same commit as its GREEN, in the repo's voice (`feat(107): a recalled robot
+  works until its trip fits the time left (Task 9)`), ending with the session's attribution line.
+- Crawford opens and merges the PR; its body links this spec's sections.
+- The plan goes to `docs/tasks/ROBOTS_OUT_OF_SIGHT.md` from `docs/tasks/TASK_TEMPLATE.md`.
+
+---
+
+## 7. Assumptions and Open Questions
+
+### 7.1 Assumptions (defaults the plan builds on; each Crawford's to veto)
+
+- **A1. The activity values are renamed, the docking values are not.** `'charging'` → `'offstage'`, `'exiting'` →
+  `'emerging'`, `'returning'` → `'leaving'`, `'entering'` → `'hiding'`: each now means something else (no charging,
+  an exit in the Undocking bar), and a code name that says "charging" for a hidden robot would mislead the next
+  reader. `activity` is live only and saved nowhere, so the rename touches no save. `DockingState` stays as it is:
+  it is the lifecycle's, read by the replay and the form, and its meaning (out, called home, home, coming out) has not
+  changed; only its words do.
+- **A2. The last bar's time comes from the cue tick every sixteenth** (§1.4), not from the loop's own arithmetic. The
+  tick already owns the bar line for the fade; refreshing every sixteenth follows a tempo change; the loop stays on
+  wall-clock time and reads no transport.
+- **A3. A recall seen before its first `lastBarIn` bobs once.** The measure listener (the recall) and the cue tick
+  run on the same grid time (§1.1), so the gap is one tick at most whatever their order; a bob is the safe default.
+- **A4. The aim is to arrive as the last bar begins.** The last bob is cut to the slack, so a robot waits at `S`
+  about a frame, not up to `WAIT_RETRY_SECONDS`. An early arrival (a job that ended sooner than planned) waits at `S`
+  under today's door rule.
+- **A5. No slack in the fit.** A trip estimated short by the spot search's reservations makes the robot late by that
+  much, and today's hold absorbs anything under half a bar. The sim (§5.3) shows whether a slack is needed; adding one
+  is "ask first".
+- **A6. Spot geometry.** Distances from the robot's centre to the hidden box's centre; candidates every 8 units on a
+  4-unit mask; the edge at the robot's own height; `S` on the straight line from `H` back toward the robot. A slide
+  is then about one body width or height (79 to 169 units in the front row, by the idea's sizes): about 1.5 s at
+  160 BPM and 6 s at 40 BPM over a whole bar.
+- **A7. The slides ease.** In: `sine.in` (from rest, gathering pace into cover; the stop is unseen). Out: `sine.out`
+  (unseen start, coming to rest in view, then the swim starts from rest). The gate may ask for `'none'`.
+- **A8. Fully hidden means switched off.** At the slide's end `autoAlpha: 0`, so a hidden robot can't be clicked
+  through a gap or seen past a sliver; the slide out shows the body only at `H`, where it is covered.
+- **A9. The camera lets go at `'hiding'`,** the arrival at `S`, which by A4 is about when the slide starts; the slide
+  itself keeps no store state to read.
+- **A10. The world's first bar is placed at spawn,** not by the loop at power-on, because a fresh page shows the still
+  world under the off screen's veil before power-on, and robots appearing after the veil lifts would pop. The first
+  sites come from `chooseNextSite` with a seeded `rand`, so a world opens the same way every time.
+- **A11. The robot's size is read when the spot is chosen.** A body-scale edit (an audio dial) during the slide can
+  leave an edge of a grown body showing until it is switched off at the end. Rare, and only while the user edits.
+- **A12. Solid means opaque and filled,** sampled at cell centres. A thin stroke never fills a cell, so a lattice is
+  not cover; a 4-unit cell can call a sliver solid at a shape's very edge, a fraction of a robot's 40-unit height.
+- **A13. Spots are held while `'leaving'`, `'hiding'` and `'emerging'`;** a hidden robot holds none, and the edge is
+  never held. Hidden robots may therefore sit on one spot; nobody sees them.
+- **A14. A missed slide-out cue emerges over half a bar, heard** (§1.6). Silent would leave a robot playing nothing
+  through part of its first bar; heard behind cover is the smaller fault. The sim counts it.
+- **A15. The first site is held from the slide out's start,** so no other robot takes it during the Undocking bar.
+- **A16. Reduced motion has no path of its own** (the intent's Q7). `STATION_REDUCED_ARC_SECONDS` goes with the arcs.
+- **A17. The listening board is untouched beyond the renames.** Whether its headless robots reach `'hiding'` (§1.1) is
+  today's behaviour carried over; the plan's first leaving task runs `boardWorld.test.ts` and states what it saw.
+- **A18. The `'recalled'` seam does nothing on the spot** (§1.4). Whether the value stays in `LifecycleChange` as a
+  no-op or goes is the plan's to pin.
+
+### 7.2 Open questions (Crawford's)
+
+**All four ruled 2026-12-24: the recommendation in each, as written below.**
+
+- **Q1. The words.** §1.10's table. Recommended as written: "Out of sight" for the hidden robot's activity instead of
+  the interview's "Off shift", so the status line never reads "Off shift · Off shift"; and the field label "Docked
+  Status" becomes "Shift". All placeholders until UI Phase B.
+- **Q2. The edge in the back row.** The intent's rule ("the edge when there is no cover, or when it is less than half
+  as far") is written for a robot's own row, either row; its out-of-scope line says every back row has cover.
+  Recommended: the rule in both rows as written, so a back-row robot near the edge may leave by it. The alternative is
+  cover only in the back row.
+- **Q3. The proof's number.** "Late robots at or near zero" (intent). Recommended: no worse than §5.3's baseline on
+  `main` at each tempo, read at the gate, and no number pinned in a test.
+- **Q4. Undocking with nowhere to go.** A robot whose first site is not ready at its cue emerges toward the nearest
+  site's park and decides there (§1.6). Recommended as written; the alternative, emerging next to where it hid, would
+  send it back across the world in view.

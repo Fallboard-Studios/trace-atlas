@@ -1,0 +1,1303 @@
+# Implementation Plan: Robots out of sight — the charging stations go; a robot leaves behind cover or by the edge (roadmap 107)
+
+Source spec: [docs/specs/ROBOTS_OUT_OF_SIGHT.md](../specs/ROBOTS_OUT_OF_SIGHT.md) (approved 2026-12-24, its four
+questions ruled as recommended, §7.2; the §7.1 defaults stand). Source intent:
+[docs/intent/robots-out-of-sight.md](../intent/robots-out-of-sight.md). Roadmap slot:
+[107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
+ahead of the audio overhaul's Stage 10 in [plan.md](../todo/plan.md).
+
+**Status: written and approved by Crawford on 2026-12-24 ("Approved, commit the plan"). Nothing built.**
+
+## Overview
+
+A robot comes and goes out of sight, with no station. 38 tasks in three slices, each ending in Crawford's PR.
+**Slice A (cover)** is pure and changes nothing a viewer meets: the `Box` type moves, a walker fills cells from the
+renderers' own JSX (`svgElementSolid.ts`), each robot row gets a solid mask (`cover.ts`) and the spot search
+(`findHideSpot`). **Slice B (the moves)** is the behaviour: the mechanical renames first (the activity values, the
+fade, `stageCues.ts`), then the dock's silence, the last bar's time, leaving (the trip, the slide in, turn-back,
+working until it's time), coming back (the slide out, its cue, the missed cue), the world's first bar, adopt and
+mount, and the camera. It ends at a first look. **Slice C (what goes)** moves the sim to the new trips and reads its
+numbers against `main`'s, then removes the stations from the scene, deletes the station and halo-wave code, changes
+the words, stops for Crawford's eye (spec §5.4), and writes the docs.
+
+The spec's four slices (§0) map to three PRs: its slices 2 and 3 (leaving, coming back) share Slice B, because `main`
+between them would show a robot slide behind cover and then bloom out of a station.
+
+A task that leaves a function without a caller deletes it in the same commit (the loop's station code goes this way,
+task by task, through Slice B). Slice C deletes only whole modules and what the scene draws.
+
+## Architecture Decisions
+
+- **Three PRs, not four.** Above. Inside Slice B the commits between Task 13 and Task 22 are green but mixed on
+  screen (a robot hides by the new slide and, until Task 20, comes out by the old arc where it hid). Nobody merges
+  there.
+- **The renames come first in Slice B and change no behaviour (spec §7.1 A1).** `RobotActivity`'s four values and the
+  content option keys that `optionsRecord` keys on them are renamed with the words unchanged; the words change in
+  Slice C (Task 33). Two tasks, two values each, so each diff is one find-and-replace pair. They touch about thirty
+  files each: over the M file count, kept whole because a type rename cannot land in halves and stay type-clean. No
+  logic changes in either.
+- **Resolves spec §7.1 A18: `'recalled'` stays in `LifecycleChange` as a no-op.** `robotSystems.ts`'s `beginRecall`
+  keeps its seam call, so the docking machine and its tests are untouched (spec §3 "Always"). The loop's handler
+  returns at once for it.
+- **`findHideSpot`'s arguments (spec §4, pinned).** `findHideSpot(cover: RowCover, box: Box, from: Vec2, taken:
+  readonly Box[]): HideSpot`. `box` is the robot's drawn box relative to its position, already at its row's scale:
+  `robotBoxAt(gem, bodyScale × rowScale)`, which is the row's scale about the gem canvas centre, since `robotBoxAt`
+  scales about that centre. `from` is the robot's position (not its centre); distances are between box centres, which
+  is the same number. `taken` is boxes in scene units. `hidden` and `short` are robot positions.
+- **The cover's API (pinned).** `cover.ts` exports `RowCover`, `coverFromShapes(shapes, ground)`, `rowCover(actors,
+  ground, row)`, `getRowCover(localeId, row)` (a `WeakMap` on the placed `actors` array, as `getStations` caches
+  today), `isAllSolid(cover, box)`, `anySolid(cover, box)`, `HideSpot` and `findHideSpot`. `svgElementSolid.ts`
+  exports `svgElementSolid(node): SolidShape[]`, each `{ extent, contains(x, y) }`; the mask samples `contains` at
+  cell centres. It reuses `svgElementExtent.ts`'s transform and path readers, which that file exports for it (never a
+  copy: spec §3).
+- **The cover reads the renderers through `midgroundSilhouettes.ts`.** That module already calls each rooftop and
+  scenery renderer with the right context. Task 5 exports those two calls (`rooftopElement(actor)`,
+  `sceneryElement(actor)`) and `depthOf`, and `cover.ts` walks the same elements. `midgroundSilhouettes.test.tsx`
+  passing unmodified is the parity proof.
+- **The loop's new runtime state (pinned, never Zustand).** On `LoopRun`: `cover: Record<RobotLayer, RowCover>`
+  (read once at start, as `midground` is), `lastBarAt: Map<string, number>` (the loop's clock), `spots: Map<string,
+  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`; the edge is never added).
+  Test readers beside `getSiteState`: `getLastBarAt(robotId)`, `getHeldSpot(robotId)`.
+- **The slide's key and its "running" read.** One key, `slide-${robotId}`, for the slide in and the slide out, in
+  `LOOP_KEY_PREFIXES` and `LEG_KEY_PREFIXES`. `slideRunning(robotId)` (set and `progress() < 1`) replaces
+  `arcRunning` for the cue tick.
+- **The trip estimates (spec §1.4).** `trip from the park`: `findHideSpot` from the park in the site's row with no
+  spots taken, its `short`'s distance over `SWIM_SPEED`. `trip from here`: the same search from the body with the
+  spots the others hold, since it is the search `leave` is about to make. Neither includes the slide, which is the
+  last bar's.
+- **The first sites at spawn read the same site list as the loop.** `eligibleSites` moves out of `workLoop.ts` to
+  `workSites.ts` as `eligibleWorkSites(actors, { backHosts })` (pure over the actors; `workSites.ts` already imports
+  `jobHosts.ts`), so `spawnSystem.ts` does not import the loop.
+- **A lone spawn's activity.** `spawnRobot`'s default becomes Active → `'waiting'`, Docked → `'offstage'`;
+  `placeRosterAtStart` overwrites both for the roster. `'waiting'` holds no site, and `adopt` decides from there.
+- **The sim's numbers are read before anything is deleted (fail fast).** Spec §7.1 A5 (no slack in the fit) is the
+  design's open risk. The sim moves to the new trips at the start of Slice C and stops at Gate 2; a slack, if the
+  numbers ask for one, is "ask first" (spec §3) and a new task.
+- **Tests.** Every behaviour task is RED first. The renames, the deletions, the words, the harness run and the docs
+  have no new test (CLAUDE.md, "No RED test for a task with no behaviour"); existing tests that pin a renamed name or
+  a changed word are updated in the same commit. No file-text test anywhere.
+
+## Dependency Graph
+
+```
+Task 1 (baseline run, docs branch)
+
+Slice A  Task 2 (Box) ─┐
+         Task 3 (svgElementSolid) ─ Task 4 (mask) ─ Task 5 (a world's rows) ─ Task 6 (nearest cover) ─ Task 7 (findHideSpot)
+                                                                                                          │
+Slice B  Tasks 8, 9 (activity renames) ─ Task 10 (fade renames, stageCues)                                │
+              │                              │                                                            │
+         Task 11 (dock silence)         Task 12 (lastBarIn) ──────────────┐                               │
+              │                                                           │                               │
+              │            Task 13 (leave) ◄──────────────────────────────┼───────────────────────────────┘
+              │                 │                                         │
+              │            Task 14 (hideOnBar) ─ Task 15 (turn-back)      │
+              │                 │                                         │
+              │            Task 16 (bob to the slack, late) ◄─────────────┘
+              │                 │
+              │            Task 17 (a job that fits)
+              │                 │
+              └──────────► Task 18 (emergeOnBar) ─ Task 19 (no ready site) ─ Task 20 (the cue) ─ Task 21 (missed cue)
+                                                                                   │
+                           Task 22 (placeRosterAtStart) ─ Task 23 (adopt and mount) ┘
+                           Task 24 (camera, needs 8 + 9 only)
+                                │
+                           GATE 1 (first look) ─ PR
+
+Slice C  Task 25 (sim: leaving) ─ Task 26 (sim: coming back, the result) ─ Task 27 (harness + run) ─ GATE 2 (numbers)
+              │
+         Task 28 (scene) ─ Task 29 (stations deleted) ─ Task 30 (halo waves deleted) ─ Task 31 (perf scripts)
+              │
+         Task 32 (lone-spawn + comments sweep) ─ Task 33 (words) ─ GATE 3 (his eye, §5.4)
+              │
+         Tasks 34–37 (docs, CLAUDE.md) ─ Task 38 (As built, roadmap) ─ PR
+```
+
+## Task List
+
+Every task names its **Proof**. Each RED-test task lists the **Mutants** that must fail a test once it is green. The
+checks at every task: its Verification command, then `npm run build:types` and `npm run lint` clean. The full suite
+(`npm test`) and `npm run build` run at each checkpoint.
+
+### Phase 0: The baseline (on `docs/archive-106`, before any code)
+
+- [x] **Task 1: the baseline — `main`'s door report at 20, 110 and 200 BPM**
+
+  **Description:** Run `npm run sketch:songs` on today's code (the docs branch carries `main`'s source) and copy
+  `formatDoorReport`'s table (member exits, late members and share, the door wait's median, p90 and longest,
+  turn-backs, charging while visible) into a **Results: baseline** section at the foot of this file. This is the
+  number Gate 2 reads the new sim against (spec §5.3, §7.2 Q3). No code.
+
+  **Proof:** Read — the table in this file matches the run's output (`scripts/sketch/out/song-run.md`).
+
+  **Acceptance criteria:**
+  - [x] The three tempo rows are in Results, with the date and the commit they were run on (spec §5.3).
+
+  **Verification:** `npm run sketch:songs` completes; the rows are copied.
+
+  **Dependencies:** None.
+
+  **Files:** `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-24), on `docs/archive-106`:** `npm run sketch:songs` run once at 27a54fdb (2 harness files, both
+  passed, 32 s); its source is `main`'s at de4ee2bf. The door report's three rows are in "Results: baseline": no late
+  members, no turn-backs, nothing charging in view, at every tempo; the door wait's median 16.8 s to 18.8 s and its
+  longest 23.5 s. Gate 2 reads the new sim's late members against these zeros.
+
+---
+
+## Slice A: Cover (`feature/robots-out-of-sight-cover`, from `main` once the spec and this plan merge)
+
+### Phase 1: The solid shape
+
+- [ ] **Task 2: `src/types/Box.ts` — `Box` moves out of `stations.ts`**
+
+  **Description:** `Box` (`x0`, `y0`, `x1`, `y1`) moves to `src/types/Box.ts`. `stations.ts` imports it from there
+  and stops exporting it; `layerSwitch.ts`, `layerSwitch.test.ts`, `midgroundSilhouettes.ts`,
+  `midgroundSilhouettes.test.tsx` and `workLoop.ts` import it from the new file (spec §1.9).
+
+  **Proof:** Read — a type-only move; `npm run build:types` is the check. No test file.
+
+  **Acceptance criteria:**
+  - [ ] No file imports `Box` from `stations.ts` (spec §1.9, §2).
+  - [ ] Every existing test passes unmodified but for the two import lines.
+
+  **Verification:** `npm run build:types`; `npx vitest run src/animation/layerSwitch.test.ts
+  src/systems/midgroundSilhouettes.test.tsx`.
+
+  **Dependencies:** None.
+
+  **Files:** `src/types/Box.ts` (new), `src/systems/stations.ts`, `src/animation/layerSwitch.ts`,
+  `src/animation/layerSwitch.test.ts`, `src/systems/midgroundSilhouettes.ts`,
+  `src/systems/midgroundSilhouettes.test.tsx`, `src/systems/workLoop.ts`
+
+  **Estimated scope:** S (seven import lines and one type)
+
+- [ ] **Task 3: `svgElementSolid.ts` — the solid shapes of a renderer's JSX**
+
+  **Description:** `svgElementSolid(node: ReactNode): SolidShape[]`, beside `svgElementExtent`. It expands the same
+  element tree and returns, for each opaque filled shape, its `extent` and a `contains(x, y)` test: rect, circle,
+  ellipse, polygon, and M/L/A/Z paths, through `rotate` groups. It skips `SILHOUETTE_DECORATION`, `defs`, an element
+  with no fill or `fill="none"`, and one with `opacity` or `fill-opacity` under 1 (its own or an ancestor group's).
+  A stroke adds nothing. It throws on what `svgElementExtent` throws on. `svgElementExtent.ts` exports the transform
+  and path readers this needs; its own behaviour is unchanged. No caller yet.
+
+  **Proof:** RED test — `src/utils/svgElementSolid.test.tsx`: each shape kind contains exactly the points inside it
+  (a point in a polygon's bounding box but outside the polygon is not contained); the skipped kinds return nothing;
+  an unsupported transform throws.
+
+  **Acceptance criteria:**
+  - [ ] A rect, a circle, an ellipse, a polygon, a rotated group's rect and an M/L/A/Z path each contain the points
+        inside the drawn shape and no others (spec §1.3, §5.1).
+  - [ ] `fill="none"`, no fill, `opacity < 1`, `fill-opacity < 1`, a `SILHOUETTE_DECORATION` element and `defs`
+        yield no shape (spec §1.3 "Not solid", §7.1 A12).
+  - [ ] An unsupported transform or path command throws.
+  - [ ] `svgElementExtent.test.tsx` passes unmodified.
+
+  **Mutants:** bounding box in place of shape (`contains` true anywhere in the extent); a stroke-only element
+  counted; an ancestor group's `opacity` ignored; the rotation dropped.
+
+  **Verification:** `npx vitest run src/utils/svgElementSolid.test.tsx src/utils/svgElementExtent.test.tsx`
+
+  **Dependencies:** None.
+
+  **Files:** `src/utils/svgElementSolid.ts` (new), `src/utils/svgElementSolid.test.tsx` (new),
+  `src/utils/svgElementExtent.ts` (exports only)
+
+  **Estimated scope:** M
+
+- [ ] **Task 4: `cover.ts` — the mask and its summed-area table**
+
+  **Description:** `COVER_CELL` (4) in `src/constants/index.ts`. `coverFromShapes(shapes: readonly SolidShape[],
+  groundY?: (x: number) => number): RowCover` builds a mask of the world at `COVER_CELL` units a cell (480 × 270): a
+  cell is solid when its centre is inside any shape, or at or under `groundY` at its x when one is given. `RowCover`
+  holds the summed-area table. `isAllSolid(cover, box)` and `anySolid(cover, box)` answer in four reads each, for a
+  box in scene units; a box partly outside the world is not all solid. No caller yet.
+
+  **Proof:** RED test — `src/systems/cover.test.ts`: on hand-built shapes, a box inside a solid rect is all solid, a
+  box crossing its edge is not, a box touching only air has no solid cell; the ground makes every cell under it
+  solid; a box outside the world is not all solid.
+
+  **Acceptance criteria:**
+  - [ ] A cell is solid exactly when its centre is inside a shape or under the ground (spec §1.3, §7.1 A12).
+  - [ ] `isAllSolid` and `anySolid` agree with a cell-by-cell count on random boxes over a hand-built mask.
+  - [ ] A box that leaves the world is never all solid (spec §1.3 "a box must lie inside the world").
+
+  **Mutants:** `isAllSolid` true when any cell is solid; the cell's corner sampled in place of its centre; an
+  off-by-one in the table's reads (the box's last row or column left out).
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts`
+
+  **Dependencies:** Task 2, Task 3.
+
+  **Files:** `src/systems/cover.ts` (new), `src/systems/cover.test.ts` (new), `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 5: `cover.ts`, `midgroundSilhouettes.ts` — a world's two rows**
+
+  **Description:** `rowCover(actors, ground, row)`: the front row (`'foreground'`) is the foreground actors and the
+  foreground pipe bridges; the back row (`'background'`) adds the midground actors, the midground bridges and the
+  ground line (spec §1.3's table, `OceanScene.tsx`'s order). A factory body is its `factoryGeometry(actor).box` as a
+  solid rect; its rooftop greeble and every scenery family come from the renderer's own JSX through
+  `svgElementSolid`; bridges are `pipeBridgeLayout`'s bar and post rects; the ground is `groundYAt` over
+  `getTerrainProfile`'s steps. `midgroundSilhouettes.ts` exports `rooftopElement(actor)`, `sceneryElement(actor)` and
+  `depthOf`, and uses them itself. `getRowCover(localeId, row)` caches both rows per placed `actors` array. No
+  caller yet.
+
+  **Proof:** RED test — `src/systems/cover.test.ts`, on the 121-seed grid as `midgroundSilhouettes.test.tsx` runs
+  it: in the back row every cell whose centre is under the ground line is solid, and the same cell is not solid in
+  the front row unless a foreground actor covers it; a factory body's box is all solid in the row it stands in front
+  of; a crane-family scenery's box is not all solid; a midground actor is solid in the back row and not in the front.
+
+  **Acceptance criteria:**
+  - [ ] Each row's mask holds exactly what `OceanScene` draws in front of that row (spec §1.3).
+  - [ ] No family throws over the 121-seed grid, at either depth.
+  - [ ] `getRowCover` returns the same object for the same placed world, and a new one after the actors change.
+  - [ ] `midgroundSilhouettes.test.tsx` passes unmodified (the exports are a refactor).
+
+  **Mutants:** the midground counted for the front row; the ground left out of the back row; a scenery's bounding
+  box used for its shape (the crane's box all solid); the cache keyed on the locale id (a re-placed world keeps the
+  old mask).
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx`
+
+  **Dependencies:** Task 4.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/systems/midgroundSilhouettes.ts`
+
+  **Estimated scope:** M
+
+### Phase 2: The spot search
+
+- [ ] **Task 6: `cover.ts` — the nearest cover**
+
+  **Description:** `COVER_STEP` (8) in constants. `nearestCover(cover, box, from, taken, maxDistance)`: the nearest
+  position at which `box` is all solid and overlaps no box in `taken`, searched on a `COVER_STEP` grid in rings
+  outward from `from`, stopping at the first ring past the nearest hit or at `maxDistance`. Returns the position and
+  its distance, or null. Exported for its test and for Task 7.
+
+  **Proof:** RED test — `src/systems/cover.test.ts`, on a hand-built mask with two solid blocks: the nearer block's
+  position is returned; with the nearer in `taken` the farther is; a hit in a later ring that is nearer than the
+  first ring's hit wins (a diagonal first hit against a straight one); nothing inside `maxDistance` returns null.
+
+  **Acceptance criteria:**
+  - [ ] The result is the nearest all-solid position clear of `taken` (spec §1.3 step 1).
+  - [ ] The search never reads past `maxDistance` (spec §1.3 step 3's bound).
+  - [ ] Null when there is no cover.
+
+  **Mutants:** `taken` ignored; the ring search stopping at the first hit; the first ring's hit returned when a
+  nearer one lies in the next; `maxDistance` ignored.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts`
+
+  **Dependencies:** Task 4.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 7: `cover.ts` — `findHideSpot`: the edge, the choice, just short**
+
+  **Description:** `EDGE_PREFERENCE` (0.5) in constants. `findHideSpot(cover, box, from, taken): HideSpot` (the
+  Architecture Decisions' signature). The edge: the nearer of left and right, `hidden` the box wholly past it at the
+  robot's own height, its distance that horizontal run. The choice: the edge with no cover, or when the edge's
+  distance is under `EDGE_PREFERENCE` times the cover's; `nearestCover` is bounded by the edge's distance over
+  `EDGE_PREFERENCE`. `short`: the first position on the line from `hidden` toward `from` at which the box overlaps
+  no solid cell (stepped at `COVER_CELL`); for the edge, the box just inside it; `from` if the line reaches it first.
+
+  **Proof:** RED test — `src/systems/cover.test.ts`: no cover gives the edge; the edge wins at a distance just under
+  half the cover's and loses at exactly half and over; `hidden` is all solid and `short` has no solid cell; `short`
+  falls back to `from` for a robot standing in front of solid; the edge's `hidden` is wholly outside `0..WORLD_WIDTH`
+  at the same y, and its `short` wholly inside; the nearer edge is chosen.
+
+  **Acceptance criteria:**
+  - [ ] The edge's rule in either row (spec §1.3 steps 2 and 3; §7.2 Q2).
+  - [ ] `short` fully in view, `hidden` fully hidden (spec §1.3 step 4).
+  - [ ] Pure: two calls are deep-equal; nothing is read but the arguments and constants.
+
+  **Mutants:** the ratio inverted (the edge when over twice as far); the edge chosen at exactly the ratio; the far
+  edge chosen; `short` set to `hidden`; the edge's `hidden` left half in view.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts`
+
+  **Dependencies:** Task 5, Task 6.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** M
+
+### Checkpoint A: cover — STOP, his PR
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] `cover.ts` and `svgElementSolid.ts` have no caller outside their tests; nothing a viewer meets has changed.
+- [ ] The time to build one world's two rows and to run one search on a dense world, measured once in the test run
+      and written here (the loop will build at start and search at every Recalled decision: see Risks).
+- [ ] `/checkpoint-review` of Tasks 2 to 7 in a fresh session.
+- [ ] Crawford opens and merges the PR.
+
+---
+
+## Slice B: The moves (`feature/robots-out-of-sight`)
+
+### Phase 3: The renames (no behaviour)
+
+- [ ] **Task 8: `Robot.ts` and its readers — `'charging'` → `'offstage'`, `'exiting'` → `'emerging'`**
+
+  **Description:** The two `RobotActivity` values are renamed everywhere they are written or read (spec §7.1 A1):
+  `src/types/Robot.ts`, `workLoop.ts`, `spawnSystem.ts`, `siteChoice.ts` (`HOLDING_ACTIVITIES`),
+  `robotAudibility.ts`, `audioBudgetSystem.ts`, `lifecycleSim.ts`, `boardWorld.ts`, `stationOccupancy.ts`,
+  `AudioEngine.ts`'s comments, `Robot.tsx`'s comment, and the option keys of `probe.status.activity` in
+  `src/content/copy/probe.ts` (the words stay "Charging" and "Exiting" until Task 33). Every test fixture that
+  names either value follows. No logic changes.
+
+  **Proof:** Read — a rename; `npm run build:types` finds every reader (`ACTIVITY_LABELS` is a `Record<RobotActivity,
+  …>`), and the suite passes with only the two names changed in its fixtures. No new test.
+
+  **Acceptance criteria:**
+  - [ ] Neither old value is left in `src/` as an activity (spec §7.1 A1).
+  - [ ] No test's expectation changes other than the value's name.
+
+  **Verification:** `npm run build:types`; `npm test` (the rename reaches about thirty files).
+
+  **Dependencies:** Checkpoint A merged.
+
+  **Files:** `src/types/Robot.ts`, `src/content/copy/probe.ts`, the readers named above, and the test files that
+  name the values (`src/systems/*.test.ts`, `src/engine/*.test.ts`, `src/board/boardWorld.test.ts`,
+  `src/components/**/*.test.tsx`, `src/data/robotSelectionConfig.test.ts`, `src/stores/localeStore.test.ts`,
+  `src/utils/robotAudibility.test.ts`)
+
+  **Estimated scope:** M (mechanical; many files, one change in kind: see Architecture Decisions)
+
+- [ ] **Task 9: `Robot.ts` and its readers — `'returning'` → `'leaving'`, `'entering'` → `'hiding'`**
+
+  **Description:** As Task 8, for the other two values; the words stay "Returning" and "Entering" until Task 33.
+
+  **Proof:** Read — as Task 8. No new test.
+
+  **Acceptance criteria:**
+  - [ ] Neither old value is left in `src/` as an activity.
+  - [ ] No test's expectation changes other than the value's name.
+
+  **Verification:** `npm run build:types`; `npm test`.
+
+  **Dependencies:** Task 8.
+
+  **Files:** as Task 8.
+
+  **Estimated scope:** M (mechanical)
+
+- [ ] **Task 10: `AudioEngine.ts`, `stageCues.ts` — the fade's names**
+
+  **Description:** `scheduleStationFade` → `scheduleExitFade`, `cancelStationFade` → `cancelExitFade`,
+  `hasStationFade` → `hasExitFade` (and the engine's private `continueStationFade`); `STATION_FADE_MIN_STEPS` →
+  `EXIT_FADE_MIN_STEPS`, `STATION_FADE_RECOVER_SECONDS` → `EXIT_FADE_RECOVER_SECONDS`, values unchanged.
+  `stationFadeSystem.ts` becomes `stageCues.ts` (`git mv`, with its test), `startStationFades` / `stopStationFades`
+  become `startStageCues` / `stopStageCues`. Callers follow: `worldTransition.ts`, `robotSystems.ts`,
+  `boardWorld.ts` (spec §1.7; §7.1 A17: the board is renamed and nothing else). The tick's rule is untouched.
+
+  **Proof:** Read — a rename; the fade's existing cases pass under the new names with no value changed. No new test.
+
+  **Acceptance criteria:**
+  - [ ] The engine's fade tests pass with only names changed (spec §5.1 `AudioEngine.test.ts`).
+  - [ ] `boardWorld.test.ts` is green, unchanged but for names (spec §5.1).
+  - [ ] No `StationFade` or `STATION_FADE_` name is left in `src/`.
+
+  **Verification:** `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
+  src/systems/stageCues.test.ts src/systems/worldTransition.test.ts src/systems/robotSystems.test.ts
+  src/board/boardWorld.test.ts`
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/engine/AudioEngine.floor.test.ts`,
+  `src/constants/index.ts`, `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`,
+  `src/systems/worldTransition.ts`, `src/systems/worldTransition.test.ts`, `src/systems/robotSystems.ts`,
+  `src/systems/robotSystems.test.ts`, `src/board/boardWorld.ts`, `src/board/boardWorld.test.ts`
+
+  **Estimated scope:** M (mechanical)
+
+### Phase 4: The sound's rule and the last bar's time
+
+- [ ] **Task 11: `robotAudibility.ts`, `audioBudgetSystem.ts` — the dock's silence covers the slide out**
+
+  **Description:** `isDockMuted(docking, activity)` is Docked or Undocking **and** `activity` is `'offstage'` or
+  `'emerging'`. `audioBudgetSystem.ts`'s `signature()` bit becomes "`activity` is `'offstage'` or `'emerging'`".
+  Nothing writes an Undocking `'emerging'` robot until Task 18; an Active `'emerging'` one is heard as today.
+
+  **Proof:** RED test — `src/utils/robotAudibility.test.ts`: `isDockMuted` is true for Undocking `'emerging'` (false
+  today). `src/systems/audioBudgetSystem.test.ts`: an Undocking `'emerging'` robot is in the muted set; the move
+  `'offstage'` → `'emerging'` does not recompute; `'hiding'` → `'offstage'` does.
+
+  **Acceptance criteria:**
+  - [ ] True for Docked or Undocking with `'offstage'` or `'emerging'`; false for `'leaving'`, `'hiding'` and every
+        Active or Recalled robot (spec §1.7, §5.1).
+  - [ ] Mute and Solo as today: a soloed robot out of sight is audible (spec §1.7).
+  - [ ] The budget's key does not change between `'offstage'` and `'emerging'`.
+
+  **Mutants:** `'emerging'` left out of `isDockMuted`; the key's bit left on `'offstage'` alone; `'hiding'` counted
+  as dock-muted.
+
+  **Verification:** `npx vitest run src/utils/robotAudibility.test.ts src/systems/audioBudgetSystem.test.ts
+  src/engine/companySeats.test.ts`
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/utils/robotAudibility.ts`, `src/utils/robotAudibility.test.ts`,
+  `src/systems/audioBudgetSystem.ts`, `src/systems/audioBudgetSystem.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 12: `stageCues.ts`, `workLoop.ts` — the last bar's time reaches the loop**
+
+  **Description:** `workLoop.ts` exports `lastBarIn(robotId, seconds)`: with the loop live it stores `loop.now() +
+  seconds` in `lastBarAt`, overwriting; `getLastBarAt(robotId)` reads it for tests. The record is dropped when the
+  robot goes Active (`onLifecycleChange 'active'`), when it reaches `'offstage'`, and on `stopWorkLoop`. The cue
+  tick calls it every sixteenth for each Recalled robot with a hold: `((hold − 1) × 16 − at.sixteenth) × tick +
+  AudioEngine.secondsUntilHeard(time)` (spec §1.5 step 1). Nothing reads `lastBarAt` yet.
+
+  **Proof:** RED test — `src/systems/stageCues.test.ts`: a Recalled robot with a hold gets `lastBarIn(id, s)` on
+  every tick with `s` from its hold, the step and the tick; a Recalled robot with no hold, and an Active one, get
+  none. `src/systems/workLoop.test.ts`: `lastBarIn` stores against the loop's clock, a second call overwrites, and
+  the record is gone after `'active'`, after `'offstage'` and after stop; a no-op with no loop.
+
+  **Acceptance criteria:**
+  - [ ] The seconds are to the start of measure `dockingHoldUntilMeasure − 1` as heard (spec §1.4, §1.5).
+  - [ ] A tempo change reaches the loop on the next sixteenth (the value is overwritten each tick; §7.1 A2).
+  - [ ] The loop reads no transport and calls no engine function.
+
+  **Mutants:** the last bar taken as the hold (one bar late); `secondsUntilHeard` left out; the record kept past
+  `'active'`; the deadline stored on the wall clock, not the loop's (wrong after a pause).
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 10.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/workLoop.ts`,
+  `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+### Phase 5: Leaving
+
+- [ ] **Task 13: `workLoop.ts` — `leave`: the trip to a spot just short of cover**
+
+  **Description:** `LoopRun` gains `cover` (both rows, `getRowCover`) and `spots`. `leave(loop, robot)` replaces
+  `returnToStation`: `findHideSpot` in the robot's own row from its body, `taken` the boxes the other robots hold;
+  a cover spot is held in `spots`; `'leaving'`; one swim to `short` in the robot's own row (no row switch, no
+  station, no `stationId` write); `'hiding'` on arrival. `'active'` during `'leaving'` drops the swim, lets the spot
+  go and resumes (today's `'returning'` path). In this task a robot that is not Active still leaves at once, as it
+  goes home at once today; the cue tick's `enterOnBar` still plays the old arc at `short`. `returnToStation`,
+  `enter`, `occupancy`, `portPosition` and `nearestFreeStation`'s import go with their last caller.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: a Recalled front-row robot swims to `findHideSpot`'s `short`
+  and stays in the front row; a back-row robot stays in the back row; the spot is in `getHeldSpot` from the decision;
+  a second leaver beside the first gets another spot; `'hiding'` is written on arrival; `'active'` mid-swim drops the
+  leg, clears the spot and resumes.
+
+  **Acceptance criteria:**
+  - [ ] One swim, own row, to `short` (spec §1.4 "Leave now").
+  - [ ] A held cover spot is never given to a second robot in the same row; the edge is never held (spec §7.1 A13).
+  - [ ] `boardWorld.test.ts` run and what a board robot does now written in this task's Done note (spec §7.1 A17).
+  - [ ] The loop calls no engine function (the existing Strict Separation pins, moved to the new names, pass).
+
+  **Mutants:** the front row forced; the spot not held (two robots on one spot); the swim to `hidden`; the spot
+  kept after a turn-back.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/board/boardWorld.test.ts`
+
+  **Dependencies:** Task 7, Task 9.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 14: `workLoop.ts`, `stageCues.ts` — `hideOnBar`: the slide behind cover**
+
+  **Description:** `hideOnBar(robotId, seconds)` replaces `enterOnBar`: a no-op unless the loop is live for the
+  robot, which is `'hiding'` with no slide running. It tweens the body's `x` and `y` from `short` to `hidden` over
+  `seconds` on `sine.in`, keyed `slide-${robotId}` in the `'world'` scope; no `autoAlpha` or scale tween, no
+  decorator, no ripple; the same under reduced motion. At its end: `autoAlpha: 0`, the position written, the spot
+  let go, `'offstage'` — or, if the robot is Active by then, the slide reverses and the robot resumes at the
+  reverse's end. With no body, the loop's `timed` stand-in. `slideRunning(robotId)` replaces `arcRunning`;
+  `stageCues.ts` calls both. `slide-` joins `LOOP_KEY_PREFIXES` and `LEG_KEY_PREFIXES`, so `stopWorkLoop` kills it;
+  stop also clears `spots` and `lastBarAt`. `enterOnBar`, `arcRunning` and `finishEntry` go.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: `hideOnBar(id, s)` builds a timeline of duration `s` that
+  tweens only `x` and `y` to `hidden`; before its end the body's `autoAlpha` and scale are untouched; at its end
+  `autoAlpha` is 0, `getHeldSpot` is empty and the activity is `'offstage'`; a second call mid-slide and a call for
+  a `'leaving'` robot do nothing; with reduced motion preferred, the same timeline; Active at the end reverses.
+  `src/systems/stageCues.test.ts`: today's cases (steps 1, 5, 9, 10, the Recalled wait, Solo, started-once) with
+  `hideOnBar` and `slideRunning`.
+
+  **Acceptance criteria:**
+  - [ ] The body is never faded or scaled while in view; `autoAlpha: 0` only once at `hidden` (spec §1.4, §3
+        "Never").
+  - [ ] The slide ends when the fade is heard to end: the tick passes `seconds + secondsUntilHeard` (spec §1.5).
+  - [ ] Reduced motion plays the same slide (spec §1.4, §7.1 A16).
+  - [ ] The slide's end calls no engine function (Strict Separation pin with a hide in the cycle).
+
+  **Mutants:** an `autoAlpha` tween in the slide; the spot never let go; `'offstage'` written at the slide's start;
+  a shorter fade under reduced motion; the guard dropped (an Active robot left `'offstage'`).
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/stageCues.test.ts
+  src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 13, Task 10.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/stageCues.ts`,
+  `src/systems/stageCues.test.ts`, `src/systems/workLoop.integration.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 15: `workLoop.ts` — turn-back at the cover**
+
+  **Description:** `turnBackAtPort` becomes `turnBackAtCover`. `'active'` during `'hiding'` with no slide running:
+  the spot is let go and the robot resumes at once. Mid-slide: the slide's end is unhooked, it reverses from where
+  it is (`tl.reverse()`), and the robot resumes at the reverse's end, the spot let go and the timeline killed so a
+  later hide starts a fresh one. Already reversing: the same again. The volume's return stays the engine's
+  (`landOnActive` → `cancelExitFade`).
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: `'active'` in the hold resumes at once with the spot gone;
+  mid-slide the timeline is reversed, nothing resumes until the reverse completes, then the robot decides from
+  `short` and `getHeldSpot` is empty; a second `'active'` mid-reverse changes nothing; a later `hideOnBar` plays a
+  fresh slide.
+
+  **Acceptance criteria:**
+  - [ ] The three cases of spec §1.4 "Turn-back".
+  - [ ] The loop calls no engine function through a turn-back in the hold or in the slide.
+
+  **Mutants:** the reverse replaced by finishing the slide; the resume at the reverse's start; the spot kept; the
+  reversed timeline left registered (the next `hideOnBar` a no-op).
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 14.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 16: `workLoop.ts` — a recalled robot waits until it's time, then leaves**
+
+  **Description:** `onLifecycleChange(…, 'recalled')` does nothing on the spot (it stays in `LifecycleChange`: §7.1
+  A18, Architecture Decisions): a transit swims on, a job finishes, a bob finishes. `resume` for a robot that is not
+  Active: Recalled with no `lastBarAt` → one bob, then decide; Recalled before `lastBarAt` → `left = lastBarAt −
+  now`; if `trip from here < left`, a bob of `min(WAIT_RETRY_SECONDS, left − trip)`, then decide; else leave now.
+  Recalled past `lastBarAt`, or Docked or Undocking and still in view → leave now. `wait` takes its duration. No
+  job is offered to a Recalled robot yet (Task 17).
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`, with a fake clock and `lastBarIn`: at recall a transit leg
+  keeps its swim and its site; a Recalled robot with slack bobs for `min(2, slack)` and with none leaves; with no
+  `lastBarIn` yet it bobs once at full length and decides again; a Docked robot in view leaves at once; a Recalled
+  robot past its deadline leaves at once.
+
+  **Acceptance criteria:**
+  - [ ] The decisions of spec §1.4 but the job (Task 17).
+  - [ ] The last bob ends when it is time to go, so the robot reaches `short` as its last bar begins (§7.1 A4).
+  - [ ] A tempo change between two decisions is read (the next decision uses the overwritten `lastBarAt`).
+
+  **Mutants:** the old recall (leaving at once); the bob at full length past the slack; the trip left out of the
+  slack; a robot with no deadline leaving at once; a late Docked robot bobbing.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/robotSystems.test.ts`
+
+  **Dependencies:** Task 12, Task 13.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 17: `workLoop.ts` — a recalled robot takes a job that fits**
+
+  **Description:** Before the bob, a Recalled robot with time left is offered `chooseNextSite` over only the sites
+  where `swim to the park + jobDuration(bpm) + trip from the park ≤ left` (the trip: Architecture Decisions). A
+  robot that reaches its site Recalled checks the fit again in `work`: a job that no longer fits releases the site
+  with no cooldown (`abandonSites`) and the robot decides again.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: with `left` set between two sites' totals, the robot takes
+  the one that fits and never the other; with none fitting it bobs (Task 16); a robot arriving at a site with too
+  little left does not start the job, the site's `readyAt` is now, and it decides again; an Active robot's choice is
+  unchanged.
+
+  **Acceptance criteria:**
+  - [ ] The fit of spec §1.4, with no slack (§7.1 A5).
+  - [ ] A job abandoned on arrival puts no cooldown on its site.
+  - [ ] The variety rule and the keep-your-job rule still apply among the sites that fit.
+
+  **Mutants:** the trip from the park left out of the fit; the job's seconds left out; the re-check on arrival
+  dropped; a cooldown put on the abandoned site.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/siteChoice.test.ts`
+
+  **Dependencies:** Task 16.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** M
+
+### Checkpoint: leaving
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] In the dev server, one song ending watched once: robots work on, swim to cover or the edge, slide in on the
+      last bar and are gone. They still come out by the old arc: expected until Task 21.
+- [ ] `/checkpoint-review` of Tasks 8 to 17 in a fresh session.
+
+### Phase 6: Coming back
+
+- [ ] **Task 18: `workLoop.ts` — `emergeOnBar`: the slide out to a first site**
+
+  **Description:** `emergeOnBar(robotId, seconds)`: a no-op unless the loop is live for the robot, which is
+  Undocking, `'offstage'` and not emerging. It chooses a first site with `chooseNextSite` from the hidden position,
+  holds it (`siteState`) and writes its job and `siteId`; finds a spot with `findHideSpot` from that site's park in
+  the site's row, `taken` as in Task 13, held until the slide ends; writes the row (`layer`), sets the row's scale,
+  places the body at `hidden`, shows it (`autoAlpha: 1`), writes `'emerging'`; and tweens `hidden` → `short` over
+  `seconds` on `sine.out`, keyed `slide-${robotId}`. At the end the spot is let go: Active by then, the robot swims
+  to its site (`transit`'s leg, the site already held); still Undocking, it waits at `short`, and the `'active'`
+  seam sends it. `'active'` during the slide lets it finish, then goes. No caller yet but the tests.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: `emergeOnBar(id, s)` on an Undocking `'offstage'` robot
+  holds a site, writes its job and row, puts the body at `hidden` with `autoAlpha: 1` and tweens to `short` over
+  `s`; `'active'` after the slide starts the swim to the park at once; `'active'` mid-slide starts it at the slide's
+  end; the spot is gone at the end; a second call, a Docked robot and an Active robot do nothing.
+
+  **Acceptance criteria:**
+  - [ ] The four steps of spec §1.6 "The slide out", with a ready site.
+  - [ ] The first site is held from the slide's start (§7.1 A15).
+  - [ ] The body is shown only at `hidden` (§7.1 A8).
+  - [ ] No engine call in the slide out (Strict Separation pin with an emerge in the cycle).
+
+  **Mutants:** the spot searched from where the robot hid, not from the park; the site not held until `'active'`;
+  the body shown at `short`; the swim started before the slide ends; the row left as it was.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 14, Task 11.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 19: `workLoop.ts` — the slide out with no ready site**
+
+  **Description:** With no ready site at its cue, the robot emerges toward the nearest site's park (ready or not):
+  the spot is found from that park in that site's row, nothing is held and no job is written; at `'active'` it swims
+  to the park and decides on arrival, as a robot with no ready site does (spec §1.6 step 1; §7.2 Q4).
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: with every site held, `emergeOnBar` slides the robot out
+  beside the nearest site's park with no site held and no job; at `'active'` it swims to that park and then waits
+  or takes a site that has come ready.
+
+  **Acceptance criteria:**
+  - [ ] The robot never emerges next to where it hid when its sites are elsewhere (§7.2 Q4).
+  - [ ] No site is held by a robot that was given none.
+
+  **Mutants:** the robot left `'offstage'` when nothing is ready; the nearest ready-or-not site held; the spot
+  searched from the hidden position.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 18.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 20: `stageCues.ts` — the slide out's cue**
+
+  **Description:** Per tick, for each Undocking robot that is `'offstage'`: `emergeOnBar(id, (hold × 16 −
+  at.sixteenth) × tick + AudioEngine.secondsUntilHeard(time))`, the seconds until its entrance is heard (spec §1.5
+  step 3). Once the robot is `'emerging'` it gets none.
+
+  **Proof:** RED test — `src/systems/stageCues.test.ts`: an Undocking `'offstage'` robot gets one
+  `emergeOnBar(id, s)` with `s` to its entrance heard, on the bar's own tick and (when first seen a tick late) with
+  one tick less; an `'emerging'` robot gets none; a Docked `'offstage'` robot gets none.
+
+  **Acceptance criteria:**
+  - [ ] The slide ends when the entrance is heard, whichever tick sees the robot (spec §1.5, §1.1).
+  - [ ] The robot is silent throughout: nothing here schedules a sound for it (spec §3 "Never").
+
+  **Mutants:** the slide out timed to the Undocking bar's end as scheduled, not the entrance as heard
+  (`secondsUntilHeard` dropped); the cue sent every tick; the cue sent to a Docked robot.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts`
+
+  **Dependencies:** Task 18.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 21: `workLoop.ts` — the missed cue**
+
+  **Description:** `'active'` on a robot that is still `'offstage'` (and `next()` on one that is Active and
+  `'offstage'`): it emerges at once over half a bar, `EXIT_FADE_MIN_STEPS` sixteenths at the live tempo (`bpm` from
+  `useAudioStore`, as `work` reads it), by Task 18's steps, then goes to work. It is heard as it comes out: it is
+  Active, so the dock's silence does not cover it (§7.1 A14). `exitStation` loses its last seam caller here.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: `'active'` on an `'offstage'` robot plays a slide of
+  `8 × 60 / bpm / 4` seconds from `hidden` to `short` and then swims to its site; at another tempo the seconds
+  follow.
+
+  **Acceptance criteria:**
+  - [ ] The missed cue of spec §1.6: half a bar, then to work.
+  - [ ] No station arc plays on any `'active'` seam.
+
+  **Mutants:** the robot shown at once with no slide; a fixed second count in place of the tempo's; the robot left
+  hidden.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 19.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
+
+  **Estimated scope:** S
+
+### Phase 7: The world's first bar, mounts and the camera
+
+- [ ] **Task 22: `spawnSystem.ts`, `workSites.ts` — `placeRosterAtStart`**
+
+  **Description:** `eligibleSites` moves from `workLoop.ts` to `workSites.ts` as `eligibleWorkSites(actors,
+  { backHosts })`; the loop calls it. `placeRosterAtStations` becomes `placeRosterAtStart`: in roster order each
+  Active robot takes a first site with `chooseNextSite` (the world's eligible sites with `BACK_HOSTS_ENABLED`, sites
+  already taken marked not ready, `rand` = `Alea(\`${localeId}:first-sites\`)`, its centre its seeded spawn point)
+  and is written at that site's park (`positionForCentre`), in that site's row (`layer`), with its job and `siteId`,
+  `'transit'`. Each Docked robot is `'offstage'` at its seeded spawn point (`generateSpawnPosition`). No `stationId`
+  is written. The song start's two moves are written as today. `spawnRobot`'s default activity becomes Active →
+  `'waiting'`, Docked → `'offstage'`.
+
+  **Proof:** RED test — `src/systems/spawnSystem.test.ts`: a fresh roster has every Active robot at the park of a
+  distinct eligible site, in that site's row, with a job that site hosts, `'transit'`; every Docked robot
+  `'offstage'` below the world; no robot has a `stationId`; the same world gives the same placement twice; more
+  Active robots than sites leaves the extra `'waiting'` at its spawn point.
+
+  **Acceptance criteria:**
+  - [ ] The placement of spec §1.6 "The world's first bar" (intent Q5; §7.1 A10).
+  - [ ] Deterministic per world.
+  - [ ] `spawnSystem.songStart.test.ts` passes with only the activity names and positions changed.
+
+  **Mutants:** two Active robots on one site; an unseeded `rand`; a back-row site's robot left in the front row; a
+  Docked robot placed at a site.
+
+  **Verification:** `npx vitest run src/systems/spawnSystem.test.ts src/systems/spawnSystem.songStart.test.ts
+  src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/systems/spawnSystem.ts`, `src/systems/spawnSystem.test.ts`,
+  `src/systems/spawnSystem.songStart.test.ts`, `src/systems/workSites.ts`, `src/systems/workLoop.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 23: `workLoop.ts` — adopt and mount with no station**
+
+  **Description:** `onRobotMounted` with no loop hides only `'offstage'` robots and leaves the rest shown where they
+  stand. `adopt`: Docked or Undocking and `'offstage'` → hidden where it is (`autoAlpha: 0`); Active or Recalled →
+  its row's scale set, shown, and it decides from where its body is (an Active `'transit'` robot at its park keeps
+  its job there: `chooseNextSite` keeps a job at the nearest ready site hosting it, distance 0); `'emerging'` → shown
+  at its position and decides; `'hiding'` → decides (a fresh leave for a Recalled robot). `hideAtStation`,
+  `exitStation`, `stationArc`, `sqrtEase`, the `station-` key prefix, `loop.stations` and the imports of
+  `stations.ts`, `stationRipple.ts` and `getArcDecorator` go. The file's header comment is rewritten to the new
+  cycle.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: mounted with no loop, an `'offstage'` robot is hidden and an
+  Active `'transit'` robot is visible at its park; at `startWorkLoop` that robot holds its site and starts its job
+  with no swim; a Docked `'offstage'` robot stays hidden where it is; an adopted `'hiding'` Recalled robot leaves
+  afresh. The full-cycle Strict Separation pin runs spawn at a site, work, recall, a fitting job, a bob, leave, hide,
+  `'offstage'`, the slide out, `'active'`, and a turn-back, with no `AudioEngine` function called.
+
+  **Acceptance criteria:**
+  - [ ] The mounts and adoptions of spec §1.6 "The world's first bar" and "Adopt".
+  - [ ] `workLoop.ts` imports nothing from `stations.ts`, `stationRipple.ts` or the arc decorator.
+  - [ ] The loop never touches `AudioEngine` through a full cycle (spec §3 "Always").
+
+  **Mutants:** an Active robot hidden at mount (the still world empty); an `'offstage'` robot shown at adopt; the
+  adopted robot at its park swimming away to another site; an `AudioEngine` call added to the slide's end.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/worldTransition.test.ts`
+
+  **Dependencies:** Task 21, Task 22.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`,
+  `src/components/robot/Robot.tsx` (comment)
+
+  **Estimated scope:** M
+
+- [ ] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
+
+  **Description:** `followSubject` ends the follow when its subject is `'hiding'` or `'offstage'` (or gone), in
+  place of "Docked". `undockedRobotIds` keeps Active or Recalled robots that are not `'hiding'`, `'offstage'` or
+  `'emerging'` (spec §1.8).
+
+  **Proof:** RED test — `src/animation/deckCamera.test.ts`: the follow ends on the tick after its subject turns
+  `'hiding'`; a `'leaving'` subject that lands Docked stays followed; the pool leaves out `'hiding'`, `'offstage'`
+  and `'emerging'` robots and keeps a Recalled `'leaving'` one.
+
+  **Acceptance criteria:**
+  - [ ] The two rules of spec §1.8 (§7.1 A9).
+  - [ ] The follow's time limit, the touch and the edit-return overrides are unchanged.
+
+  **Mutants:** the follow ended at Docked; an `'emerging'` robot in the pool; a `'leaving'` robot dropped from the
+  pool.
+
+  **Verification:** `npx vitest run src/animation/deckCamera.test.ts`
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/animation/deckCamera.ts`, `src/animation/deckCamera.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint B: the moves
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] In the dev server with `?debug`: a fresh page shows the robots that are out at their sites under the veil; a
+      song ending and a song start watched in the console's robot lines (`docking/activity`); no robot visible while
+      `'offstage'`; an Undocking robot silent (the Deck's "n of m", its mode light dark) until its entrance (spec
+      §5.3).
+- [ ] `/checkpoint-review` of Tasks 18 to 24 in a fresh session.
+
+### GATE 1: a first look — STOP, Crawford's eye
+The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
+one song ending and one song start on desktop, at about 40 and 160 BPM, and says only whether the slide reads as
+"went somewhere" and whether anything pops. Anything he asks for is written as a new task before Slice C. Then his
+PR.
+
+---
+
+## Slice C: What goes, the words, the sim, the docs (`feature/robots-out-of-sight-cleanup`)
+
+### Phase 8: The sim (the numbers, before anything is deleted)
+
+- [ ] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
+
+  **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCover`, pure over the actors) in
+  place of the stations. `runLoopSim` starts its roster as `placeRosterAtStart` does (Active at first sites, Docked
+  out of sight) and leaves by spec §1.4: the fit, the bob to the slack, the trip to `short` with spots held, the
+  slide in on the last bar by today's door rule. Coming out stays a placeholder in this task: an `'offstage'` robot
+  appears at its first site's park at `'active'` (Task 26 replaces it). `deriveStations`, `assignStationsAtLoad`,
+  the station occupancy, `STATION_ARC_SECONDS` and the events' `stationId` go from the sim.
+  `chargingWhileVisible` becomes `offstageWhileVisible`. The door wait is the seconds a robot stands at `short`
+  before its slide.
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`, on a few placed worlds: every leave's event carries a
+  spot of kind `'cover'` or `'edge'`; `offstageWhileVisible` is 0; no two robots hold one cover spot at a time; a
+  recalled robot with time works a job that fits (a `'working'` event after its recall); the run is deterministic
+  and store-free.
+
+  **Acceptance criteria:**
+  - [ ] The sim's decisions are spec §1.4's, read from the same `cover.ts` and `siteChoice.ts` the loop reads (spec
+        §1.11).
+  - [ ] `lifecycleSim.ts` imports nothing from `stations.ts`.
+  - [ ] `formatDoorReport` and `runReadinessSim` still run (the `sketch:songs` harness reads them).
+
+  **Mutants:** the sim leaving at recall; the spots not held; the trip left out of the fit; a robot counted
+  `'offstage'` before its slide ends.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** Checkpoint B merged.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 26: `lifecycleSim.ts` — the slide out, the missed cue and the result**
+
+  **Description:** The sim's Undocking bar: the first site held, the spot from its park, the slide out ending at
+  the entrance; a robot Active while still `'offstage'` is a missed cue ("late entrance") and emerges over half a
+  bar. `LoopSimResult` adds every leave's trip seconds (`tripSeconds`), the edge's count (`edgeLeaves`), the missed
+  cues (`lateEntrances`) and the most robots hidden on one spot (`mostOnOneSpot`); `ReadinessRow` carries them, and
+  `formatOutOfSightReport(rows)` prints, per tempo: late members and share, missed cues, the wait at `short`
+  (median, p90, longest), trip seconds (median, p90, longest), the edge share, the most on one spot (spec §1.11,
+  §5.3).
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: every leave has a trip recorded; the edge share and the
+  late counts are in the result and add up to the events; a world built with an Undocking bar shorter than the tick
+  that sees it counts a late entrance; `formatOutOfSightReport` has a row per tempo; two runs are deep-equal.
+
+  **Acceptance criteria:**
+  - [ ] The result fields of spec §1.11.
+  - [ ] `offstageWhileVisible` stays 0 with the slide out in the run.
+
+  **Mutants:** the edge counted as cover; a missed cue not counted; trips recorded only for cover; the most on one
+  spot counting held spots (always 1) in place of hidden robots.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** Task 25.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 27: `outOfSight.harness.ts` — the sim's report, run and recorded**
+
+  **Description:** `scripts/sketch/outOfSight.harness.ts`, shaped as `songRun.harness.ts`: the 121-seed grid at 20,
+  110 and 200 BPM with the song form stepping, printing `formatOutOfSightReport` and writing it to
+  `scripts/sketch/out/out-of-sight.md`; it also prints the seconds one world's cover took to build. `package.json`
+  gains `"sketch:out-of-sight"`. Run it and copy the rows into this file's **Results: the sim**, beside Task 1's
+  baseline. It asserts nothing.
+
+  **Proof:** Read — the run's output against the baseline, at Gate 2. A harness measures; it is not a test.
+
+  **Acceptance criteria:**
+  - [ ] `npm run sketch:out-of-sight` runs to its end and prints three tempo rows (spec §5.3).
+  - [ ] The rows and the baseline sit side by side in Results, with the commit they were run on.
+  - [ ] `npm run sketch:songs` still runs.
+
+  **Verification:** `npm run sketch:out-of-sight`; `npm run sketch:songs`.
+
+  **Dependencies:** Task 26, Task 1.
+
+  **Files:** `scripts/sketch/outOfSight.harness.ts` (new), `package.json`, `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** S
+
+### GATE 2: the numbers — STOP, Crawford's read
+Late members at each tempo no worse than the baseline (spec §7.2 Q3; no number is pinned in a test). He also reads
+the missed cues, the wait at `short`, the trips and the edge share. A slack in the fit, if he wants one, is a new
+task here (spec §3 "Ask first"), before anything is deleted.
+
+### Phase 9: What goes
+
+- [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
+
+  **Description:** `OceanScene.tsx` drops its three station groups (`#station-l4-layer`, `#station-l3-layer`,
+  `#station-front-layer`), the `stations` sheet and its `getStations` memo; `'stations'` leaves `SCENE_SLOTS`, and
+  its `z-index` rule leaves `OceanScene.css` (the slots after it keep their order). `scripts/perf/scene-markup-lib.mjs`
+  loses `'stations'` from its slot list in the same commit: its test, which `npm test` runs, holds that list equal
+  to `SCENE_SLOTS`. Comments that describe the stack follow.
+
+  **Proof:** RED test — `src/components/panels/screen/worldView/OceanScene.test.tsx`: the rendered scene has no
+  `[data-station-id]` element and no `stations` sheet; `sceneStack.test.ts`: the slots are `back`, `robots-back`,
+  `mid`, `bubbles`, `robots`, `dissolve`, `front`, `marker`. Then a Look: a dense world in the dev server, no
+  station drawn, the robots in front of and behind the same buildings as before.
+
+  **Acceptance criteria:**
+  - [ ] Nothing of a station is rendered (spec §1.9).
+  - [ ] `OceanScene.clicks.test.tsx` passes (the rendered pointer-events are unchanged for what is left).
+
+  **Mutants:** one station group left in a sheet; the slot left in `SCENE_SLOTS` (an empty layer).
+
+  **Verification:** `npx vitest run src/components/panels/screen/worldView scripts/perf/scene-markup-lib.test.mjs`
+
+  **Dependencies:** Gate 2 passed.
+
+  **Files:** `src/components/panels/screen/worldView/OceanScene.tsx`, `OceanScene.css`, `OceanScene.test.tsx`,
+  `OceanScene.clicks.test.tsx`, `sceneStack.ts`, `sceneStack.test.ts`, `scripts/perf/scene-markup-lib.mjs`,
+  `scripts/perf/scene-markup-lib.test.mjs`
+
+  **Estimated scope:** M
+
+- [ ] **Task 29: `stations.ts`, `src/components/stations/`, `stationRipple.ts` — deleted**
+
+  **Description:** Delete `src/systems/stations.ts` and its test, `src/components/stations/` (`ChargingStation`,
+  `stationGem`, `stationOccupancy`, `stationPaint` and their tests), `src/animation/stationRipple.ts` and its test,
+  `Robot.stationId`, and the constants `STATION_COUNT_MIN`, `STATION_COUNT_MAX`, `STATION_CAPACITY`,
+  `STATION_MIN_SPACING`, `STATION_X_RANGE`, `STATION_Y_RANGE`, `STATION_BOX_W`, `STATION_BOX_H`,
+  `STATION_SHAPE_BUDGET`, `STATION_HALO_RADIUS`, `STATION_ARC_SECONDS`, `STATION_REDUCED_ARC_SECONDS` and
+  `STATION_PORT_SCALE` (spec §1.9). Tests that built a station as a fixture lose that fixture.
+
+  **Proof:** Read — a deletion; `npm run build:types` proves no reader is left. No test.
+
+  **Acceptance criteria:**
+  - [ ] None of the files, the field or the constants exists; nothing imports them.
+  - [ ] No other seeded draw moves: a world's actors and robots are the same before and after (every station draw
+        was its own named key, spec §1.1) — checked by the existing spawn and placement tests passing unmodified.
+
+  **Verification:** `npm run build:types`; `npm test`.
+
+  **Dependencies:** Task 28, Task 25.
+
+  **Files:** the deleted files; `src/types/Robot.ts`, `src/constants/index.ts`, and the tests that named a station
+  fixture (`src/systems/spawnSystem.test.ts`, `src/systems/workLoop.test.ts`,
+  `src/systems/workLoop.integration.test.ts`, `src/systems/lifecycleSim.test.ts`)
+
+  **Estimated scope:** M (deletions)
+
+- [ ] **Task 30: the halo waves — deleted**
+
+  **Description:** Delete `haloWaves.ts`, `haloWavesMotion.ts`, `useHaloMotion.ts`, `haloRipple.ts` and their tests
+  (`src/components/robot/gem/`); `RobotGem.tsx`'s `HaloLayer`, its `halo` prop and `RobotGemHalo`; `RobotBody.tsx`'s
+  halo object, its `useHaloMotion` call and the decorator's registration (and the company-colour selector if the
+  halo was its only reader); `robotMotionRegistry.ts`'s arc decorator (`registerArcDecorator`, `getArcDecorator`,
+  `deleteArcDecorator`). Their tests' halo cases go. The selection glow (`--halo` on `Robot.tsx`, `OceanScene.css`)
+  is a different thing and stays. The job decor files' "as haloWaves.ts" comments are reworded.
+
+  **Proof:** Read — a deletion. Then a Look: a robot in the world, the avatar and a card look as they did at rest
+  (the halo layer drew nothing at rest), and a selected robot still wears its glow.
+
+  **Acceptance criteria:**
+  - [ ] None of the four modules exists; `RobotGem` takes no `halo` (spec §1.9).
+  - [ ] The orbiter work registry (`registerOrbiterWork` and its pair) is untouched and its tests pass.
+  - [ ] The selection glow still shows.
+
+  **Verification:** `npm run build:types`; `npx vitest run src/components/robot src/animation`.
+
+  **Dependencies:** Task 29.
+
+  **Files:** the deleted files; `src/components/robot/gem/RobotGem.tsx`, `RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `RobotBody.test.tsx`, `src/animation/robotMotionRegistry.ts`,
+  `robotMotionRegistry.test.ts`, `src/components/robot/gem/useOrbiterMotion.ts` (comment),
+  `src/animation/timelineMap.ts` (comment), `src/animation/jobMoves/decor/*.ts` (six comments)
+
+  **Estimated scope:** M (deletions)
+
+- [ ] **Task 31: `idle-paint.mjs` — the perf harness drops the stations**
+
+  **Description:** `scripts/perf/idle-paint.mjs` loses its `no-stations` variant and the station counts and layer
+  selectors in its stack line (the three station groups no longer exist).
+
+  **Proof:** Read — a script with no test of its own; then one idle-paint run (`npm run perf`, as
+  `docs/PERFORMANCE.md` runs it) that completes and prints its stack line with no station count.
+
+  **Acceptance criteria:**
+  - [ ] The harness names no station (spec §1.9).
+  - [ ] The idle-paint run completes on the new build.
+
+  **Verification:** One idle-paint run, its stack line copied into the commit message.
+
+  **Dependencies:** Task 28.
+
+  **Files:** `scripts/perf/idle-paint.mjs`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 32: comments and names that still speak of a station**
+
+  **Description:** A sweep of `src/` and `scripts/` for "station", "port", "berth", "dock" and "charging" in
+  comments and test titles that describe behaviour that is gone (`robotSystems.ts`'s seam comments,
+  `robotAudibility.ts`'s doc comment, `AudioEngine.ts`'s fade comments, `audioBudgetSystem.ts`, `boardWorld.ts`'s
+  `fadeHome` comment, `getSeededVal.ts`, `deckCamera`'s constants). Each is reworded to what the code does now; the
+  `DockingState` names and the word "dock" for that machine stay (spec §1.10, §3 "Ask first"). No code changes.
+
+  **Proof:** Read — comments only. No test.
+
+  **Acceptance criteria:**
+  - [ ] No comment in `src/` describes a station, a port or a charging robot as something that exists.
+  - [ ] No identifier changes.
+
+  **Verification:** `npm run build:types`, `npm run lint`.
+
+  **Dependencies:** Task 30.
+
+  **Files:** the files named above (comments only)
+
+  **Estimated scope:** S
+
+### Phase 10: The words
+
+- [ ] **Task 33: `probe.ts` — the placeholder words**
+
+  **Description:** `src/content/copy/probe.ts` by spec §1.10's table: `probe.status.docking`'s field "Shift" /
+  "SHIFT STATE"; `docked` "Off shift" / "OFF SHIFT"; `undocking` "Clocking on" / "SHIFT START"; activity `offstage`
+  "Out of sight" / "OUT OF SIGHT"; `emerging` "Heading out" / "ENTERING SECTOR"; `leaving` "Heading off" /
+  "LEAVING SECTOR"; `hiding` "Heading off" / "CLEARING SECTOR"; `probe.band.statusLine`'s example comment follows.
+  `robotSelectionConfig.test.ts` pins the old words and the activities' human labels as seven distinct ones: its
+  expectations move to the new words, and the distinct count for the human labels to six (two read "Heading off").
+
+  **Proof:** Look — a robot's screen and a roster tile in the dev server, through one robot's leaving and coming
+  back: no word names a station, a dock, a berth or charging; the battery word and number are as before. Copy only:
+  no new test; the existing config test is updated to the new words.
+
+  **Acceptance criteria:**
+  - [ ] Every row of spec §1.10's table (§7.2 Q1).
+  - [ ] `active`, `recalled`, `transit`, `working`, `waiting` unchanged.
+  - [ ] `src/content/content.test.ts` and `npm run lint`'s content rule pass.
+
+  **Verification:** `npx vitest run src/content src/data/robotSelectionConfig.test.ts
+  src/components/panels/screen/screens`; the Look.
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/content/copy/probe.ts`, `src/data/robotSelectionConfig.test.ts`, and screen tests that quote a
+  changed word (`RobotScreen.test.tsx`, `RosterTile.test.tsx`, `useRobotMeta.test.ts`, `MetaBox.test.tsx`,
+  `hudLines.test.ts`, as each needs)
+
+  **Estimated scope:** S
+
+### Checkpoint C: what goes
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Gate 2's (the deletions moved no number).
+- [ ] `/checkpoint-review` of Tasks 25 to 33 in a fresh session.
+
+### GATE 3: Crawford's eye — STOP (spec §5.4)
+He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
+and 160 BPM, on desktop and on a portrait phone, and judges:
+- the slide behind cover and past the edge: does it read as "went somewhere" at both tempos; is the body hidden as
+  the sound ends;
+- twelve robots leaving at a song's end: a shift ending, not a scramble; robots diving to the bottom third;
+- the edge's share: `EDGE_PREFERENCE` is tuned here;
+- the slide out: in view when first heard; nothing pops;
+- the words read as placeholders, not as a station.
+
+His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
+looked at again before the docs.
+
+### Phase 11: Docs
+
+- [ ] **Task 34: `docs/ROBOT_LIFECYCLE.md` — the activity machine, rewritten**
+
+  **Description:** The sections Charging Stations, Recall, Turn-back, Roster Creation, Audibility, Mounts and
+  Headless Sims (spec §1.12) are rewritten to the shipped behaviour: the activity values, working until it's time,
+  the trip and the spot, the slide in on the last bar, `'offstage'`, the slide out in the Undocking bar, the missed
+  cue, the first bar, adopt, what the cue tick does, and the sim's result. Every name is checked against the final
+  source, not this plan. No compatibility or "keep existing sound" clause (pre-v1 rule).
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] The doc names no station; every function, constant and activity it names exists in the source as written.
+  - [ ] All 82 of today's "station" lines are gone or reworded.
+
+  **Verification:** Manual review against `workLoop.ts`, `stageCues.ts`, `cover.ts`, `spawnSystem.ts`,
+  `robotAudibility.ts`.
+
+  **Dependencies:** Gate 3 passed.
+
+  **Files:** `docs/ROBOT_LIFECYCLE.md`
+
+  **Estimated scope:** M (docs only)
+
+- [ ] **Task 35: `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`**
+
+  **Description:** ANIMATION_SYSTEM: the station arc and ripple sections become the slide (`slide-${robotId}`, its
+  eases, `'world'` scope), the scene stack loses `stations`, the camera's let-go rule. BUILDING_DESIGN: station
+  placement goes; a section on the cover a robot hides behind (the two rows' tables, what counts as solid, the
+  mask, `findHideSpot`, `COVER_CELL`, `COVER_STEP`, `EDGE_PREFERENCE`). ROBOT_DESIGN: the halo section goes.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] None of the three names a station or the halo waves; every name is checked against the source.
+
+  **Verification:** Manual review against `cover.ts`, `svgElementSolid.ts`, `sceneStack.ts`, `deckCamera.ts`,
+  `RobotGem.tsx`.
+
+  **Dependencies:** Gate 3 passed.
+
+  **Files:** `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`
+
+  **Estimated scope:** M (docs only)
+
+- [ ] **Task 36: `docs/AUDIO_SYSTEM.md` and the eight other docs that name a station**
+
+  **Description:** AUDIO_SYSTEM: the budget paragraph (the key's bit, the dock's silence over `'offstage'` and
+  `'emerging'`) and the fade under its new names. Then each "station" line in LISTENING_BOARD (3), MELODY_SYSTEM
+  (2), PERFORMANCE (21: the `no-stations` variant and the stack counts; measured tables stay as history, labelled
+  as before roadmap 107), POLYPHONY_GUIDE (1), PROCEDURAL_GENERATION (4), SESSION_STORAGE (1), SONG_SYSTEM (9) and
+  CONSOLE_THEMING (2) is reworded or removed. The task's Done note lists each line changed.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] No live doc in `docs/*.md` describes a station as existing (archived specs and task files are history and
+        are not touched).
+  - [ ] The fade's names in the docs are the shipped ones.
+
+  **Verification:** Manual review; a search of `docs/*.md` for "station" returns only lines that say it is gone.
+
+  **Dependencies:** Gate 3 passed.
+
+  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/LISTENING_BOARD.md`, `docs/MELODY_SYSTEM.md`, `docs/PERFORMANCE.md`,
+  `docs/POLYPHONY_GUIDE.md`, `docs/PROCEDURAL_GENERATION.md`, `docs/SESSION_STORAGE.md`, `docs/SONG_SYSTEM.md`,
+  `docs/CONSOLE_THEMING.md`
+
+  **Estimated scope:** M (docs only)
+
+- [ ] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**
+
+  **Description:** The three lines of spec §1.12's table (ANIMATION_SYSTEM, BUILDING_DESIGN, ROBOT_LIFECYCLE), as
+  proposed there. Crawford approves or changes the wording before the commit (ruled 2026-12-24: "update CLAUDE.md";
+  Claude proposes, he approves). The Visual Mapping guardrail names no station and is not touched.
+
+  **Proof:** Read — Crawford's, of the three lines.
+
+  **Acceptance criteria:**
+  - [ ] The three lines are his approved wording; no other line of CLAUDE.md changes.
+
+  **Verification:** His word on the diff.
+
+  **Dependencies:** Tasks 34 and 35.
+
+  **Files:** `CLAUDE.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 38: the spec's "As built", roadmap 107's status**
+
+  **Description:** `docs/specs/ROBOTS_OUT_OF_SIGHT.md` gains an "As built" section: the three gates' answers, the
+  sim's rows beside the baseline, each departure from the spec named with its task, the tuned `EDGE_PREFERENCE`.
+  `docs/todo/roadmap.md` 107 and `plan.md`'s line are marked built. The archive (the roadmap stub, the plan.md line)
+  is after the merge, at his word.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Spec §5.5's "Done when" is met and each line of it is answered in "As built".
+
+  **Verification:** Manual review.
+
+  **Dependencies:** Task 37.
+
+  **Files:** `docs/specs/ROBOTS_OUT_OF_SIGHT.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`,
+  `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** S (docs only)
+
+### Checkpoint: Complete
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] Spec §5.1's tests green; §5.3's runs recorded; §5.4 passed and recorded.
+- [ ] Docs reflect the shipped code — every documented name spot-checked against source.
+- [ ] Any look not done in this session is flagged here, never silently skipped.
+- [ ] `/checkpoint-review` of Tasks 34 to 38 in a fresh session; then Crawford's PR.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| A recalled robot arrives late because the fit has no slack and the trip is an estimate (§7.1 A5) | High | The sim's late members are read against `main`'s at Gate 2, before anything is deleted; a slack is "ask first" and a new task there |
+| Building two 480 × 270 masks at loop start, or a search per site per decision, costs a long task against Tone's 100 ms lookahead | High | Checkpoint A measures the build and one search; the search is bounded by the edge's distance over `EDGE_PREFERENCE` (Task 7); if the build is slow it moves to the world's placement (cached per `actors` array already), a new task |
+| A scenery family draws something `svgElementSolid` cannot fill (a curve, a transform) in the foreground, where `midgroundSilhouettes` never measured it | Medium | Task 5's test walks every actor at both depths over the 121-seed grid; the walker throws, it never guesses |
+| A world's row with almost no solid cover sends every robot to the edge | Medium | The sim's edge share per tempo (Task 26) and Gate 3's look at three district kinds; `EDGE_PREFERENCE` is tuned there |
+| The mixed commits inside Slice B (a slide in, an old arc out) are mistaken for a bug | Low | Named in Architecture Decisions and at the "leaving" checkpoint; no PR between Task 13 and Task 23 |
+| The activity renames miss a string compared as plain text (a test title, a HUD line) | Low | `RobotActivity` is a union and `ACTIVITY_LABELS` a `Record` over it, so `tsc` finds typed readers; Tasks 8 and 9 end with a search of `src/` for each old value |
+| The measure listener (the recall) and the cue tick run in an unknown order on one grid time (spec §1.1) | Low | Nothing relies on it: a recall seen before its first `lastBarIn` bobs once (Task 16, §7.1 A3) |
+| The listening board's headless robots change what they do when the loop's trips change (§7.1 A17) | Low | Task 13 runs `boardWorld.test.ts` and records what a board robot does; the board's own fade (`fadeHome`) is only renamed |
+| A body-scale edit during a slide leaves an edge showing (§7.1 A11) | Low | Accepted in the spec; the body is switched off at the slide's end |
+
+## Open Questions
+
+Carried from the spec; none is open.
+
+1. The words (§7.2 Q1). **Resolved:** §1.10's table as written (Task 33).
+2. The edge in the back row (§7.2 Q2). **Resolved:** the rule in both rows (Task 7).
+3. The proof's number (§7.2 Q3). **Resolved:** no worse than the baseline at each tempo, read at Gate 2, no number
+   pinned in a test (Tasks 1 and 27).
+4. Undocking with nowhere to go (§7.2 Q4). **Resolved:** toward the nearest site's park (Task 19).
+5. `'recalled'` in `LifecycleChange` (§7.1 A18, the plan's to pin). **Resolved** (Architecture Decisions): it stays,
+   a no-op.
+
+Three calls this plan makes that the spec did not, each Crawford's to veto: three PRs for the spec's four slices;
+the trip "from here" searched with the spots the others hold; a lone spawn's Active activity is `'waiting'`.
+
+## Results
+
+### Results: baseline (Task 1)
+
+Run 2026-12-24 on `docs/archive-106` at 27a54fdb, whose `src/` and `scripts/` are `main`'s at de4ee2bf (no diff
+between them). `npm run sketch:songs`, the table "The loop sim on the song step (121 placed worlds, 10 minutes, the
+door on)" from `formatDoorReport`, copied from `scripts/sketch/out/song-run.md`:
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 548 | 0 (0.0 %) | 16.8 s, 21.1 s, 23.2 s | 0 | 0 | 0.0 s |
+| 110 | 2250 | 0 (0.0 %) | 17.7 s, 21.2 s, 23.5 s | 0 | 0 | 0.0 s |
+| 200 | 1965 | 0 (0.0 %) | 18.8 s, 21.4 s, 23.5 s | 0 | 0 | 0.0 s |
+
+### Results: the sim (Task 27)
+
+_Not yet run._
