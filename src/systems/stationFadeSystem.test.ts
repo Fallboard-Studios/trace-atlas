@@ -71,7 +71,7 @@ vi.spyOn(AudioEngine, 'hasStationFade').mockImplementation((id) => fades.has(id)
 /** The lead from the context clock to a tick's time leaving the speakers; 0 unless a test sets one. */
 const heard = vi.spyOn(AudioEngine, 'secondsUntilHeard');
 
-/** The arc reached its end ('charging' written) or was reversed and killed: the loop no longer runs one. */
+/** The arc reached its end ('offstage' written) or was reversed and killed: the loop no longer runs one. */
 const arcEnds = (id: string): void => void arcs.delete(id);
 /** The engine's side of an Active landing: landOnActive's cancelStationFade, without counting as this system's cancel. */
 const landedActive = (id: string): void => void fades.delete(id);
@@ -179,7 +179,7 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
     expect(enterOnBar).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['returning', 'charging', 'exiting', 'transit', 'working', 'waiting'] as const)('a %s robot gets nothing', (a) => {
+  it.each(['returning', 'offstage', 'emerging', 'transit', 'working', 'waiting'] as const)('a %s robot gets nothing', (a) => {
     setRoster([makeRobot('r1', { activity: a })]);
     startStationFades(DEFAULT_LOCALE_ID);
     tick(1);
@@ -204,11 +204,11 @@ describe('stationFadeSystem — the grid starts each entry on the half-measure r
   it('a robot that left entering and comes back later is started again', () => {
     startStationFades(DEFAULT_LOCALE_ID);
     tick(1);
-    arcEnds('r1'); // the arc's end wrote 'charging'
-    activity('r1', 'charging');
+    arcEnds('r1'); // the arc's end wrote 'offstage'
+    activity('r1', 'offstage');
     tick(2);
     landedActive('r1'); // Active again: landOnActive cancelled the fade, then the exit
-    activity('r1', 'exiting');
+    activity('r1', 'emerging');
     tick(3);
     activity('r1', 'entering');
     const again = tick(4);

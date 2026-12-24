@@ -1187,9 +1187,9 @@ describe('spawnSystem', () => {
       expect(robot).not.toHaveProperty('direction');
       // `activity` is required (spec §1.2): a lone spawn already has the loop's starting state.
       expect(robot.docking).toBe('active');
-      expect(robot.activity).toBe('exiting');
+      expect(robot.activity).toBe('emerging');
       spawnRobot(DEFAULT_LOCALE_ID, { docking: DockingState.Docked, batteryLevel: 40 });
-      expect(useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots[1].activity).toBe('charging');
+      expect(useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots[1].activity).toBe('offstage');
       expect(robot.melody).toBeDefined();
       expect(robot.melody.length).toBeGreaterThan(0);
       expect(robot.audioAttributes).toBeDefined();
@@ -2488,7 +2488,7 @@ describe('spawnSystem', () => {
       }
     });
 
-    it("Docked robots start 'charging', Active robots 'exiting' (correction 2); nobody holds a site", () => {
+    it("Docked robots start 'offstage', Active robots 'emerging' (correction 2); nobody holds a site", () => {
       // At 85 BPM: at 60 every robot of the default locale starts Active (HOW_BUSY Task 13), and at 100 too since the
       // catalogue's deal (THE_CATALOGUE Task 2).
       spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 85 });
@@ -2497,7 +2497,7 @@ describe('spawnSystem', () => {
       expect(robots.some((r) => r.docking === DockingState.Docked)).toBe(true);
       expect(robots.some((r) => r.docking === DockingState.Active)).toBe(true);
       for (const r of robots) {
-        expect(r.activity, r.id).toBe(r.docking === DockingState.Docked ? 'charging' : 'exiting');
+        expect(r.activity, r.id).toBe(r.docking === DockingState.Docked ? 'offstage' : 'emerging');
         expect(r.siteId).toBeUndefined();
       }
     });
@@ -2568,7 +2568,7 @@ describe('spawnSystem', () => {
       spawnRobot(DEFAULT_LOCALE_ID);
       const [r] = roster();
       expect(r.stationId).toBeUndefined();
-      expect(r.activity).toBe('exiting');
+      expect(r.activity).toBe('emerging');
       expect(r.siteId).toBeUndefined();
     });
   });

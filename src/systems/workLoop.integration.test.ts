@@ -121,7 +121,7 @@ interface Event {
   docking: DockingState;
 }
 
-/** What a 'charging' landing looked like at the moment it was written. */
+/** What a 'offstage' landing looked like at the moment it was written. */
 interface ChargingSeen {
   hidden: boolean;
   lit: string;
@@ -151,10 +151,10 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
   // With `company` (roadmap 94 Task 25), r1 to r3 are one company and a freelancer, r4, stays out beside them.
   const co = company ? { companyId: 'co' } : {};
   const robots = [
-    robot('r1', s0.port, { activity: 'exiting', stationId: s0.id, ...co }),
-    robot('r2', s1.port, { activity: 'exiting', stationId: s1.id, compositionSeed: 0.25, ...co }),
-    robot('r3', s1.port, { activity: 'exiting', stationId: s1.id, compositionSeed: 0.75, ...co }),
-    ...(company ? [robot('r4', s0.port, { activity: 'exiting', stationId: s0.id, compositionSeed: 0.125 })] : []),
+    robot('r1', s0.port, { activity: 'emerging', stationId: s0.id, ...co }),
+    robot('r2', s1.port, { activity: 'emerging', stationId: s1.id, compositionSeed: 0.25, ...co }),
+    robot('r3', s1.port, { activity: 'emerging', stationId: s1.id, compositionSeed: 0.75, ...co }),
+    ...(company ? [robot('r4', s0.port, { activity: 'emerging', stationId: s0.id, compositionSeed: 0.125 })] : []),
   ].map((r) => ({ ...r, ...start?.(r.id) }));
   // Every robot cast by one long section (roadmap 97) unless the case lays its own: nobody is recalled until a case
   // takes r1 out of the cast.
@@ -190,7 +190,7 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
     const last = trace[trace.length - 1];
     if (last && last.activity === r.activity && last.docking === r.docking) return;
     trace.push({ t: gsapT, activity: r.activity, docking: r.docking });
-    if (r.activity === 'charging' && last?.activity !== 'charging') {
+    if (r.activity === 'offstage' && last?.activity !== 'offstage') {
       charging.push({
         hidden: el.style.visibility === 'hidden' && Number(gsap.getProperty(el, 'opacity')) === 0,
         lit: chargingColorsKey(useLocaleStore.getState().getLocaleById(LOCALE)!.robots, r.stationId!),
@@ -331,11 +331,11 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       // Out of the cast: the next measure recalls it, with r2 and r3 still Active. Once it is in, it is cast again.
       sim.castOut();
       const recalledFrom = sim.trace.length;
-      expect(sim.runUntil(() => sim!.activity() === 'charging', (recallLeadBars(bpm) + 2) * sim!.measureSeconds + 60)).toBe(true);
+      expect(sim.runUntil(() => sim!.activity() === 'offstage', (recallLeadBars(bpm) + 2) * sim!.measureSeconds + 60)).toBe(true);
       sim.castIn();
       expect(sim.runUntil(() => sim!.activity() === 'working', 4 * sim!.measureSeconds + 60)).toBe(true);
 
-      expect(hasSubsequence(sim.trace, ['exiting', 'transit', 'working', 'returning', 'entering', 'charging', 'exiting', 'transit', 'working'])).toBe(true);
+      expect(hasSubsequence(sim.trace, ['emerging', 'transit', 'working', 'returning', 'entering', 'offstage', 'emerging', 'transit', 'working'])).toBe(true);
       // It goes home only once the tick has recalled it.
       const firstReturn = sim.trace.find((e) => e.activity === 'returning')!;
       expect(firstReturn.docking).not.toBe('active');
@@ -373,7 +373,7 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
 
     const after = activitiesAfter(sim.trace, from);
     expect(after).not.toContain('entering');
-    expect(after).not.toContain('charging');
+    expect(after).not.toContain('offstage');
     expect(sim.charging).toEqual([]);
   }, 30_000);
 
@@ -393,8 +393,8 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     expect(['transit', 'waiting']).toContain(sim.activity());
     expect(sim.runUntil(() => sim!.activity() === 'working', 60)).toBe(true);
     const after = activitiesAfter(sim.trace, from);
-    expect(after).not.toContain('charging');
-    expect(after).not.toContain('exiting');
+    expect(after).not.toContain('offstage');
+    expect(after).not.toContain('emerging');
     expect(sim.charging).toEqual([]);
   }, 30_000);
 });
@@ -438,7 +438,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
         }
       });
       try {
-        expect(sim.runUntil(() => MEMBERS.every((id) => get(id).activity === 'charging'), (recallLeadBars(bpm) + 4) * sim.measureSeconds + 30)).toBe(true);
+        expect(sim.runUntil(() => MEMBERS.every((id) => get(id).activity === 'offstage'), (recallLeadBars(bpm) + 4) * sim.measureSeconds + 30)).toBe(true);
       } finally {
         unsubscribe();
         fadeSpy.mockRestore();
@@ -455,7 +455,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
         expect(f.time, f.id).toBeCloseTo(exitTurn * 16 * (sim.measureSeconds / 16), 9);
         expect(f.time + f.seconds, f.id).toBeCloseTo(barLine * (sim.measureSeconds / 16), 9);
       }
-      // All three in their station ('charging') once the run is done; none muted by the dock before the bar line, and
+      // All three in their station ('offstage') once the run is done; none muted by the dock before the bar line, and
       // the freelancer still out.
       expect(mutedEarly).toBe(false);
       expect(get('r4').docking).toBe('active');
@@ -470,7 +470,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
 describe('one bar line, by the form (roadmap 97 Task 35)', () => {
   const COMPANY = ['r1', 'r2', 'r3'];
   const ALL = [...COMPANY, 'r4'];
-  const HOME = { docking: 'docked' as DockingState, activity: 'charging' as RobotActivity };
+  const HOME = { docking: 'docked' as DockingState, activity: 'offstage' as RobotActivity };
   const worldKey = () => worldKeyOf(WORLD_LOCALE.coordinates);
 
   /** Every activity change of every robot from now, stamped with the Transport's sixteenth; the measure each robot
@@ -562,19 +562,19 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(f.time + f.seconds, f.id).toBeCloseTo(barLine * sim.measureSeconds, 9);
       }
       for (const id of DROPPED) {
-        // 'charging' is written by the entry arc's end, which runs over the fade: the last sixteenth before the bar line (the
+        // 'offstage' is written by the entry arc's end, which runs over the fade: the last sixteenth before the bar line (the
         // GSAP frame that ends the arc lands just before the Transport crosses the line). Before THE_SINGER Task 37 this read
         // the bar's FIRST sixteenth, and that was the sim's, not the loop's: with all three robots docking nothing kept GSAP's
         // root timeline long, so the sim's `globalTimeline.time(...)` was clamped to the root's duration and the 4 s arc ran
         // out in one jump. The singer r4 and the verse's r1 keep tweens running, so the root keeps pace and the arc takes
         // its whole fade.
-        expect(seen.firstAt(id, 'charging'), id).toBe(barLine * 16 - 1);
+        expect(seen.firstAt(id, 'offstage'), id).toBe(barLine * 16 - 1);
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(barLine);
       }
-      expect(seen.changes.r1.map((c) => c.activity)).not.toContain('charging');
+      expect(seen.changes.r1.map((c) => c.activity)).not.toContain('offstage');
       // The singer lands Active on that same bar line and leaves its station on its first sixteenth, not before.
       expect(seen.landedOn('r4', 'active' as DockingState)).toBe(barLine);
-      expect(seen.firstAt('r4', 'charging', true)).toBe(barLine * 16);
+      expect(seen.firstAt('r4', 'offstage', true)).toBe(barLine * 16);
     },
     60_000,
   );
@@ -617,16 +617,16 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
 
       // Nobody goes in: no fade, and the freelancer is out throughout, never recalled and never in its station.
       expect(seen.fades).toEqual([]);
-      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
+      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('offstage');
       expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
       expect(get('r4').docking).toBe('active');
       // r1 and r2 land Active on the chorus's bar line and leave their stations on its first sixteenth, not before. r3 is
       // out from the intro on (THE_SINGER Task 37), so it never goes into its station: it plays on through the chorus.
       for (const id of ['r1', 'r2']) {
         expect(seen.landedOn(id, 'active' as DockingState), id).toBe(barLine);
-        expect(seen.firstAt(id, 'charging', true), id).toBe(barLine * 16);
+        expect(seen.firstAt(id, 'offstage', true), id).toBe(barLine * 16);
       }
-      expect(seen.changes.r3.map((c) => c.activity)).not.toContain('charging');
+      expect(seen.changes.r3.map((c) => c.activity)).not.toContain('offstage');
     },
     60_000,
   );
@@ -681,7 +681,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(f.time + f.seconds, f.id).toBeCloseTo(gapStart * sim.measureSeconds, 9);
       }
       for (const id of ALL) {
-        expect(seen.firstAt(id, 'charging'), id).toBe((gapStart - 1) * 16);
+        expect(seen.firstAt(id, 'offstage'), id).toBe((gapStart - 1) * 16);
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(gapStart);
       }
       // Nobody out in the gap.
@@ -726,12 +726,12 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       for (const id of COMPANY) {
         // In: Active on the bar its fade begins, and out of its station on that bar's first sixteenth.
         expect(seen.landedOn(id, 'active' as DockingState), id).toBe(JOIN);
-        expect(seen.firstAt(id, 'charging', true), id).toBe(JOIN * 16);
+        expect(seen.firstAt(id, 'offstage', true), id).toBe(JOIN * 16);
         // Home: recalled the lead before its spell's last bar, and in its station by the end of that bar (the entry's
-        // arc writes 'charging' as it ends, with the fade).
+        // arc writes 'offstage' as it ends, with the fade).
         expect(seen.landedOn(id, 'recalled' as DockingState), id).toBe(LAST - recallLeadBars(bpm));
-        expect(seen.firstAt(id, 'charging'), id).toBeGreaterThanOrEqual(LAST * 16);
-        expect(seen.firstAt(id, 'charging'), id).toBeLessThan((LAST + 1) * 16);
+        expect(seen.firstAt(id, 'offstage'), id).toBeGreaterThanOrEqual(LAST * 16);
+        expect(seen.firstAt(id, 'offstage'), id).toBeLessThan((LAST + 1) * 16);
       }
       // Docked on the bar line after its spell, not before.
       expect(beforeBarLine).toEqual(['recalled', 'recalled', 'recalled']);
@@ -744,7 +744,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       }
       // The freelancer in front: never recalled, never in its station.
       expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
-      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
+      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('offstage');
     },
     60_000,
   );

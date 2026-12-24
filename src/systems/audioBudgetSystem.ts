@@ -82,7 +82,7 @@ function activeSingerRanks(): { tuneIds: readonly string[]; singerIds: readonly 
  * The active locale plus `id:audioMode:docking:inStation` per robot, then the ids of the group in front, the tune's
  * singer and the other singers. `updateRobot` rewrites the locale on every battery tick and swell write (backlog items
  * 21–27), so subscribing to the robots themselves would run this 12×/measure; the signature only changes when a
- * robot's audibility or rank can. `inStation` is one bit of `activity` (`'charging'`, backlog 84: the dock's silence
+ * robot's audibility or rank can. `inStation` is one bit of `activity` (`'offstage'`, backlog 84: the dock's silence
  * begins there), so the work loop's other legs change nothing. The group in front (HOW_BUSY Task 30b) and the singers
  * (THE_SINGER Task 54) move only on a section's bar line, so the tick that lays a new section reconciles even when no
  * robot's docking changes.
@@ -90,7 +90,7 @@ function activeSingerRanks(): { tuneIds: readonly string[]; singerIds: readonly 
 function signature(): string {
   const localeId = getActiveLocaleId();
   const robots = useLocaleStore.getState().locales[localeId]?.robots ?? [];
-  const robotsPart = robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}:${r.activity === 'charging' ? 1 : 0}`).join(',');
+  const robotsPart = robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}:${r.activity === 'offstage' ? 1 : 0}`).join(',');
   const { tuneIds, singerIds } = activeSingerRanks();
   return `${localeId}|${robotsPart}|${activeFrontIds().join(',')}|${tuneIds.join(',')}|${singerIds.join(',')}`;
 }

@@ -446,12 +446,12 @@ export interface LoopSimEvent {
   /** transit / working only. */
   siteId?: string;
   job?: JobType;
-  /** charging / exiting / returning / entering only. */
+  /** offstage / emerging / returning / entering only. */
   stationId?: string;
 }
 
 export interface LoopSimResult {
-  /** Seconds robots spent out on shift: exiting, transit, working or waiting. */
+  /** Seconds robots spent out on shift: emerging, transit, working or waiting. */
   activeSeconds: number;
   waitingSeconds: number;
   /** Every unbroken wait, in seconds (back-to-back retries are one wait). */
@@ -462,7 +462,7 @@ export interface LoopSimResult {
   switches: number;
   /** Active again before the robot was in: mid-return, mid-entry, or at the end of entry. */
   turnBacks: number;
-  /** Observations of a robot whose activity is 'charging' while it is visible. Must stay 0. */
+  /** Observations of a robot whose activity is 'offstage' while it is visible. Must stay 0. */
   chargingWhileVisible: number;
   /** Seconds a robot was still visible while the lifecycle had it Docked or Undocking. */
   dockedVisibleSeconds: number;
@@ -478,10 +478,10 @@ export interface LoopSimResult {
 }
 
 /** Activities that count as out on shift (they hold a job — plan correction 4). */
-const ON_SHIFT: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['exiting', 'transit', 'working', 'waiting']);
+const ON_SHIFT: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['emerging', 'transit', 'working', 'waiting']);
 
 /** Activities that take a station slot (spec §1.6). */
-const IN_STATION: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['returning', 'entering', 'charging']);
+const IN_STATION: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['returning', 'entering', 'offstage']);
 
 interface SimRobot {
   id: string;
@@ -535,7 +535,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   let lifecycle = roster;
   const robots: SimRobot[] = roster.map((r) => ({
     id: r.id,
-    activity: 'charging',
+    activity: 'offstage',
     visible: false,
     stationId: assigned[r.id],
     pos: { ...stationById.get(assigned[r.id])!.port },
@@ -585,7 +585,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   /** After every event or measure: the invariant, and how long the visuals lag a Docked robot. */
   const observe = (t: number) => {
     robots.forEach((r, i) => {
-      if (r.activity === 'charging' && r.visible) result.chargingWhileVisible++;
+      if (r.activity === 'offstage' && r.visible) result.chargingWhileVisible++;
       const d = lifecycle[i].docking;
       const lagging = r.visible && (d === DockingState.Docked || d === DockingState.Undocking);
       if (lagging && r.dockedVisibleFrom === undefined) r.dockedVisibleFrom = t;
@@ -635,7 +635,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     r.pos = { ...stationById.get(r.stationId)!.port };
     r.visible = true;
     result.stints++;
-    setActivity(r, 'exiting', t);
+    setActivity(r, 'emerging', t);
     r.until = t + STATION_ARC_SECONDS;
   };
 
@@ -702,7 +702,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   const finish = (r: SimRobot, t: number) => {
     r.until = Infinity;
     switch (r.activity) {
-      case 'exiting':
+      case 'emerging':
       case 'waiting':
         next(r, t);
         break;
@@ -722,13 +722,13 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
         break;
       case 'entering':
         r.visible = false;
-        setActivity(r, 'charging', t);
+        setActivity(r, 'offstage', t);
         if (docking(r) === DockingState.Active) {
           result.turnBacks++;
           exitStation(r, t);
         }
         break;
-      case 'charging':
+      case 'offstage':
         break;
     }
   };
@@ -742,11 +742,11 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     } else if (r.activity === 'waiting') {
       returnToStation(r, t);
     }
-    // working: the job finishes, then next() sees the flag. exiting: the arc ends, then the same.
+    // working: the job finishes, then next() sees the flag. emerging: the arc ends, then the same.
   };
 
   const onActive = (r: SimRobot, t: number) => {
-    if (r.activity === 'charging') {
+    if (r.activity === 'offstage') {
       exitStation(r, t);
     } else if (r.activity === 'returning' || r.activity === 'entering') {
       result.turnBacks++;

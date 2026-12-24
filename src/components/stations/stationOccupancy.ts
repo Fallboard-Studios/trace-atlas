@@ -20,13 +20,13 @@ type MaybeStationed = Pick<Robot, 'identityColor' | 'stationId' | 'activity'>;
 // API
 // ========================================
 /**
- * The identity colours of the robots charging at `stationId` (activity 'charging'), in roster
+ * The identity colours of the robots charging at `stationId` (activity 'offstage'), in roster
  * order, comma-joined — '' when none. Slots light back to front in this order.
  */
 export function chargingColorsKey(robots: readonly MaybeStationed[] | undefined, stationId: string): string {
   if (!robots) return '';
   return robots
-    .filter((r) => r.stationId === stationId && r.activity === 'charging')
+    .filter((r) => r.stationId === stationId && r.activity === 'offstage')
     .map((r) => r.identityColor)
     .join(',');
 }

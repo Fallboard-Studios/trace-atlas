@@ -552,7 +552,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
       Its first Consider is written into Tasks 16 and 17; the rest are Tasks 7a to 7c. Its figures, from a scratch
       test outside the repo (desktop, jsdom, the first 30 grid worlds): a two-row build up to 33.8 ms; one search up
       to 5.9 ms in a row with no cover, and up to 4.6 ms in a real front row.
-- [ ] Crawford opens and merges the PR.
+- [x] Crawford opens and merges the PR. **Done:** merged as #719 (`9f6d12fa`).
 
 ---
 
@@ -560,7 +560,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
 
 ### Phase 3: The renames (no behaviour)
 
-- [ ] **Task 8: `Robot.ts` and its readers — `'charging'` → `'offstage'`, `'exiting'` → `'emerging'`**
+- [x] **Task 8: `Robot.ts` and its readers — `'charging'` → `'offstage'`, `'exiting'` → `'emerging'`**
 
   **Description:** The two `RobotActivity` values are renamed everywhere they are written or read (spec §7.1 A1):
   `src/types/Robot.ts`, `workLoop.ts`, `spawnSystem.ts`, `siteChoice.ts` (`HOLDING_ACTIVITIES`),
@@ -573,8 +573,8 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   …>`), and the suite passes with only the two names changed in its fixtures. No new test.
 
   **Acceptance criteria:**
-  - [ ] Neither old value is left in `src/` as an activity (spec §7.1 A1).
-  - [ ] No test's expectation changes other than the value's name.
+  - [x] Neither old value is left in `src/` as an activity (spec §7.1 A1).
+  - [x] No test's expectation changes other than the value's name.
 
   **Verification:** `npm run build:types`; `npm test` (the rename reaches about thirty files).
 
@@ -586,6 +586,17 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `src/utils/robotAudibility.test.ts`)
 
   **Estimated scope:** M (mechanical; many files, one change in kind: see Architecture Decisions)
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight` (from `main` at `9f6d12fa`):** 38 files, every quoted
+  `'charging'` and `'exiting'` that names an activity, the two `probe.status.activity` option keys (words unchanged),
+  the board's report strings that print the value (`docked/offstage`, `recalled/emerging`), and the comments that
+  list the values by name. Left: `robotSystems.test.ts`'s robot id `'exiting'`, test titles in prose, and names such as
+  `chargingWhileVisible` (Task 32). The reach was wider than the Files line: `hudLines.test.ts` and
+  `useRobotMeta.test.ts` are `.test.ts`, and `stationFadeSystem.ts` had comments; Task 9 meets the same files.
+  `boardWorld.ts` holds neither value. `build:types` clean; lint 0 errors, the 4 standing warnings; `npm test` 412
+  files, 17,717 passed, 1 skipped, and 2 failed in `boardWorld.test.ts`, whose expected strings printed the old value
+  without quotes. Both strings were renamed and the file passes (36); exit 1 is the known `onTaskUpdate` timeout
+  (backlog 66). Reviewed twice, APPROVE; the nits were acted on.
 
 - [ ] **Task 9: `Robot.ts` and its readers — `'returning'` → `'leaving'`, `'entering'` → `'hiding'`**
 

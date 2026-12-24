@@ -119,8 +119,8 @@ export const probe = {
     human: 'Activity',
     lore: 'OPERATIONAL PHASE',
     options: {
-      charging: { human: 'Charging', lore: 'CELL REPLENISHMENT' },
-      exiting: { human: 'Exiting', lore: 'BERTH DEPARTURE' },
+      offstage: { human: 'Charging', lore: 'CELL REPLENISHMENT' },
+      emerging: { human: 'Exiting', lore: 'BERTH DEPARTURE' },
       transit: { human: 'In transit', lore: 'EN ROUTE TO SITE' },
       working: { human: 'Working', lore: 'PROTOCOL IN PROGRESS' },
       waiting: { human: 'Waiting', lore: 'HOLDING FOR CLEARANCE' },

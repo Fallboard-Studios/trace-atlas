@@ -90,7 +90,7 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
 
   it(`stays within STATION_SHAPE_BUDGET (${STATION_SHAPE_BUDGET}) drawn shapes, empty and full (counted in the DOM)`, () => {
     for (const n of [0, 1, 3, 5, 6]) {
-      setRobots(Array.from({ length: n }, (_, i) => robot(`r${i}`, Object.values(ACCENT_COLORS)[i], 'station-0', 'charging')));
+      setRobots(Array.from({ length: n }, (_, i) => robot(`r${i}`, Object.values(ACCENT_COLORS)[i], 'station-0', 'offstage')));
       const { container, unmount } = renderAll();
       const count = drawn(container).length;
       const roll = getStationRoll(STATION.gemSeed);
@@ -103,10 +103,10 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
 
   it("lights one slot per robot charging here, in its lit-Mid colour — not other stations' robots, not exiting ones", () => {
     setRobots([
-      robot('a', ACCENT_COLORS.red, 'station-0', 'charging'),
-      robot('b', ACCENT_COLORS.teal, 'station-1', 'charging'),
-      robot('c', ACCENT_COLORS.lime, 'station-0', 'exiting'),
-      robot('d', ACCENT_COLORS.indigo, 'station-0', 'charging'),
+      robot('a', ACCENT_COLORS.red, 'station-0', 'offstage'),
+      robot('b', ACCENT_COLORS.teal, 'station-1', 'offstage'),
+      robot('c', ACCENT_COLORS.lime, 'station-0', 'emerging'),
+      robot('d', ACCENT_COLORS.indigo, 'station-0', 'offstage'),
       robot('e', ACCENT_COLORS.pink),
     ]);
     const { container } = renderAll();
@@ -145,10 +145,10 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
 
   it('chargingColorsKey: identity colours of the robots charging at one station, in roster order', () => {
     const robots = [
-      robot('a', ACCENT_COLORS.red, 'station-0', 'charging'),
+      robot('a', ACCENT_COLORS.red, 'station-0', 'offstage'),
       robot('b', ACCENT_COLORS.teal, 'station-0', 'returning'),
-      robot('c', ACCENT_COLORS.lime, 'station-0', 'charging'),
-      robot('d', ACCENT_COLORS.indigo, 'station-1', 'charging'),
+      robot('c', ACCENT_COLORS.lime, 'station-0', 'offstage'),
+      robot('d', ACCENT_COLORS.indigo, 'station-1', 'offstage'),
     ];
     expect(chargingColorsKey(robots, 'station-0')).toBe(`${ACCENT_COLORS.red},${ACCENT_COLORS.lime}`);
     expect(chargingColorsKey(robots, 'station-2')).toBe('');
@@ -158,7 +158,7 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
   });
 
   it('a battery tick on an unrelated robot does not re-render the station', () => {
-    setRobots([robot('a', ACCENT_COLORS.red, 'station-0', 'charging'), robot('z', ACCENT_COLORS.teal)]);
+    setRobots([robot('a', ACCENT_COLORS.red, 'station-0', 'offstage'), robot('z', ACCENT_COLORS.teal)]);
     const onRender = vi.fn();
     render(
       <Profiler id="station" onRender={onRender}>
@@ -175,12 +175,12 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
     act(() => useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'z', { position: { x: 5, y: 5 } }));
     expect(onRender.mock.calls.length).toBe(mounted);
     // A robot arriving to charge here does re-render it.
-    act(() => useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'z', { stationId: 'station-0', activity: 'charging' } as unknown as Partial<Robot>));
+    act(() => useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'z', { stationId: 'station-0', activity: 'offstage' } as unknown as Partial<Robot>));
     expect(onRender.mock.calls.length).toBeGreaterThan(mounted);
   });
 
   it('the world rig deforms it live, without re-rolling it: an EQ3 mid drag moves the paths, the accent and slots stay', () => {
-    setRobots([robot('a', ACCENT_COLORS.red, 'station-0', 'charging')]);
+    setRobots([robot('a', ACCENT_COLORS.red, 'station-0', 'offstage')]);
     const { container } = renderAll();
     const before = drawn(container).map((el) => el.getAttribute('d'));
     const fillsBefore = drawn(container).map((el) => el.getAttribute('fill'));
@@ -202,7 +202,7 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
     const { unmount } = renderAll();
     const empty = Number(halo().getAttribute('opacity'));
     unmount();
-    setRobots(Array.from({ length: 6 }, (_, i) => robot(`r${i}`, Object.values(ACCENT_COLORS)[i], 'station-0', 'charging')));
+    setRobots(Array.from({ length: 6 }, (_, i) => robot(`r${i}`, Object.values(ACCENT_COLORS)[i], 'station-0', 'offstage')));
     renderAll();
     expect(Number(halo().getAttribute('opacity'))).toBeGreaterThan(empty);
     expect(halo().getAttribute('fill')).toBe('url(#station-halo-station-0)');

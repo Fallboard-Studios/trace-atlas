@@ -342,9 +342,9 @@ import { spellOf } from './songForm';
  * reserveVoice's adsr parameter is required (Roadmap Phase 9), so every call needs one. */
 const TEST_ADSR = { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 };
 
-/** The activity a test robot rests in for its docking state: in its station ('charging') when Docked or Undocking, out
+/** The activity a test robot rests in for its docking state: in its station ('offstage') when Docked or Undocking, out
  *  at work otherwise. The dock's silence begins in the station (backlog 84), so a fixture names where the robot is. */
-const restingActivity = (docking: string): string => (docking === 'docked' || docking === 'undocking' ? 'charging' : 'transit');
+const restingActivity = (docking: string): string => (docking === 'docked' || docking === 'undocking' ? 'offstage' : 'transit');
 
 describe('AudioEngine.reReserveVoice', () => {
   afterEach(() => {
@@ -1501,11 +1501,11 @@ describe('AudioEngine - audioMode enforcement (solo/mute/highlight)', () => {
     });
 
     // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins when the robot is in its
-    // station ('charging'), not at the battery's Docked landing, which comes while it is still swimming home.
+    // station ('offstage'), not at the battery's Docked landing, which comes while it is still swimming home.
     it('a Docked robot on its way home triggers; a Docked or Undocking one that is charging does not', async () => {
       const at = (id: string, docking: string, activity: string) => ({ ...robotAt(id, 'none', docking), activity });
       const [returning, entering, charging, undockingCharging, active] = await velocities(
-        [at('r', 'docked', 'returning'), at('e', 'docked', 'entering'), at('c', 'docked', 'charging'), at('u', 'undocking', 'charging'), at('a', 'active', 'transit')],
+        [at('r', 'docked', 'returning'), at('e', 'docked', 'entering'), at('c', 'docked', 'offstage'), at('u', 'undocking', 'offstage'), at('a', 'active', 'transit')],
         [{ robotId: 'r', note: 'C9' }, { robotId: 'e', note: 'D9' }, { robotId: 'c', note: 'E9' }, { robotId: 'u', note: 'F9' }, { robotId: 'a', note: 'G9' }],
       );
       expect(returning).toBe(0.8);
@@ -1807,7 +1807,7 @@ describe('AudioEngine - Motif Group Accent', () => {
       state: 'idle' as const,
       direction: 'right' as const,
       docking: 'active' as const,
-      activity: 'exiting' as const,
+      activity: 'emerging' as const,
       batteryLevel: 100,
     };
   }
@@ -2049,7 +2049,7 @@ describe('AudioEngine.registerRobotMelody — Click Track override', () => {
       state: 'idle' as const,
       direction: 'right' as const,
       docking: 'active' as const,
-      activity: 'exiting' as const,
+      activity: 'emerging' as const,
       batteryLevel: 100,
     };
   }
@@ -3117,7 +3117,7 @@ describe('AudioEngine - Composite Voices (Layered)', () => {
         // x: 0 maps to pan -0.5 (calculatePanFromPosition) — clearly distinct from the
         // Panner mock's own default pan.value of 0, so an unwanted write is detectable.
         position: { x: 0, y: 0 }, name: '',
-        docking: 'active' as const, activity: 'exiting' as const, batteryLevel: 100,
+        docking: 'active' as const, activity: 'emerging' as const, batteryLevel: 100,
       }],
     });
     const layered: any[] = [{ type: 'sine', gain: 0.8, detune: 0, phase: 0 }];
@@ -8351,7 +8351,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
 
     it('a company of one out plays its own melody; a docked member beside it has no seat and plays its own', async () => {
-      const robots = [member('a', 'co', { docking: 'docked', activity: 'charging' }), member('b', 'co')];
+      const robots = [member('a', 'co', { docking: 'docked', activity: 'offstage' }), member('b', 'co')];
       const { AudioEngine, stepNotes, ownNote, of } = await setupSeats(robots);
       AudioEngine.registerRobotMelody('a', OWN_BAR('a') as never);
       AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
@@ -8467,7 +8467,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         const robots = [
           voiced(member('l1', 'leaving', RETURNING), LOUD),
           voiced(member('l2', 'leaving', RETURNING), LOUD),
-          voiced(member('a1', 'arriving', { docking: 'docked', activity: 'charging' }), LOUD),
+          voiced(member('a1', 'arriving', { docking: 'docked', activity: 'offstage' }), LOUD),
           voiced(member('a2', 'arriving'), saws(0.2)),
           voiced(member('a3', 'arriving'), saws(0.25)),
         ];
@@ -9398,7 +9398,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           masterVolume: VOLUME,
           batteryLevel: 100,
           audioAttributes: { adsr: TEST_ADSR, waveform: 'sawtooth', filterFreq: 0, filterType: 'lowpass', layers: LOUD },
-          ...(COMPANY_OF[id] ? { docking: 'docked', activity: 'charging' } : { docking: 'active', activity: 'working' }),
+          ...(COMPANY_OF[id] ? { docking: 'docked', activity: 'offstage' } : { docking: 'active', activity: 'working' }),
         }),
       );
 

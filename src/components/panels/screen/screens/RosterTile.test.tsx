@@ -202,7 +202,7 @@ describe('RosterTile — what it shows', () => {
 
   // The dock mutes on its own, not through audioMode, and a Solo beats it (Crawford, 2026-11-11).
   it('reads a docked Auto robot as Auto, and Solo once it is soloed', () => {
-    addRobots(makeRobot('r0', { docking: 'docked', activity: 'charging', audioMode: 'none' }));
+    addRobots(makeRobot('r0', { docking: 'docked', activity: 'offstage', audioMode: 'none' }));
     const { container } = renderTile('r0');
     const status = () => container.querySelector('.roster-tile__status')!.textContent!;
     expect(status().startsWith(`${MODE_LABELS.none.humanLabel} · `)).toBe(true);
@@ -241,7 +241,7 @@ describe('RosterTile — the mode light', () => {
   });
 
   it('is dim in the station, in the robot own colour, and lit once the robot is soloed there', () => {
-    addRobots(makeRobot('r0', { docking: 'docked', activity: 'charging', audioMode: 'highlight' }));
+    addRobots(makeRobot('r0', { docking: 'docked', activity: 'offstage', audioMode: 'highlight' }));
     const { container } = renderTile('r0');
     expect(lightState(container)).toEqual(['highlight', 'false']);
     act(() => useLocaleStore.getState().updateRobot(localeId, 'r0', { audioMode: 'solo' }));

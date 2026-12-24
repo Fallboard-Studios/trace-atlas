@@ -122,7 +122,7 @@ const makeRobot = (id: string): Robot => ({
   shimmerSend: 0,
   doubleSend: 0,
   docking: DockingState.Active,
-  activity: 'exiting',
+  activity: 'emerging',
   batteryLevel: 100,
 });
 

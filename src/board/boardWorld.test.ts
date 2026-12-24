@@ -764,7 +764,7 @@ describe('the board world', () => {
         const [docked, left, ...rest] = locale().robots;
         useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, docked.id, {
           docking: DockingState.Docked,
-          activity: 'charging',
+          activity: 'offstage',
         });
         // As the budget writes it: a robot the dock silences is never in the sounding set (it is not eligible).
         useAudioStore.getState().setSoundingRobotIds(rest.map((r) => r.id));
@@ -780,11 +780,11 @@ describe('the board world', () => {
         expect(parts).toHaveLength(MAX_ROBOTS);
         // From the review of Task 7d: `standing by` names only a robot the dock lets through, so a dock-silenced robot
         // out of the set does not read as the budget's.
-        expect(parts[0]).toBe('1 docked/charging muted');
+        expect(parts[0]).toBe('1 docked/offstage muted');
         expect(parts[1]).toBe(`2 ${left.docking}/${left.activity} standing by`);
         // The rest sound; a robot the roster starts in the dock (Docked, charging) is muted by the dock alone.
         rest.forEach((robot, i) => {
-          const muted = robot.docking === DockingState.Docked && robot.activity === 'charging';
+          const muted = robot.docking === DockingState.Docked && robot.activity === 'offstage';
           expect(parts[i + 2]).toBe(
             `${i + 3} ${robot.docking}/${robot.activity}${muted ? ' muted' : ''}`
           );
@@ -889,7 +889,7 @@ describe('the board world', () => {
         setRobot(home.id, {
           docking: DockingState.Recalled,
           dockingHoldUntilMeasure: 20,
-          activity: 'exiting',
+          activity: 'emerging',
         });
         // The guard's state, not one the lifecycle makes: still Recalled on its hold's own measure, past the last
         // sixteenth (a recall lands on a measure tick, a bar before its hold at the least). Faded at once, over one tick.
@@ -966,9 +966,9 @@ describe('the board world', () => {
         setRobot(home.id, {
           docking: DockingState.Recalled,
           dockingHoldUntilMeasure: 20,
-          activity: 'exiting',
+          activity: 'emerging',
         });
-        setRobot(docked.id, { docking: DockingState.Docked, activity: 'charging' });
+        setRobot(docked.id, { docking: DockingState.Docked, activity: 'offstage' });
         fades.add(docked.id);
         // The faded robot is out of a non-empty sounding set too: the fade is named, as the silence the board wrote.
         useAudioStore.getState().setSoundingRobotIds(rest.map((r) => r.id));
@@ -977,8 +977,8 @@ describe('the board world', () => {
         dispatch(laid.start);
 
         const parts = (report.mock.calls[0][0] as string).split(' \u00b7 ').slice(1);
-        expect(parts[0]).toBe('1 recalled/exiting faded');
-        expect(parts[1]).toBe('2 docked/charging muted');
+        expect(parts[0]).toBe('1 recalled/emerging faded');
+        expect(parts[1]).toBe('2 docked/offstage muted');
       });
     });
   });

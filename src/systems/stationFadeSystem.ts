@@ -6,7 +6,7 @@
 // measure or more left to the bar (STATION_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that sees
 // it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
 // engine's ramp (AudioEngine.scheduleStationFade) and the loop's entry arc (workLoop.enterOnBar) run over the same
-// seconds and end on the bar line, where the arc's end writes 'charging'.
+// seconds and end on the bar line, where the arc's end writes 'offstage'.
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). No record of its own beyond the repeat's
@@ -43,7 +43,7 @@ function onTick(localeId: string, time: number): void {
     if (robot.activity !== 'entering') continue;
     const soloed = robot.audioMode === 'solo';
     // An entry has started while the engine holds the robot's fade (gone at every Active landing) or the loop runs its
-    // arc (gone at 'charging', or at the end of a turn-back's reverse). Not remembered here: a record of this system's
+    // arc (gone at 'offstage', or at the end of a turn-back's reverse). Not remembered here: a record of this system's
     // own went stale when a robot left and re-entered 'entering' between two ticks (the reverse of a turn-back ending on
     // the port while recalled again), and it then held at its port for ever (review R1).
     const fading = AudioEngine.hasStationFade(robot.id);

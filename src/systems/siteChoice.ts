@@ -32,8 +32,8 @@ export interface HeldJobsRobot {
 // CONSTANTS
 // ========================================
 
-/** The activities that hold a job (plan correction 4). Charging, returning and entering hold nothing. */
-const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['exiting', 'transit', 'working', 'waiting']);
+/** The activities that hold a job (plan correction 4). Offstage, returning and entering hold nothing. */
+const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['emerging', 'transit', 'working', 'waiting']);
 
 // ========================================
 // HELPERS
@@ -109,7 +109,7 @@ export function siteCooldown(eligibleSiteCount: number): number {
 
 /**
  * The jobs other robots hold right now (plan correction 4): every other Active robot whose
- * activity is exiting, transit, working or waiting. Charging, returning and entering robots
+ * activity is emerging, transit, working or waiting. Offstage, returning and entering robots
  * hold nothing — their `job` is stale.
  */
 export function heldJobs(robots: readonly HeldJobsRobot[], selfId: string): Set<JobType> {

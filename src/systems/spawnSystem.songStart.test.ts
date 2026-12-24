@@ -553,7 +553,7 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
 
   // Moved from spawnSystem.rosterStart.test.ts (roadmap 94 Task 23), re-pinned on the opener: the groups out on its
   // first bar are whole groups (HOW_BUSY Task 13), so a company starts whole, out or home.
-  it("a spawned world's companies are each whole, out or home; those out 'exiting' at their ports, everyone else 'charging'", () => {
+  it("a spawned world's companies are each whole, out or home; those out 'emerging' at their ports, everyone else 'offstage'", () => {
     let companies = 0;
     let mixed = 0;
     for (const c of SIM_SEED_COORDS.slice(0, 12)) {
@@ -562,7 +562,7 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
         companies++;
         expect(new Set(robots.filter((r) => r.companyId === co).map((m) => m.docking)).size, `${keyOf(c)} ${co}`).toBe(1);
       }
-      for (const r of robots) expect(r.activity).toBe(r.docking === DockingState.Active ? 'exiting' : 'charging');
+      for (const r of robots) expect(r.activity).toBe(r.docking === DockingState.Active ? 'emerging' : 'offstage');
       // Some out in every world; some home too, in most (an intro can have every group out, HOW_BUSY Task 13).
       expect(robots.some((r) => r.docking === DockingState.Active), keyOf(c)).toBe(true);
       if (robots.some((r) => r.docking === DockingState.Docked)) mixed++;

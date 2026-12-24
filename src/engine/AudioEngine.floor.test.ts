@@ -443,7 +443,7 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
   const member = (id: string, audio: Record<string, unknown> = LOUD, extra: Record<string, unknown> = {}) =>
     robot(id, audio, { companyId: 'co', ...extra });
   /** Home in its station: no seat. */
-  const HOME = { docking: 'docked', activity: 'charging' };
+  const HOME = { docking: 'docked', activity: 'offstage' };
   /** Louder than LOUD: three loud sawtooths. */
   const LOUDER = { layers: [saw(0.9), saw(0.9), saw(0.9)] };
   /** Far quieter than QUIET, so even lifted to the cap it is more than 3 dB under QUIET's own level. */

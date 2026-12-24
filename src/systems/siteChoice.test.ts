@@ -224,7 +224,7 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
   describe('heldJobs (plan correction 4)', () => {
     it('collects the jobs of other Active robots that are exiting, in transit, working or waiting', () => {
       const robots = [
-        other('a', Salvage, 'exiting'),
+        other('a', Salvage, 'emerging'),
         other('b', Maintenance, 'transit'),
         other('c', VentExtraction, 'working'),
         other('d', AcousticSurvey, 'waiting'),
@@ -233,7 +233,7 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
     });
 
     it('ignores charging, returning and entering robots — their job is stale', () => {
-      const robots = [other('a', Salvage, 'charging'), other('b', Maintenance, 'returning'), other('c', VentExtraction, 'entering')];
+      const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'returning'), other('c', VentExtraction, 'entering')];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });
 
@@ -245,7 +245,7 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       const robots = [
         other('a', Salvage, 'working', DockingState.Recalled),
         other('b', Maintenance, 'transit', DockingState.Docked),
-        other('c', VentExtraction, 'exiting', DockingState.Undocking),
+        other('c', VentExtraction, 'emerging', DockingState.Undocking),
       ];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });

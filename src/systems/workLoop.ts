@@ -10,9 +10,9 @@
 // Stations (Task 23): a robot that isn't Active goes home — 'returning' (the nearest station with a
 // free slot, reserved on decision, swim to its port) → 'entering' (it holds at the port, visible and
 // playing, until the station fade system's sixteenth tick calls enterOnBar: the arc, scale down to
-// STATION_PORT_SCALE and fade out, over the seconds left to the bar line, backlog 84) → 'charging'
+// STATION_PORT_SCALE and fade out, over the seconds left to the bar line, backlog 84) → 'offstage'
 // (hidden at the port, its slot lit). Going Active
-// again, it exits — 'exiting' (the arc reversed) → next(). Each arc carries the robot's halo
+// again, it exits — 'emerging' (the arc reversed) → next(). Each arc carries the robot's halo
 // ripple (its registered decorateArc) and the station's own ripple (stationRipple.ts).
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
@@ -143,7 +143,7 @@ const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'station-'] as const;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** A station's occupants (spec §1.6): robots heading in, entering or charging there. */
-const OCCUPYING: ReadonlySet<RobotActivity> = new Set(['returning', 'entering', 'charging']);
+const OCCUPYING: ReadonlySet<RobotActivity> = new Set(['returning', 'entering', 'offstage']);
 
 /** The exit arc's scale ease — the station sketch's √v, so the robot blooms out of the port. */
 const sqrtEase = (t: number) => Math.sqrt(t);
@@ -651,7 +651,7 @@ function stationArc(
  * row's scale. The arc's first frame is the body hidden, so nothing shows in the front row on the way.
  */
 function exitStation(loop: LoopRun, robot: Robot): void {
-  write(loop, robot.id, { activity: 'exiting' });
+  write(loop, robot.id, { activity: 'emerging' });
   const station = loop.stations.find((s) => s.id === robot.stationId);
   if (rowOfRobot(robot) !== 'background') write(loop, robot.id, { layer: 'background' });
   const here = robotOf(loop, robot.id);
@@ -687,22 +687,22 @@ function enter(loop: LoopRun, robotId: string): void {
 
 /** Whether the robot's station arc is part-way: a finished arc stays registered under its key until the next one
  *  replaces it, so being set is not enough. A paused one (power off) is still running. Exported for the station fade
- *  system, which reads it for an 'entering' robot as "this entry's arc has started" (an arc ends at 'charging', or is
+ *  system, which reads it for an 'entering' robot as "this entry's arc has started" (an arc ends at 'offstage', or is
  *  killed at the end of a turn-back's reverse, so none outlives an entry into the next one). */
 export function arcRunning(robotId: string): boolean {
   const arc = getTimeline(`station-${robotId}`);
   return arc !== undefined && arc.progress() < 1;
 }
 
-/** The entry arc's end: charging, or out again if the robot went Active on the way in (a guard). */
+/** The entry arc's end: offstage, or out again if the robot went Active on the way in (a guard). */
 function finishEntry(loop: LoopRun, robotId: string): void {
   const robot = robotOf(loop, robotId);
   if (!robot) return;
   if (robot.docking === DockingState.Active) exitStation(loop, robot);
-  else write(loop, robotId, { activity: 'charging' });
+  else write(loop, robotId, { activity: 'offstage' });
 }
 
-/** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), charging. */
+/** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), offstage. */
 function hideAtStation(localeId: string, robot: Robot, stations: Station[]): void {
   const station = stations.find((s) => s.id === robot.stationId)
     ?? nearestFreeStation(robotCentre(robot, getRobotGem(robot.gemSeed)), stations, occupancy(robotsOf(localeId), robot.id));
@@ -712,7 +712,7 @@ function hideAtStation(localeId: string, robot: Robot, stations: Station[]): voi
   placeRow(robot, 1);
   // Stations are in the front row. Hidden, so the slot change shows nothing.
   const layer = rowOfRobot(robot) === 'background' ? { layer: 'foreground' as const } : {};
-  writeTo(localeId, robot.id, { activity: 'charging', position, ...layer, ...(station ? { stationId: station.id } : {}) });
+  writeTo(localeId, robot.id, { activity: 'offstage', position, ...layer, ...(station ? { stationId: station.id } : {}) });
 }
 
 // ========================================
@@ -746,7 +746,7 @@ function resume(loop: LoopRun, robot: Robot): void {
 
 /**
  * Take over a mounted robot from scratch: its legs are dropped and its site given up, then it is
- * hidden in its station (Docked/Undocking), exits it ('exiting', or 'charging' but Active), or is
+ * hidden in its station (Docked/Undocking), exits it ('emerging', or 'offstage' but Active), or is
  * shown at full size and decides from where its body is.
  */
 function adopt(loop: LoopRun, robot: Robot): void {
@@ -759,7 +759,7 @@ function adopt(loop: LoopRun, robot: Robot): void {
   }
   // Its row's scale, whatever a cut-off leg left it at (the station paths are front-row: 1).
   placeRow(current, rowScale(rowOfRobot(current)));
-  if (current.activity === 'exiting' || current.activity === 'charging') {
+  if (current.activity === 'emerging' || current.activity === 'offstage') {
     exitStation(loop, current);
     return;
   }
@@ -848,7 +848,7 @@ export function next(robotId: string): void {
   const robot = robotOf(loop, robotId);
   if (!robot) return;
   if (robot.activity === 'returning' || robot.activity === 'entering') return;
-  if (robot.activity === 'charging') {
+  if (robot.activity === 'offstage') {
     if (robot.docking === DockingState.Active) exitStation(loop, robot);
     return;
   }
@@ -858,7 +858,7 @@ export function next(robotId: string): void {
 /**
  * The entry arc over the station fade (backlog 84, spec §1.6), called by the station fade system on
  * the sixteenth that starts the robot's fade: the `'despawn'` arc over `seconds`, ending in
- * `'charging'` (or out again if the robot is Active by then). A no-op unless the loop is running, the
+ * `'offstage'` (or out again if the robot is Active by then). A no-op unless the loop is running, the
  * robot is one of its locale's, `'entering'`, and has no `station-${id}` arc already playing.
  */
 export function enterOnBar(robotId: string, seconds: number): void {
@@ -873,11 +873,11 @@ export function enterOnBar(robotId: string, seconds: number): void {
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
  * `'recalled'`: in transit, the swim is dropped and the site released with no cooldown; waiting,
- * the bob is dropped — either way it heads home now. Working or exiting, the leg finishes first
- * and its next() sends it home. `'active'`: charging, it exits; returning, it turns back (the slot
+ * the bob is dropped — either way it heads home now. Working or emerging, the leg finishes first
+ * and its next() sends it home. `'active'`: offstage, it exits; returning, it turns back (the slot
  * frees with the activity) and goes to work; entering, it turns back at the port — at once while it
  * holds there, else the arc reverses and it resumes at the reverse's end (turnBackAtPort). `'docked'`:
- * nothing — the entry ends in 'charging' on its own.
+ * nothing — the entry ends in 'offstage' on its own.
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
   const loop = run;
@@ -891,7 +891,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
     abandonSites(loop, robotId);
     returnToStation(loop, settle(loop, robotOf(loop, robotId)!));
   } else if (to === 'active') {
-    if (robot.activity === 'charging') {
+    if (robot.activity === 'offstage') {
       exitStation(loop, robot);
     } else if (robot.activity === 'returning') {
       dropLeg(robotId);
@@ -904,7 +904,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
 
 /**
  * Active again before it is inside (backlog 84, spec §1.2 step 5). Holding at the port, it resumes at once. Mid-arc,
- * the arc runs backwards from where it is: its 'charging' end is unhooked, and the robot resumes when the reverse
+ * the arc runs backwards from where it is: its 'offstage' end is unhooked, and the robot resumes when the reverse
  * reaches the start, the reversed arc killed so a later entry can start a fresh one. Already reversing, the same again
  * (GSAP's reverse() sets the direction, it does not toggle it). The station ripple is left to finish; the volume's
  * return is the engine's (landOnActive → cancelStationFade).
@@ -931,7 +931,7 @@ function turnBackAtPort(loop: LoopRun, robot: Robot): void {
 /**
  * A world-context robot body has mounted (Robot.tsx) — a real mount: a row switch no longer
  * re-mounts (Phase 53 Task 14). With the loop running for its locale, the loop adopts it. With none
- * yet (a power-on), Docked and Undocking robots are hidden at their station and exiting or charging
+ * yet (a power-on), Docked and Undocking robots are hidden at their station and emerging or offstage
  * ones hidden in place, so nothing shows for a frame before startWorkLoop adopts them.
  */
 export function onRobotMounted(localeId: string, robotId: string): void {
@@ -944,7 +944,7 @@ export function onRobotMounted(localeId: string, robotId: string): void {
   }
   if (isDockedOrUndocking(robot)) {
     hideAtStation(localeId, robot, getStations(localeId));
-  } else if (robot.activity === 'exiting' || robot.activity === 'charging') {
+  } else if (robot.activity === 'emerging' || robot.activity === 'offstage') {
     const el = bodyOf(robotId);
     if (el) place(el, { autoAlpha: 0 });
   }

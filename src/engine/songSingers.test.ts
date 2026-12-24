@@ -1674,7 +1674,7 @@ describe('Task 41: with one freelancer, and with none', () => {
 
     it('a docked lead (no seat) leaves the next lead of the group in front to sing', () => {
       const docked = roster.map((r) =>
-        r.id === 'a1' ? { ...r, docking: DockingState.Docked, activity: 'charging' as const } : r
+        r.id === 'a1' ? { ...r, docking: DockingState.Docked, activity: 'offstage' as const } : r
       );
       const bars = sungBarsOn(world, chorus, START, partsAt(chorus, START), floors(roster), seatsAt(docked));
       // a2 takes the lead seat of company A, b1 leads B: a2 is first in the group in front.

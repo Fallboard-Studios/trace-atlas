@@ -1997,7 +1997,7 @@ export const AudioEngine = {
 
   /**
    * Whether a station fade is recorded for the robot: set by `scheduleStationFade` (voice or none), kept through
-   * `'charging'` and a released voice, gone at `cancelStationFade` and `killAll`. The station fade system reads it for
+   * `'offstage'` and a released voice, gone at `cancelStationFade` and `killAll`. The station fade system reads it for
    * an `'entering'` robot as "this entry's fade has started": every Active landing cancels, so no record outlives an
    * entry into the next one.
    */

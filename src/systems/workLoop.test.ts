@@ -104,7 +104,7 @@ function robot(id: string, centre: Vec2, over: Partial<Robot> = {}): Robot {
     identityColor: '#88ccff',
     position: positionForCentre(centre, gem),
     docking: 'active',
-    activity: 'exiting',
+    activity: 'emerging',
     batteryLevel: 100,
     octaveRange: [2, 4],
     audioAttributes: { adsr: { attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.6 }, filterFreq: 0, waveform: 'sine' },
@@ -471,11 +471,11 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
 
   it('a charging robot that is not Active is left alone by next()', () => {
     const { a } = sitesForSwitch();
-    registerLocale([a], [robot('r1', siteOf(a).park, { docking: 'docked', activity: 'charging' })]);
+    registerLocale([a], [robot('r1', siteOf(a).park, { docking: 'docked', activity: 'offstage' })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
     mount('r1');
     next('r1');
-    expect(get('r1').activity).toBe('charging');
+    expect(get('r1').activity).toBe('offstage');
     expect(getSiteState(a.id)?.heldBy).toBeUndefined();
     expect(timelineMap.size).toBe(0);
   });
@@ -484,7 +484,7 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
     const { a } = sitesForSwitch();
     registerLocale([a], [robot('r1', siteOf(a).park)]);
     expect(() => next('r1')).not.toThrow();
-    expect(get('r1').activity).toBe('exiting');
+    expect(get('r1').activity).toBe('emerging');
     startWorkLoop(LOCALE, { now, backHosts: false }); // nothing mounted, so nothing to adopt
     expect(() => next('ghost')).not.toThrow();
     expect(timelineMap.size).toBe(0);
@@ -694,12 +694,12 @@ function workingAtA() {
   return { a, ...m };
 }
 
-/** One site; r1 Active at a station port, 'exiting', mounted with a decorator, the loop running. */
+/** One site; r1 Active at a station port, 'emerging', mounted with a decorator, the loop running. */
 function exitingAt(stationIndex = 0) {
   const { a } = sitesForSwitch();
   registerLocale([a], []);
   const s = stations()[stationIndex];
-  setRobots([robot('r1', s.port, { activity: 'exiting', stationId: s.id })]);
+  setRobots([robot('r1', s.port, { activity: 'emerging', stationId: s.id })]);
   startWorkLoop(LOCALE, { now, backHosts: false });
   const m = mount('r1');
   const deco = decorate('r1');
@@ -722,7 +722,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { el } = mount('r1');
       onRobotMounted(LOCALE, 'r1');
 
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').position).toEqual(portPos(s));
       expect(xy(el).x).toBeCloseTo(portPos(s).x, 3);
       expect(xy(el).y).toBeCloseTo(portPos(s).y, 3);
@@ -744,7 +744,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').position).toEqual(portPos(s));
     });
 
-    it("an Active 'exiting' robot appears at the port over STATION_ARC_SECONDS (from STATION_PORT_SCALE, fading up), then goes to work", () => {
+    it("an Active 'emerging' robot appears at the port over STATION_ARC_SECONDS (from STATION_PORT_SCALE, fading up), then goes to work", () => {
       const { a, s, el, deco } = exitingAt();
       onRobotMounted(LOCALE, 'r1');
 
@@ -753,7 +753,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(arc.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6);
       expect(deco).toHaveBeenCalledTimes(1);
       expect(deco).toHaveBeenCalledWith('spawn', STATION_ARC_SECONDS, arc);
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(chargingColorsKey(robots(), s.id)).toBe(''); // the slot frees as the robot appears
 
       arc.progress(0);
@@ -774,8 +774,8 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       registerLocale([a], []);
       const [s0, s1] = stations();
       setRobots([
-        robot('r1', s0.port, { activity: 'exiting', stationId: s0.id }),
-        robot('r2', s1.port, { docking: 'docked', activity: 'charging', stationId: s1.id }),
+        robot('r1', s0.port, { activity: 'emerging', stationId: s0.id }),
+        robot('r2', s1.port, { docking: 'docked', activity: 'offstage', stationId: s1.id }),
       ]);
       const m1 = mount('r1');
       const m2 = mount('r2');
@@ -788,7 +788,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       startWorkLoop(LOCALE, { now, backHosts: false });
       expect(getTimeline('station-r1')).toBeDefined();
       expect(getTimeline('station-r2')).toBeUndefined();
-      expect(get('r2').activity).toBe('charging');
+      expect(get('r2').activity).toBe('offstage');
       expect(isHidden(m2.el)).toBe(true);
     });
 
@@ -822,7 +822,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { s, el } = exitingAt();
       onRobotMounted('elsewhere', 'r1');
       expect(getTimeline('station-r1')).toBeUndefined();
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(xy(el)).toEqual({ x: portPos(s).x, y: portPos(s).y });
     });
   });
@@ -905,7 +905,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const near = nearestStation(siteOf(a).park);
       const other = nearestStation(siteOf(a).park, stations().filter((s) => s !== near));
       const full = Array.from({ length: near.capacity }, (_, i) =>
-        robot(`c${i}`, near.port, { docking: 'docked', activity: i % 2 ? 'charging' : 'entering', stationId: near.id }));
+        robot(`c${i}`, near.port, { docking: 'docked', activity: i % 2 ? 'offstage' : 'entering', stationId: near.id }));
       setRobots([...robots(), ...full]);
       land('r1', 'recalled', 'recalled');
       finish('work-r1');
@@ -934,7 +934,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       land('r1', 'docked', 'docked'); // no visual change
       expect(getTimeline('station-r1')).toBe(arc);
       arc.progress(1);
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').position).toEqual(portPos(s));
       expect(isHidden(el)).toBe(true);
       expect(scale(el)).toBeCloseTo(STATION_PORT_SCALE, 3);
@@ -945,13 +945,13 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'undocking', activity: 'charging', stationId: s.id })]);
+      setRobots([robot('r1', s.port, { docking: 'undocking', activity: 'offstage', stationId: s.id })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
       const deco = decorate('r1');
       onRobotMounted(LOCALE, 'r1');
       land('r1', 'active', 'active');
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(deco).toHaveBeenCalledWith('spawn', STATION_ARC_SECONDS, getTimeline('station-r1'));
     });
 
@@ -986,7 +986,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').siteId).toBe(a.id); // released with no cooldown, so it's ready again
       expect(getTimeline('swim-r1')).not.toBe(home);
       // The slot no longer counts it: returning, entering and charging are the occupants.
-      const occupants = robots().filter((r) => r.stationId === s && ['returning', 'entering', 'charging'].includes(r.activity!));
+      const occupants = robots().filter((r) => r.stationId === s && ['returning', 'entering', 'offstage'].includes(r.activity!));
       expect(occupants).toHaveLength(0);
     });
 
@@ -1031,7 +1031,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(written).toEqual(['waiting']);
     });
 
-    it("'active' mid-arc: the arc reverses from where it is, never writes 'charging', and the robot resumes at its start", () => {
+    it("'active' mid-arc: the arc reverses from where it is, never writes 'offstage', and the robot resumes at its start", () => {
       const { a, el, written, unsubscribe } = holdingAtPort();
       const deco = decorate('r1');
       mountFront(nearestStation(siteOf(a).park).id);
@@ -1059,7 +1059,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('transit');
       expect(get('r1').siteId).toBe(a.id);
       expect(getTimeline('station-r1')).toBeUndefined(); // the reversed arc is done and gone
-      expect(written).toEqual(['transit']); // never 'charging', never 'exiting'
+      expect(written).toEqual(['transit']); // never 'offstage', never 'emerging'
     });
 
     it('a power-off during the reverse: the arc keeps running backwards after the power-on, and the robot resumes', () => {
@@ -1149,8 +1149,8 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const s = stations()[0];
       const { stops } = mountFront(s.id);
       setRobots([
-        robot('r1', s.port, { activity: 'exiting', stationId: s.id, identityColor: '#ff8800' }),
-        robot('r2', s.port, { activity: 'exiting', stationId: s.id, identityColor: '#00ff00' }),
+        robot('r1', s.port, { activity: 'emerging', stationId: s.id, identityColor: '#ff8800' }),
+        robot('r2', s.port, { activity: 'emerging', stationId: s.id, identityColor: '#00ff00' }),
       ]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
@@ -1201,7 +1201,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(scale(el)).toBe(1);
       enter.progress(1);
       expect(isHidden(el)).toBe(true);
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
     });
   });
 
@@ -1209,10 +1209,10 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     const { a } = sitesForSwitch();
     registerLocale([a], []);
     const s = stations()[0];
-    setRobots([robot('r1', s.port, { activity: 'charging', stationId: s.id })]);
+    setRobots([robot('r1', s.port, { activity: 'offstage', stationId: s.id })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
     next('r1'); // Active and charging: exit
-    expect(get('r1').activity).toBe('exiting');
+    expect(get('r1').activity).toBe('emerging');
     expect(getTimeline('station-r1')!.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6);
     finish('station-r1');
     expect(get('r1').activity).toBe('transit');
@@ -1254,7 +1254,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       arc.progress(1);
       expect(isHidden(el!)).toBe(true);
       expect(scale(el!)).toBeCloseTo(STATION_PORT_SCALE, 3);
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(chargingColorsKey(robots(), s.id)).toBe('#88ccff');
     });
 
@@ -1263,7 +1263,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       enterOnBar('r1', SECONDS);
       const enter = getTimeline('station-r1')!;
       enter.progress(1);
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       const exit = getTimeline('station-r1')!;
       expect(exit).not.toBe(enter);
       expect(exit.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6); // the exit arc keeps its own length
@@ -1275,10 +1275,10 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       enterOnBar('r1', SECONDS);
       expect(getTimeline('station-r1')!.duration()).toBeCloseTo(SECONDS, 6);
       finish('station-r1');
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
     });
 
-    it.each(['returning', 'charging', 'exiting', 'transit'] as const)('a %s robot: nothing', (activity) => {
+    it.each(['returning', 'offstage', 'emerging', 'transit'] as const)('a %s robot: nothing', (activity) => {
       const { el } = enteringAt({ activity });
       enterOnBar('r1', SECONDS);
       expect(getTimeline('station-r1')).toBeUndefined();
@@ -1376,7 +1376,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(arc.duration()).toBeCloseTo(SECONDS, 6);
       expect(deco).toHaveBeenCalledWith('despawn', SECONDS, arc);
       arc.progress(1);
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(isHidden(el)).toBe(true);
       expect(chargingColorsKey(robots(), s.id)).toBe('#88ccff');
     });
@@ -1392,7 +1392,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       land('r1', 'docked', 'docked');
       enterOnBar('r1', SECONDS);
       finish('station-r1');
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       land('r1', 'active', 'active');
       finish('station-r1');
       stopWorkLoop();
@@ -1412,7 +1412,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
         arc.progress(1);
         expect(isHidden(el!)).toBe(true);
         expect(scale(el!)).toBe(1);
-        expect(get('r1').activity).toBe('charging');
+        expect(get('r1').activity).toBe('offstage');
       });
     });
   });
@@ -1448,7 +1448,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       registerLocale([a], []);
       const s = stations()[0];
       setRobots([
-        robot('r1', s.port, { activity: 'charging', stationId: s.id }),
+        robot('r1', s.port, { activity: 'offstage', stationId: s.id }),
         robot('r2', { x: 400, y: 400 }, { activity: 'working' }), // a working robot: the old cut preferred it
       ]);
       startWorkLoop(LOCALE, { now, backHosts: false, rand: () => 0 });
@@ -1490,7 +1490,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     finish('swim-r1');
     enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts), after the hold
     finish('station-r1');
-    expect(get('r1').activity).toBe('charging');
+    expect(get('r1').activity).toBe('offstage');
     land('r1', 'docked', 'docked');
     land('r1', 'active', 'active');
     clock = 1e6; // past the cooldown from the first job
@@ -1502,7 +1502,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
   describe('edges (each pinned by a mutant that survived the first pass)', () => {
     /** `capacity` robots charging at every station: nowhere to go home to. */
     const fillEveryStation = () => stations().flatMap((s) =>
-      Array.from({ length: s.capacity }, (_, i) => robot(`${s.id}-c${i}`, s.port, { docking: 'docked', activity: 'charging', stationId: s.id })));
+      Array.from({ length: s.capacity }, (_, i) => robot(`${s.id}-c${i}`, s.port, { docking: 'docked', activity: 'offstage', stationId: s.id })));
 
     it('every station full: a recalled robot waits (its abandoned swim gone) and goes home once a slot frees', () => {
       const { a } = sitesForSwitch();
@@ -1516,7 +1516,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('waiting');
       expect(getTimeline('swim-r1')).toBeUndefined();
 
-      useLocaleStore.getState().updateRobot(LOCALE, chargers[0].id, { activity: 'exiting' });
+      useLocaleStore.getState().updateRobot(LOCALE, chargers[0].id, { activity: 'emerging' });
       finish('bob-wait-r1');
       expect(get('r1').activity).toBe('returning');
       expect(get('r1').stationId).toBe(chargers[0].stationId);
@@ -1541,7 +1541,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
-      const others = Array.from({ length: s.capacity - 1 }, (_, i) => robot(`c${i}`, s.port, { docking: 'docked', activity: 'charging', stationId: s.id }));
+      const others = Array.from({ length: s.capacity - 1 }, (_, i) => robot(`c${i}`, s.port, { docking: 'docked', activity: 'offstage', stationId: s.id }));
       setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'returning', stationId: s.id }), ...others]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
@@ -1559,21 +1559,21 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'docked' });
       onRobotMounted(LOCALE, 'r1');
       expect(getTimeline('swim-r1')).toBeUndefined();
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').siteId).toBeUndefined();
       expect(isHidden(el)).toBe(true);
       expect(getSiteState(a.id)!.heldBy).toBeUndefined();
     });
 
-    it("an Active robot still 'charging' when adopted exits its station rather than popping into view", () => {
+    it("an Active robot still 'offstage' when adopted exits its station rather than popping into view", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
-      setRobots([robot('r1', s.port, { activity: 'charging', stationId: s.id })]);
+      setRobots([robot('r1', s.port, { activity: 'offstage', stationId: s.id })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       const { el } = mount('r1');
       onRobotMounted(LOCALE, 'r1');
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(getTimeline('station-r1')).toBeDefined();
       expect(isHidden(el)).toBe(true); // the arc's start
     });
@@ -1600,7 +1600,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       setRobots([robot('r1', stations()[0].port, { docking: 'docked', activity: 'returning', siteId: a.id })]);
       mount('r1');
       startWorkLoop(LOCALE, { now, backHosts: false });
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').siteId).toBeUndefined();
     });
 
@@ -1608,7 +1608,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const { a } = sitesForSwitch();
       registerLocale([a], [robot('r1', siteOf(a).park, { activity: 'waiting' })]);
       const here = useLocaleStore.getState().locales[LOCALE];
-      useLocaleStore.setState({ locales: { [LOCALE]: here, other: { ...here, id: 'other', robots: [robot('r1', { x: 9, y: 9 }, { activity: 'exiting' })] } } });
+      useLocaleStore.setState({ locales: { [LOCALE]: here, other: { ...here, id: 'other', robots: [robot('r1', { x: 9, y: 9 }, { activity: 'emerging' })] } } });
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
       onRobotMounted('other', 'r1');
@@ -1623,7 +1623,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       setRobots([robot('r1', { x: 300, y: 600 }, { docking: 'docked', activity: 'returning', stationId: s.id })]);
       const { el } = mount('r1');
       onRobotMounted(LOCALE, 'r1');
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').position).toEqual(portPos(s));
       expect(xy(el).x).toBeCloseTo(portPos(s).x, 3);
       expect(isHidden(el)).toBe(true);
@@ -2130,7 +2130,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
         const { layer, first } = (() => {
           registerLocale([frontSite().actor], []);
           const s = stations()[0];
-          setRobots([robot('r1', s.port, { stationId: s.id, activity: 'charging' })]);
+          setRobots([robot('r1', s.port, { stationId: s.id, activity: 'offstage' })]);
           const dissolveDiv = dissolveLayer();
           startWorkLoop(LOCALE, { now, backHosts: false });
           return { layer: dissolveDiv, first: mountRow('r1') };
@@ -2318,7 +2318,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       const { row } = mountRow('r1');
       gsap.set(row, { scale: BACK_LAYER_SCALE, immediateRender: true });
       onRobotMounted(LOCALE, 'r1');
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').layer).toBe('foreground');
       expect(rowScale(row)).toBeCloseTo(1, 6);
     });
@@ -2585,10 +2585,10 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     // call, on the same body — there is no re-mount to wait for. The arc's first frame is the body
     // hidden, so nothing shows in the front row on the way.
     it('an Active robot charging is written to the back row and its arc starts in the same call, on the same body', () => {
-      const { first } = atStation({ activity: 'charging' });
+      const { first } = atStation({ activity: 'offstage' });
       gsap.set(first.el, { autoAlpha: 0, immediateRender: true }); // hidden in its station
       onRobotMounted(LOCALE, 'r1'); // Active: adopt exits it
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(get('r1').layer).toBe('background');
       expect(getTimeline('station-r1')).toBeDefined();
       expect(isHidden(first.el)).toBe(true); // the arc's first frame
@@ -2596,14 +2596,14 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('a visible front-row body is hidden by the same call, so nothing shows in the front row on the way', () => {
-      const { first } = atStation({ activity: 'exiting' });
+      const { first } = atStation({ activity: 'emerging' });
       onRobotMounted(LOCALE, 'r1');
       expect(get('r1').layer).toBe('background');
       expect(isHidden(first.el)).toBe(true);
     });
 
     it('the arc plays in the back row: scale STATION_PORT_SCALE → 1 and 0 → 1 opacity on the mover, the row at BACK_LAYER_SCALE', () => {
-      const { first } = atStation({ activity: 'charging' });
+      const { first } = atStation({ activity: 'offstage' });
       onRobotMounted(LOCALE, 'r1');
       const arc = getTimeline('station-r1')!;
       expect(arc).toBeDefined();
@@ -2617,7 +2617,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('then a front site is a back → front leg: asked for its switch point, with the dissolve', () => {
-      const { layer } = atStation({ activity: 'charging' });
+      const { layer } = atStation({ activity: 'offstage' });
       onRobotMounted(LOCALE, 'r1');
       switchSpy.mockImplementation((from, to) => midway(from, to));
       finish('station-r1');
@@ -2629,7 +2629,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('a background site is a same-row swim: no switch point, no copy, still at BACK_LAYER_SCALE', () => {
-      const { first, layer } = atStation({ activity: 'charging' }, [backSite().actor], true);
+      const { first, layer } = atStation({ activity: 'offstage' }, [backSite().actor], true);
       onRobotMounted(LOCALE, 'r1');
       finish('station-r1');
       expect(get('r1').siteId).toBe(backSite().site.id);
@@ -2641,7 +2641,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('a robot already in the back row exits at once and stays in it', () => {
-      const { first } = atStation({ activity: 'exiting', layer: 'background' });
+      const { first } = atStation({ activity: 'emerging', layer: 'background' });
       onRobotMounted(LOCALE, 'r1');
       expect(get('r1').layer).toBe('background');
       expect(getTimeline('station-r1')).toBeDefined();
@@ -2651,10 +2651,10 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     it('no body: the layer is written and the arc runs at once', () => {
       registerLocale([frontSite().actor], []);
       const s = stations()[0];
-      setRobots([robot('r1', s.port, { stationId: s.id, activity: 'charging' })]);
+      setRobots([robot('r1', s.port, { stationId: s.id, activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       onLifecycleChange(LOCALE, 'r1', 'active');
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(get('r1').layer).toBe('background');
       expect(getTimeline('station-r1')).toBeDefined();
     });
@@ -2667,7 +2667,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' });
       enterOnBar('r1', STATION_ARC_SECONDS); // the grid's call (stationFadeSystem.ts)
       finish('station-r1'); // the entry ends Active: it turns back
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       expect(get('r1').stationId).toBe(s.id);
       expect(get('r1').layer).toBe('background');
       expect(getTimeline('station-r1')).toBeDefined(); // the new arc, started in the same call
@@ -2675,10 +2675,10 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('recalled mid-arc: the arc finishes, then it heads home from the back row', () => {
-      atStation({ activity: 'charging' });
+      atStation({ activity: 'offstage' });
       onRobotMounted(LOCALE, 'r1');
       land('r1', 'recalled', 'recalled'); // exiting: the arc finishes first
-      expect(get('r1').activity).toBe('exiting');
+      expect(get('r1').activity).toBe('emerging');
       finish('station-r1');
       expect(get('r1').activity).toBe('returning');
       expect(get('r1').layer).toBe('background');
@@ -2690,8 +2690,8 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       registerLocale([frontSite().actor], []);
       const [s0, s1] = stations();
       setRobots([
-        robot('r1', s0.port, { stationId: s0.id, activity: 'exiting' }),
-        robot('r2', s1.port, { stationId: s1.id, activity: 'exiting' }),
+        robot('r1', s0.port, { stationId: s0.id, activity: 'emerging' }),
+        robot('r2', s1.port, { stationId: s1.id, activity: 'emerging' }),
       ]);
       dissolveLayer();
       const bodies = ['r1', 'r2'].map((id) => {
@@ -2710,7 +2710,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
 
     it('reduced motion: the arc fades in place in the back row, the row at BACK_LAYER_SCALE', () => {
       withReducedMotion(() => {
-        const { first } = atStation({ activity: 'charging' });
+        const { first } = atStation({ activity: 'offstage' });
         onRobotMounted(LOCALE, 'r1');
         expect(getTimeline('station-r1')!.duration()).toBeCloseTo(STATION_REDUCED_ARC_SECONDS, 6);
         expect(scale(first.el)).toBeCloseTo(1, 6);
@@ -2719,9 +2719,9 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
     });
 
     it('a Docked robot stays hidden in the front row: only an exit moves it back', () => {
-      const { first } = atStation({ activity: 'charging', docking: 'docked', layer: 'background' });
+      const { first } = atStation({ activity: 'offstage', docking: 'docked', layer: 'background' });
       onRobotMounted(LOCALE, 'r1');
-      expect(get('r1').activity).toBe('charging');
+      expect(get('r1').activity).toBe('offstage');
       expect(get('r1').layer).toBe('foreground');
       expect(isHidden(first.el)).toBe(true);
       expect(getTimeline('station-r1')).toBeUndefined();

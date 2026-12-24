@@ -785,7 +785,7 @@ export function spawnRobot(
       : noiseMap ? generateRobotSends(noiseMap, spawnCount) : generateRobotSendsFallback(localeId, spawnCount)),
     docking,
     // The work loop's starting state (spec §1.2); placeRosterAtStations sets it again at the port.
-    activity: docking === DockingState.Active ? 'exiting' : 'charging',
+    activity: docking === DockingState.Active ? 'emerging' : 'offstage',
     batteryLevel,
     // Members only (spec §1.11): the founder the deal derives it from. Kept when it is moved by hand (B15).
     ...(founder && founderIndex !== undefined ? { lineage: { founderIndex } } : {}),
@@ -1028,8 +1028,8 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
 
 /**
  * Phase 43 (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6, correction 2): every robot starts at its
- * station's port — assigned by roster index modulo station count — Docked ones 'charging', Active
- * ones 'exiting'. With a start (roadmap 97), each robot carries its two moves too, and the locale its
+ * station's port — assigned by roster index modulo station count — Docked ones 'offstage', Active
+ * ones 'emerging'. With a start (roadmap 97), each robot carries its two moves too, and the locale its
  * song, its groups' roster indices named by the spawned robots' ids (songStartState). One store
  * write for the whole roster and the song, after the last spawn.
  */
@@ -1050,7 +1050,7 @@ function placeRosterAtStations(
         ...r,
         stationId: station.id,
         position: positionForCentre(station.port, getRobotGem(r.gemSeed)),
-        activity: r.docking === DockingState.Docked ? 'charging' : 'exiting',
+        activity: r.docking === DockingState.Docked ? 'offstage' : 'emerging',
         ...(move
           ? {
               ...(move.entersAtMeasure !== undefined ? { entersAtMeasure: move.entersAtMeasure } : {}),

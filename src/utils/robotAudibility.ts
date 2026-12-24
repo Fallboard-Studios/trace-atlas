@@ -7,11 +7,11 @@ import { DockingState, type Robot, type RobotActivity } from '@/types/Robot';
  *
  * "In the station" is read from the work loop's `activity` too (backlog 84, docs/specs/PLAY_UNTIL_IN_THE_STATION.md
  * §1.3): the battery lands a robot on Docked while it is still swimming home, so a Docked robot that is `'returning'`
- * or `'entering'` is heard; the silence begins at `'charging'`. `activity` is required so no reader can leave it out;
+ * or `'entering'` is heard; the silence begins at `'offstage'`. `activity` is required so no reader can leave it out;
  * an undefined one (a robot not yet in the store) is not in the station, as an undefined `docking` is not.
  */
 export function isDockMuted(docking: DockingState | undefined, activity: RobotActivity | undefined): boolean {
-  return (docking === DockingState.Docked || docking === DockingState.Undocking) && activity === 'charging';
+  return (docking === DockingState.Docked || docking === DockingState.Undocking) && activity === 'offstage';
 }
 
 /**
