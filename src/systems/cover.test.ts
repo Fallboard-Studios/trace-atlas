@@ -3,7 +3,7 @@
 // ========================================
 import { describe, it, expect, beforeAll } from 'vitest';
 
-import { anySolid, coverFromShapes, getRowCover, isAllSolid, rowCover, type RowCover } from './cover';
+import { anySolid, coverFromShapes, getRowCover, isAllSolid, nearestCover, rowCover, type RowCover } from './cover';
 import { placeDistrict } from './districts';
 import { getRecipeRow } from './factoryPlacementSystem';
 import { SIM_SEED_COORDS } from './lifecycleSim';
@@ -211,6 +211,80 @@ describe('a box that leaves the world', () => {
     expect(anySolid(cover, { x0: -10, y0: 100, x1: 30, y1: 140 })).toBe(true);
     expect(anySolid(cover, { x0: -200, y0: -200, x1: -100, y1: -100 })).toBe(false);
     expect(anySolid(cover, { x0: WORLD_WIDTH, y0: 0, x1: WORLD_WIDTH + 50, y1: 50 })).toBe(false);
+  });
+});
+
+describe('nearestCover: the nearest position at which a box is all solid and clear of the taken boxes', () => {
+  // A 16-unit box about the position, as a robot's box is relative to its position.
+  const box: Box = { x0: -8, y0: -8, x1: 8, y1: 8 };
+  const from = { x: 400, y: 400 };
+
+  // Two solid blocks on the robot's height: the nearer to its right, the farther to its left. The box is all solid at
+  // x 472..488 in the nearer (the nearest 72 away) and at x 184..200 in the farther (the nearest 200 away).
+  const near = rect(464, 384, 496, 416);
+  const far = rect(176, 384, 208, 416);
+  const twoBlocks = coverFromShapes([near, far]);
+  const nearBox: Box = near.extent;
+
+  it('returns the nearer block, at its nearest position on the search grid', () => {
+    expect(nearestCover(twoBlocks, box, from, [], 1000)).toEqual({ position: { x: 472, y: 400 }, distance: 72 });
+  });
+
+  it('returns the farther block when the nearer is taken', () => {
+    expect(nearestCover(twoBlocks, box, from, [nearBox], 1000)).toEqual({ position: { x: 200, y: 400 }, distance: 200 });
+  });
+
+  it('passes over a position whose box only partly overlaps a taken box', () => {
+    // The nearer block's left part taken: positions 472 and 480 overlap it, 488 does not.
+    const leftPart: Box = { x0: 464, y0: 384, x1: 478, y1: 416 };
+    expect(nearestCover(twoBlocks, box, from, [leftPart], 1000)).toEqual({ position: { x: 488, y: 400 }, distance: 88 });
+  });
+
+  it('takes a position whose box only touches a taken box', () => {
+    const touching: Box = { x0: 440, y0: 384, x1: 464, y1: 416 };
+    expect(nearestCover(twoBlocks, box, from, [touching], 1000)).toEqual({ position: { x: 472, y: 400 }, distance: 72 });
+  });
+
+  it('returns a nearer hit in a later ring over the first ring that has one: a straight hit beats a diagonal', () => {
+    // Each block fits the box at one position only. The diagonal one is 5 steps out each way (ring 5, 56.6 away); the
+    // straight one is 6 steps to the right (ring 6, 48 away).
+    const diagonal = rect(432, 432, 448, 448);
+    const straight = rect(440, 392, 456, 408);
+    const cover = coverFromShapes([diagonal, straight]);
+    expect(nearestCover(cover, box, from, [], 1000)).toEqual({ position: { x: 448, y: 400 }, distance: 48 });
+    // Alone, the diagonal one is found, so it is in reach and the search chose between the two.
+    expect(nearestCover(coverFromShapes([diagonal]), box, from, [], 1000)).toEqual({
+      position: { x: 440, y: 440 },
+      distance: Math.hypot(40, 40),
+    });
+  });
+
+  it('finds cover at exactly maxDistance, and nothing past it', () => {
+    expect(nearestCover(twoBlocks, box, from, [], 72)).toEqual({ position: { x: 472, y: 400 }, distance: 72 });
+    expect(nearestCover(twoBlocks, box, from, [], 71)).toBeNull();
+    // The nearer taken, the farther lies past the bound.
+    expect(nearestCover(twoBlocks, box, from, [nearBox], 150)).toBeNull();
+    // A ring's corners lie farther than its side: the diagonal block, ring 5 and 56.6 away, is past a bound of 50
+    // though ring 5 starts inside it.
+    expect(nearestCover(coverFromShapes([rect(432, 432, 448, 448)]), box, from, [], 50)).toBeNull();
+  });
+
+  it('returns null when there is no cover, even with no bound', () => {
+    expect(nearestCover(coverFromShapes([]), box, from, [], 1000)).toBeNull();
+    expect(nearestCover(coverFromShapes([]), box, from, [], Infinity)).toBeNull();
+  });
+
+  it('returns the robot where it is, at no distance, when it already stands in cover', () => {
+    const around = coverFromShapes([rect(380, 380, 420, 420)]);
+    expect(nearestCover(around, box, from, [], 1000)).toEqual({ position: { x: 400, y: 400 }, distance: 0 });
+  });
+
+  it('never returns a box that leaves the world, though the world past the edge is all solid', () => {
+    const everything = coverFromShapes([], () => 0);
+    expect(nearestCover(everything, box, { x: 4, y: 4 }, [], 1000)).toEqual({
+      position: { x: 12, y: 12 },
+      distance: Math.hypot(8, 8),
+    });
   });
 });
 

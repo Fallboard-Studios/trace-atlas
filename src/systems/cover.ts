@@ -10,8 +10,9 @@ import { pipeBridgeLayout, type BridgeRect } from '../components/actors/scenery/
 import { useLocaleStore } from '../stores/localeStore';
 import { getLocaleNoiseMap } from '../utils/noiseMaps';
 import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
-import { COVER_CELL, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
+import { COVER_CELL, COVER_STEP, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
 import { ActorType, type Actor } from '../types/Actor';
+import type { Vec2 } from '../types/Vec2';
 
 // ========================================
 // TYPES
@@ -32,6 +33,12 @@ export interface RowCover {
 
 /** A robot row: the one a robot swims in, and the mask of what is drawn in front of it. */
 export type CoverRow = NonNullable<Robot['layer']>;
+
+/** A position at which a robot's box is hidden by cover, and its distance from where the search began. */
+export interface CoverHit {
+  position: Vec2;
+  distance: number;
+}
 
 /** A box of cells, its far edges exclusive. */
 interface CellSpan {
@@ -202,4 +209,70 @@ export function isAllSolid(cover: RowCover, box: Box): boolean {
 export function anySolid(cover: RowCover, box: Box): boolean {
   const span = spanOf(cover, box);
   return span.c1 > span.c0 && span.r1 > span.r0 && solidIn(cover, span) > 0;
+}
+
+// ========================================
+// THE SEARCH
+// ========================================
+/** Whether two boxes share any area: boxes that only touch do not. */
+const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** The ring past which every position's box, `box` relative to it, leaves the world. */
+function lastRingInWorld(box: Box, from: Vec2): number {
+  const reach = Math.max(
+    Math.abs(from.x + box.x0),
+    Math.abs(from.x + box.x1 - WORLD_WIDTH),
+    Math.abs(from.y + box.y0),
+    Math.abs(from.y + box.y1 - WORLD_HEIGHT),
+  );
+  return Math.ceil(reach / COVER_STEP);
+}
+
+/** The grid offsets, in steps, on ring `ring` about the origin: the square `ring` steps out each way. */
+function* ringOffsets(ring: number): Generator<[number, number]> {
+  if (ring === 0) {
+    yield [0, 0];
+    return;
+  }
+  for (let i = -ring; i <= ring; i++) {
+    yield [i, -ring];
+    yield [i, ring];
+  }
+  for (let j = 1 - ring; j < ring; j++) {
+    yield [-ring, j];
+    yield [ring, j];
+  }
+}
+
+/**
+ * The nearest position at which `box` (relative to the position) is all solid in `cover` and overlaps no box in
+ * `taken`, no farther than `maxDistance` from `from` (spec §1.3 steps 1 and 3). Candidates lie on a COVER_STEP grid
+ * about `from`, searched ring by ring outward. A ring holds positions from `ring × COVER_STEP` to √2 times that away,
+ * so a later ring can hold a nearer hit than the first ring to have one: the search goes on until a ring starts past
+ * the nearest hit. Equal distances keep the first found. Null when nothing qualifies. Pure.
+ */
+export function nearestCover(
+  cover: RowCover,
+  box: Box,
+  from: Vec2,
+  taken: readonly Box[],
+  maxDistance: number,
+): CoverHit | null {
+  const lastRing = Math.min(Math.floor(maxDistance / COVER_STEP), lastRingInWorld(box, from));
+  let best: CoverHit | null = null;
+  for (let ring = 0; ring <= lastRing; ring++) {
+    if (best && ring * COVER_STEP > best.distance) break;
+    for (const [i, j] of ringOffsets(ring)) {
+      const dx = i * COVER_STEP;
+      const dy = j * COVER_STEP;
+      const distance = Math.hypot(dx, dy);
+      if (distance > maxDistance || (best && distance >= best.distance)) continue;
+      const x = from.x + dx;
+      const y = from.y + dy;
+      const at: Box = { x0: x + box.x0, y0: y + box.y0, x1: x + box.x1, y1: y + box.y1 };
+      if (!isAllSolid(cover, at) || taken.some((t) => overlaps(at, t))) continue;
+      best = { position: { x, y }, distance };
+    }
+  }
+  return best;
 }

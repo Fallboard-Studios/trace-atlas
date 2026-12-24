@@ -530,6 +530,10 @@ export const BOB_CYCLE_SECONDS = 2.4;
  *  in front of the row (cover.ts). A tenth of a robot's 40-unit height, so a sliver at a shape's edge is no more.
  *  It must divide WORLD_WIDTH and WORLD_HEIGHT, or the mask's cell count is a fraction. */
 export const COVER_CELL = 4;
+/** The cover search's grid, scene units: candidate hiding positions lie this far apart, in rings about the robot
+ *  (cover.ts's nearestCover). Two cells: cover with a step or more of room around the robot's box, counted in whole
+ *  cells, holds a candidate. */
+export const COVER_STEP = 8;
 
 // ========================================
 // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md)

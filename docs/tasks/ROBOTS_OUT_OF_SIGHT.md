@@ -324,7 +324,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
 ### Phase 2: The spot search
 
-- [ ] **Task 6: `cover.ts` — the nearest cover**
+- [x] **Task 6: `cover.ts` — the nearest cover**
 
   **Description:** `COVER_STEP` (8) in constants. `nearestCover(cover, box, from, taken, maxDistance)`: the nearest
   position at which `box` is all solid and overlaps no box in `taken`, searched on a `COVER_STEP` grid in rings
@@ -336,9 +336,9 @@ checks at every task: its Verification command, then `npm run build:types` and `
   first ring's hit wins (a diagonal first hit against a straight one); nothing inside `maxDistance` returns null.
 
   **Acceptance criteria:**
-  - [ ] The result is the nearest all-solid position clear of `taken` (spec §1.3 step 1).
-  - [ ] The search never reads past `maxDistance` (spec §1.3 step 3's bound).
-  - [ ] Null when there is no cover.
+  - [x] The result is the nearest all-solid position clear of `taken` (spec §1.3 step 1).
+  - [x] The search never reads past `maxDistance` (spec §1.3 step 3's bound).
+  - [x] Null when there is no cover.
 
   **Mutants:** `taken` ignored; the ring search stopping at the first hit; the first ring's hit returned when a
   nearer one lies in the next; `maxDistance` ignored.
@@ -350,6 +350,21 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `COVER_STEP` (8) in constants. `nearestCover` returns
+  a `CoverHit` (`{ position, distance }`) or null. Rings are squares on the `COVER_STEP` grid about `from`; a ring's
+  corners lie √2 times farther than its sides, so the search goes on until a ring starts past the nearest hit, and
+  keeps the nearest in each ring (equal distances keep the first found). The rings stop at `maxDistance` and at the
+  last ring with a box inside the world, so `Infinity` ends; each candidate past `maxDistance` is skipped before the
+  mask is read. A taken box blocks a candidate only when the two share area; touching is clear. On hand-built masks
+  the test checks: the nearer block; the farther block with the nearer taken; a part-taken block's first clear
+  position; a touching taken box; a straight hit in ring 6 over a diagonal one in ring 5; a hit at exactly
+  `maxDistance` and none past it, including a ring's corner past the bound; null with no cover at a bound and at
+  `Infinity`; `from` itself when it stands in cover; no box past the world's edge. All four named mutants caught, and
+  a fifth (only the ring bound kept, the per-candidate check dropped). 34 tests in `cover.test.ts`; lint and
+  `build:types` clean. Reviewer: first APPROVE, nit: the `COVER_STEP` comment claimed too much for a fractional box
+  (reworded). Second: APPROVE, nits left: the tie order is not tested (the spec sets none) and a `from` outside the
+  world is not tested (no caller has one).
 
 - [ ] **Task 7: `cover.ts` — `findHideSpot`: the edge, the choice, just short**
 
