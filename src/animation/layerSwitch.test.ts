@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { dissolveRunLength, findLayerSwitchPoint, robotBoxAt } from './layerSwitch';
 import { getRobotGem, gemWidth, GEM_CANVAS_H } from '../components/robot/gem/polygon';
 import { LAYER_DISSOLVE_SECONDS, LAYER_SWITCH_STEP, SWIM_SPEED } from '../constants';
-import type { Box } from '../systems/stations';
+import type { Box } from '../types/Box';
 
 // ========================================
 // FIXTURES

@@ -9,7 +9,7 @@ import { placeDistrict } from './districts';
 import { getRecipeRow } from './factoryPlacementSystem';
 import { SIM_SEED_COORDS } from './lifecycleSim';
 import { getTerrainProfile, groundYAt } from './terrainProfile';
-import type { Box } from './stations';
+import type { Box } from '../types/Box';
 import { Factory } from '../components/actors/Factory';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
 import { Scenery } from '../components/actors/scenery/Scenery';

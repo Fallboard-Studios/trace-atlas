@@ -152,7 +152,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
 ### Phase 1: The solid shape
 
-- [ ] **Task 2: `src/types/Box.ts` — `Box` moves out of `stations.ts`**
+- [x] **Task 2: `src/types/Box.ts` — `Box` moves out of `stations.ts`**
 
   **Description:** `Box` (`x0`, `y0`, `x1`, `y1`) moves to `src/types/Box.ts`. `stations.ts` imports it from there
   and stops exporting it; `layerSwitch.ts`, `layerSwitch.test.ts`, `midgroundSilhouettes.ts`,
@@ -161,8 +161,8 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Proof:** Read — a type-only move; `npm run build:types` is the check. No test file.
 
   **Acceptance criteria:**
-  - [ ] No file imports `Box` from `stations.ts` (spec §1.9, §2).
-  - [ ] Every existing test passes unmodified but for the two import lines.
+  - [x] No file imports `Box` from `stations.ts` (spec §1.9, §2).
+  - [x] Every existing test passes unmodified but for the two import lines.
 
   **Verification:** `npm run build:types`; `npx vitest run src/animation/layerSwitch.test.ts
   src/systems/midgroundSilhouettes.test.tsx`.
@@ -174,6 +174,12 @@ checks at every task: its Verification command, then `npm run build:types` and `
   `src/systems/midgroundSilhouettes.test.tsx`, `src/systems/workLoop.ts`
 
   **Estimated scope:** S (seven import lines and one type)
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover` (from `main` at f73cf205):** `Box` lives in
+  `src/types/Box.ts`; `stations.ts` imports it from there and no longer exports it. One file more than the Files line:
+  `stations.test.ts` imported `Box` from `./stations` too, so its import moves (a third test import line; without it
+  `build:types` fails; the file goes in Task 29). `build:types` and lint clean; `layerSwitch`, `midgroundSilhouettes`
+  and `stations` tests pass (3 files, 98 tests). Reviewer: APPROVE, the one nit is this Files-line gap.
 
 - [ ] **Task 3: `svgElementSolid.ts` — the solid shapes of a renderer's JSX**
 

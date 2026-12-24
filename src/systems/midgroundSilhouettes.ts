@@ -16,7 +16,7 @@
 // ========================================
 import { getRecipeRow } from './factoryPlacementSystem';
 import { getTerrainProfile, type Step } from './terrainProfile';
-import type { Box } from './stations';
+import type { Box } from '../types/Box';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
 import { hashActorId } from '../components/actors/factoryBubbleProps';
 import { ROOFTOP_RENDERERS } from '../components/actors/greebles/rooftopGreebles';
