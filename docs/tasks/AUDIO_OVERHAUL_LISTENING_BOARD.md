@@ -2694,7 +2694,7 @@ before an export exists.** Left open: the reload check and an export, both his, 
 
 ### Phase 7: Docs (`docs`)
 
-- [ ] **Task 23: `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md` — how the board is used**
+- [x] **Task 23: `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md` — how the board is used**
 
   **Description:** `docs/LISTENING_BOARD.md`: the address and the dev server; the picks; what a round, a candidate,
   the centre, a mark and a reading are; how a listen is played and ends; the export's fields with one real example
@@ -2718,6 +2718,18 @@ before an export exists.** Left open: the reload check and an export, both his, 
   **Files:** `docs/LISTENING_BOARD.md`, `docs/reference/tune-board/README.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-23):** written on his word "write round 2 and the docs now", before any export. **Departure:** the
+  export example is not from his Gate 2 export (none was made): it was made by the board's own functions
+  (`candidatesOf`, `songOf`, `sectionTune`, `tuneReading`, `setMark`, `setNote`, `boardExport`) in a scratch test,
+  deleted after, for Kryndara's song 1 verse on round 1 under Classic, with candidate 2 marked `bin` by hand to stand
+  for his words; the doc says so. Trimmed to two candidates. Nothing is saved in `docs/reference/tune-board/`; its
+  README says why. Every function, file, field and constant named was read in the source: `boardSearch`,
+  `newestRound`, `BoardRound`, `RangeOf`, `candidatesOf`, `candidateFaults`, `BOARD_MARKS_KEY`, `markKey`,
+  `tuneReading`, `IdeaReading`'s fields, `playAt`'s four steps, `setSongPin`, `BOARD_TAIL_SECONDS`,
+  `BOARD_BAND_CUT_DB`, `deepenSingerRoom`, `liftAddedAsSinger`, `buildBoardWorld`, `fadeHome`, `reportLine`'s
+  format (the docking states print lower case), `boardExport`, `exportFileName`, `BOARD_WORDS`. Proof: a human read
+  (his), not done yet.
 
 - [ ] **Task 24: `SONG_SYSTEM.md`, `CLAUDE.md`, `roadmap.md` — the pin's new parts and the pointers**
 
