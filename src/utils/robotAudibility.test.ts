@@ -52,9 +52,11 @@ describe('isDockMuted reads whether the robot is in its station (backlog 84, spe
     expect(isRobotEmitting('none', false, DockingState.Docked)).toBeFalsy(); // audible, but no sounding set given
   });
 
-  it('only charging mutes a Docked or Undocking robot; every other activity is heard', () => {
+  it('only offstage or emerging mutes a Docked or Undocking robot; every other activity is heard', () => {
     for (const docking of IN_STATION) {
-      for (const activity of NOT_IN) expect(isDockMuted(docking, activity), `${docking}/${activity}`).toBe(false);
+      for (const activity of NOT_IN.filter((a) => a !== 'emerging')) {
+        expect(isDockMuted(docking, activity), `${docking}/${activity}`).toBe(false);
+      }
     }
   });
 
@@ -85,6 +87,36 @@ describe('isDockMuted reads whether the robot is in its station (backlog 84, spe
     expect(isRobotEmitting('none', false, DockingState.Docked, 'leaving', false)).toBe(false);
     expect(isRobotEmitting('none', false, DockingState.Docked, 'offstage', true)).toBe(false);
     expect(isRobotEmitting('solo', true, DockingState.Docked, 'offstage', true)).toBe(true);
+  });
+});
+
+// Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.7): the dock's silence covers the slide out from behind cover.
+describe("isDockMuted: the dock's silence covers the slide out (roadmap 107)", () => {
+  it('an Undocking or Docked robot that is emerging is dock-muted', () => {
+    expect(isDockMuted(DockingState.Undocking, 'emerging')).toBe(true);
+    expect(isDockMuted(DockingState.Docked, 'emerging')).toBe(true);
+  });
+
+  it('a late robot still leaving or hiding is heard, Docked or Undocking', () => {
+    for (const docking of [DockingState.Docked, DockingState.Undocking]) {
+      for (const activity of ['leaving', 'hiding'] as const) {
+        expect(isDockMuted(docking, activity), `${docking}/${activity}`).toBe(false);
+      }
+    }
+  });
+
+  it('an Active or Recalled robot that is emerging is heard', () => {
+    expect(isDockMuted(DockingState.Active, 'emerging')).toBe(false);
+    expect(isDockMuted(DockingState.Recalled, 'emerging')).toBe(false);
+    expect(isRobotAudible('none', false, DockingState.Active, 'emerging')).toBe(true);
+  });
+
+  it('Mute and Solo as today: a soloed robot sliding out is heard, a muted one never', () => {
+    expect(isRobotAudible('none', false, DockingState.Undocking, 'emerging')).toBe(false);
+    expect(isRobotAudible('highlight', false, DockingState.Undocking, 'emerging')).toBe(false);
+    expect(isRobotAudible('solo', true, DockingState.Undocking, 'emerging')).toBe(true);
+    expect(isRobotAudible('none', true, DockingState.Undocking, 'emerging')).toBe(false); // another robot's Solo
+    expect(isRobotAudible('mute', false, DockingState.Active, 'emerging')).toBe(false);
   });
 });
 

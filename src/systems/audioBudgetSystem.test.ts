@@ -511,7 +511,8 @@ describe('audioBudgetSystem', () => {
     });
 
     it('at Full, docking a robot names it on the next reconcile where nothing stood by before', () => {
-      setRoster(roster(12));
+      // r4 is out at work when it docks ('transit'); the fixture's 'emerging' is now inside the dock's silence.
+      setRoster(roster(12).map((r) => (r.id === 'r4' ? { ...r, activity: 'transit' as const } : r)));
       startAudioBudget();
       expect(engineStandBy).toHaveBeenLastCalledWith([]);
 
@@ -684,12 +685,12 @@ describe('audioBudgetSystem', () => {
       expect(sounding()).not.toContain('r4');
     });
 
-    it('leaving charging recomputes too: the robot sounds again', () => {
-      setRoster(homebound('offstage'));
+    it('leaving the dock\'s silence recomputes too: past emerging, the robot sounds again', () => {
+      setRoster(homebound('emerging'));
       startAudioBudget();
       expect(engineStandBy).toHaveBeenLastCalledWith(['r4']);
 
-      update('r4', { activity: 'emerging' });
+      update('r4', { activity: 'transit' });
 
       expect(engineStandBy).toHaveBeenLastCalledWith([]);
       expect(sounding()).toContain('r4');
@@ -709,6 +710,54 @@ describe('audioBudgetSystem', () => {
       expect(isRobotAudible).not.toHaveBeenCalled();
       expect(engineSet).not.toHaveBeenCalled();
       expect(engineStandBy).not.toHaveBeenCalled();
+    });
+  });
+
+  // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.7): the dock's silence covers the slide out, so the key's bit is
+  // "offstage or emerging" and the move between the two recomputes nothing.
+  describe("the dock's silence covers the slide out (roadmap 107)", () => {
+    const undocking = (activity: Robot['activity']): Robot[] =>
+      roster(12).map((r) => (r.id === 'r4' ? { ...r, docking: DockingState.Undocking, activity } : r));
+
+    it('an Undocking robot that is emerging is stood by and out of the sounding set', () => {
+      setRoster(undocking('emerging'));
+      startAudioBudget();
+
+      expect(engineStandBy).toHaveBeenLastCalledWith(['r4']);
+      expect(sounding()).not.toContain('r4');
+    });
+
+    it('a soloed Undocking robot that is emerging sounds alone', () => {
+      setRoster(undocking('emerging').map((r) => (r.id === 'r4' ? { ...r, audioMode: 'solo' as const } : r)));
+      startAudioBudget();
+
+      expect(sounding()).toEqual(['r4']);
+    });
+
+    it('the move offstage to emerging does not re-evaluate', () => {
+      setRoster(undocking('offstage'));
+      startAudioBudget();
+      vi.mocked(isRobotAudible).mockClear();
+      engineSet.mockClear();
+      engineStandBy.mockClear();
+
+      update('r4', { activity: 'emerging' });
+
+      expect(isRobotAudible).not.toHaveBeenCalled();
+      expect(engineSet).not.toHaveBeenCalled();
+      expect(engineStandBy).not.toHaveBeenCalled();
+    });
+
+    it('the move hiding to offstage does re-evaluate', () => {
+      setRoster(roster(12).map((r) => (r.id === 'r4' ? { ...r, docking: DockingState.Docked, activity: 'hiding' as const } : r)));
+      startAudioBudget();
+      vi.mocked(isRobotAudible).mockClear();
+      engineStandBy.mockClear();
+
+      update('r4', { activity: 'offstage' });
+
+      expect(isRobotAudible).toHaveBeenCalled();
+      expect(engineStandBy).toHaveBeenLastCalledWith(['r4']);
     });
   });
 

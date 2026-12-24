@@ -669,7 +669,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
 
 ### Phase 4: The sound's rule and the last bar's time
 
-- [ ] **Task 11: `robotAudibility.ts`, `audioBudgetSystem.ts` — the dock's silence covers the slide out**
+- [x] **Task 11: `robotAudibility.ts`, `audioBudgetSystem.ts` — the dock's silence covers the slide out**
 
   **Description:** `isDockMuted(docking, activity)` is Docked or Undocking **and** `activity` is `'offstage'` or
   `'emerging'`. `audioBudgetSystem.ts`'s `signature()` bit becomes "`activity` is `'offstage'` or `'emerging'`".
@@ -680,10 +680,10 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `'offstage'` → `'emerging'` does not recompute; `'hiding'` → `'offstage'` does.
 
   **Acceptance criteria:**
-  - [ ] True for Docked or Undocking with `'offstage'` or `'emerging'`; false for `'leaving'`, `'hiding'` and every
+  - [x] True for Docked or Undocking with `'offstage'` or `'emerging'`; false for `'leaving'`, `'hiding'` and every
         Active or Recalled robot (spec §1.7, §5.1).
-  - [ ] Mute and Solo as today: a soloed robot out of sight is audible (spec §1.7).
-  - [ ] The budget's key does not change between `'offstage'` and `'emerging'`.
+  - [x] Mute and Solo as today: a soloed robot out of sight is audible (spec §1.7).
+  - [x] The budget's key does not change between `'offstage'` and `'emerging'`.
 
   **Mutants:** `'emerging'` left out of `isDockMuted`; the key's bit left on `'offstage'` alone; `'hiding'` counted
   as dock-muted.
@@ -697,6 +697,19 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   `src/systems/audioBudgetSystem.ts`, `src/systems/audioBudgetSystem.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** a new export `isOutOfSight(activity)` (`'offstage'` or
+  `'emerging'`) is the one rule both readers share: `isDockMuted` is Docked or Undocking and `isOutOfSight`, and
+  `signature()`'s bit is `isOutOfSight`. RED first: a new describe in each test file (Undocking and Docked
+  `'emerging'` muted; `'leaving'`/`'hiding'` heard; Active and Recalled `'emerging'` heard; Solo heard, Mute silent;
+  the budget stands an Undocking `'emerging'` robot by, a soloed one sounds alone, `'offstage'` → `'emerging'` does not
+  re-evaluate, `'hiding'` → `'offstage'` does). Existing cases that changed: the "only charging mutes" loop now leaves
+  `'emerging'` out; "leaving charging recomputes too" became `'emerging'` → `'transit'`; "at Full, docking a robot"
+  starts r4 on `'transit'` (the fixture's default `'emerging'` is now inside the dock's silence). All three mutants
+  killed. Verification set: 3 files, 232 passed; every test related to the two changed files: 138 files, 9,438
+  passed, 1 skipped; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed twice, APPROVE both times;
+  fixed the fixture's activity and a stale `mutedIds` comment. Older test titles and `Robot.ts`'s comment that still
+  say "charging" or "in its station" are left for Task 32.
 
 - [ ] **Task 12: `stageCues.ts`, `workLoop.ts` — the last bar's time reaches the loop**
 

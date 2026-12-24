@@ -7,11 +7,19 @@ import { DockingState, type Robot, type RobotActivity } from '@/types/Robot';
  *
  * "In the station" is read from the work loop's `activity` too (backlog 84, docs/specs/PLAY_UNTIL_IN_THE_STATION.md
  * §1.3): the battery lands a robot on Docked while it is still swimming home, so a Docked robot that is `'leaving'`
- * or `'hiding'` is heard; the silence begins at `'offstage'`. `activity` is required so no reader can leave it out;
- * an undefined one (a robot not yet in the store) is not in the station, as an undefined `docking` is not.
+ * or `'hiding'` is heard; the silence begins at `'offstage'` and covers the slide out, `'emerging'` (roadmap 107,
+ * docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.7). An Active `'emerging'` robot is heard. `activity` is required so no reader
+ * can leave it out; an undefined one (a robot not yet in the store) is not in the station, as an undefined `docking`
+ * is not.
  */
 export function isDockMuted(docking: DockingState | undefined, activity: RobotActivity | undefined): boolean {
-  return (docking === DockingState.Docked || docking === DockingState.Undocking) && activity === 'offstage';
+  return (docking === DockingState.Docked || docking === DockingState.Undocking) && isOutOfSight(activity);
+}
+
+/** The two activities the dock's silence covers: behind cover (`'offstage'`) and sliding out (`'emerging'`). The
+ *  budget's key reads the same bit, so the move between the two recomputes nothing. */
+export function isOutOfSight(activity: RobotActivity | undefined): boolean {
+  return activity === 'offstage' || activity === 'emerging';
 }
 
 /**
