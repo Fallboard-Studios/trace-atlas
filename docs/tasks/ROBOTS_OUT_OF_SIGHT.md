@@ -121,7 +121,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
 
 ### Phase 0: The baseline (on `docs/archive-106`, before any code)
 
-- [ ] **Task 1: the baseline — `main`'s door report at 20, 110 and 200 BPM**
+- [x] **Task 1: the baseline — `main`'s door report at 20, 110 and 200 BPM**
 
   **Description:** Run `npm run sketch:songs` on today's code (the docs branch carries `main`'s source) and copy
   `formatDoorReport`'s table (member exits, late members and share, the door wait's median, p90 and longest,
@@ -131,7 +131,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Proof:** Read — the table in this file matches the run's output (`scripts/sketch/out/song-run.md`).
 
   **Acceptance criteria:**
-  - [ ] The three tempo rows are in Results, with the date and the commit they were run on (spec §5.3).
+  - [x] The three tempo rows are in Results, with the date and the commit they were run on (spec §5.3).
 
   **Verification:** `npm run sketch:songs` completes; the rows are copied.
 
@@ -140,6 +140,11 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Files:** `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-24), on `docs/archive-106`:** `npm run sketch:songs` run once at 27a54fdb (2 harness files, both
+  passed, 32 s); its source is `main`'s at de4ee2bf. The door report's three rows are in "Results: baseline": no late
+  members, no turn-backs, nothing charging in view, at every tempo; the door wait's median 16.8 s to 18.8 s and its
+  longest 23.5 s. Gate 2 reads the new sim's late members against these zeros.
 
 ---
 
@@ -1283,7 +1288,15 @@ the trip "from here" searched with the spots the others hold; a lone spawn's Act
 
 ### Results: baseline (Task 1)
 
-_Not yet run._
+Run 2026-12-24 on `docs/archive-106` at 27a54fdb, whose `src/` and `scripts/` are `main`'s at de4ee2bf (no diff
+between them). `npm run sketch:songs`, the table "The loop sim on the song step (121 placed worlds, 10 minutes, the
+door on)" from `formatDoorReport`, copied from `scripts/sketch/out/song-run.md`:
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 548 | 0 (0.0 %) | 16.8 s, 21.1 s, 23.2 s | 0 | 0 | 0.0 s |
+| 110 | 2250 | 0 (0.0 %) | 17.7 s, 21.2 s, 23.5 s | 0 | 0 | 0.0 s |
+| 200 | 1965 | 0 (0.0 %) | 18.8 s, 21.4 s, 23.5 s | 0 | 0 | 0.0 s |
 
 ### Results: the sim (Task 27)
 
