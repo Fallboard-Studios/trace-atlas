@@ -1082,6 +1082,21 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(written).toEqual(['transit', 'working']); // never 'offstage', never 'emerging'
     });
 
+    it("'active' mid-slide with no ready site: at the reverse's end it decides from short and waits there, the spot let go", () => {
+      const { el, written, unsubscribe } = holdingAtSpot();
+      const short = get('r1').position;
+      hideOnBar('r1', 2);
+      const slide = getTimeline('slide-r1')!;
+      slide.progress(0.5);
+      land('r1', 'active', 'active'); // a is still cooling down from the job
+      expect(get('r1').activity).toBe('hiding');
+      slide.progress(0);
+      unsubscribe();
+      expect(written).toEqual(['waiting']);
+      expect(distance(get('r1').position, short)).toBeLessThan(1e-6);
+      expect(distance(xy(el), short)).toBeLessThan(0.01);
+    });
+
     it('a power-off during the reverse: the slide keeps running backwards after the power-on, and the robot resumes', () => {
       const { el } = holdingAtSpot();
       hideOnBar('r1', 2);
@@ -1099,15 +1114,22 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('working'); // resumed: a, where it held
     });
 
-    it('a second Active landing during the reverse does not turn it forward again', () => {
-      holdingAtSpot();
+    it('a second Active landing during the reverse changes nothing: the same reverse, and one resume at its end', () => {
+      const { a, written, unsubscribe } = holdingAtSpot();
       hideOnBar('r1', 2);
       const arc = getTimeline('slide-r1')!;
       arc.progress(0.5);
+      clock = 1e6;
       land('r1', 'active', 'active');
       land('r1', 'recalled', 'recalled'); // 'recalled' leaves a hiding robot alone
       land('r1', 'active', 'active');
+      expect(getTimeline('slide-r1')).toBe(arc);
       expect(arc.reversed()).toBe(true);
+      expect(get('r1').activity).toBe('hiding');
+      arc.progress(0);
+      unsubscribe();
+      expect(written).toEqual(['transit', 'working']);
+      expect(get('r1').siteId).toBe(a.id);
     });
 
     it('recalled again during the reverse: at its end it leaves again and holds at its spot for a fresh slide', () => {
@@ -3294,6 +3316,137 @@ describe('workLoop — hideOnBar: the slide behind cover (roadmap 107 Task 14, s
     hideOnBar('r1', SECONDS);
     useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'active' });
     getTimeline('slide-r1')!.progress(1);
+    getTimeline('slide-r1')!.progress(0);
+    expect(get('r1').activity).not.toBe('hiding');
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    for (const spy of spies) spy.mockRestore();
+  });
+});
+
+// ========================================
+// ROADMAP 107 TASK 15 — TURN-BACK AT THE COVER
+// ========================================
+describe('workLoop — turnBackAtCover: Active again before it is hidden (roadmap 107 Task 15, spec §1.4 "Turn-back")', () => {
+  /** r1 Recalled, gone from a start whose front-row spot is cover, holding at its `short` ('hiding', no slide), every
+   *  activity it is written from here on recorded in order. */
+  function holdingAtCover() {
+    registerLocale(WORLD, []);
+    const from = startFor('foreground', 'cover');
+    const spot = spotFor('foreground', from);
+    expect(distance(spot.short, spot.hidden)).toBeGreaterThan(1);
+    const [m] = world([recalledAt('r1', from)]);
+    next('r1');
+    finish('swim-r1');
+    expect(get('r1').activity).toBe('hiding');
+    expect(getHeldSpot('r1')).toEqual(spot);
+    const written: (string | undefined)[] = [];
+    const unsubscribe = useLocaleStore.subscribe((state, prev) => {
+      const is = state.locales[LOCALE]?.robots.find((r) => r.id === 'r1')?.activity;
+      const was = prev.locales[LOCALE]?.robots.find((r) => r.id === 'r1')?.activity;
+      if (is !== was) written.push(is);
+    });
+    return { spot, el: m.el, written, unsubscribe };
+  }
+
+  /** The activities a resume writes first: off to a site, or a wait where it is. */
+  const RESUMED = ['transit', 'waiting'];
+
+  it("'active' in the hold: it resumes at once from short, the spot let go, no slide", () => {
+    const { spot, el, written, unsubscribe } = holdingAtCover();
+    land('r1', 'active', 'active');
+    unsubscribe();
+    expect(RESUMED).toContain(written[0]);
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(distance(get('r1').position, spot.short)).toBeLessThan(1e-6);
+    expect(isShown(el)).toBe(true);
+  });
+
+  it("'active' mid-slide: the slide reverses from where it is, nothing resumes until it ends, then it decides from short with the spot let go", () => {
+    const { spot, el, written, unsubscribe } = holdingAtCover();
+    hideOnBar('r1', 2);
+    const slide = getTimeline('slide-r1')!;
+    slide.progress(0.5);
+    const mid = xy(el);
+    land('r1', 'active', 'active');
+
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(slide.reversed()).toBe(true);
+    expect(slide.progress()).toBeCloseTo(0.5, 6); // from where it is: not finished first
+    expect(distance(xy(el), mid)).toBeLessThan(0.01);
+    expect(get('r1').activity).toBe('hiding');
+    expect(getHeldSpot('r1')).toEqual(spot); // let go at the resume, not at the turn
+    slide.progress(0.25);
+    expect(distance(xy(el), spot.short)).toBeLessThan(distance(mid, spot.short)); // back the way it went
+    expect(get('r1').activity).toBe('hiding');
+    expect(written).toEqual([]);
+
+    slide.progress(0);
+    unsubscribe();
+    expect(getTimeline('slide-r1')).toBeUndefined(); // killed at the reverse's end
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(RESUMED).toContain(written[0]);
+    expect(written).not.toContain('offstage');
+    expect(distance(get('r1').position, spot.short)).toBeLessThan(0.01);
+    expect(distance(xy(el), spot.short)).toBeLessThan(0.01);
+    expect(isShown(el)).toBe(true);
+  });
+
+  it("a second 'active' mid-reverse changes nothing: the same reverse, the spot still held, one resume at its end", () => {
+    const { spot, written, unsubscribe } = holdingAtCover();
+    hideOnBar('r1', 2);
+    const slide = getTimeline('slide-r1')!;
+    slide.progress(0.5);
+    land('r1', 'active', 'active');
+    slide.progress(0.3);
+    land('r1', 'active', 'active');
+
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(slide.reversed()).toBe(true);
+    expect(slide.progress()).toBeCloseTo(0.3, 6);
+    expect(get('r1').activity).toBe('hiding');
+    expect(getHeldSpot('r1')).toEqual(spot);
+    expect(written).toEqual([]);
+
+    slide.progress(0);
+    unsubscribe();
+    expect(written.filter((a) => RESUMED.includes(a!))).toHaveLength(1);
+    expect(getHeldSpot('r1')).toBeUndefined();
+  });
+
+  it('a later hide after a turn-back mid-slide plays a fresh slide', () => {
+    const { unsubscribe } = holdingAtCover();
+    unsubscribe();
+    hideOnBar('r1', 2);
+    const first = getTimeline('slide-r1')!;
+    first.progress(0.5);
+    land('r1', 'active', 'active');
+    first.progress(0);
+    land('r1', 'recalled', 'recalled');
+    if (get('r1').activity === 'leaving') finish('swim-r1');
+    expect(get('r1').activity).toBe('hiding');
+
+    hideOnBar('r1', 1.5);
+    const fresh = getTimeline('slide-r1')!;
+    expect(fresh).not.toBe(first);
+    expect(fresh.duration()).toBeCloseTo(1.5, 6);
+    expect(fresh.reversed()).toBe(false);
+  });
+
+  it('a turn-back in the hold and in the slide touches no AudioEngine function (Strict Separation)', () => {
+    const spies = Object.entries(AudioEngine)
+      .filter(([, v]) => typeof v === 'function')
+      .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+    expect(spies.length).toBeGreaterThan(10);
+    const { unsubscribe } = holdingAtCover();
+    unsubscribe();
+    land('r1', 'active', 'active'); // in the hold
+    land('r1', 'recalled', 'recalled');
+    if (get('r1').activity === 'leaving') finish('swim-r1');
+    expect(get('r1').activity).toBe('hiding');
+    hideOnBar('r1', 2);
+    getTimeline('slide-r1')!.progress(0.5);
+    land('r1', 'active', 'active'); // in the slide
     getTimeline('slide-r1')!.progress(0);
     expect(get('r1').activity).not.toBe('hiding');
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();

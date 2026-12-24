@@ -878,7 +878,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   both; nits left for Crawford's call: `worldTransition.ts:169`'s comment still names `enterOnBar` (out of Files);
   `stationArc`'s `'despawn'` path has no caller now (Slice C); the outside-write fallback spot is not held.
 
-- [ ] **Task 15: `workLoop.ts` — turn-back at the cover**
+- [x] **Task 15: `workLoop.ts` — turn-back at the cover**
 
   **Description:** `turnBackAtPort` becomes `turnBackAtCover`. `'active'` during `'hiding'` with no slide running:
   the spot is let go and the robot resumes at once. Mid-slide: the slide's end is unhooked, it reverses from where
@@ -892,8 +892,8 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   fresh slide.
 
   **Acceptance criteria:**
-  - [ ] The three cases of spec §1.4 "Turn-back".
-  - [ ] The loop calls no engine function through a turn-back in the hold or in the slide.
+  - [x] The three cases of spec §1.4 "Turn-back".
+  - [x] The loop calls no engine function through a turn-back in the hold or in the slide.
 
   **Mutants:** the reverse replaced by finishing the slide; the resume at the reverse's start; the spot kept; the
   reversed timeline left registered (the next `hideOnBar` a no-op).
@@ -905,6 +905,23 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** the behaviour came with Task 14 (`slideBack`), as its Done line
+  said; this task is the rename `turnBackAtPort` → `turnBackAtCover` (the call site and two comments) and the tests that
+  pin it. They passed on first run, so the mutants are the proof. A new describe on the whole placed world, where the spot
+  is cover and `getHeldSpot` shows it (the older turn-back describe's fixture leaves by the edge, so it holds none): the
+  hold resumes at once from `short` with the spot gone and no slide; mid-slide, the same timeline reversed at the same
+  progress with the body where it was, `'hiding'` and the spot held through the reverse, nothing written until its end,
+  then killed, the spot gone, the robot deciding from `short` (store and body), never `'offstage'`; a second `'active'`
+  mid-reverse keeps the reverse, its progress and the spot, and one resume follows; a later `hideOnBar` after a turn-back
+  plays a fresh slide; no engine call through a turn-back in the hold and in the slide. The older describe gained a
+  mid-slide case with no ready site (it waits at `short`) and a fuller second-`'active'` case. All four mutants killed:
+  the reverse replaced by finishing the slide, the resume at the reverse's start, the spot kept (in the hold and at the
+  reverse's end, each killed alone), the reversed timeline left registered. Verification: 196 passed; `build:types`
+  clean; lint 0 errors, the 4 standing warnings. Reviewed once, APPROVE, nothing required; nits left: the two
+  older-describe cases overlap the new describe (kept: they run in the edge world and pin the wait); the Strict Separation
+  pins restore their spies only on a pass (the file's pattern throughout); the docs that name `turnBackAtPort`
+  (ANIMATION_SYSTEM, ROBOT_LIFECYCLE) wait for Tasks 34-36.
 
 - [ ] **Task 16: `workLoop.ts` — a recalled robot waits until it's time, then leaves**
 

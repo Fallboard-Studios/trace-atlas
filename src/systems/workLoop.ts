@@ -978,7 +978,7 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
  * the bob is dropped — either way it leaves now. Working or emerging, the leg finishes first
  * and its next() sends it off. `'active'`: offstage, it exits; leaving, it turns back (its spot let
  * go) and goes to work; hiding, it turns back where it holds — at once while it holds there, else
- * the slide reverses and it resumes at the reverse's end (turnBackAtPort). `'docked'`: nothing — the
+ * the slide reverses and it resumes at the reverse's end (turnBackAtCover). `'docked'`: nothing — the
  * slide ends in 'offstage' on its own.
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
@@ -1001,7 +1001,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
       loop.spots.delete(robotId);
       resume(loop, settle(loop, robot));
     } else if (robot.activity === 'hiding') {
-      turnBackAtPort(loop, robot);
+      turnBackAtCover(loop, robot);
     }
   }
 }
@@ -1011,7 +1011,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
  * Mid-slide, the slide backs out from where it is and the robot resumes at the reverse's end (slideBack). The volume's
  * return is the engine's (landOnActive → cancelExitFade).
  */
-function turnBackAtPort(loop: LoopRun, robot: Robot): void {
+function turnBackAtCover(loop: LoopRun, robot: Robot): void {
   const slide = getTimeline(`slide-${robot.id}`);
   if (!slideRunning(robot.id) || !slide) {
     loop.spots.delete(robot.id);
