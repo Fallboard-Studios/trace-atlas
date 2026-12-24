@@ -181,7 +181,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
   `build:types` fails; the file goes in Task 29). `build:types` and lint clean; `layerSwitch`, `midgroundSilhouettes`
   and `stations` tests pass (3 files, 98 tests). Reviewer: APPROVE, the one nit is this Files-line gap.
 
-- [ ] **Task 3: `svgElementSolid.ts` — the solid shapes of a renderer's JSX**
+- [x] **Task 3: `svgElementSolid.ts` — the solid shapes of a renderer's JSX**
 
   **Description:** `svgElementSolid(node: ReactNode): SolidShape[]`, beside `svgElementExtent`. It expands the same
   element tree and returns, for each opaque filled shape, its `extent` and a `contains(x, y)` test: rect, circle,
@@ -195,12 +195,12 @@ checks at every task: its Verification command, then `npm run build:types` and `
   an unsupported transform throws.
 
   **Acceptance criteria:**
-  - [ ] A rect, a circle, an ellipse, a polygon, a rotated group's rect and an M/L/A/Z path each contain the points
+  - [x] A rect, a circle, an ellipse, a polygon, a rotated group's rect and an M/L/A/Z path each contain the points
         inside the drawn shape and no others (spec §1.3, §5.1).
-  - [ ] `fill="none"`, no fill, `opacity < 1`, `fill-opacity < 1`, a `SILHOUETTE_DECORATION` element and `defs`
+  - [x] `fill="none"`, no fill, `opacity < 1`, `fill-opacity < 1`, a `SILHOUETTE_DECORATION` element and `defs`
         yield no shape (spec §1.3 "Not solid", §7.1 A12).
-  - [ ] An unsupported transform or path command throws.
-  - [ ] `svgElementExtent.test.tsx` passes unmodified.
+  - [x] An unsupported transform or path command throws.
+  - [x] `svgElementExtent.test.tsx` passes unmodified.
 
   **Mutants:** bounding box in place of shape (`contains` true anywhere in the extent); a stroke-only element
   counted; an ancestor group's `opacity` ignored; the rotation dropped.
@@ -213,6 +213,20 @@ checks at every task: its Verification command, then `npm run build:types` and `
   `src/utils/svgElementExtent.ts` (exports only)
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `svgElementSolid` walks the same tree as
+  `svgElementExtent` and returns each opaque filled shape's extent (from the shared `shapeExtent`, so it throws exactly
+  where the extent does, even on an element that would not be solid) and a `contains` test, read in the shape's own
+  coordinates through the inverse of its rotations; polygons and paths by the nonzero winding rule, an arc cut into
+  half-degree chords. A fill is inherited from a group as SVG does; a line has no inside; a shape of no size draws
+  nothing. One change beyond exports in `svgElementExtent.ts`: `arcPoints` splits into `arcCentre` (the F.6.5
+  conversion, exported) and `arcPoints`, so the arc maths is not copied; the path token pattern becomes the exported
+  `PATH_TOKEN`. Behaviour unchanged: `svgElementExtent.test.tsx` passes unmodified. The test also runs every rooftop
+  greeble and scenery family (8 seeds each): none throws, each yields solids, each inside its measured box. All four
+  mutants caught. 74 tests pass in the two files; lint and `build:types` clean. Reviewer: APPROVE, four nits (the
+  `arcCentre` split above; the shared readers' error prefix reads "svgElementExtent:"; spec §5.1 names
+  `svgElementSolid.test.ts` and cells where the task, rightly, names `.tsx` and points; the renderer runs are smoke
+  checks, real worlds come in Task 5).
 
 - [ ] **Task 4: `cover.ts` — the mask and its summed-area table**
 

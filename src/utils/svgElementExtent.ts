@@ -10,7 +10,7 @@
 // groups, widened by half the stroke width when stroked, and expands plain function components.
 // Light and water (SILHOUETTE_DECORATION) and `defs` are not silhouette and are skipped. Anything
 // it can't measure exactly — another transform, a curve command, text — throws rather than
-// under-report.
+// under-report. Its readers are exported for svgElementSolid, which walks the same elements.
 
 // ========================================
 // IMPORTS
@@ -30,13 +30,13 @@ export interface Extent {
 }
 
 /** Where a shape's own coordinates land: the composed rotations of its groups. */
-interface Frame {
+export interface Frame {
   /** Total rotation, degrees. */
   deg: number;
   map: (p: Vec2) => Vec2;
 }
 
-type Props = Record<string, unknown>;
+export type Props = Record<string, unknown>;
 
 // ========================================
 // CONSTANTS
@@ -49,17 +49,20 @@ export const SILHOUETTE_DECORATION: readonly (readonly [string, string])[] = [
 ];
 
 /** Elements that draw nothing themselves. */
-const NOT_DRAWN = new Set(['defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'filter', 'title', 'desc']);
+export const NOT_DRAWN = new Set(['defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'filter', 'title', 'desc']);
 
 /** Elements whose children draw, in the same place. */
-const CONTAINERS = new Set(['g', 'svg']);
+export const CONTAINERS = new Set(['g', 'svg']);
 
-const IDENTITY: Frame = { deg: 0, map: (p) => p };
+export const IDENTITY: Frame = { deg: 0, map: (p) => p };
+
+/** A path's tokens: command letters and numbers. */
+export const PATH_TOKEN = /[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g;
 
 // ========================================
 // HELPERS
 // ========================================
-const num = (v: unknown, fallback = 0): number => (v === undefined || v === null ? fallback : Number(v));
+export const num = (v: unknown, fallback = 0): number => (v === undefined || v === null ? fallback : Number(v));
 
 function rotated(frame: Frame, deg: number, cx: number, cy: number): Frame {
   const c = Math.cos((deg * Math.PI) / 180);
@@ -71,7 +74,7 @@ function rotated(frame: Frame, deg: number, cx: number, cy: number): Frame {
 }
 
 /** A group's frame: `rotate(deg)` or `rotate(deg cx cy)` only. */
-function groupFrame(frame: Frame, transform: unknown): Frame {
+export function groupFrame(frame: Frame, transform: unknown): Frame {
   if (transform === undefined || transform === null || transform === '') return frame;
   const m = String(transform).match(/^\s*rotate\(\s*([-\d.e]+)(?:[\s,]+([-\d.e]+)[\s,]+([-\d.e]+))?\s*\)\s*$/);
   if (!m) throw new Error(`svgElementExtent: unsupported transform "${String(transform)}"`);
@@ -90,21 +93,31 @@ function union(a: Extent | null, b: Extent | null): Extent | null {
   return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
 }
 
-function polygonPoints(points: unknown): Vec2[] {
+export function polygonPoints(points: unknown): Vec2[] {
   const n = String(points ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
   const out: Vec2[] = [];
   for (let i = 0; i + 1 < n.length; i += 2) out.push({ x: n[i], y: n[i + 1] });
   return out;
 }
 
+/** An unrotated elliptical arc in centre form: centre, radii, start angle and signed sweep (radians). */
+export interface ArcCentre {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  t0: number;
+  dt: number;
+}
+
 /**
- * An unrotated elliptical arc's extreme points (SVG's endpoint → centre conversion, F.6.5): its
- * two ends plus every axis extreme of its ellipse that the sweep passes.
+ * SVG's endpoint → centre conversion (F.6.5) for an unrotated arc from `p0` to `p1`, its radii
+ * grown when too small to span the ends; null when a radius is zero (a straight line).
  */
-function arcPoints(p0: Vec2, rxIn: number, ryIn: number, large: boolean, sweep: boolean, p1: Vec2): Vec2[] {
+export function arcCentre(p0: Vec2, rxIn: number, ryIn: number, large: boolean, sweep: boolean, p1: Vec2): ArcCentre | null {
   let rx = Math.abs(rxIn);
   let ry = Math.abs(ryIn);
-  if (rx === 0 || ry === 0) return [p0, p1];
+  if (rx === 0 || ry === 0) return null;
   const hx = (p0.x - p1.x) / 2;
   const hy = (p0.y - p1.y) / 2;
   const grow = (hx * hx) / (rx * rx) + (hy * hy) / (ry * ry);
@@ -122,7 +135,17 @@ function arcPoints(p0: Vec2, rxIn: number, ryIn: number, large: boolean, sweep: 
   let dt = Math.atan2((-hy - cyp) / ry, (-hx - cxp) / rx) - t0;
   if (sweep && dt < 0) dt += 2 * Math.PI;
   if (!sweep && dt > 0) dt -= 2 * Math.PI;
+  return { cx, cy, rx, ry, t0, dt };
+}
 
+/**
+ * An unrotated elliptical arc's extreme points: its two ends plus every axis extreme of its
+ * ellipse that the sweep passes.
+ */
+function arcPoints(p0: Vec2, rxIn: number, ryIn: number, large: boolean, sweep: boolean, p1: Vec2): Vec2[] {
+  const arc = arcCentre(p0, rxIn, ryIn, large, sweep, p1);
+  if (!arc) return [p0, p1];
+  const { cx, cy, rx, ry, t0, dt } = arc;
   const points = [p0, p1];
   const [lo, hi] = dt >= 0 ? [t0, t0 + dt] : [t0 + dt, t0];
   for (let q = Math.ceil(lo / (Math.PI / 2)); q * (Math.PI / 2) <= hi; q++) {
@@ -134,7 +157,7 @@ function arcPoints(p0: Vec2, rxIn: number, ryIn: number, large: boolean, sweep: 
 
 /** An M/L/A/Z path's extreme points (absolute commands only). */
 function pathPoints(d: string, frame: Frame): Vec2[] {
-  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? [];
+  const tokens = d.match(PATH_TOKEN) ?? [];
   const points: Vec2[] = [];
   let i = 0;
   let cmd = '';
@@ -156,7 +179,7 @@ function pathPoints(d: string, frame: Frame): Vec2[] {
 }
 
 /** One shape's extent in the scene, before its stroke. */
-function shapeExtent(type: string, p: Props, frame: Frame): Extent | null {
+export function shapeExtent(type: string, p: Props, frame: Frame): Extent | null {
   switch (type) {
     case 'rect': {
       const x = num(p.x); const y = num(p.y); const w = num(p.width); const h = num(p.height);
@@ -198,7 +221,7 @@ function withStroke(e: Extent | null, p: Props): Extent | null {
   return { x0: e.x0 - half, y0: e.y0 - half, x1: e.x1 + half, y1: e.y1 + half };
 }
 
-const isDecoration = (p: Props) => SILHOUETTE_DECORATION.some(([attr, value]) => p[attr] === value);
+export const isDecoration = (p: Props) => SILHOUETTE_DECORATION.some(([attr, value]) => p[attr] === value);
 
 function walk(node: ReactNode, frame: Frame): Extent | null {
   if (node === null || node === undefined || typeof node === 'boolean' || typeof node === 'string' || typeof node === 'number') return null;
