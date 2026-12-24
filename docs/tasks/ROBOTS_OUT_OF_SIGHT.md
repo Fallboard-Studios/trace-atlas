@@ -498,7 +498,7 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   starting it from the front row's mask would save more, at the cost of a second build path, and was not done. Task
   25's line now names `rowCovers`. `build:types` and lint clean.
 
-- [ ] **Task 7c: `cover.ts`, `midgroundSilhouettes.ts`, `cover.test.ts` — the review's nits**
+- [x] **Task 7c: `cover.ts`, `midgroundSilhouettes.ts`, `cover.test.ts` — the review's nits**
 
   **Description:** Three small fixes. `cover.ts` gains the file header its neighbours have (roadmap 107, spec §1.3,
   what it holds). A factory's geometry is derived once per actor: `rooftopElement(actor, geometry)` takes the
@@ -508,8 +508,8 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Proof:** Read — no behaviour; the tests pass. No new test.
 
   **Acceptance criteria:**
-  - [ ] `factoryGeometry` runs once per factory in `actorSilhouettes` and in the cover's build.
-  - [ ] `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass.
+  - [x] `factoryGeometry` runs once per factory in `actorSilhouettes` and in the cover's build.
+  - [x] `cover.test.ts` and `midgroundSilhouettes.test.tsx` pass.
 
   **Verification:** `npx vitest run src/systems/cover.test.ts src/systems/midgroundSilhouettes.test.tsx`
 
@@ -518,6 +518,12 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Files:** `src/systems/cover.ts`, `src/systems/midgroundSilhouettes.ts`, `src/systems/cover.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `cover.ts` opens with a header naming roadmap 107,
+  spec §1.3, what the module holds and that its masks are runtime only. `rooftopElement(actor, geometry)` takes the
+  caller's `FactoryGeometry` as a required argument, so `factorySilhouettes`, `actorSolids` and the greeble test each
+  derive it once. The purity test compares the table entry by entry: 2 ms, from 380 to 840 ms. The tests of 7a's six
+  files, 333 tests, pass; `build:types` and lint clean.
 
 ### Checkpoint A: cover — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

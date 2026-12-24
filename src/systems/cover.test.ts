@@ -474,7 +474,8 @@ describe('findHideSpot: the nearest cover, or the nearer edge when there is none
     const table = cover.table.slice();
     const first = findHideSpot(cover, frozenBox, from, taken);
     expect(findHideSpot(cover, frozenBox, from, taken)).toEqual(first);
-    expect(cover.table).toEqual(table);
+    // Entry by entry: a deep toEqual over the table's 130,000 entries takes most of a second.
+    expect(cover.table.every((v, i) => v === table[i])).toBe(true);
   });
 });
 
@@ -691,8 +692,9 @@ describe('rowCovers: what OceanScene draws in front of each robot row, on the 12
       for (const a of w.actors) {
         const depth = depthOf(a);
         if (a.type !== ActorType.FACTORY || (depth !== 'foreground' && depth !== 'midground')) continue;
-        const { box } = factoryGeometry(a);
-        const roof = svgElementSolid(rooftopElement(a)).map((s) => movedSolid(s, box.x0, box.y0));
+        const geometry = factoryGeometry(a);
+        const { box } = geometry;
+        const roof = svgElementSolid(rooftopElement(a, geometry)).map((s) => movedSolid(s, box.x0, box.y0));
         const row = depth === 'foreground' ? 'foreground' : 'background';
         const cell = cellOnlyIn(roof, [box, ...boxesInFront(w, row, a)]);
         if (!cell) continue;

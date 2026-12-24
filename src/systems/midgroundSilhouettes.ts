@@ -19,7 +19,7 @@ import type { ReactNode } from 'react';
 import { getRecipeRow } from './factoryPlacementSystem';
 import { getTerrainProfile, type Step } from './terrainProfile';
 import type { Box } from '../types/Box';
-import { factoryGeometry } from '../components/actors/factoryGeometry';
+import { factoryGeometry, type FactoryGeometry } from '../components/actors/factoryGeometry';
 import { hashActorId } from '../components/actors/factoryBubbleProps';
 import { ROOFTOP_RENDERERS } from '../components/actors/greebles/rooftopGreebles';
 import { pipeBridgeLayout, type BridgeRect } from '../components/actors/scenery/pipeBridgeLayout';
@@ -59,8 +59,9 @@ const rectBox = (r: BridgeRect): Box => {
  * context Factory.tsx gives it (drawn in the body's translate, outside its scale).
  */
 function factorySilhouettes(actor: Actor): Box[] {
-  const { box } = factoryGeometry(actor);
-  const greeble = svgElementExtent(rooftopElement(actor));
+  const geometry = factoryGeometry(actor);
+  const { box } = geometry;
+  const greeble = svgElementExtent(rooftopElement(actor, geometry));
   return greeble ? [box, shifted(greeble, box.x0, box.y0)] : [box];
 }
 
@@ -100,14 +101,14 @@ export function placedWorld(localeId: string): { actors: Actor[]; ground: Step[]
 
 /**
  * A factory's rooftop greeble as its renderer draws it, with the context Factory.tsx gives it, in
- * the body's frame: shift it by `factoryGeometry(actor).box`'s top-left corner to reach the scene.
- * Null when there is none: no greeble, or a derelict factory's antenna, which goes dark and which
- * Factory.tsx doesn't draw.
+ * the body's frame. `geometry` is the factory's `factoryGeometry(actor)`, which every caller already
+ * holds: shift the greeble by its box's top-left corner to reach the scene. Null when there is
+ * none: no greeble, or a derelict factory's antenna, which goes dark and which Factory.tsx doesn't
+ * draw.
  */
-export function rooftopElement(actor: Actor): ReactNode {
+export function rooftopElement(actor: Actor, { width, height, frontCornerX }: FactoryGeometry): ReactNode {
   const type = actor.config?.rooftopGreeble;
   if (!type || (actor.config?.derelict && type === 'antennae')) return null;
-  const { width, height, frontCornerX } = factoryGeometry(actor);
   const buildingWidth = width * (actor.scaleX ?? 1);
   return ROOFTOP_RENDERERS[type]({
     buildingWidth,

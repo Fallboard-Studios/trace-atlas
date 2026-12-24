@@ -1,4 +1,16 @@
 // ========================================
+// cover (roadmap 107 Tasks 4 to 7b; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.3)
+// ========================================
+// Where a robot can go out of sight. For each robot row, a mask of the world at COVER_CELL units a
+// cell, a cell solid when its centre lies inside an opaque filled shape OceanScene draws in front of
+// that row: the renderers' own JSX read by svgElementSolid, the bridges and the ground from their
+// own layout. A summed-area table answers "is this box all solid" in four reads. findHideSpot
+// searches it for the nearest cover, or the world's nearer edge, and the spot just short of it where
+// the robot stops before it slides behind.
+//
+// Runtime only: the masks are cached per placed world (getRowCover), never stored in state.
+
+// ========================================
 // IMPORTS
 // ========================================
 import { drawnAtDepth, placedWorld, rooftopElement, sceneryElement } from './midgroundSilhouettes';
@@ -130,8 +142,9 @@ function shiftedSolid(s: SolidShape, dx: number, dy: number): SolidShape {
  */
 function actorSolids(actor: Actor): SolidShape[] {
   if (actor.type === ActorType.FACTORY) {
-    const { box } = factoryGeometry(actor);
-    const roof = svgElementSolid(rooftopElement(actor)).map((s) => shiftedSolid(s, box.x0, box.y0));
+    const geometry = factoryGeometry(actor);
+    const { box } = geometry;
+    const roof = svgElementSolid(rooftopElement(actor, geometry)).map((s) => shiftedSolid(s, box.x0, box.y0));
     return [rectSolid(box.x0, box.y0, box.x1, box.y1), ...roof];
   }
   if (actor.type === ActorType.SCENERY) return svgElementSolid(sceneryElement(actor));
