@@ -3,7 +3,17 @@
 // ========================================
 import { describe, it, expect, beforeAll } from 'vitest';
 
-import { anySolid, coverFromShapes, getRowCover, isAllSolid, nearestCover, rowCover, type RowCover } from './cover';
+import {
+  anySolid,
+  coverFromShapes,
+  findHideSpot,
+  getRowCover,
+  isAllSolid,
+  nearestCover,
+  rowCover,
+  type HideSpot,
+  type RowCover,
+} from './cover';
 import { placeDistrict } from './districts';
 import { getRecipeRow } from './factoryPlacementSystem';
 import { SIM_SEED_COORDS } from './lifecycleSim';
@@ -22,8 +32,9 @@ import { useAttenuationStyleStore } from '../stores/attenuationStyleStore';
 import { useLocaleStore } from '../stores/localeStore';
 import { getLocaleNoiseMap } from '../utils/noiseMaps';
 import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
-import { COVER_CELL, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
+import { COVER_CELL, EDGE_PREFERENCE, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
 import { ActorType, type Actor } from '../types/Actor';
+import type { Vec2 } from '../types/Vec2';
 
 // ========================================
 // HELPERS
@@ -285,6 +296,185 @@ describe('nearestCover: the nearest position at which a box is all solid and cle
       position: { x: 12, y: 12 },
       distance: Math.hypot(8, 8),
     });
+  });
+});
+
+describe('findHideSpot: the nearest cover, or the nearer edge when there is none or it is far nearer', () => {
+  // A robot's box is lopsided about its position, as a gem's is: a mix-up of its left and right sides shows.
+  const box: Box = { x0: -6, y0: -10, x1: 10, y1: 10 };
+  const at = (p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
+
+  /** A block filling exactly the cells the box overlaps at `p`, so the box is all solid there and nowhere else. */
+  function blockFor(p: Vec2): SolidShape {
+    const b = at(p);
+    const x0 = Math.floor(b.x0 / COVER_CELL) * COVER_CELL;
+    const y0 = Math.floor(b.y0 / COVER_CELL) * COVER_CELL;
+    const x1 = Math.ceil(b.x1 / COVER_CELL) * COVER_CELL;
+    const y1 = Math.ceil(b.y1 / COVER_CELL) * COVER_CELL;
+    // Inset a hair, so the block's edge does not take in the centres of the cells beside it.
+    return rect(x0 + 0.01, y0 + 0.01, x1 - 0.01, y1 - 0.01);
+  }
+
+  const leftEdge = (y: number): HideSpot => ({ kind: 'edge', hidden: { x: -box.x1, y }, short: { x: -box.x0, y } });
+  const rightEdge = (y: number): HideSpot => ({
+    kind: 'edge',
+    hidden: { x: WORLD_WIDTH - box.x0, y },
+    short: { x: WORLD_WIDTH - box.x1, y },
+  });
+
+  describe('the edge', () => {
+    it('is the spot when there is no cover: wholly past the left edge at the robot height, just inside it short', () => {
+      const from = { x: 400, y: 500 };
+      const spot = findHideSpot(coverFromShapes([]), box, from, []);
+      expect(spot).toEqual(leftEdge(500));
+      // Hidden: the box's near side on x = 0. Short: the box's far side on x = 0, wholly in the world.
+      expect(at(spot.hidden).x1).toBe(0);
+      expect(at(spot.short).x0).toBe(0);
+    });
+
+    it('is the nearer of the two: the right edge for a robot nearer the right', () => {
+      const spot = findHideSpot(coverFromShapes([]), box, { x: 1700, y: 300 }, []);
+      expect(spot).toEqual(rightEdge(300));
+      expect(at(spot.hidden).x0).toBe(WORLD_WIDTH);
+      expect(at(spot.short).x1).toBe(WORLD_WIDTH);
+    });
+
+    it('takes the left edge for a robot just left of the middle, the right edge just right of it', () => {
+      // The two runs are equal where from.x + box.x1 = WORLD_WIDTH - box.x0 - from.x.
+      const middle = (WORLD_WIDTH - box.x0 - box.x1) / 2;
+      expect(findHideSpot(coverFromShapes([]), box, { x: middle - 1, y: 200 }, [])).toEqual(leftEdge(200));
+      expect(findHideSpot(coverFromShapes([]), box, { x: middle + 1, y: 200 }, [])).toEqual(rightEdge(200));
+    });
+
+    it('follows the same rule in either row: shapes alone, or shapes and the ground far below', () => {
+      const from = { x: 100, y: 400 };
+      const frontRow = coverFromShapes([rect(900, 100, 1000, 200)]);
+      const backRow = coverFromShapes([rect(900, 100, 1000, 200)], () => 1000);
+      expect(findHideSpot(frontRow, box, from, [])).toEqual(leftEdge(400));
+      expect(findHideSpot(backRow, box, from, [])).toEqual(leftEdge(400));
+      // The ground is cover in the back row: a robot just above it, far from both edges, hides in it.
+      expect(findHideSpot(backRow, box, { x: 960, y: 980 }, []).kind).toBe('cover');
+    });
+
+    it('stops short at from for a robot already partly past the edge', () => {
+      // At x 2 the box spans -4..12: the line from hidden (-10) reaches from before the box is wholly inside.
+      const from = { x: 2, y: 600 };
+      expect(findHideSpot(coverFromShapes([]), box, from, [])).toEqual({ ...leftEdge(600), short: from });
+    });
+
+    it('is never taken: a box held at the edge leaves it the spot', () => {
+      const from = { x: 400, y: 500 };
+      const held = [at(leftEdge(500).hidden), at(leftEdge(500).short)];
+      expect(findHideSpot(coverFromShapes([]), box, from, held)).toEqual(leftEdge(500));
+    });
+
+    it('is the spot when the only cover is taken', () => {
+      const from = { x: 960, y: 500 };
+      const cover = coverFromShapes([blockFor({ x: 1024, y: 500 })]);
+      expect(findHideSpot(cover, box, from, []).kind).toBe('cover');
+      expect(findHideSpot(cover, box, from, [at({ x: 1024, y: 500 })])).toEqual(rightEdge(500));
+    });
+  });
+
+  describe('the choice: the edge only when its run is under EDGE_PREFERENCE times the distance to cover', () => {
+    // Cover fits the box at one place only, 160 to the right; the left edge's run is from.x + box.x1.
+    const coverDistance = 160;
+    const fromAtRatio = EDGE_PREFERENCE * coverDistance - box.x1;
+    const choose = (fromX: number) => {
+      const from = { x: fromX, y: 500 };
+      const cover = coverFromShapes([blockFor({ x: fromX + coverDistance, y: 500 })]);
+      return { from, spot: findHideSpot(cover, box, from, []) };
+    };
+
+    it('takes the edge just under the ratio: cover that far lies past the search bound', () => {
+      const { spot } = choose(fromAtRatio - 0.5);
+      expect(spot).toEqual(leftEdge(500));
+    });
+
+    it('takes the cover at exactly the ratio', () => {
+      const { from, spot } = choose(fromAtRatio);
+      expect(spot.kind).toBe('cover');
+      expect(spot.hidden).toEqual({ x: from.x + coverDistance, y: 500 });
+    });
+
+    it('takes the cover over the ratio', () => {
+      const { from, spot } = choose(fromAtRatio + 0.5);
+      expect(spot.kind).toBe('cover');
+      expect(spot.hidden).toEqual({ x: from.x + coverDistance, y: 500 });
+    });
+
+    it('takes cover nearer than the edge', () => {
+      const from = { x: 400, y: 500 };
+      const spot = findHideSpot(coverFromShapes([blockFor({ x: 440, y: 500 })]), box, from, []);
+      expect(spot.kind).toBe('cover');
+      expect(spot.hidden).toEqual({ x: 440, y: 500 });
+    });
+  });
+
+  describe('just short: where the robot stops, fully in view, before it slides behind', () => {
+    // A wide block to the right of the robot; the box first fits wholly in it at x 1024.
+    const wide = coverFromShapes([rect(1016, 480, 1200, 520)]);
+
+    it('is hidden all solid and short with no solid cell, short the first clear position back toward from', () => {
+      const from = { x: 960, y: 500 };
+      const spot = findHideSpot(wide, box, from, []);
+      expect(spot.kind).toBe('cover');
+      expect(spot.hidden).toEqual({ x: 1024, y: 500 });
+      expect(isAllSolid(wide, at(spot.hidden))).toBe(true);
+      // Back from 1024 a cell at a time: the box's right side clears the block's first solid cell (1016) at 1004.
+      expect(spot.short).toEqual({ x: 1004, y: 500 });
+      expect(anySolid(wide, at(spot.short))).toBe(false);
+      expect(anySolid(wide, at({ x: 1008, y: 500 }))).toBe(true);
+    });
+
+    it('lies on the line from hidden toward from when cover is off the robot row: the first clear step', () => {
+      const cover = coverFromShapes([rect(1100, 280, 1300, 420)]);
+      const from = { x: 960, y: 500 };
+      const spot = findHideSpot(cover, box, from, []);
+      expect(spot.kind).toBe('cover');
+      expect(isAllSolid(cover, at(spot.hidden))).toBe(true);
+      expect(anySolid(cover, at(spot.short))).toBe(false);
+      // On the segment from hidden to from.
+      const run = Math.hypot(from.x - spot.hidden.x, from.y - spot.hidden.y);
+      const back = Math.hypot(spot.short.x - spot.hidden.x, spot.short.y - spot.hidden.y);
+      const toFrom = Math.hypot(from.x - spot.short.x, from.y - spot.short.y);
+      expect(back + toFrom).toBeCloseTo(run, 6);
+      expect(spot.hidden.y).not.toBe(from.y);
+      expect(spot.hidden.x).not.toBe(from.x);
+      // A whole number of cells back, and one cell less still touches solid.
+      expect(back / COVER_CELL).toBeCloseTo(Math.round(back / COVER_CELL), 6);
+      const k = (back - COVER_CELL) / run;
+      const oneLess = {
+        x: spot.hidden.x + (from.x - spot.hidden.x) * k,
+        y: spot.hidden.y + (from.y - spot.hidden.y) * k,
+      };
+      expect(anySolid(cover, at(oneLess))).toBe(true);
+    });
+
+    it('falls back to from for a robot standing in front of solid', () => {
+      // The box at 1012 reaches into the block; the line from hidden (1028) meets from before it clears.
+      const from = { x: 1012, y: 500 };
+      const spot = findHideSpot(wide, box, from, []);
+      expect(spot.kind).toBe('cover');
+      expect(spot.hidden).toEqual({ x: 1028, y: 500 });
+      expect(spot.short).toEqual(from);
+    });
+
+    it('is from, and hidden is too, for a robot already in cover', () => {
+      const from = { x: 1100, y: 500 };
+      expect(findHideSpot(wide, box, from, [])).toEqual({ kind: 'cover', hidden: from, short: from });
+    });
+  });
+
+  it('is pure: two calls agree, and neither changes its arguments', () => {
+    const cover = coverFromShapes([rect(1100, 280, 1300, 420), rect(1016, 480, 1200, 520)]);
+    const from = Object.freeze({ x: 960, y: 500 });
+    const taken = Object.freeze([Object.freeze(at({ x: 1024, y: 500 }))]);
+    const frozenBox = Object.freeze({ ...box });
+    const table = cover.table.slice();
+    const first = findHideSpot(cover, frozenBox, from, taken);
+    expect(findHideSpot(cover, frozenBox, from, taken)).toEqual(first);
+    expect(cover.table).toEqual(table);
   });
 });
 

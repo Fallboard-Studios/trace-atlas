@@ -10,7 +10,7 @@ import { pipeBridgeLayout, type BridgeRect } from '../components/actors/scenery/
 import { useLocaleStore } from '../stores/localeStore';
 import { getLocaleNoiseMap } from '../utils/noiseMaps';
 import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
-import { COVER_CELL, COVER_STEP, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
+import { COVER_CELL, COVER_STEP, EDGE_PREFERENCE, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
 import { ActorType, type Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
 
@@ -38,6 +38,16 @@ export type CoverRow = NonNullable<Robot['layer']>;
 export interface CoverHit {
   position: Vec2;
   distance: number;
+}
+
+/**
+ * Where a robot hides, as robot positions (spec §1.3): fully hidden at `hidden`, behind cover or wholly past the
+ * world's edge, and fully in view at `short`, where it stops before the slide.
+ */
+export interface HideSpot {
+  kind: 'cover' | 'edge';
+  hidden: Vec2;
+  short: Vec2;
 }
 
 /** A box of cells, its far edges exclusive. */
@@ -275,4 +285,54 @@ export function nearestCover(
     }
   }
   return best;
+}
+
+/** `box`, relative to a position, placed at `p`. */
+const boxAt = (box: Box, p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
+
+/**
+ * The nearer of the world's left and right edges at the robot's own height (spec §1.3 step 2): `hidden` the box wholly
+ * past it (its near side on the edge), `short` the box wholly inside it (its far side on the edge), or `from` when
+ * `from` lies between the two. Its distance is the horizontal run from `from` to `hidden`.
+ */
+function nearestEdge(box: Box, from: Vec2): { spot: HideSpot; distance: number } {
+  const left = { hidden: -box.x1, short: -box.x0 };
+  const right = { hidden: WORLD_WIDTH - box.x0, short: WORLD_WIDTH - box.x1 };
+  const leftRun = Math.abs(from.x - left.hidden);
+  const rightRun = Math.abs(right.hidden - from.x);
+  const edge = leftRun <= rightRun ? left : right;
+  const distance = Math.min(leftRun, rightRun);
+  const shortRun = Math.abs(edge.short - edge.hidden);
+  const short = shortRun < distance ? { x: edge.short, y: from.y } : { ...from };
+  return { spot: { kind: 'edge', hidden: { x: edge.hidden, y: from.y }, short }, distance };
+}
+
+/**
+ * Just short of `hidden` (spec §1.3 step 4): the first position on the line from `hidden` toward `from`, stepped a
+ * COVER_CELL at a time, at which `box` overlaps no solid cell; `from` when the line reaches it first.
+ */
+function shortOf(cover: RowCover, box: Box, from: Vec2, hidden: Vec2): Vec2 {
+  const run = Math.hypot(from.x - hidden.x, from.y - hidden.y);
+  for (let t = COVER_CELL; t < run; t += COVER_CELL) {
+    const k = t / run;
+    const p = { x: hidden.x + (from.x - hidden.x) * k, y: hidden.y + (from.y - hidden.y) * k };
+    if (!anySolid(cover, boxAt(box, p))) return p;
+  }
+  return { ...from };
+}
+
+/**
+ * Where a robot at `from` hides in the row `cover` is drawn for (spec §1.3): the nearest cover clear of `taken`, or
+ * the nearer edge when there is no cover or the edge's run is under EDGE_PREFERENCE times the distance to cover. The
+ * cover search stops at the edge's run over EDGE_PREFERENCE, since nothing farther can win. `box` is the robot's
+ * drawn box relative to its position, at its row's scale; `from`, `hidden` and `short` are robot positions. The edge
+ * is never taken. Pure.
+ */
+export function findHideSpot(cover: RowCover, box: Box, from: Vec2, taken: readonly Box[]): HideSpot {
+  const edge = nearestEdge(box, from);
+  const hit = nearestCover(cover, box, from, taken, edge.distance / EDGE_PREFERENCE);
+  // The bound already keeps out any cover the edge beats; the comparison is the rule as written, a guard against the
+  // bound's rounding when EDGE_PREFERENCE is not a power of two.
+  if (!hit || edge.distance < EDGE_PREFERENCE * hit.distance) return edge.spot;
+  return { kind: 'cover', hidden: hit.position, short: shortOf(cover, box, from, hit.position) };
 }

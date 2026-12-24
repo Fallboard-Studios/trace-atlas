@@ -534,6 +534,9 @@ export const COVER_CELL = 4;
  *  (cover.ts's nearestCover). Two cells: cover with a step or more of room around the robot's box, counted in whole
  *  cells, holds a candidate. */
 export const COVER_STEP = 8;
+/** How much nearer the edge must be than cover for a robot to leave by it (cover.ts's findHideSpot, the intent's Q8):
+ *  the edge wins only when its run is under this times the distance to the nearest cover. Tuned at Gate 3. */
+export const EDGE_PREFERENCE = 0.5;
 
 // ========================================
 // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md)

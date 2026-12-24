@@ -366,7 +366,7 @@ checks at every task: its Verification command, then `npm run build:types` and `
   (reworded). Second: APPROVE, nits left: the tie order is not tested (the spec sets none) and a `from` outside the
   world is not tested (no caller has one).
 
-- [ ] **Task 7: `cover.ts` — `findHideSpot`: the edge, the choice, just short**
+- [x] **Task 7: `cover.ts` — `findHideSpot`: the edge, the choice, just short**
 
   **Description:** `EDGE_PREFERENCE` (0.5) in constants. `findHideSpot(cover, box, from, taken): HideSpot` (the
   Architecture Decisions' signature). The edge: the nearer of left and right, `hidden` the box wholly past it at the
@@ -381,9 +381,9 @@ checks at every task: its Verification command, then `npm run build:types` and `
   at the same y, and its `short` wholly inside; the nearer edge is chosen.
 
   **Acceptance criteria:**
-  - [ ] The edge's rule in either row (spec §1.3 steps 2 and 3; §7.2 Q2).
-  - [ ] `short` fully in view, `hidden` fully hidden (spec §1.3 step 4).
-  - [ ] Pure: two calls are deep-equal; nothing is read but the arguments and constants.
+  - [x] The edge's rule in either row (spec §1.3 steps 2 and 3; §7.2 Q2).
+  - [x] `short` fully in view, `hidden` fully hidden (spec §1.3 step 4).
+  - [x] Pure: two calls are deep-equal; nothing is read but the arguments and constants.
 
   **Mutants:** the ratio inverted (the edge when over twice as far); the edge chosen at exactly the ratio; the far
   edge chosen; `short` set to `hidden`; the edge's `hidden` left half in view.
@@ -395,6 +395,23 @@ checks at every task: its Verification command, then `npm run build:types` and `
   **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight-cover`:** `EDGE_PREFERENCE` (0.5) in constants. `HideSpot` and
+  `findHideSpot` in `cover.ts`, as the spec's §4 sketch has them. The edge (`nearestEdge`): the nearer of left and
+  right, the left on a tie; `hidden` the box's near side on the edge at `from.y`, its distance the horizontal run;
+  `short` the box's far side on the edge, or `from` when `from` lies between the two. The cover's `short` (`shortOf`)
+  steps back from `hidden` toward `from` a `COVER_CELL` at a time to the first position whose box touches no solid
+  cell, else `from`. The bound alone keeps out cover the edge beats, so the comparison only guards against rounding
+  if the constant is tuned (a comment says so). The test uses a box lopsided about its position, so a mix-up of its
+  sides shows. It checks: the left edge with no cover, and the right edge nearer the right; either side of the
+  middle; the same rule with and without ground, with ground as cover just above it; `short` at `from` for a robot
+  partly past the edge; a box held at the edge leaves it the spot; the edge when the only cover is taken; the edge
+  just under the ratio, cover at exactly and over it, and cover nearer than the edge; `short` exact on a straight
+  run, on the line and the first clear cell back on a diagonal, and `from` for a robot in front of solid or already
+  in cover; purity with frozen arguments. All five named mutants caught. 50 tests in `cover.test.ts`; lint and
+  `build:types` clean. Reviewer: both runs APPROVE. Nits: the "just under" test passes through the search bound (now
+  in its title); the edge's `short` is never checked against solid, as spec §1.3 step 4 defines it, so a foreground
+  shape at x 0 can cover it (raised with Crawford); a `from` wholly past the edge is unhandled (no caller has one).
 
 ### Checkpoint A: cover — STOP, his PR
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
