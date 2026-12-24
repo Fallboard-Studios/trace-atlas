@@ -20,8 +20,8 @@ built (21c widened by 21b's review to number each listen). Tasks 21e to 21g, the
 built on his word. Task 21h, the board's band cut (ruling 12, 2026-12-23, before his listen), is built. Task 21i,
 singer B's raise (ruling 13, the same day), is built. Task 21j, the address pin's `cast` and `join` (ruling 14),
 is built. Task 21k, each tune undeveloped and developed (ruling 15, the same day), is built. Gate 2 is part run: the
-eight differ audibly, no marks or export; on his word his words stand in for the export. Task 22 (round 2) is built,
-its proposal waiting on his ruling. Task 23 is built; Task 24 is built but for its CLAUDE.md lines, which wait on
+eight differ audibly, no marks or export; on his word his words stand in for the export. Task 22 (round 2) is built
+and accepted. Task 23 is built; Task 24 is built but for its CLAUDE.md lines, which wait on
 his word; he ruled "leave CLAUDE.md" and accepted round 2. Checkpoint B's checks are run (its Results): left are the
 fresh-session checkpoint-review of Tasks 12 to 24 and his PR.**
 
