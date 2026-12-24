@@ -4216,8 +4216,8 @@ progression is a key and roles") is extended by him, in his words, before the `l
 differ audibly; no marks, no export, his words standing in for the export); round 2 written from his words and
 accepted; Checkpoint B's checks passed
 ([the plan's Checkpoint B](../../tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md#checkpoint-b-complete--stop-his-pr)).
-CLAUDE.md was left unchanged on his ruling. The audio overhaul's later phases were not started: Crawford pivoted on
-2026-12-24. The text below is the record as it stood at Checkpoint B, before the last merge. Its Open list stays on
+CLAUDE.md was left unchanged on his ruling. After it, Crawford put the stations' removal ahead of the overhaul's next
+phase (2026-12-24; [the idea](../../ideas/robots-out-of-sight.md)). The text below is the record as it stood at Checkpoint B, before the last merge. Its Open list stays on
 the live stub.
 
 **Raised and interviewed 2026-12-21 (`interview-me`), intent at

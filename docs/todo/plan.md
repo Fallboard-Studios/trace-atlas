@@ -25,8 +25,9 @@ on 2026-12-17, and Stage 7, the pitch walk (roadmap
 [105](archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)),
 on 2026-12-21, and Stage 9, the listening board (roadmap
 [106](archive/roadmap-archive.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)),
-on 2026-12-24. What comes next is open: Crawford is pivoting (2026-12-24), and the stages below stand as written
-until he re-orders them. Stages 1 to 9 keep their numbers; the stages after the
+on 2026-12-24. Next, ahead of Stage 10 (Crawford, 2026-12-24): the charging stations go, and a robot leaves by
+hiding behind something nearby or going off the edge of the world
+([the idea](../ideas/robots-out-of-sight.md); no number or stage yet). The overhaul's later stages wait behind it. Stages 1 to 9 keep their numbers; the stages after the
 revamp moved down one on 2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, again on
 2026-12-17, when the pitch walk went in after that, and down eight on 2026-12-20, when the audio overhaul went in
 ahead of the Deck line.
