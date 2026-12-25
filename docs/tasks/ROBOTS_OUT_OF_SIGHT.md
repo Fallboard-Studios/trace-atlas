@@ -1123,6 +1123,104 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   mutants' proof. Verification: 401 passed; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed
   twice; the first review's must fix was this note, its two nits fixed (the roster guard, the variety test).
 
+### Phase 5b: The review's follow-ups (the leaving checkpoint's review of Tasks 8 to 17, 2026-12-25: CHANGES NEEDED)
+
+The review's one Required is the first Recalled decision's cost: every site whose swim and job fit has its park trip
+searched cold, about 32 ms a decision on desktop (Task 17), so likely past Tone's 100 ms lookahead on a phone. Crawford:
+"handle the considers, then measure the first decision at 4x CPU throttle". The first two Considers are Tasks 17a and
+17b; the third (the searches a bob decision makes) is measured in Task 17c with the first decision; the fourth (the
+recalled robot's decision in a module of its own) waits for the code it would move to settle, and is written after
+Task 24 as Task 24a. What the measurement asks for, if anything, is Crawford's call and a new task. The review's nits
+are not taken up here.
+
+- [ ] **Task 17a: `workLoop.ts` — a park trip holds while the robot's box moves under a cell**
+
+  **Description:** `parkTrip` searches again whenever the robot's box differs from the one its trip was searched for
+  (`sameBox`, exact). An audio swell on `adsr.attack` moves the body scale (`bodyShapeFromAdsr`) on every write, so
+  through a swell each of a Recalled robot's decisions misses the cache and searches every site again. The trip from
+  the park is a filter (Architecture Decisions): the chosen site is searched again from its park with the robot's box
+  as it is now (`planFromPark`), and so is the job's site on arrival (`planOnArrival`). The kept trip may therefore be
+  read for a box that has moved less than a mask cell (`COVER_CELL`) on every side from the one it was searched for;
+  a move of a cell or more on any side searches again, and the new box is kept with the new trip. The comparison is
+  always against the box the trip was searched for, so a slow drift searches again once it has added up to a cell.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`, in Task 17's cache describe: an attack change that moves every
+  side of the box by more than nothing and less than `COVER_CELL` (read from `robotBoxAt` in the test) weighs the site
+  with no second park search; a second such change that, added to the first, moves a side by a cell or more searches
+  again; Task 17's body-scale case (a change of over a cell) still searches again.
+
+  **Acceptance criteria:**
+  - [ ] A box within a cell on every side of the kept box reads the kept trip; a cell or more on any side searches.
+  - [ ] The chosen site's confirm and the arrival's check still search with the box as it is now (Task 17's cases
+        pass unchanged).
+
+  **Mutants:** the exact comparison kept (the small change searches again); the box ignored (the big change reads the
+  old trip); the tolerance on the horizontal sides only; the new box not stored on a re-search (the drift case).
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 17.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 17b: `workLoop.ts` — the swim to a front-row site waits for the dissolve**
+
+  **Description:** A leg from the back row to the front ends only when its second swim and the copy's fade
+  (`LAYER_DISSOLVE_SECONDS`) are both done (`intoFrontRow`), but `swimSeconds` counts the distance alone. With a second
+  swim under a second, a Recalled robot arrives up to a second later than its fit planned; the arrival's check then
+  gives the job up, so it is never late, but it has swum to a job it does not do. `swimSeconds` counts the second
+  swim of a back-to-front leg as the longer of its distance over `SWIM_SPEED` and `LAYER_DISSOLVE_SECONDS`, when the
+  leg will wait for the fade: the robot has a body and the dissolve layer is mounted, as `dissolve` reads them (with
+  neither, the fade ends at once and the leg waits for nothing). A front-to-back leg never waits for its fade, and a
+  leg in the robot's own row has none.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`, in the back → front describe: a Recalled back-row robot whose
+  front site's switch point is less than `LAYER_DISSOLVE_SECONDS × SWIM_SPEED` from the park is not given the job when
+  the time left covers the distance, the job and the trip but not the fade's wait, and is given it when the time left
+  covers the wait too; with no dissolve layer mounted, the first time left is enough.
+
+  **Acceptance criteria:**
+  - [ ] The fit's swim for a back-to-front leg is the time the leg takes to end (spec §1.4, "swim to the park").
+  - [ ] A front-to-back leg and a leg in the robot's own row are weighed as before.
+
+  **Mutants:** the fade's wait left out; the wait added to a front-to-back leg; the wait counted with no dissolve
+  layer; the fade added to the second swim rather than taken as the longer of the two.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 17.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 17c: the first Recalled decision and a bob decision, timed at 4× CPU throttle**
+
+  **Description:** A scratch probe outside the repo (as Task 17's timing was) drives headless Chrome over
+  `scripts/perf/cdp-lib.mjs` against the dev server, and in the page times `next(robotId)` on the app's own modules:
+  on the 13 densest grid worlds (`SIM_SEED_COORDS`, placed by `placeDistrict`, the sites counted as the loop counts
+  them), a Recalled robot told a deadline every site's swim and job fit (the first decision, cold, then the second,
+  cached), and one told a deadline short of any job (a bob decision: the search from here alone). Each case from
+  three starts a world, and once more as a roster of twelve robots recalled together, each one's first decision in
+  turn. Run at `Emulation.setCPUThrottlingRate` 1 and 4, back to back in one session (absolute numbers drift between
+  sessions: docs/PERFORMANCE.md), with no body mounted (a leg's timeline is the loop's stand-in; the searches are the
+  cost). Reported: mean and worst per case and rate, and how many decisions passed 100 ms.
+
+  **Proof:** The run, recorded in this task's Done note and under Results; the probe is described there so it can be
+  rebuilt. No test.
+
+  **Acceptance criteria:**
+  - [ ] Both rates measured in one session, after Tasks 17a and 17b.
+  - [ ] The numbers written down whatever they say; no threshold moved. Anything they ask for is Crawford's call.
+
+  **Dependencies:** Tasks 17a, 17b.
+
+  **Files:** none in the repo (`docs/tasks/ROBOTS_OUT_OF_SIGHT.md` for the record)
+
+  **Estimated scope:** S
+
 ### Checkpoint: leaving
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean. **Done (2026-12-24), at `f7d8bfce`:**
       `build:types` clean; lint 0 errors, 4 warnings, the same `react-refresh/only-export-components` in
@@ -1131,7 +1229,14 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
 - [x] In the dev server, one song ending watched once: robots work on, swim to cover or the edge, slide in on the
       last bar and are gone. They still come out by the old arc: expected until Task 21. **Done (2026-12-25):**
       Crawford watched a song ending in the dev server: "the song ending looks right".
-- [ ] `/checkpoint-review` of Tasks 8 to 17 in a fresh session.
+- [x] `/checkpoint-review` of Tasks 8 to 17 in a fresh session. **Done (2026-12-25):** CHANGES NEEDED. Required: the
+      first Recalled decision's cost on a phone (measured in Task 17c). Considers: Tasks 17a, 17b, 17c (a bob's
+      searches) and 24a. Nits left: "a 'offstage'" in `workLoop.integration.test.ts`'s `ChargingSeen` comment,
+      `Robot.ts`'s two comments that say audio reads `'offstage'` alone (`isOutOfSight` since Task 11),
+      `worldTransition.ts`'s comment naming `enterOnBar`, and `hiddenOf`'s fallback search, which runs inside the cue
+      tick and which nothing in the app reaches. `build:types` and lint clean; the twelve test files the tasks name,
+      1,505 passed.
+- [ ] Task 17c's numbers read by Crawford; any task they ask for written before Task 18.
 
 ### Phase 6: Coming back
 
@@ -1339,6 +1444,29 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   **Files:** `src/animation/deckCamera.ts`, `src/animation/deckCamera.test.ts`
 
   **Estimated scope:** S
+
+- [ ] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (Crawford's call at Checkpoint B)**
+
+  **Description:** The leaving checkpoint's review (Consider 4): `workLoop.ts` passed 1,200 lines with Task 17, and the
+  recalled robot's decision is a block of its own (`parkTrip`, `swimSeconds`, `mayFit`, `takenIn`, `searchAt`,
+  `planFromPark`, `hold`, `planOnArrival`, `takeJobThatFits`, `goOrWait`). Once Tasks 18 to 23 have changed the loop
+  around it, weigh moving it to a module of its own beside `siteChoice.ts`, pure over what the loop hands it (the
+  run's cover, spots, park trips, clock and sites), with the loop keeping the legs it starts. Written here so it is
+  not lost; built only if Crawford says so at Checkpoint B.
+
+  **Proof:** Read — a refactor; the loop's tests pass unmodified. No new test.
+
+  **Acceptance criteria:**
+  - [ ] `workLoop.test.ts` and `workLoop.integration.test.ts` pass unmodified.
+  - [ ] The new module imports nothing from `workLoop.ts`.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 23; Crawford's word.
+
+  **Files:** `src/systems/workLoop.ts`, a new module in `src/systems/`
+
+  **Estimated scope:** M
 
 ### Checkpoint B: the moves
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
@@ -1786,6 +1914,10 @@ door on)" from `formatDoorReport`, copied from `scripts/sketch/out/song-run.md`:
 | 20 | 548 | 0 (0.0 %) | 16.8 s, 21.1 s, 23.2 s | 0 | 0 | 0.0 s |
 | 110 | 2250 | 0 (0.0 %) | 17.7 s, 21.2 s, 23.5 s | 0 | 0 | 0.0 s |
 | 200 | 1965 | 0 (0.0 %) | 18.8 s, 21.4 s, 23.5 s | 0 | 0 | 0.0 s |
+
+### Results: the first Recalled decision at 4× CPU throttle (Task 17c)
+
+_Not yet run._
 
 ### Results: the sim (Task 27)
 
