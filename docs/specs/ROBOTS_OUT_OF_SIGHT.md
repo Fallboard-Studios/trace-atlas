@@ -204,11 +204,13 @@ and dropped at `'active'`, at `'offstage'` and on stop. The loop never reads the
 
 **The decisions** (`next()` / `resume()`), for a robot that is not Active:
 - **Recalled, `lastBarAt` known, still before it.** `left = lastBarAt − now`.
-  - A job, if one fits: `chooseNextSite` is offered only sites where `swim to the park + jobDuration(bpm) + trip from
-    the park` is at most `left`. The trip from the park is `findHideSpot` from the park in the site's row, at
-    `SWIM_SPEED`, with no spots taken (an estimate, and never longer than the trip with spots taken). The chosen site
-    is searched once more from its park with the spots the other robots hold taken: if that trip still fits, the robot
-    takes the job and holds that spot, its **planned spot**, through the swim and the job; else no job this decision.
+  - A job, if one fits: `chooseNextSite` is offered the ready, reachable sites where `swim to the park +
+    jobDuration(bpm)` is at most `left`. The chosen site alone is searched from its park, in its row, with the spots
+    the other robots hold taken (`findHideSpot`, at `SWIM_SPEED`): if `swim + job + that trip` is at most `left`, the
+    robot takes the job and holds that spot, its **planned spot**, through the swim and the job. If not, that site is
+    dropped and `chooseNextSite` chooses again among the rest, until one fits or none is left (no job this decision).
+    So a decision searches only the sites it chooses, one per choice (ruled 2026-12-25, after Task 17c timed the first
+    decision's search of every fitting site at a mean of 113 ms at 4× CPU throttle, past Tone's 100 ms lookahead).
   - Else, if `trip from here < left`: a bob in place (`wait`), lasting `min(WAIT_RETRY_SECONDS, left − trip)`, then
     decide again, holding the spot that search found as its planned spot. So the last bob ends when it is time to go.
   - A robot's plan never counts on a spot another robot takes later: each plan is searched with the others' held

@@ -61,13 +61,14 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`, and a Recalled robot's planned
   spot while it bobs, swims to a job and works it: Task 17; each entry carries the row its spot is in, which a robot
   swimming to a site in the other row is not yet in; the edge is never added),
-  `parkTrips: Map<string, { box: Box; seconds: number }>` (keyed `${robotId}:${siteId}`; Task 17).
+  `parkTrips: Map<string, { box: Box; seconds: number }>` (keyed `${robotId}:${siteId}`; Task 17; goes with Task 17d).
   Test readers beside `getSiteState`: `getLastBarAt(robotId)`, `getHeldSpot(robotId)`.
 - **The slide's key and its "running" read.** One key, `slide-${robotId}`, for the slide in and the slide out, in
   `LOOP_KEY_PREFIXES` and `LEG_KEY_PREFIXES`. `slideRunning(robotId)` (set and `progress() < 1`) replaces
   `arcRunning` for the cue tick.
 - **The trip estimates (spec §1.4).** `trip from the park`: `findHideSpot` from the park in the site's row with no
-  spots taken, its `short`'s distance over `SWIM_SPEED`. `trip from here`: the same search from the body with the
+  spots taken, its `short`'s distance over `SWIM_SPEED` (Task 17's filter; since Task 17d the only trip from a park is
+  the chosen site's, searched with the spots the others hold). `trip from here`: the same search from the body with the
   spots the others hold, since it is the search `leave` is about to make. Neither includes the slide, which is the
   last bar's.
 - **What the trip estimates cost (Checkpoint A's review, 2026-12-24).** One `findHideSpot` takes up to 6 ms on desktop
@@ -78,7 +79,10 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   has moved a mask cell or more on a side from the box it was searched for (a body-scale edit, or a swell on attack:
   Task 17a), and only for a site whose swim and job already fit (Task 17). `trip from here`
   moves with the robot and the held spots, so it is searched at each decision, once: when the decision is to leave
-  now, `leave` takes that search's spot and does not search again (Task 16).
+  now, `leave` takes that search's spot and does not search again (Task 16). **Superseded by Task 17d (ruled
+  2026-12-25):** the cache's first decision still searched every fitting site, a mean of 113 ms at 4× CPU throttle
+  (Task 17c), so the search is lazy: only the site `chooseNextSite` picks is searched, a miss is dropped and the choice
+  made again, and `parkTrips` goes.
 - **The first sites at spawn read the same site list as the loop.** `eligibleSites` moves out of `workLoop.ts` to
   `workSites.ts` as `eligibleWorkSites(actors, { backHosts })` (pure over the actors; `workSites.ts` already imports
   `jobHosts.ts`), so `spawnSystem.ts` does not import the loop.
@@ -1282,6 +1286,62 @@ are not taken up here.
   path, and a body-scale change still empties it. The loop start's cover build is the Risks table's second row, which
   already names its remedy (build at the world's placement).
 
+- [ ] **Task 17d: `workLoop.ts` — the lazy search: only the chosen site is searched (ruled 2026-12-25)**
+
+  **Description:** Crawford chose option A from Task 17c ("write the lazy search as a new task"); spec §1.4 is amended
+  to match. A Recalled robot's job (`takeJobThatFits`) works out its candidates once per decision: the ready sites it
+  can reach (`reachable`, whose switch points are found here and only here) whose swim (`swimSeconds`, Task 17b's wait
+  included) and job (`jobDuration`) fit in `left`, with no search. Then `chooseNextSite` chooses among them; the chosen
+  site alone is searched from its park with the others' spots taken (`planFromPark`); if the swim, the job and that
+  trip fit, the robot holds that spot and swims to the site (`transit`), as today. If not, that site is marked not
+  ready and `chooseNextSite` chooses again among the rest. At most one pass per candidate, so a decision never makes
+  more park searches than it has candidates, never searches one site twice, and always ends; with none left it goes
+  on to the bob (Task 16). The keep-your-job and variety rules apply to each choice among the candidates still in, and
+  `chooseNextSite` draws its `rand` once per choice that switches job (its own rule). The Active path's choice is
+  unchanged: no fit, no search.
+
+  The park-trip cache has nothing left to filter, so it goes with its last caller (the plan's rule): `parkTrips` on
+  `LoopRun`, `parkTrip`, `mayFit`, `withinACell` (Task 17a) and the `COVER_CELL` import. Task 17's four cache cases
+  and Task 17a's case go with it, replaced by this task's search counts. The bob, the leave, the arrival's check
+  (`planOnArrival`) and the planned spot are untouched. The plan's "What the trip estimates cost" and `LoopRun` lines
+  already say so.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`, a new describe with `findHideSpot`'s spy counting the searches
+  made from a park:
+  - With a far deadline on a world of several sites, the first decision makes exactly one park search, for the site
+    it takes (today: one per fitting site).
+  - The chosen site's trip with the others' spots taken overruns `left` and another candidate's fits: the robot takes
+    the other (today: it bobs). Its search count is two.
+  - No candidate fits on its trip: the robot bobs (Task 16's length), each candidate searched once and none twice.
+  - A site whose swim and job alone overrun `left` is never searched (kept from Task 17's cache describe).
+  - A candidate in the other row has its switch point found once in the decision, however many choices it takes.
+  - Task 17's fit cases (the three parts, nothing to spare, keep-your-job and variety among the fitting) pass, re-read
+    against the lazy search where a title names the cache.
+
+  **Acceptance criteria:**
+  - [ ] Spec §1.4 as amended 2026-12-25: only chosen sites are searched, one per choice, a miss dropped and the choice
+        made again, no slack (§7.1 A5).
+  - [ ] A decision ends after at most one pass per candidate.
+  - [ ] Nothing named `parkTrip`, `parkTrips`, `mayFit` or `withinACell` is left in `src/`.
+  - [ ] Task 17c's probe re-run at 1× and 4× in one session, with a sweep of deadlines added (from a job's length to
+        the job and the world's widest swim, so some decisions miss several sites before one fits or none does); the
+        numbers in the Done note and under Results, whatever they say. The aim is no decision over 100 ms at 4×; one
+        over is reported, not tuned away (Crawford's call).
+
+  **Mutants:** the confirm dropped (a site whose trip with spots taken overruns is taken); the miss not dropped (the
+  same site chosen again, so the bound ends the decision with no job where another fits); a park search for a site not
+  chosen; the switch points found on every pass; the pass bound removed (checked by reading: with the miss not dropped
+  as well it would not end, which no test may wait on).
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/siteChoice.test.ts src/board/boardWorld.test.ts`
+
+  **Dependencies:** Tasks 17a, 17b, 17c.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** M
+
 ### Checkpoint: leaving
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean. **Done (2026-12-24), at `f7d8bfce`:**
       `build:types` clean; lint 0 errors, 4 warnings, the same `react-refresh/only-export-components` in
@@ -1298,8 +1358,8 @@ are not taken up here.
       tick and which nothing in the app reaches. `build:types` and lint clean; the twelve test files the tasks name,
       1,505 passed.
 - [ ] Task 17c's numbers read by Crawford; any task they ask for written before Task 18. **Measured (2026-12-25):**
-      the first Recalled decision passes 100 ms at 4× about three times in four (Results); options A and B in Task
-      17c's Done note wait for his call.
+      the first Recalled decision passes 100 ms at 4× about three times in four (Results). **Ruled (2026-12-25):**
+      option A, the lazy search, written as Task 17d; spec §1.4 amended.
 
 ### Phase 6: Coming back
 
@@ -1511,10 +1571,10 @@ are not taken up here.
 - [ ] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (Crawford's call at Checkpoint B)**
 
   **Description:** The leaving checkpoint's review (Consider 4): `workLoop.ts` passed 1,200 lines with Task 17, and the
-  recalled robot's decision is a block of its own (`parkTrip`, `swimSeconds`, `mayFit`, `takenIn`, `searchAt`,
-  `planFromPark`, `hold`, `planOnArrival`, `takeJobThatFits`, `goOrWait`). Once Tasks 18 to 23 have changed the loop
-  around it, weigh moving it to a module of its own beside `siteChoice.ts`, pure over what the loop hands it (the
-  run's cover, spots, park trips, clock and sites), with the loop keeping the legs it starts. Written here so it is
+  recalled robot's decision is a block of its own (`swimSeconds`, `takenIn`, `searchAt`, `planFromPark`, `hold`,
+  `planOnArrival`, `takeJobThatFits`, `goOrWait`; Task 17d takes the park-trip cache out). Once Tasks 18 to 23 have
+  changed the loop around it, weigh moving it to a module of its own beside `siteChoice.ts`, pure over what the loop
+  hands it (the run's cover, spots, clock and sites), with the loop keeping the legs it starts. Written here so it is
   not lost; built only if Crawford says so at Checkpoint B.
 
   **Proof:** Read — a refactor; the loop's tests pass unmodified. No new test.
