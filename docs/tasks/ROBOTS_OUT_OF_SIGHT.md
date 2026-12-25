@@ -1392,9 +1392,10 @@ are not taken up here.
       `worldTransition.ts`'s comment naming `enterOnBar`, and `hiddenOf`'s fallback search, which runs inside the cue
       tick and which nothing in the app reaches. `build:types` and lint clean; the twelve test files the tasks name,
       1,505 passed.
-- [ ] Task 17c's numbers read by Crawford; any task they ask for written before Task 18. **Measured (2026-12-25):**
+- [x] Task 17c's numbers read by Crawford; any task they ask for written before Task 18. **Measured (2026-12-25):**
       the first Recalled decision passes 100 ms at 4× about three times in four (Results). **Ruled (2026-12-25):**
-      option A, the lazy search, written as Task 17d; spec §1.4 amended.
+      option A, the lazy search, written as Task 17d; spec §1.4 amended. **Done (2026-12-25):** Task 17d built
+      (`aa45a09b`), no decision over 100 ms at 4×; Crawford read the numbers and ticked the box ("tick it").
 
 ### Phase 6: Coming back
 
