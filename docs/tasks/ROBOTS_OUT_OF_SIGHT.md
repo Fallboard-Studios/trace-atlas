@@ -1224,7 +1224,7 @@ are not taken up here.
   place of the longer of the two. Verification: `workLoop.test.ts`, `workLoop.integration.test.ts` and
   `boardWorld.test.ts`, 309 passed; `build:types` clean; lint clean on both files.
 
-- [ ] **Task 17c: the first Recalled decision and a bob decision, timed at 4× CPU throttle**
+- [x] **Task 17c: the first Recalled decision and a bob decision, timed at 4× CPU throttle**
 
   **Description:** A scratch probe outside the repo (as Task 17's timing was) drives headless Chrome over
   `scripts/perf/cdp-lib.mjs` against the dev server, and in the page times `next(robotId)` on the app's own modules:
@@ -1240,14 +1240,47 @@ are not taken up here.
   rebuilt. No test.
 
   **Acceptance criteria:**
-  - [ ] Both rates measured in one session, after Tasks 17a and 17b.
-  - [ ] The numbers written down whatever they say; no threshold moved. Anything they ask for is Crawford's call.
+  - [x] Both rates measured in one session, after Tasks 17a and 17b.
+  - [x] The numbers written down whatever they say; no threshold moved. Anything they ask for is Crawford's call.
 
   **Dependencies:** Tasks 17a, 17b.
 
   **Files:** none in the repo (`docs/tasks/ROBOTS_OUT_OF_SIGHT.md` for the record)
 
   **Estimated scope:** S
+
+  **Done (2026-12-25), at `616d8d13`:** the table is under Results. **At 4× the first Recalled decision passes Tone's
+  100 ms lookahead about three times in four** (a mean of 113 ms, worst 215 ms, 60 of 78 over 100 ms in two runs); in
+  a roster of twelve recalled together, about one decision in five does (a mean of 87 ms, 64 of 312 over). The
+  review's Required stands. The cached second decision (a mean of 4.5 ms, worst 13 ms) and a bob decision (a mean of
+  8 ms, worst 14 ms) are well under it, so the review's third Consider asks for nothing. A deadline of 20 s in place
+  of a far one (a recall's 24 s lead, `RECALL_LEAD_SECONDS`, with a leg's few seconds spent) is barely cheaper (a mean
+  of 105 ms, 25 of 39 over): with jobs of 6 to 10 s, 14 s or more is left to swim, about the world's width, so nearly
+  every site is weighed at a real recall too. Seen beside it: the loop's start passes 100 ms at 4× on 5 of 39 starts
+  in each run (worst 172 ms). A world's first start builds its two cover masks and the later ones read the cache, so
+  these are likely the builds, at power-on or a world change; the probe kept no per-start times to show which.
+
+  **The probe** (`decision-probe.mjs`, the session scratchpad, not kept): `npx vite --port 5199 --strictPort`, then
+  headless Chrome over `scripts/perf/cdp-lib.mjs`'s `withChrome`, a fresh browser per run. In the page, at rate 1, the
+  app's own modules imported from `/trace-atlas/src/…`; the 121 `SIM_SEED_COORDS` worlds added with `addLocale` and
+  placed with `placeDistrict`; the 13 with the most eligible sites kept (61 each, `isWorkSiteEligible` with
+  `BACK_HOSTS_ENABLED`). Then `Emulation.setCPUThrottlingRate` and, per world, `performance.now()` around: three
+  starts (a quarter, half and three quarters across, two fifths down), a lone Recalled `'waiting'` robot each, gem
+  seeds 20261004 to 20261006: `startWorkLoop` (fake clock), `lastBarIn(id, 1000)`, `next(id)` (the first decision,
+  always a job taken), then the robot written back to `'waiting'` at its start and `next(id)` again (the second, the
+  cache warm); in a fresh run, `lastBarIn(id, 3)` and `next(id)` (a bob decision: 25 bobbed, 14 left at once, one
+  search either way); and twelve robots on a 4 × 3 grid, each told 1000 s and decided in turn. No body mounted, so a
+  leg's timeline is the loop's stand-in; the app at its default 74 BPM, never powered on. Runs one at a time in the
+  foreground, rate 1 then 4, twice, then the 20 s pair; no orphaned Chrome after any. Crawford's dev server was
+  running on 5173 through the runs, so the machine was not confirmed idle; the pairs agree within a few percent.
+
+  **For Crawford (not built):** the options the review named. A, lazy: choose among the sites whose swim and job fit,
+  search only the chosen one's park (with spots taken, as the confirm does now), and on a miss drop it and choose
+  again: one to a few searches in place of about 60, but `chooseNextSite` is then offered sites that may not fit and
+  draws again on a miss, a change to spec §1.4's wording. B, warm: fill a few of the robot's `parkTrips` entries at
+  each of its Active decisions, so the cache is mostly warm at the recall: no spec change, more work on the Active
+  path, and a body-scale change still empties it. The loop start's cover build is the Risks table's second row, which
+  already names its remedy (build at the world's placement).
 
 ### Checkpoint: leaving
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean. **Done (2026-12-24), at `f7d8bfce`:**
@@ -1264,7 +1297,9 @@ are not taken up here.
       `worldTransition.ts`'s comment naming `enterOnBar`, and `hiddenOf`'s fallback search, which runs inside the cue
       tick and which nothing in the app reaches. `build:types` and lint clean; the twelve test files the tasks name,
       1,505 passed.
-- [ ] Task 17c's numbers read by Crawford; any task they ask for written before Task 18.
+- [ ] Task 17c's numbers read by Crawford; any task they ask for written before Task 18. **Measured (2026-12-25):**
+      the first Recalled decision passes 100 ms at 4× about three times in four (Results); options A and B in Task
+      17c's Done note wait for his call.
 
 ### Phase 6: Coming back
 
@@ -1945,7 +1980,26 @@ door on)" from `formatDoorReport`, copied from `scripts/sketch/out/song-run.md`:
 
 ### Results: the first Recalled decision at 4× CPU throttle (Task 17c)
 
-_Not yet run._
+Run 2026-12-25 at `616d8d13`, headless Chrome, the 13 densest grid worlds (61 sites each), in milliseconds; two runs
+at each rate, given as run 1 / run 2. "First" and "second": a lone robot from three starts a world, told 1000 s; "bob":
+told 3 s; "roster": twelve robots told 1000 s, each one's first decision in turn; "start": `startWorkLoop`, whose first
+call per world builds both cover masks. Method and caveats in Task 17c's Done note.
+
+| Case (n) | Rate | Mean | Median | p90 | Worst | Over 100 ms |
+|---|---|---|---|---|---|---|
+| First (39) | 1× | 15.9 / 16.1 | 14.8 / 15.1 | 20.9 / 19.2 | 32.1 / 39.9 | 0 / 0 |
+| First (39) | 4× | 112.9 / 113.7 | 111.9 / 110.9 | 127.6 / 138.9 | 214.6 / 200.2 | 31 / 29 |
+| Second, cached (39) | 1× | 0.6 / 0.6 | 0.5 / 0.5 | 1.1 / 1.2 | 1.8 / 1.8 | 0 / 0 |
+| Second, cached (39) | 4× | 4.5 / 4.5 | 3.1 / 4.1 | 9.2 / 9.0 | 13.3 / 11.2 | 0 / 0 |
+| Bob (39) | 1× | 1.2 / 1.2 | 1.2 / 1.1 | 1.7 / 1.8 | 2.3 / 2.0 | 0 / 0 |
+| Bob (39) | 4× | 8.1 / 8.1 | 8.1 / 7.5 | 11.2 / 11.2 | 14.4 / 13.2 | 0 / 0 |
+| Roster (156) | 1× | 12.5 / 12.1 | 12.0 / 11.7 | 16.6 / 16.3 | 24.5 / 34.5 | 0 / 0 |
+| Roster (156) | 4× | 87.3 / 86.1 | 88.3 / 85.3 | 113.1 / 111.7 | 141.8 / 150.8 | 32 / 32 |
+| Start (39) | 1× | 8.4 / 8.7 | 5.3 / 5.6 | 19.4 / 18.7 | 24.8 / 27.6 | 0 / 0 |
+| Start (39) | 4× | 60.6 / 57.6 | 36.6 / 40.4 | 144.6 / 119.5 | 171.8 / 157.7 | 5 / 5 |
+
+With a 20 s deadline in place of 1000 s (one run each): first at 1×, a mean of 15.6, worst 35.8, none over; at 4×, a
+mean of 104.5, median 107.0, worst 166.4, 25 of 39 over. Roster at 4×: a mean of 83.2, worst 143.9, 30 of 156 over.
 
 ### Results: the sim (Task 27)
 
