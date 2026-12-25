@@ -75,7 +75,8 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   positions); a phone is likely 4 to 5 times slower, so one search per site per decision could pass Tone's 100 ms
   lookahead. `trip from the park` uses no held spots, so it depends only on the world, the site and the robot's box:
   the loop keeps it in `parkTrips`, searched the first time a robot weighs a site and again only when the robot's box
-  has changed (a body-scale edit), and only for a site whose swim and job already fit (Task 17). `trip from here`
+  has moved a mask cell or more on a side from the box it was searched for (a body-scale edit, or a swell on attack:
+  Task 17a), and only for a site whose swim and job already fit (Task 17). `trip from here`
   moves with the robot and the held spots, so it is searched at each decision, once: when the decision is to leave
   now, `leave` takes that search's spot and does not search again (Task 16).
 - **The first sites at spawn read the same site list as the loop.** `eligibleSites` moves out of `workLoop.ts` to
@@ -1133,7 +1134,7 @@ recalled robot's decision in a module of its own) waits for the code it would mo
 Task 24 as Task 24a. What the measurement asks for, if anything, is Crawford's call and a new task. The review's nits
 are not taken up here.
 
-- [ ] **Task 17a: `workLoop.ts` — a park trip holds while the robot's box moves under a cell**
+- [x] **Task 17a: `workLoop.ts` — a park trip holds while the robot's box moves under a cell**
 
   **Description:** `parkTrip` searches again whenever the robot's box differs from the one its trip was searched for
   (`sameBox`, exact). An audio swell on `adsr.attack` moves the body scale (`bodyShapeFromAdsr`) on every write, so
@@ -1150,8 +1151,8 @@ are not taken up here.
   again; Task 17's body-scale case (a change of over a cell) still searches again.
 
   **Acceptance criteria:**
-  - [ ] A box within a cell on every side of the kept box reads the kept trip; a cell or more on any side searches.
-  - [ ] The chosen site's confirm and the arrival's check still search with the box as it is now (Task 17's cases
+  - [x] A box within a cell on every side of the kept box reads the kept trip; a cell or more on any side searches.
+  - [x] The chosen site's confirm and the arrival's check still search with the box as it is now (Task 17's cases
         pass unchanged).
 
   **Mutants:** the exact comparison kept (the small change searches again); the box ignored (the big change reads the
@@ -1164,6 +1165,20 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `sameBox` became `withinACell` (every side under
+  `COVER_CELL` from the kept box), read against the box the trip was searched for; a re-search stores the new box
+  with its trip, as before. RED first: one new case in Task 17's cache describe walks a swell's attack writes in steps
+  of 0.00025 and finds, from `robotBoxAt` in the test, a first write a quarter of a cell or more from the base box
+  (no second park search; it failed with 2 before the change), a second a whole cell from it on a side though under a
+  cell from the first (searches again), and the next step past that, under a cell from the second's box but over a
+  cell from the base (no third search). Task 17's four cache cases pass unchanged. Mutants: the exact comparison
+  (1 test), the box ignored (2), the new box not stored (1) and the vertical sides only (1) killed; **the horizontal
+  sides only lives, and is equivalent today**: the hide box is the gem canvas (80 high and at least as wide, 0 of 200
+  seeds taller than wide in a scratch probe) scaled about its centre, so its left and right sides always move at least
+  as far as its top and bottom and a vertical side never crosses a cell first. The four-side check stays, as the
+  general form for a box that is ever taller than wide. Verification: `workLoop.test.ts` and
+  `workLoop.integration.test.ts`, 268 passed; `build:types` clean; lint clean on both files.
 
 - [ ] **Task 17b: `workLoop.ts` — the swim to a front-row site waits for the dissolve**
 

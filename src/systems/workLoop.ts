@@ -89,6 +89,7 @@ import {
   BACK_HOSTS_ENABLED,
   BACK_LAYER_SCALE,
   BOB_PX,
+  COVER_CELL,
   LAYER_DISSOLVE_SECONDS,
   STATION_ARC_SECONDS,
   STATION_PORT_SCALE,
@@ -148,8 +149,9 @@ interface LoopRun {
    *  takes for the other robots in the same row (spec §7.1 A13). The edge carries none: never held. */
   spots: Map<string, { spot: HideSpot; row: RobotLayer; box?: Box }>;
   /** Each robot's trip from a site's park to its spot, in seconds (findHideSpot in the site's row, nothing taken: spec
-   *  §1.4), keyed `${robotId}:${siteId}`, with the box it was searched for: searched again only when the robot's box
-   *  differs (a body-scale edit). It depends on nothing else, so a Recalled robot's decisions search each site once. */
+   *  §1.4), keyed `${robotId}:${siteId}`, with the box it was searched for: searched again only when the robot's box has
+   *  moved a mask cell or more on a side from that one (a body-scale edit; Task 17a). It depends on nothing else, so a
+   *  Recalled robot's decisions search each site once. */
   parkTrips: Map<string, { box: Box; seconds: number }>;
 }
 
@@ -711,17 +713,22 @@ function hideBoxOf(robot: Robot, row: RobotLayer = rowOfRobot(robot)): Box {
   return robotBoxAt(getRobotGem(robot.gemSeed), bodyScaleOf(robot) * rowScale(row));
 }
 
-const sameBox = (p: Box, q: Box) => p.x0 === q.x0 && p.y0 === q.y0 && p.x1 === q.x1 && p.y1 === q.y1;
+/** Whether box `p` is within a mask cell of `q` on every side (Task 17a): near enough for a kept park trip to stand. */
+const withinACell = (p: Box, q: Box) =>
+  Math.abs(p.x0 - q.x0) < COVER_CELL && Math.abs(p.y0 - q.y0) < COVER_CELL
+  && Math.abs(p.x1 - q.x1) < COVER_CELL && Math.abs(p.y1 - q.y1) < COVER_CELL;
 
 /** The trip from `site`'s park to the spot findHideSpot gives there in the site's row, nothing taken, at SWIM_SPEED
  *  (spec §1.4): an estimate that is never longer than the trip with the others' spots taken, so a filter; the chosen
- *  site is searched again with them (planFromPark). Kept in `parkTrips` while the robot's box holds. */
+ *  site is searched again with them and the box as it is now (planFromPark). Kept in `parkTrips` while the robot's box
+ *  stays within a cell of the box it was searched for (a swell on attack moves the body scale on every write; Task 17a),
+ *  and searched again, the new box kept with it, once a side has moved a cell or more. */
 function parkTrip(loop: LoopRun, robot: Robot, site: WorkSite): number {
   const row = layerOf(site);
   const box = hideBoxOf(robot, row);
   const key = `${robot.id}:${site.id}`;
   const kept = loop.parkTrips.get(key);
-  if (kept && sameBox(kept.box, box)) return kept.seconds;
+  if (kept && withinACell(box, kept.box)) return kept.seconds;
   const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
   const { short } = findHideSpot(loop.cover[row], box, park, []);
   const seconds = Math.hypot(short.x - park.x, short.y - park.y) / SWIM_SPEED;

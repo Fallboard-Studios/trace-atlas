@@ -58,7 +58,7 @@ import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
 import { AudioEngine } from '../engine/AudioEngine';
 import {
-  AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, LAYER_DISSOLVE_SECONDS, STATION_ARC_SECONDS, STATION_PORT_SCALE, STATION_REDUCED_ARC_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS,
+  AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, COVER_CELL, LAYER_DISSOLVE_SECONDS, STATION_ARC_SECONDS, STATION_PORT_SCALE, STATION_REDUCED_ARC_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS,
 } from '../constants';
 import type { Actor } from '../types/Actor';
 import type { Box } from '../types/Box';
@@ -3936,6 +3936,42 @@ describe('workLoop — a recalled robot takes a job that fits (roadmap 107 Task 
       lastBarIn('r1', left);
       getTimeline('bob-wait-r1')!.progress(1);
       expect(parkSearches(a)).toBe(2);
+    });
+
+    it('a box moved under a cell on every side reads the kept trip, measured from the box the trip was searched for (Task 17a)', () => {
+      const adsr = { attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.6 };
+      const boxFor = (attack: number): Box => robotBoxAt(gem, calculateBodyScale([2, 4], bodyShapeFromAdsr({ ...adsr, attack }).scale));
+      const moves = (p: Box, q: Box) => (['x0', 'y0', 'x1', 'y1'] as const).map((k) => Math.abs(p[k] - q[k]));
+      const within = (p: Box, q: Box) => moves(p, q).every((m) => m < COVER_CELL);
+      const base = boxFor(adsr.attack);
+      expect(base).toEqual(boxIn('foreground'));
+      // A swell's attack writes, finely stepped: the first a quarter of a cell or more from the base box, then the first
+      // a whole cell from it on some side (under a cell from the first), then the next step past that.
+      const attacks = Array.from({ length: 8000 }, (_, i) => adsr.attack + (i + 1) * 0.00025);
+      const a1 = attacks.find((a) => Math.max(...moves(boxFor(a), base)) >= COVER_CELL / 4);
+      expect(a1).toBeDefined();
+      expect(within(boxFor(a1!), base)).toBe(true);
+      const a2 = attacks.find((a) => a > a1! && !within(boxFor(a), base));
+      expect(a2).toBeDefined();
+      expect(within(boxFor(a2!), boxFor(a1!))).toBe(true);
+      const a3 = attacks.find((a) => a > a2! && Math.max(...moves(boxFor(a), boxFor(a2!))) > 0);
+      expect(a3).toBeDefined();
+      expect(within(boxFor(a3!), boxFor(a2!))).toBe(true);
+      expect(within(boxFor(a3!), base)).toBe(false);
+
+      const { a, left } = weighedAndOut();
+      const decideAt = (attack: number) => {
+        useLocaleStore.getState().updateRobot(LOCALE, 'r1', { audioAttributes: { ...get('r1').audioAttributes, adsr: { ...adsr, attack } } });
+        lastBarIn('r1', left);
+        getTimeline('bob-wait-r1')!.progress(1);
+        expect(get('r1').activity).toBe('waiting');
+      };
+      decideAt(a1!);
+      expect(parkSearches(a)).toBe(1); // under a cell from the box searched for: the kept trip
+      decideAt(a2!);
+      expect(parkSearches(a)).toBe(2); // a cell from it on a side, though under a cell from the last write
+      decideAt(a3!);
+      expect(parkSearches(a)).toBe(2); // under a cell from the box the new trip was searched for
     });
 
     it('a site whose swim and job alone overrun the time left is never searched', () => {
