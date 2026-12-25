@@ -736,12 +736,19 @@ function parkTrip(loop: LoopRun, robot: Robot, site: WorkSite): number {
   return seconds;
 }
 
-/** The swim to `site`'s park, in seconds: through `point`, the layer switch point, when the site is in the other row. */
+/** Whether the leg to `site` ends only once the front copy has faded in too (intoFrontRow): back row to front, with a
+ *  body and the dissolve layer to fade a copy over (without either, dissolve ends at once). Task 17b. */
+const waitsForFade = (robot: Robot, site: WorkSite) =>
+  rowOfRobot(robot) === 'background' && layerOf(site) === 'foreground' && !!bodyOf(robot.id) && !!dissolveLayer();
+
+/** The leg to `site`'s park, in seconds: through `point`, the layer switch point, when the site is in the other row. A
+ *  back-to-front leg's second swim takes at least the copy's fade, which it waits for (waitsForFade; Task 17b). */
 function swimSeconds(robot: Robot, site: WorkSite, point?: Vec2): number {
   const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
   const via = point ?? park;
-  const length = Math.hypot(via.x - robot.position.x, via.y - robot.position.y) + Math.hypot(park.x - via.x, park.y - via.y);
-  return length / SWIM_SPEED;
+  const first = Math.hypot(via.x - robot.position.x, via.y - robot.position.y) / SWIM_SPEED;
+  const second = Math.hypot(park.x - via.x, park.y - via.y) / SWIM_SPEED;
+  return first + (waitsForFade(robot, site) ? Math.max(second, LAYER_DISSOLVE_SECONDS) : second);
 }
 
 /** Whether `site`'s job may fit in `left` seconds after a swim of `swim`: the swim, the job and the cached trip from the

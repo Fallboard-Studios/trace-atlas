@@ -2282,6 +2282,75 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(copies(layer)).toEqual([]);
     });
 
+    describe('a recalled robot weighs the fade a back-to-front leg waits for (roadmap 107 Task 17b)', () => {
+      /** The point `short` units short of `park` on the line from `from`. */
+      const shortOf = (from: Vec2, park: Vec2, short: number): Vec2 => {
+        const d = distance(from, park);
+        return { x: park.x + ((from.x - park.x) * short) / d, y: park.y + ((from.y - park.y) * short) / d };
+      };
+      /** The fit's parts for a leg from `from` through `point` to `park` in row `row` (spec §1.4): the two swims' distance,
+       *  the job and the trip from the park, nothing taken. */
+      const fitParts = (from: Vec2, point: Vec2, park: Vec2, row: 'foreground' | 'background') =>
+        (distance(from, point) + distance(point, park)) / SWIM_SPEED + jobDuration(BPM) + distance(spotFor(row, park).short, park) / SWIM_SPEED;
+
+      /** r1 Recalled in the back row at the back site's park, the front site only, its switch point 30 units short of the
+       *  front park (a second swim of a quarter of a second, under the fade's second); told the fit's parts plus `extra`
+       *  seconds, then adopted. With or without the dissolve layer and the body. */
+      function recalledBackToFront(extra: number, { layer = true, body = true } = {}) {
+        const back = backSite();
+        const front = frontSite();
+        registerLocale([back.actor, front.actor], [robot('r1', back.site.park, { layer: 'background', docking: 'recalled', activity: 'waiting' })]);
+        const from = get('r1').position;
+        const park = parkOf(front.site);
+        const point = shortOf(from, park, 30);
+        expect(distance(point, park) / SWIM_SPEED).toBeLessThan(LAYER_DISSOLVE_SECONDS);
+        switchSpy.mockReturnValue(point);
+        if (layer) dissolveLayer();
+        startWorkLoop(LOCALE, { now, backHosts: false });
+        if (body) mountRow('r1');
+        lastBarIn('r1', fitParts(from, point, park, 'foreground') + extra);
+        onRobotMounted(LOCALE, 'r1'); // adopt: the decision
+        return front.site;
+      }
+
+      it('time for the swims, the job and the trip but not the fade: the job is not taken', () => {
+        const front = recalledBackToFront(0.4);
+        expect(get('r1').activity).toBe('waiting');
+        expect(getSiteState(front.id)).toBeUndefined();
+      });
+
+      it('time for the fade too (the longer of the second swim and the fade, not their sum): the job is taken', () => {
+        const front = recalledBackToFront(LAYER_DISSOLVE_SECONDS - 30 / SWIM_SPEED + 0.1);
+        expect(get('r1').activity).toBe('transit');
+        expect(get('r1').siteId).toBe(front.id);
+      });
+
+      it.each([
+        ['no dissolve layer', { layer: false }],
+        ['no body', { body: false }],
+      ])('with %s the leg waits for no fade: the first time left is enough', (_, without) => {
+        const front = recalledBackToFront(0.4, without);
+        expect(get('r1').activity).toBe('transit');
+        expect(get('r1').siteId).toBe(front.id);
+      });
+
+      it('a front-to-back leg never waits for its fade: weighed on its distance', () => {
+        const { actor, site } = backSite();
+        registerLocale([actor], [robot('r1', OPEN_WATER, { docking: 'recalled', activity: 'waiting' })]);
+        const from = get('r1').position;
+        const park = parkOf(site);
+        const point = shortOf(from, park, 30);
+        switchSpy.mockReturnValue(point);
+        dissolveLayer();
+        startWorkLoop(LOCALE, { now, backHosts: true });
+        mountRow('r1');
+        lastBarIn('r1', fitParts(from, point, park, 'background') + 0.1);
+        onRobotMounted(LOCALE, 'r1');
+        expect(get('r1').activity).toBe('transit');
+        expect(get('r1').siteId).toBe(site.id);
+      });
+    });
+
     it('recalled from the back row: it leaves in the back row, no switch point and no copy, and holds at its spot at the back row\'s scale; the slide plays on the same body, in that row (roadmap 107 Tasks 13, 14)', () => {
       // Recalled in the back row, a quarter of the way from the back site toward the front one, its last bar begun.
       const back = backSite();

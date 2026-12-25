@@ -1180,7 +1180,7 @@ are not taken up here.
   general form for a box that is ever taller than wide. Verification: `workLoop.test.ts` and
   `workLoop.integration.test.ts`, 268 passed; `build:types` clean; lint clean on both files.
 
-- [ ] **Task 17b: `workLoop.ts` — the swim to a front-row site waits for the dissolve**
+- [x] **Task 17b: `workLoop.ts` — the swim to a front-row site waits for the dissolve**
 
   **Description:** A leg from the back row to the front ends only when its second swim and the copy's fade
   (`LAYER_DISSOLVE_SECONDS`) are both done (`intoFrontRow`), but `swimSeconds` counts the distance alone. With a second
@@ -1197,8 +1197,8 @@ are not taken up here.
   covers the wait too; with no dissolve layer mounted, the first time left is enough.
 
   **Acceptance criteria:**
-  - [ ] The fit's swim for a back-to-front leg is the time the leg takes to end (spec §1.4, "swim to the park").
-  - [ ] A front-to-back leg and a leg in the robot's own row are weighed as before.
+  - [x] The fit's swim for a back-to-front leg is the time the leg takes to end (spec §1.4, "swim to the park").
+  - [x] A front-to-back leg and a leg in the robot's own row are weighed as before.
 
   **Mutants:** the fade's wait left out; the wait added to a front-to-back leg; the wait counted with no dissolve
   layer; the fade added to the second swim rather than taken as the longer of the two.
@@ -1210,6 +1210,19 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `swimSeconds` counts the two swims apart and, when
+  `waitsForFade` (back row to front, a body and the dissolve layer: what `intoFrontRow` and `dissolve` read), takes the
+  second as the longer of its distance over `SWIM_SPEED` and `LAYER_DISSOLVE_SECONDS`. It serves both the fit's filter
+  (`mayFit`) and the chosen site's confirm. RED first: a new describe of five in the back → front describe, a Recalled
+  back-row robot whose front site's switch point is 30 units short of the park (a quarter-second second swim): time
+  for the swims, the job and the trip and 0.4 s more is not enough (it bobs; it took the job before the change), time
+  for the fade's wait and 0.1 s more is; with no dissolve layer, and with no body, the first time left is enough; a
+  front-row robot's leg to a back site is weighed on its distance (0.1 s to spare). The last four passed on the old
+  code, as branch pins; the mutants are their proof. Mutants, all killed: the wait left out, the wait on a
+  front-to-back leg, the wait with no dissolve layer, the wait with no body, the fade added to the second swim in
+  place of the longer of the two. Verification: `workLoop.test.ts`, `workLoop.integration.test.ts` and
+  `boardWorld.test.ts`, 309 passed; `build:types` clean; lint clean on both files.
 
 - [ ] **Task 17c: the first Recalled decision and a bob decision, timed at 4× CPU throttle**
 
