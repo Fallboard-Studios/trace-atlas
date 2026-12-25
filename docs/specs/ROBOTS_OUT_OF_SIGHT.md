@@ -206,19 +206,27 @@ and dropped at `'active'`, at `'offstage'` and on stop. The loop never reads the
 - **Recalled, `lastBarAt` known, still before it.** `left = lastBarAt − now`.
   - A job, if one fits: `chooseNextSite` is offered only sites where `swim to the park + jobDuration(bpm) + trip from
     the park` is at most `left`. The trip from the park is `findHideSpot` from the park in the site's row, at
-    `SWIM_SPEED`, with no spots taken (an estimate; the real spot is chosen on leaving).
+    `SWIM_SPEED`, with no spots taken (an estimate, and never longer than the trip with spots taken). The chosen site
+    is searched once more from its park with the spots the other robots hold taken: if that trip still fits, the robot
+    takes the job and holds that spot, its **planned spot**, through the swim and the job; else no job this decision.
   - Else, if `trip from here < left`: a bob in place (`wait`), lasting `min(WAIT_RETRY_SECONDS, left − trip)`, then
-    decide again. So the last bob ends when it is time to go.
+    decide again, holding the spot that search found as its planned spot. So the last bob ends when it is time to go.
+  - A robot's plan never counts on a spot another robot takes later: each plan is searched with the others' held
+    spots taken, and holds its own (ruled 2026-12-24, after Task 17 found a robot that planned on a near spot reach it
+    taken, its real trip seven times the planned one, a second late at 60 BPM and missing its fade at 200).
   - Else: **leave now.**
 - **Recalled with no `lastBarAt` yet** (between the recall and the next sixteenth): one bob, then decide.
 - **Recalled past `lastBarAt`, or Docked or Undocking and still in view** (a late robot): leave now.
 
 **At recall** (`onLifecycleChange(…, 'recalled')`) nothing changes on the spot: a robot in transit swims on, one
-working finishes, one waiting finishes its bob. A robot that reaches its site Recalled checks the fit again before the
-job starts (`work`): a job that no longer fits releases the site with no cooldown and the robot decides again.
+working finishes, one waiting finishes its bob. A robot that reaches its site not Active checks the fit again before
+the job starts (`work`), on one search from the park with the others' spots taken: a job that still fits holds that
+spot as its planned spot; one that no longer fits (or a robot not yet told its deadline, or Docked or Undocking)
+releases the site with no cooldown and the robot decides again. A planned spot is let go at `'active'`.
 
 **Leave now** (`leave`, replacing `returnToStation`): `findHideSpot` in the robot's own row from its body's centre,
-`taken` = the spots held by the other robots; the spot is held from here until `'offstage'`; `'leaving'`; one swim to
+`taken` = the spots held by the other robots (its own planned spot, if any, is not taken: the search may find it
+again or a nearer one freed since); the spot is held from here until `'offstage'`; `'leaving'`; one swim to
 `S` in the robot's row (no row switch, no station, no forced front row). On arrival, `'hiding'`: it stays at `S`,
 visible and playing, until the cue tick slides it (§1.5).
 
@@ -540,7 +548,8 @@ bar's end not the entrance.
 **`workLoop.test.ts`** — with a fake clock and a fake `lastBarIn`:
 - Leaving: a Recalled robot takes a job that fits and not one that doesn't; with none, it bobs for `min(2, slack)`;
   with no slack it leaves; with no `lastBarIn` yet it bobs once; a late (Docked, in view) robot leaves at once; at
-  recall a transit leg swims on, and a job that no longer fits on arrival releases the site with no cooldown.
+  recall a transit leg swims on, and a job that no longer fits on arrival releases the site with no cooldown; a bob
+  and a job hold their planned spot, which no other robot's search is given, and `'active'` lets it go.
 - The trip: `leave` swims to `findHideSpot`'s `short` in its own row (no row change); the spot is held until
   `'offstage'`, so a second leaver gets another; `'hiding'` on arrival.
 - The slide in: `hideOnBar(id, s)` tweens `x`/`y` to `hidden` over `s` with no `autoAlpha` or `scale` tween before
@@ -665,8 +674,10 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
   leave an edge of a grown body showing until it is switched off at the end. Rare, and only while the user edits.
 - **A12. Solid means opaque and filled,** sampled at cell centres. A thin stroke never fills a cell, so a lattice is
   not cover; a 4-unit cell can call a sliver solid at a shape's very edge, a fraction of a robot's 40-unit height.
-- **A13. Spots are held while `'leaving'`, `'hiding'` and `'emerging'`;** a hidden robot holds none, and the edge is
-  never held. Hidden robots may therefore sit on one spot; nobody sees them.
+- **A13. Spots are held while `'leaving'`, `'hiding'` and `'emerging'`, and a Recalled robot holds its planned spot
+  (§1.4) while it bobs, swims to a job and works it;** a hidden robot holds none, and the edge is never held. Hidden
+  robots may therefore sit on one spot; nobody sees them. (The planned spot ruled 2026-12-24 from Task 17's
+  integration run.)
 - **A14. A missed slide-out cue emerges over half a bar, heard** (§1.6). Silent would leave a robot playing nothing
   through part of its first bar; heard behind cover is the smaller fault. The sim counts it.
 - **A15. The first site is held from the slide out's start,** so no other robot takes it during the Undocking bar.

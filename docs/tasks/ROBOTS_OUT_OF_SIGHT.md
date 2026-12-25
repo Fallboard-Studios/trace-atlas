@@ -58,7 +58,9 @@ task by task, through Slice B). Slice C deletes only whole modules and what the 
   which actors and bridges a depth draws, and a locale's actors and ground, are read in one place by both modules.
 - **The loop's new runtime state (pinned, never Zustand).** On `LoopRun`: `cover: Record<RobotLayer, RowCover>`
   (read once at start, as `midground` is), `lastBarAt: Map<string, number>` (the loop's clock), `spots: Map<string,
-  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`; the edge is never added),
+  { spot: HideSpot; box: Box }>` (held while `'leaving'`, `'hiding'` and `'emerging'`, and a Recalled robot's planned
+  spot while it bobs, swims to a job and works it: Task 17; each entry carries the row its spot is in, which a robot
+  swimming to a site in the other row is not yet in; the edge is never added),
   `parkTrips: Map<string, { box: Box; seconds: number }>` (keyed `${robotId}:${siteId}`; Task 17).
   Test readers beside `getSiteState`: `getLastBarAt(robotId)`, `getHeldSpot(robotId)`.
 - **The slide's key and its "running" read.** One key, `slide-${robotId}`, for the slide in and the slide out, in
@@ -1046,12 +1048,28 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   the site; it is searched, and stored with the box it was searched for, when there is no entry or the robot's box now
   differs from the stored one (a body-scale edit). `stopWorkLoop` clears `parkTrips` with `spots` and `lastBarAt`.
 
+  **The planned spot (ruled 2026-12-24, found building this task):** the first build's integration run had r3 plan on
+  a back-row spot 0.44 s from its park, r4 take that spot on leaving while r3 worked, and r3's real trip come to
+  3.40 s: a second late at 60 BPM, its fade missed at 200 (and Task 16's bob has the same hole). Ruled: hold the
+  planned spot. The cached trip, with nothing taken, is a filter only (it is never longer than the trip with spots
+  taken); the site `chooseNextSite` picks is searched once more from its park with the other robots' held spots taken,
+  and the robot takes the job only if that trip fits, holding that spot through the swim and the job; else it goes on
+  to the bob. A bob holds the spot its decision's search from here found. On arrival the fit is checked on one search
+  from the park with the others' spots taken, and a job that fits holds that spot. Every held entry records its row;
+  `'active'` lets a planned spot go (spec §1.4, §7.1 A13 amended). A robot that is not Active and not yet told its
+  deadline, or Docked or Undocking, gives up the site on arrival and decides again (it bobs once, or leaves). The
+  integration case "a hidden tab on the swim home" is re-pinned, since a recalled robot now works on and leaves from
+  where its last job was.
+
   **Proof:** RED test — `src/systems/workLoop.test.ts`: with `left` set between two sites' totals, the robot takes
   the one that fits and never the other; with none fitting it bobs (Task 16); a robot arriving at a site with too
   little left does not start the job, the site's `readyAt` is now, and it decides again; an Active robot's choice is
-  unchanged. With Task 16's `findHideSpot` spy: a second decision weighs the same sites with no park search; a
-  changed body scale searches that robot's sites again; a site whose swim and job alone overrun `left` is never
-  searched; `stopWorkLoop` empties the cache.
+  unchanged. With Task 16's `findHideSpot` spy: a second decision weighs the same sites with no park search (but the
+  chosen site's one, with spots taken); a changed body scale searches that robot's sites again; a site whose swim and
+  job alone overrun `left` is never searched; `stopWorkLoop` empties the cache. The planned spot: a bob and a taken
+  job hold theirs, and a second robot's search is never given it; a chosen site whose trip with spots taken overruns
+  `left` is not taken; on arrival the fit reads the trip with spots taken; `'active'` lets the planned spot go; a
+  robot swimming to a site in the other row holds its spot in that row.
 
   **Acceptance criteria:**
   - [ ] The fit of spec §1.4, with no slack (§7.1 A5).
@@ -1059,17 +1077,22 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   - [ ] The variety rule and the keep-your-job rule still apply among the sites that fit.
   - [ ] A robot and site are searched once while the robot's box holds; the time of a robot's first Recalled decision
         on a dense world, every site weighed, is written in the Done note.
+  - [ ] A robot's plan never counts on a spot another robot takes later (spec §1.4, §7.1 A13 as amended): the
+        integration ending cases at 60 and 200 BPM have every robot at its spot by its deadline.
 
   **Mutants:** the trip from the park left out of the fit; the job's seconds left out; the re-check on arrival
   dropped; a cooldown put on the abandoned site; the cache never read (a park search at every decision); the box
   left out of the cache's check (a body-scale edit keeps the old trip); the search made before the swim and the job
-  are weighed.
+  are weighed; the bob's spot not held; the job's spot not held; the chosen site's check with spots taken dropped;
+  the arrival read from the cache; the planned spot kept past `'active'`; a held spot's row read from where the robot
+  is.
 
-  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/siteChoice.test.ts`
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/siteChoice.test.ts
+  src/systems/workLoop.integration.test.ts`
 
   **Dependencies:** Task 16.
 
-  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** M
 
