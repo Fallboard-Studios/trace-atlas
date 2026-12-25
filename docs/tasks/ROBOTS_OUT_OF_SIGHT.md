@@ -98,7 +98,7 @@ Slice A  Task 2 (Box) ─┐
                                                                                                           │
 Slice B  Tasks 8, 9 (activity renames) ─ Task 10 (fade renames, stageCues)                                │
               │                              │                                                            │
-         Task 11 (dock silence)         Task 12 (lastBarIn) ──────────────┐                               │
+         Task 11 (dock silence)         Task 12 (lastBarIn) ─ Task 15a (a tick earlier, ruled 2026-12-24)  │
               │                                                           │                               │
               │            Task 13 (leave) ◄──────────────────────────────┼───────────────────────────────┘
               │                 │                                         │
@@ -923,6 +923,44 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   pins restore their spies only on a pass (the file's pattern throughout); the docs that name `turnBackAtPort`
   (ANIMATION_SYSTEM, ROBOT_LIFECYCLE) wait for Tasks 34-36.
 
+### Phase 5a: The deadline a tick earlier (found building Task 16, ruled 2026-12-24)
+
+Task 16, built, made the robots arrive at `short` as their last bar is heard to begin (Task 12's deadline). The cue
+tick that starts a whole-bar fade runs ahead of its audio (`secondsUntilHeard`, about 0.1 s on a device), so it has run
+before the robot arrives; the next tick sees it and the fade and slide start a sixteenth or two into the bar, ending on
+the bar line. Ten integration cases (roadmaps 94 and 97) pin a fade from the bar line and failed. Crawford's ruling:
+aim a tick earlier, so the bar's own tick starts a whole-bar fade as today. Spec §1.4, §1.5 step 1, §5.1, A4 and A9
+amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Task 15a)") until this lands.
+
+- [ ] **Task 15a: `stageCues.ts` — the deadline is the tick before the last bar, as the tick runs**
+
+  **Description:** `lastBarIn`'s seconds become `((hold − 1) × 16 − 1 − at.sixteenth) × tick`: to the tick before the
+  hold's last bar, with no `secondsUntilHeard` (spec §1.5 step 1, as amended). A robot at `short` by then is
+  `'hiding'` when the last bar's own tick runs, which starts its fade and slide over the whole bar; the tick of margin
+  covers a frame's jitter between the loop's clock and the transport's. Nothing reads `lastBarAt` until Task 16, so no
+  behaviour a viewer meets changes here. The names stay (`lastBarIn`, `lastBarAt`); their comments in `stageCues.ts`
+  and `workLoop.ts` say what the deadline now is.
+
+  **Proof:** RED test — `src/systems/stageCues.test.ts`: Task 12's `lastBarIn` cases re-pinned to the tick before the
+  last bar (one tick fewer); the "as heard" case inverted: with `secondsUntilHeard` mocked to a non-zero lead, the
+  seconds do not include it; at the tick before the last bar the seconds are zero, and at the last bar's own tick one
+  tick below zero.
+
+  **Acceptance criteria:**
+  - [ ] Spec §1.5 step 1 as amended, at every tick, for every Recalled robot with a hold.
+  - [ ] `workLoop.integration.test.ts` passes unchanged (with Task 16 not yet built, nothing reads the deadline).
+
+  **Mutants:** the lead added back; the `− 1` dropped (the deadline at the last bar's own tick).
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/workLoop.ts` (the comment on
+  `lastBarIn` and `lastBarAt` only)
+
+  **Estimated scope:** XS
+
 - [ ] **Task 16: `workLoop.ts` — a recalled robot waits until it's time, then leaves**
 
   **Description:** `onLifecycleChange(…, 'recalled')` does nothing on the spot (it stays in `LifecycleChange`: §7.1
@@ -944,7 +982,8 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
 
   **Acceptance criteria:**
   - [ ] The decisions of spec §1.4 but the job (Task 17).
-  - [ ] The last bob ends when it is time to go, so the robot reaches `short` as its last bar begins (§7.1 A4).
+  - [ ] The last bob ends when it is time to go, so the robot reaches `short` by the tick before its last bar (§7.1
+        A4, as amended for Task 15a), and the last bar's own tick starts its whole-bar fade.
   - [ ] A tempo change between two decisions is read (the next decision uses the overwritten `lastBarAt`).
   - [ ] One search per decision: a leave after a decision takes the decision's spot.
 
@@ -955,7 +994,19 @@ they are: `cover.test.ts`'s own `depthOf`, since every test file keeps its own a
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
   src/systems/robotSystems.test.ts`
 
-  **Dependencies:** Task 12, Task 13.
+  **Dependencies:** Task 12, Task 13, Task 15a.
+
+  **In progress (2026-12-24):** built and green in `workLoop.test.ts` (216), now in `git stash`; resume with `git stash
+  pop` once Task 15a is in. Found while building: a bob cut to the slack left a rounding hair (about 1e-14 s) that GSAP
+  finished inside `play()`, so the robot decided again on an unmoved clock without end; a slack under 1 ms
+  (`SLACK_EPSILON`) now leaves at once, with its test. Older tests that pinned the old recall's timing take
+  `lastBarIn(id, 0)` (a `recall()` helper; `world()` tells each Recalled robot so by default); the ones that pinned
+  the old recall itself (transit and waiting left at once, the dissolve legs it dropped) are rewritten to the leg going
+  on. With Task 15a's formula tried on top, seven of the ten failing integration cases passed; the other two (in the
+  company case and the ending case) are Task 16's to re-pin: the company's three now reach their spots on the same
+  sixteenth (one deadline), so "at different times" goes; and the ending's `'offstage'` lands on the bar's last sixteenth
+  (`gapStart × 16 − 1`), the slide's true end, which the boundary case already pins (its comment explains the old first-
+  sixteenth reading as a sim artifact).
 
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
 

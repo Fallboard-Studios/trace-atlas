@@ -144,7 +144,7 @@ This spec keeps whatever the board does today and only renames what it calls (§
 ### 1.2 What a viewer meets (the behaviour)
 
 A robot sent home keeps working while there is time. When no job fits, it bobs where it is. Late enough to arrive just
-as its last bar begins, it swims to a spot just beside something in its own row that can hide all of it, or to the
+before its last bar begins, it swims to a spot just beside something in its own row that can hide all of it, or to the
 world's left or right edge. Over its last bar, as its sound fades, it slides behind the cover (or past the edge) and
 is fully hidden as the volume reaches zero on the bar line. Then it is gone: hidden, silent, not clickable. In the bar
 before it is next heard it slides silently out from behind a cover near its first job, and is in full view when its
@@ -196,10 +196,11 @@ boxes the loop holds for other robots in the same row (§1.4).
 ### 1.4 Leaving (`workLoop.ts`)
 
 **The last bar's time reaches the loop from the music.** The stage cue tick (§1.5) calls `workLoop.lastBarIn(robotId,
-seconds)` every sixteenth for each Recalled robot with a hold: the seconds from now until its hold's last bar (measure
-`dockingHoldUntilMeasure − 1`) is heard to begin. The loop keeps `lastBarAt` per robot in its own clock (`loop.now() +
-seconds`), runtime only, overwritten each tick (so a tempo change reaches it on the next sixteenth) and dropped at
-`'active'`, at `'offstage'` and on stop. The loop never reads the transport; both clocks pause together on power-off.
+seconds)` every sixteenth for each Recalled robot with a hold: the seconds from now until the cue tick before its hold's
+last bar (measure `dockingHoldUntilMeasure − 1`) runs, so a robot at `S` by then is `'hiding'` when that bar's own tick
+starts its fade over the whole bar (§7.1 A4, ruled 2026-12-24). The loop keeps `lastBarAt` per robot in its own clock
+(`loop.now() + seconds`), runtime only, overwritten each tick (so a tempo change reaches it on the next sixteenth)
+and dropped at `'active'`, at `'offstage'` and on stop. The loop never reads the transport; both clocks pause together on power-off.
 
 **The decisions** (`next()` / `resume()`), for a robot that is not Active:
 - **Recalled, `lastBarAt` known, still before it.** `left = lastBarAt − now`.
@@ -240,8 +241,10 @@ The same `'16n'` transport repeat, started and stopped where it is today (`start
 `tearDownPausedWorld`, `src/systems/worldTransition.ts`). A transport callback, so it may call the engine and the loop;
 the loop still never calls the engine. Per tick, with `at = positionAt(time)` and `tick = getTickSeconds(time)`:
 
-1. **The last bar's time.** For each Recalled robot with a hold: `lastBarIn(id, ((hold − 1) × 16 − at.sixteenth) ×
-   tick + AudioEngine.secondsUntilHeard(time))`.
+1. **The last bar's time.** For each Recalled robot with a hold: `lastBarIn(id, ((hold − 1) × 16 − 1 − at.sixteenth) ×
+   tick)`: the seconds until the tick before the last bar runs. No `secondsUntilHeard`: the ticks run that far ahead of
+   their audio, so a deadline set to the bar as heard falls after the bar's own tick has run, and the fade then starts
+   a tick or two into the bar (found building Task 16; ruled 2026-12-24: aim a tick earlier, keep the whole-bar fade).
 2. **The slide in and the fade** — today's rule unchanged, for `'hiding'` in place of `'entering'`: a Recalled robot
    before its hold's last bar waits; with `left ≥ EXIT_FADE_MIN_STEPS` (8) the fade (`scheduleExitFade`, not for a
    soloed robot) and the slide (`hideOnBar(id, seconds + secondsUntilHeard)`) start now and end on the bar line; with
@@ -529,9 +532,10 @@ before the nearest hit.
 
 **`stageCues.test.ts`** — today's fade cases, renamed (`'hiding'` for `'entering'`): steps 1, 5, 9 and 10, the Recalled
 wait before the hold's last bar, Solo, started-once. New: a Recalled robot gets `lastBarIn(id, s)` every tick with `s`
-from its hold, the step and the tick; an Undocking `'offstage'` robot gets one `emergeOnBar(id, s)` with `s` to its
-entrance heard, and none once it is `'emerging'`; a Docked `'offstage'` robot gets nothing. Mutants: the last bar
-taken as the hold; the slide out timed to the Undocking bar's end not the entrance.
+from its hold, the step and the tick, to the tick before the last bar and with no lead to the speakers; an Undocking
+`'offstage'` robot gets one `emergeOnBar(id, s)` with `s` to its entrance heard, and none once it is `'emerging'`; a
+Docked `'offstage'` robot gets nothing. Mutants: the last bar taken as the hold; the slide out timed to the Undocking
+bar's end not the entrance.
 
 **`workLoop.test.ts`** — with a fake clock and a fake `lastBarIn`:
 - Leaving: a Recalled robot takes a job that fits and not one that doesn't; with none, it bobs for `min(2, slack)`;
@@ -637,9 +641,10 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
   wall-clock time and reads no transport.
 - **A3. A recall seen before its first `lastBarIn` bobs once.** The measure listener (the recall) and the cue tick
   run on the same grid time (§1.1), so the gap is one tick at most whatever their order; a bob is the safe default.
-- **A4. The aim is to arrive as the last bar begins.** The last bob is cut to the slack, so a robot waits at `S`
-  about a frame, not up to `WAIT_RETRY_SECONDS`. An early arrival (a job that ended sooner than planned) waits at `S`
-  under today's door rule.
+- **A4. The aim is to arrive by the cue tick before the last bar** (ruled 2026-12-24, in place of "as the last bar
+  begins"), so the last bar's own tick sees it `'hiding'` and starts its fade and slide over the whole bar, as today's
+  door does. The last bob is cut to the slack, so a robot waits at `S` about a sixteenth, not up to
+  `WAIT_RETRY_SECONDS`. An early arrival (a job that ended sooner than planned) waits at `S` under today's door rule.
 - **A5. No slack in the fit.** A trip estimated short by the spot search's reservations makes the robot late by that
   much, and today's hold absorbs anything under half a bar. The sim (§5.3) shows whether a slack is needed; adding one
   is "ask first".
@@ -651,8 +656,8 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
   (unseen start, coming to rest in view, then the swim starts from rest). The gate may ask for `'none'`.
 - **A8. Fully hidden means switched off.** At the slide's end `autoAlpha: 0`, so a hidden robot can't be clicked
   through a gap or seen past a sliver; the slide out shows the body only at `H`, where it is covered.
-- **A9. The camera lets go at `'hiding'`,** the arrival at `S`, which by A4 is about when the slide starts; the slide
-  itself keeps no store state to read.
+- **A9. The camera lets go at `'hiding'`,** the arrival at `S`, which by A4 is about a sixteenth before the slide
+  starts; the slide itself keeps no store state to read.
 - **A10. The world's first bar is placed at spawn,** not by the loop at power-on, because a fresh page shows the still
   world under the off screen's veil before power-on, and robots appearing after the veil lifts would pop. The first
   sites come from `chooseNextSite` with a seeded `rand`, so a world opens the same way every time.
