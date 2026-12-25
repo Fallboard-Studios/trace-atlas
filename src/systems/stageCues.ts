@@ -6,8 +6,9 @@
 // half a measure or more left to the bar (EXIT_FADE_MIN_STEPS sixteenths, inclusive) its fade starts on the tick that
 // sees it; with less it holds, still playing, and the bar-line tick starts it over the whole measure. Either way the
 // engine's ramp (AudioEngine.scheduleExitFade) and the loop's slide behind cover (workLoop.hideOnBar) run over the same
-// seconds and end on the bar line, where the slide's end writes 'offstage'. Each tick it also tells the loop when every
-// Recalled robot's last bar is heard to begin (workLoop.lastBarIn; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5).
+// seconds and end on the bar line, where the slide's end writes 'offstage'. Each tick it also tells the loop when the
+// tick before every Recalled robot's last bar runs, its deadline to be 'hiding' (workLoop.lastBarIn;
+// docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5).
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). No record of its own beyond the repeat's
@@ -44,11 +45,13 @@ function onTick(localeId: string, time: number): void {
   const lead = AudioEngine.secondsUntilHeard(time);
 
   for (const robot of robots) {
-    // The last bar's time (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5 step 1): the seconds until the hold's last bar
-    // (measure hold − 1) is heard to begin, told every tick whatever the robot is doing, so a tempo change reaches the
-    // loop on the next sixteenth. Below zero once that bar has begun.
+    // The last bar's time (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5 step 1): the seconds until the tick before the
+    // hold's last bar (measure hold − 1) runs, told every tick whatever the robot is doing, so a tempo change reaches the
+    // loop on the next sixteenth. Below zero once that tick has run. As the tick runs, not as heard (no lead): a robot
+    // just short of cover by then is 'hiding' when the last bar's own tick runs, which starts its fade over the whole bar;
+    // the tick of margin covers a frame's jitter between the loop's clock and the transport's.
     if (robot.docking === DockingState.Recalled && robot.dockingHoldUntilMeasure !== undefined) {
-      lastBarIn(robot.id, ((robot.dockingHoldUntilMeasure - 1) * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
+      lastBarIn(robot.id, ((robot.dockingHoldUntilMeasure - 1) * SIXTEENTHS_PER_MEASURE - 1 - at.sixteenth) * tick);
     }
     if (robot.activity !== 'hiding') continue;
     const soloed = robot.audioMode === 'solo';

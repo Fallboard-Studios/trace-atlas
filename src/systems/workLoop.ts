@@ -129,8 +129,9 @@ interface LoopRun {
   /** Wall-clock seconds as given (`WorkLoopOptions.now`, default `gsap.ticker.time`); only `now` above reads it. */
   baseNow: () => number;
   rand: () => number;
-  /** When each Recalled robot's last bar (measure `dockingHoldUntilMeasure − 1`) is heard to begin, on `now`'s clock,
-   *  by robot id (spec §1.4). Told every sixteenth by the cue tick (lastBarIn); dropped at 'active' and 'offstage'. */
+  /** When the cue tick before each Recalled robot's last bar (measure `dockingHoldUntilMeasure − 1`) runs, on `now`'s
+   *  clock, by robot id (spec §1.4): the deadline to be 'hiding', so the last bar's own tick starts a whole-bar fade.
+   *  Told every sixteenth by the cue tick (lastBarIn); dropped at 'active' and 'offstage'. */
   lastBarAt: Map<string, number>;
   /** What is solid in front of each robot row (cover.ts): where a leaving robot hides. Read once at start. */
   cover: Record<RobotLayer, RowCover>;
@@ -952,10 +953,11 @@ export function hideOnBar(robotId: string, seconds: number): void {
 }
 
 /**
- * The seconds until a Recalled robot's last bar is heard to begin (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4), told by the
- * stage cue tick every sixteenth: kept as a deadline on the loop's own clock (`now() + seconds`), each call overwriting
- * the last, so a tempo change reaches it on the next sixteenth and a pause moves it with the clock. The loop reads no
- * transport. Dropped at 'active', at 'offstage' and on stop. A no-op with no loop running.
+ * The seconds until the cue tick before a Recalled robot's last bar runs (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5
+ * step 1): a robot just short of cover by then is 'hiding' when the last bar's own tick starts its whole-bar fade. Told
+ * by the stage cue tick every sixteenth: kept as a deadline on the loop's own clock (`now() + seconds`), each call
+ * overwriting the last, so a tempo change reaches it on the next sixteenth and a pause moves it with the clock. The loop
+ * reads no transport. Dropped at 'active', at 'offstage' and on stop. A no-op with no loop running.
  */
 export function lastBarIn(robotId: string, seconds: number): void {
   run?.lastBarAt.set(robotId, run.now() + seconds);

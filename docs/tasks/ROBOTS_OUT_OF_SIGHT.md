@@ -932,7 +932,7 @@ the bar line. Ten integration cases (roadmaps 94 and 97) pin a fade from the bar
 aim a tick earlier, so the bar's own tick starts a whole-bar fade as today. Spec §1.4, §1.5 step 1, §5.1, A4 and A9
 amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Task 15a)") until this lands.
 
-- [ ] **Task 15a: `stageCues.ts` — the deadline is the tick before the last bar, as the tick runs**
+- [x] **Task 15a: `stageCues.ts` — the deadline is the tick before the last bar, as the tick runs**
 
   **Description:** `lastBarIn`'s seconds become `((hold − 1) × 16 − 1 − at.sixteenth) × tick`: to the tick before the
   hold's last bar, with no `secondsUntilHeard` (spec §1.5 step 1, as amended). A robot at `short` by then is
@@ -947,8 +947,8 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   tick below zero.
 
   **Acceptance criteria:**
-  - [ ] Spec §1.5 step 1 as amended, at every tick, for every Recalled robot with a hold.
-  - [ ] `workLoop.integration.test.ts` passes unchanged (with Task 16 not yet built, nothing reads the deadline).
+  - [x] Spec §1.5 step 1 as amended, at every tick, for every Recalled robot with a hold.
+  - [x] `workLoop.integration.test.ts` passes unchanged (with Task 16 not yet built, nothing reads the deadline).
 
   **Mutants:** the lead added back; the `− 1` dropped (the deadline at the last bar's own tick).
 
@@ -960,6 +960,16 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   `lastBarIn` and `lastBarAt` only)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** `lastBarIn`'s seconds are now `((hold − 1) × 16 − 1 −
+  at.sixteenth) × tick`, the lead dropped from the deadline (the slide's `hideOnBar(seconds + lead)` keeps it). Task 12's
+  cases re-pinned one tick fewer (148 → 27 ticks, 160 → 15, hold 14 → 47); the countdown gains the tick before the last
+  bar (0) and the last bar's own tick (−1 tick); the "as heard" case inverted (a 0.09 s lead, exactly `15 × TICK`).
+  RED: 11 failed before the formula changed. Both mutants killed: the lead added back (the inverted case alone), the
+  `− 1` dropped (all 11). Comments on `lastBarIn`, `lastBarAt` and the `stageCues.ts` header say what the deadline is.
+  Verification: 79 passed, `workLoop.integration.test.ts` unchanged; `build:types` clean; lint 0 errors, the 4 standing
+  warnings. Reviewed once, APPROVE, nothing required; nit left: the inverted case no longer checks `secondsUntilHeard`'s
+  argument (the slide cases do). Next: `git stash pop` for Task 16.
 
 - [ ] **Task 16: `workLoop.ts` — a recalled robot waits until it's time, then leaves**
 
