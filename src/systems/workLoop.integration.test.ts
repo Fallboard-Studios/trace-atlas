@@ -362,7 +362,10 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     // Cast again as it sets off: it docks on its hold and comes straight back out.
     sim.castIn();
     const home = getTimeline('swim-r1')!.duration();
-    expect(home).toBeGreaterThan(0.5); // a real swim, so there's time to turn back in
+    // A real swim, so there's time to turn back in: some frames long. Since roadmap 107 Task 17 a recalled robot works on
+    // while a job fits, so it leaves from its last job's park, a short trip from cover here (0.26 s, about eight frames); the
+    // throttle below scales to the swim, so the whole recharge still passes in its first half.
+    expect(home).toBeGreaterThan(6 * DT);
     const from = sim.trace.length - 1;
 
     // Throttled until it lands Active: the whole recharge passes in the first half of the swim.

@@ -894,7 +894,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(get('r1').activity).toBe('hiding');
     });
 
-    it('in transit: it swims on and works the job, then leaves, the site resting as after any job (roadmap 107 Task 16)', () => {
+    it('in transit with time for the job: it swims on and works it, then leaves, the site resting as after any job (roadmap 107 Tasks 16, 17)', () => {
       const { a } = sitesForSwitch();
       registerLocale([a], [robot('r1', { x: 200, y: 200 })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
@@ -903,12 +903,14 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       const swim = getTimeline('swim-r1')!;
       swim.progress(0.5);
 
-      recall('r1');
+      land('r1', 'recalled', 'recalled');
+      lastBarIn('r1', 60); // time for the job and the trip from the park
       expect(getTimeline('swim-r1')).toBe(swim);
       expect(get('r1').activity).toBe('transit');
       expect(getSiteState(a.id)!.heldBy).toBe('r1');
       swim.progress(1);
       expect(get('r1').activity).toBe('working');
+      lastBarIn('r1', 0); // the job done, its last bar is due
       finish('work-r1');
       expect(getSiteState(a.id)).toEqual({ heldBy: undefined, readyAt: clock + siteCooldown(1) });
       // On a's park, just short of its cover: the swim is zero-length and it holds at once.
@@ -1252,9 +1254,8 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(getTimeline(stationRippleKey(s.id))).toBeUndefined();
       exit.progress(1);
       recall('r1');
-      finish('swim-r1'); // the transit swims on to a (roadmap 107 Task 16)
-      finish('work-r1'); // and works it; on a's park it is just short of cover, so it holds at once
-      expect(get('r1').activity).toBe('hiding');
+      finish('swim-r1'); // the transit swims on to a (roadmap 107 Task 16), with no time for the job (Task 17); on a's
+      expect(get('r1').activity).toBe('hiding'); // park it is just short of cover, so it holds at once
       hideOnBar('r1', 1.6); // the grid's call (stageCues.ts)
       const enter = getTimeline('slide-r1')!;
       expect(enter.duration()).toBeCloseTo(1.6, 6);
@@ -2406,7 +2407,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(copies(layer)).toEqual([]);
     });
 
-    it('recalled mid back → front swim: the leg goes on, its copy, fade and front-row write, and it works the front site (roadmap 107 Task 16)', () => {
+    it('recalled mid back → front swim: the leg goes on, its copy, fade and front-row write; its last bar due, it gives up the front site on arrival and leaves (roadmap 107 Tasks 16, 17)', () => {
       const { front, layer } = backToFront();
       finish('swim-r1');
       expect(copies(layer)).toHaveLength(1);
@@ -2421,11 +2422,13 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       swim.progress(1);
       expect(get('r1').layer).toBe('foreground');
       expect(copies(layer)).toEqual([]);
-      expect(get('r1').activity).toBe('working');
-      expect(get('r1').siteId).toBe(front.id);
+      expect(getTimeline('work-r1')).toBeUndefined();
+      expect(get('r1').siteId).toBeUndefined();
+      expect(getSiteState(front.id)!.heldBy).toBeUndefined();
+      expect(['leaving', 'hiding']).toContain(get('r1').activity);
     });
 
-    it('a recall right after the switch: the leg goes on, the out-fade ends and it works the park in the back row (roadmap 107 Task 16)', () => {
+    it('a recall right after the switch: the leg goes on, the out-fade ends and it reaches the park in the back row; its last bar due, it leaves from there (roadmap 107 Tasks 16, 17)', () => {
       const { site, layer } = frontToBack();
       finish('swim-r1'); // layer written; the out-fade and the swim to the park are running
       const outFade = getTimeline('dissolve-r1')!;
@@ -2439,7 +2442,8 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       swim.progress(1);
       expect(get('r1').position).toEqual(parkOf(site));
       expect(get('r1').layer).toBe('background');
-      expect(get('r1').activity).toBe('working');
+      expect(getTimeline('work-r1')).toBeUndefined();
+      expect(['leaving', 'hiding']).toContain(get('r1').activity);
     });
 
     it('a new switch while the last fade is still running replaces its copy — never two, and the old fade can\'t take the new one', () => {
@@ -2976,7 +2980,7 @@ describe('workLoop — leave: the trip to a spot just short of cover (roadmap 10
     expect(get('r2').position).toEqual(expected.short);
   });
 
-  it("a recall in transit swims on and works the job, then leaves from the park for that point's spot (roadmap 107 Task 16)", () => {
+  it("a recall in transit swims on to the park and, its last bar due, leaves from there for that point's spot with no job (roadmap 107 Tasks 16, 17)", () => {
     registerLocale(WORLD, []);
     const from = startFor('foreground', 'cover');
     world([{ ...robot('r1', { x: 0, y: 0 }, { activity: 'waiting' }), position: from }]);
@@ -2987,11 +2991,10 @@ describe('workLoop — leave: the trip to a spot just short of cover (roadmap 10
     recall('r1');
     expect(get('r1').activity).toBe('transit');
     finish('swim-r1');
-    expect(get('r1').activity).toBe('working');
+    expect(getTimeline('work-r1')).toBeUndefined();
     const park = get('r1').position;
     expect(park).not.toEqual(from);
 
-    finish('work-r1');
     expect(getSiteState(site)?.heldBy).toBeUndefined();
     const expected = spotFor('foreground', park);
     expect(get('r1').activity).toBe('leaving');
@@ -3522,7 +3525,7 @@ describe('workLoop — a recalled robot waits until it is time, then leaves (roa
     expect(trip).toBeGreaterThan(0.1);
   });
 
-  it('at recall a transit leg keeps its swim and its site, and works there on arrival', () => {
+  it('at recall a transit leg keeps its swim and its site, and works there on arrival with time for the job', () => {
     const { a } = sitesForSwitch();
     registerLocale([a], [robot('r1', { x: 200, y: 200 })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
@@ -3531,6 +3534,7 @@ describe('workLoop — a recalled robot waits until it is time, then leaves (roa
     const swim = getTimeline('swim-r1')!;
     swim.progress(0.5);
     land('r1', 'recalled', 'recalled');
+    lastBarIn('r1', 60); // the job and the trip from the park fit (Task 17's check on arrival)
 
     expect(getTimeline('swim-r1')).toBe(swim);
     expect(swim.progress()).toBeCloseTo(0.5, 6);
@@ -3555,14 +3559,14 @@ describe('workLoop — a recalled robot waits until it is time, then leaves (roa
     expect(get('r2').activity).toBe('waiting');
   });
 
-  it('with slack under WAIT_RETRY_SECONDS it bobs for exactly the slack (the time left less the trip), holding no spot', () => {
-    const { trip } = recalledInView();
+  it('with slack under WAIT_RETRY_SECONDS it bobs for exactly the slack (the time left less the trip), holding the spot it planned on (Task 17)', () => {
+    const { spot, trip } = recalledInView();
     lastBarIn('r1', trip + 0.7);
     next('r1');
     expect(get('r1').activity).toBe('waiting');
     expect(getTimeline('swim-r1')).toBeUndefined();
     expect(getTimeline('bob-wait-r1')!.duration()).toBeCloseTo(0.7, 6);
-    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(getHeldSpot('r1')).toEqual(spot);
   });
 
   it('with slack past WAIT_RETRY_SECONDS it bobs for WAIT_RETRY_SECONDS', () => {
@@ -3645,7 +3649,7 @@ describe('workLoop — a recalled robot waits until it is time, then leaves (roa
 
   it('a tempo change between two decisions is read: the next decision uses the overwritten deadline', () => {
     const { trip } = recalledInView();
-    lastBarIn('r1', trip + 10);
+    lastBarIn('r1', trip + 5); // slack past WAIT_RETRY_SECONDS, short of any job (Task 17)
     next('r1');
     const bob = getTimeline('bob-wait-r1')!;
     expect(bob.duration()).toBeCloseTo(WAIT_RETRY_SECONDS, 6);
@@ -3705,5 +3709,417 @@ describe('workLoop — a recalled robot waits until it is time, then leaves (roa
     expect(get('r1').activity).toBe('leaving');
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     for (const spy of spies) spy.mockRestore();
+  });
+});
+
+// ========================================
+// ROADMAP 107 TASK 17 — A JOB THAT FITS
+// ========================================
+describe('workLoop — a recalled robot takes a job that fits (roadmap 107 Task 17, spec §1.4)', () => {
+  const searches = vi.mocked(findHideSpot);
+  const JOB = jobDuration(BPM);
+  const parkOf = (actor: Actor) => positionForCentre(siteOf(actor).park, gem);
+  type Parts = { swim: number; job: number; trip: number };
+
+  /** The three parts of the fit for `actor`'s site from `from`, in seconds (spec §1.4): the swim to its park, the job,
+   *  and the trip from the park to its spot (the front row, nothing taken). Read with the locale registered; the reading
+   *  searches, so the spy is cleared after it. */
+  function parts(actor: Actor, from: Vec2): Parts {
+    const park = parkOf(actor);
+    const read = { swim: distance(from, park) / SWIM_SPEED, job: JOB, trip: distance(spotFor('foreground', park).short, park) / SWIM_SPEED };
+    searches.mockClear();
+    return read;
+  }
+  const sum = (p: Parts) => p.swim + p.job + p.trip;
+
+  /** The loop's searches from `actor`'s park: its park trips. */
+  function parkSearches(actor: Actor): number {
+    const park = parkOf(actor);
+    return searches.mock.calls.filter(([, , from]) => from.x === park.x && from.y === park.y).length;
+  }
+
+  /** Sites `actors` only; r1 Recalled and 'waiting' at `from` (with `over`) beside `others`, r1 mounted, the loop
+   *  running, r1 not yet told its deadline. */
+  function recalledAmong(actors: Actor[], from: Vec2, over: Partial<Robot> = {}, others: Robot[] = []) {
+    registerLocale(actors, [recalledAt('r1', from, over), ...others]);
+    startWorkLoop(LOCALE, { now, backHosts: false });
+    mount('r1');
+  }
+
+  /** A single-job site a whose trip from its park, with it the only actor, is worth timing (most parks sit against
+   *  their own host, which covers them: a trip of nothing), and a single-job site b of another job. */
+  function siteWithTrip(kind?: 'cover'): { a: Actor; b: Actor } {
+    for (const { actor } of singleJob()) {
+      registerLocale([actor], []);
+      const park = parkOf(actor);
+      const spot = spotFor('foreground', park);
+      if (distance(spot.short, park) / SWIM_SPEED <= 0.05 || (kind && spot.kind !== kind)) continue;
+      return { a: actor, b: singleJob().find((s) => s.site.jobs[0] !== siteOf(actor).jobs[0])!.actor };
+    }
+    throw new Error('no site with a trip from its park');
+  }
+
+  /** Site a only (siteWithTrip); r1 Recalled at b's park; a's parts from there. */
+  function recalledAwayFromA() {
+    const { a, b } = siteWithTrip();
+    recalledAmong([a], parkOf(b));
+    const p = parts(a, parkOf(b));
+    expect(p.swim).toBeGreaterThan(0.05);
+    expect(p.trip).toBeGreaterThan(0.05);
+    return { a, b, p };
+  }
+
+  it('with the time left between two sites totals it takes the one that fits, though it holds the job of the other', () => {
+    const { a, b, c } = sitesForSwitch();
+    const from = parkOf(c);
+    recalledAmong([a, b], from);
+    const [small, big] = [a, b].sort((p, q) => sum(parts(p, from)) - sum(parts(q, from)));
+    const [fits, overruns] = [sum(parts(small, from)), sum(parts(big, from))];
+    expect(overruns - fits).toBeGreaterThan(0.1);
+    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { job: siteOf(big).jobs[0] });
+    lastBarIn('r1', (fits + overruns) / 2);
+    next('r1');
+    expect(get('r1').activity).toBe('transit');
+    expect(get('r1').siteId).toBe(siteOf(small).id);
+    expect(get('r1').job).toBe(siteOf(small).jobs[0]);
+    expect(getSiteState(siteOf(big).id)).toBeUndefined();
+  });
+
+  it.each(['swim', 'job', 'trip'] as const)('a site whose total is short by half its %s is not taken', (part) => {
+    const { a, p } = recalledAwayFromA();
+    lastBarIn('r1', sum(p) - p[part] / 2);
+    next('r1');
+    expect(get('r1').activity).not.toBe('transit');
+    expect(getSiteState(siteOf(a).id)).toBeUndefined();
+  });
+
+  it('a site that fits with nothing to spare is taken (no slack, spec §7.1 A5)', () => {
+    const { a, p } = recalledAwayFromA();
+    lastBarIn('r1', sum(p) + 1e-6);
+    next('r1');
+    expect(get('r1').activity).toBe('transit');
+    expect(get('r1').siteId).toBe(siteOf(a).id);
+  });
+
+  it('with no site that fits it bobs for the slack, as Task 16 does', () => {
+    const { b, p } = recalledAwayFromA();
+    const tripHere = distance(spotFor('foreground', parkOf(b)).short, parkOf(b)) / SWIM_SPEED;
+    const left = sum(p) - 0.25;
+    expect(left - tripHere).toBeGreaterThan(0.01);
+    lastBarIn('r1', left);
+    next('r1');
+    expect(get('r1').activity).toBe('waiting');
+    expect(getTimeline('bob-wait-r1')!.duration()).toBeCloseTo(Math.min(WAIT_RETRY_SECONDS, left - tripHere), 6);
+  });
+
+  it('the keep-your-job rule holds among the sites that fit', () => {
+    const { a, b, c, job } = sitesForSwitch();
+    recalledAmong([a, b, c], parkOf(b), { job });
+    const nearer = [a, c].sort((p, q) => distance(siteOf(p).park, siteOf(b).park) - distance(siteOf(q).park, siteOf(b).park))[0];
+    lastBarIn('r1', 1e3);
+    next('r1');
+    expect(get('r1').job).toBe(job);
+    expect(get('r1').siteId).toBe(siteOf(nearer).id);
+  });
+
+  it('the variety rule holds among the sites that fit: a job another Active robot holds is passed over', () => {
+    const { a, b, job, other } = sitesForSwitch();
+    recalledAmong([a, b], parkOf(a), {}, [robot('r2', siteOf(a).park, { activity: 'working', job })]);
+    lastBarIn('r1', 1e3);
+    next('r1');
+    expect(get('r1').job).toBe(other);
+    expect(get('r1').siteId).toBe(siteOf(b).id);
+  });
+
+  it('the variety rule applies among the sites that fit only: a held job is taken when the unheld one does not fit', () => {
+    const { a, b, job } = sitesForSwitch();
+    recalledAmong([a, b], parkOf(a), {}, [robot('r2', siteOf(a).park, { activity: 'working', job })]);
+    const [fits, overruns] = [sum(parts(a, parkOf(a))), sum(parts(b, parkOf(a)))];
+    expect(overruns - fits).toBeGreaterThan(0.1);
+    lastBarIn('r1', (fits + overruns) / 2);
+    next('r1');
+    expect(get('r1').siteId).toBe(siteOf(a).id); // r2 holds a's job, but b, the unheld one, does not fit
+    expect(get('r1').job).toBe(job);
+  });
+
+  it('an Active robot weighs no fit: it keeps its job at its site, with no search', () => {
+    const { a, b } = sitesForSwitch();
+    registerLocale([a, b], [robot('r1', siteOf(b).park, { activity: 'waiting', job: siteOf(a).jobs[0] })]);
+    startWorkLoop(LOCALE, { now, backHosts: false });
+    mount('r1');
+    searches.mockClear();
+    next('r1');
+    expect(get('r1').activity).toBe('transit');
+    expect(get('r1').siteId).toBe(siteOf(a).id);
+    expect(searches).not.toHaveBeenCalled();
+  });
+
+  describe('the check on arrival', () => {
+    /** Site a only; r1 Active swimming to it from b's park, half way, then recalled; a's parts from its own park. */
+    function recalledInTransitToA() {
+      const { a, b } = sitesForSwitch();
+      registerLocale([a], [robot('r1', siteOf(b).park, { activity: 'waiting' })]);
+      startWorkLoop(LOCALE, { now, backHosts: false });
+      mount('r1');
+      next('r1');
+      expect(get('r1').activity).toBe('transit');
+      getTimeline('swim-r1')!.progress(0.5);
+      land('r1', 'recalled', 'recalled');
+      return { a, atPark: parts(a, parkOf(a)) };
+    }
+
+    it('with too little left it does not start the job: the site is free now, with no cooldown, and it decides again', () => {
+      const { a, atPark } = recalledInTransitToA();
+      clock = 103;
+      lastBarIn('r1', sum(atPark) - atPark.job / 2);
+      getTimeline('swim-r1')!.progress(1);
+      expect(getTimeline('work-r1')).toBeUndefined();
+      expect(getSiteState(siteOf(a).id)).toEqual({ heldBy: undefined, readyAt: 103 });
+      expect(get('r1').siteId).toBeUndefined();
+      expect(get('r1').activity).toBe('waiting'); // decided again: time to spare before the trip from here
+      expect(getTimeline('bob-wait-r1')).toBeDefined();
+    });
+
+    it('with the job and the trip still fitting it works', () => {
+      const { a, atPark } = recalledInTransitToA();
+      lastBarIn('r1', sum(atPark) + 0.5);
+      getTimeline('swim-r1')!.progress(1);
+      expect(get('r1').activity).toBe('working');
+      expect(getSiteState(siteOf(a).id)!.heldBy).toBe('r1');
+    });
+
+    it('not yet told its deadline it does not start the job: it frees the site and bobs once (spec §7.1 A3)', () => {
+      const { a } = recalledInTransitToA();
+      getTimeline('swim-r1')!.progress(1);
+      expect(getTimeline('work-r1')).toBeUndefined();
+      expect(getSiteState(siteOf(a).id)!.heldBy).toBeUndefined();
+      expect(get('r1').activity).toBe('waiting');
+      expect(getTimeline('bob-wait-r1')!.duration()).toBeCloseTo(WAIT_RETRY_SECONDS, 6);
+    });
+
+    it('Docked by then (late) it does not start the job: it frees the site and leaves', () => {
+      const { a } = recalledInTransitToA();
+      land('r1', 'docked', 'docked');
+      getTimeline('swim-r1')!.progress(1);
+      expect(getTimeline('work-r1')).toBeUndefined();
+      expect(getSiteState(siteOf(a).id)!.heldBy).toBeUndefined();
+      expect(['leaving', 'hiding']).toContain(get('r1').activity); // left: a park its host covers is a swim of nothing
+    });
+  });
+
+  describe('the park trips are searched once while the box holds', () => {
+    /** recalledAwayFromA, told a deadline that a's swim and job fit and its total does not: a is searched, and out. */
+    function weighedAndOut() {
+      const { a, p } = recalledAwayFromA();
+      const left = p.swim + p.job + p.trip / 2;
+      lastBarIn('r1', left);
+      next('r1');
+      expect(get('r1').activity).toBe('waiting');
+      expect(parkSearches(a)).toBe(1);
+      return { a, left };
+    }
+
+    it('a second decision weighs the same site with no park search', () => {
+      const { a, left } = weighedAndOut();
+      clock += 0.5;
+      lastBarIn('r1', left); // the same time left at the next decision
+      getTimeline('bob-wait-r1')!.progress(1);
+      expect(get('r1').activity).toBe('waiting');
+      expect(parkSearches(a)).toBe(1);
+    });
+
+    it('a changed body scale searches the site again', () => {
+      const shape = bodyShapeFromAdsr({ attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.6 }).scale;
+      expect(calculateBodyScale([1, 3], shape)).not.toBeCloseTo(BODY_SCALE, 3);
+      const { a, left } = weighedAndOut();
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { octaveRange: [1, 3] });
+      lastBarIn('r1', left);
+      getTimeline('bob-wait-r1')!.progress(1);
+      expect(parkSearches(a)).toBe(2);
+    });
+
+    it('a site whose swim and job alone overrun the time left is never searched', () => {
+      const { a, p } = recalledAwayFromA();
+      lastBarIn('r1', p.swim + p.job - 0.05);
+      next('r1');
+      expect(get('r1').activity).toBe('waiting');
+      expect(parkSearches(a)).toBe(0);
+    });
+
+    it('stopWorkLoop empties the cache: the next run searches again', () => {
+      const { a, left } = weighedAndOut();
+      stopWorkLoop();
+      startWorkLoop(LOCALE, { now, backHosts: false }); // adopts r1: no deadline in the new run, so one bob
+      lastBarIn('r1', left);
+      getTimeline('bob-wait-r1')!.progress(1);
+      expect(parkSearches(a)).toBe(2);
+    });
+  });
+
+  describe('the planned spot is held (ruled 2026-12-24; spec §1.4, §7.1 A13)', () => {
+    const placed = (box: Box, p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
+
+    /** Site a (its park spot cover, a trip worth timing) only; r2 Recalled at a's park, told its last bar is due, so it
+     *  leaves for a's park spot and holds it; r1 Recalled at b's park; a's parts for r1, and r1's trip from a's park with
+     *  r2's spot taken. Both mounted, the loop running. */
+    function r2HoldsTheParkSpot() {
+      const { a, b } = siteWithTrip('cover');
+      recalledAmong([a], parkOf(b), {}, [recalledAt('r2', parkOf(a))]);
+      mount('r2');
+      const parkSpot = spotFor('foreground', parkOf(a));
+      lastBarIn('r2', 0);
+      next('r2');
+      expect(getHeldSpot('r2')).toEqual(parkSpot);
+      const p = parts(a, parkOf(b));
+      const taken = distance(spotFor('foreground', parkOf(a), [placed(boxIn('foreground'), parkSpot.hidden)]).short, parkOf(a)) / SWIM_SPEED;
+      searches.mockClear();
+      expect(taken - p.trip).toBeGreaterThan(0.05);
+      return { a, b, p, taken };
+    }
+
+    it('a bob holds the spot its decision found, and a second robot leaving from there is given another', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const spot = spotFor('foreground', from);
+      world([recalledAt('r1', from), recalledAt('r2', from)], { due: false });
+      lastBarIn('r1', distance(spot.short, from) / SWIM_SPEED + 0.7);
+      next('r1');
+      expect(get('r1').activity).toBe('waiting');
+      expect(getHeldSpot('r1')).toEqual(spot);
+
+      lastBarIn('r2', 0);
+      next('r2');
+      expect(get('r2').activity).toBe('leaving');
+      expect(getHeldSpot('r2')).not.toEqual(spot);
+      finish('swim-r2');
+      expect(get('r2').position).toEqual(spotFor('foreground', from, [placed(boxIn('foreground'), spot.hidden)]).short);
+    });
+
+    it('a taken job holds the spot from its park', () => {
+      const { a, b } = siteWithTrip('cover');
+      recalledAmong([a], parkOf(b));
+      lastBarIn('r1', 1e3);
+      next('r1');
+      expect(get('r1').activity).toBe('transit');
+      expect(getHeldSpot('r1')).toEqual(spotFor('foreground', parkOf(a)));
+    });
+
+    it('a site that fits on the cached trip but not with the spots others hold is not taken; with time for both it is, and holds the next spot', () => {
+      const { a, p, taken } = r2HoldsTheParkSpot();
+      lastBarIn('r1', p.swim + p.job + (p.trip + taken) / 2);
+      next('r1');
+      expect(get('r1').activity).toBe('waiting');
+      expect(getSiteState(siteOf(a).id)).toBeUndefined();
+
+      clock += 1;
+      lastBarIn('r1', p.swim + p.job + taken + 0.01);
+      getTimeline('bob-wait-r1')!.progress(1);
+      expect(get('r1').activity).toBe('transit');
+      expect(getHeldSpot('r1')).not.toEqual(getHeldSpot('r2'));
+    });
+
+    it('on arrival the fit reads the trip with the spots others hold', () => {
+      const { a, b } = siteWithTrip('cover');
+      registerLocale([a], [robot('r1', siteOf(b).park, { activity: 'waiting' }), recalledAt('r2', parkOf(a))]);
+      startWorkLoop(LOCALE, { now, backHosts: false });
+      mount('r1');
+      mount('r2');
+      next('r1');
+      expect(get('r1').activity).toBe('transit');
+      land('r1', 'recalled', 'recalled');
+      const parkSpot = spotFor('foreground', parkOf(a));
+      lastBarIn('r2', 0);
+      next('r2'); // r2 takes a's park spot while r1 swims
+      expect(getHeldSpot('r2')).toEqual(parkSpot);
+      const atPark = parts(a, parkOf(a));
+      const taken = distance(spotFor('foreground', parkOf(a), [placed(boxIn('foreground'), parkSpot.hidden)]).short, parkOf(a)) / SWIM_SPEED;
+      expect(taken - atPark.trip).toBeGreaterThan(0.05);
+
+      lastBarIn('r1', atPark.job + (atPark.trip + taken) / 2);
+      getTimeline('swim-r1')!.progress(1);
+      expect(getTimeline('work-r1')).toBeUndefined();
+      expect(getSiteState(siteOf(a).id)!.heldBy).toBeUndefined();
+    });
+
+    it('a robot gone from the roster holds nothing: its spot is given to the next robot', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const spot = spotFor('foreground', from);
+      world([recalledAt('r1', from), recalledAt('r2', from)], { due: false });
+      lastBarIn('r1', distance(spot.short, from) / SWIM_SPEED + 0.7);
+      next('r1');
+      expect(getHeldSpot('r1')).toEqual(spot);
+      setRobots(robots().filter((r) => r.id !== 'r1'));
+
+      lastBarIn('r2', 0);
+      next('r2');
+      expect(getHeldSpot('r2')).toEqual(spot);
+    });
+
+    it("'active' lets a bob's planned spot go", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const spot = spotFor('foreground', from);
+      world([recalledAt('r1', from)], { due: false });
+      lastBarIn('r1', distance(spot.short, from) / SWIM_SPEED + 0.7);
+      next('r1');
+      expect(getHeldSpot('r1')).toEqual(spot);
+      land('r1', 'active', 'active');
+      expect(getHeldSpot('r1')).toBeUndefined();
+    });
+
+    it("'active' lets a job's planned spot go", () => {
+      const { a, b } = siteWithTrip('cover');
+      recalledAmong([a], parkOf(b));
+      lastBarIn('r1', 1e3);
+      next('r1');
+      expect(getHeldSpot('r1')).toBeDefined();
+      land('r1', 'active', 'active');
+      expect(getHeldSpot('r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('transit'); // the leg goes on
+    });
+
+    it('a robot swimming to a site in the other row holds its spot in that row: a robot leaving in that row is given another', () => {
+      // The back row's cover is what stands in front of it, so the world's actors that host no site stay in; of the
+      // hosts, only one background site.
+      const hosts = WORLD.filter((actor) => getWorkSite(actor) && isWorkSiteEligible(actor, { backHosts: true }));
+      const scenery = WORLD.filter((actor) => !hosts.includes(actor));
+      const actors = (host: Actor) => [...scenery, host];
+      const back = hosts.filter((actor) => getWorkSite(actor)!.depth === 'background').find((actor) => {
+        registerLocale(actors(actor), []);
+        return findHideSpot(getRowCover(LOCALE, 'background'), boxIn('background'), parkOf(actor), []).kind === 'cover';
+      });
+      expect(back).toBeDefined();
+      const world17 = actors(back!);
+      registerLocale(world17, []);
+      const park = parkOf(back!);
+      const spot = findHideSpot(getRowCover(LOCALE, 'background'), boxIn('background'), park, []);
+      // A front-row start in front of a midground silhouette, whose switch point toward the park is a swim away, so r1 is
+      // still in the front row after it sets off.
+      const midground = getMidgroundSilhouettes(LOCALE);
+      const start = midground
+        .map((m) => positionForCentre({ x: (m.x0 + m.x1) / 2, y: (m.y0 + m.y1) / 2 }, gem))
+        .find((at) => {
+          const point = layerSwitchModule.findLayerSwitchPoint(at, park, robotBoxAt(gem, BODY_SCALE), midground);
+          return point !== null && distance(point, at) > 20;
+        });
+      expect(start).toBeDefined();
+      registerLocale(world17, [
+        recalledAt('r1', start!),
+        recalledAt('r2', park, { layer: 'background' }),
+      ]);
+      startWorkLoop(LOCALE, { now, backHosts: true });
+      mount('r1');
+      mount('r2');
+      lastBarIn('r1', 1e3);
+      next('r1');
+      expect(get('r1').activity).toBe('transit');
+      expect(get('r1').layer ?? 'foreground').toBe('foreground'); // still in the front row, swimming to the switch point
+      expect(getHeldSpot('r1')).toEqual(spot);
+
+      lastBarIn('r2', 0);
+      next('r2');
+      expect(getHeldSpot('r2')).not.toEqual(spot);
+    });
   });
 });

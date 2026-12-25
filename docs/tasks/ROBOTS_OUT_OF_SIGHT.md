@@ -1036,7 +1036,7 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   tests overlapping the rewritten older ones, a recalled transit still working a job that overruns its deadline (Task
   17's arrival check).
 
-- [ ] **Task 17: `workLoop.ts` — a recalled robot takes a job that fits**
+- [x] **Task 17: `workLoop.ts` — a recalled robot takes a job that fits**
 
   **Description:** Before the bob, a Recalled robot with time left is offered `chooseNextSite` over only the sites
   where `swim to the park + jobDuration(bpm) + trip from the park ≤ left` (the trip: Architecture Decisions). A
@@ -1072,12 +1072,12 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   robot swimming to a site in the other row holds its spot in that row.
 
   **Acceptance criteria:**
-  - [ ] The fit of spec §1.4, with no slack (§7.1 A5).
-  - [ ] A job abandoned on arrival puts no cooldown on its site.
-  - [ ] The variety rule and the keep-your-job rule still apply among the sites that fit.
-  - [ ] A robot and site are searched once while the robot's box holds; the time of a robot's first Recalled decision
+  - [x] The fit of spec §1.4, with no slack (§7.1 A5).
+  - [x] A job abandoned on arrival puts no cooldown on its site.
+  - [x] The variety rule and the keep-your-job rule still apply among the sites that fit.
+  - [x] A robot and site are searched once while the robot's box holds; the time of a robot's first Recalled decision
         on a dense world, every site weighed, is written in the Done note.
-  - [ ] A robot's plan never counts on a spot another robot takes later (spec §1.4, §7.1 A13 as amended): the
+  - [x] A robot's plan never counts on a spot another robot takes later (spec §1.4, §7.1 A13 as amended): the
         integration ending cases at 60 and 200 BPM have every robot at its spot by its deadline.
 
   **Mutants:** the trip from the park left out of the fit; the job's seconds left out; the re-check on arrival
@@ -1095,6 +1095,33 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** the first build (the cached fit only) failed three
+  integration cases; the ruling and the plan's amendment are 46e6a748. `goOrWait` offers `takeJobThatFits` before the
+  bob: `chooseSite` (the `chooseNextSite` call, shared with the Active path, which weighs no fit) over the ready,
+  reachable sites that `mayFit` (the swim, through the switch point for the other row, plus `jobDuration` first; then
+  the cached `parkTrip`; no slack), then `planFromPark` with the others' spots taken confirms the chosen site and the
+  robot `hold`s that spot before `transit`; a confirm that overruns goes on to the bob. The bob holds its search's spot.
+  In `work`, a robot that isn't Active runs `planOnArrival` (one search from the park, spots taken): a fit holds the
+  spot, else `abandonSites` (no cooldown) and `next`. A robot not yet told its deadline, or Docked or Undocking, gives
+  up the site on arrival (it bobs once, or leaves), as the amended spec says. `spots` entries carry `row`; `takenIn`
+  reads it, and still skips a robot gone from the roster (the review's nit). `'active'` lets a planned spot go for
+  `waiting`, `transit` and `working` only (an `'emerging'` hold is Task 18's). `parkTrips` goes with the run. Timing
+  (scratch test, not committed; desktop, jsdom, run alone): the 13 densest grid worlds (61-62 sites), three starts
+  each, every site's swim and job fitting: a robot's first Recalled decision a mean of 31.9 ms, worst 48.8 ms (the
+  first, cold); the next, cached, 1.1 ms (worst 2.8). A phone at 4 to 5 times slower puts the first near 130-240 ms,
+  past Tone's 100 ms lookahead, once per robot per body scale: flagged for the checkpoint. Tests: 27 new (the fit's
+  three parts, nothing to spare, none fitting, keep-your-job and variety among the fitting, the Active path, four
+  arrivals, four cache cases, nine planned-spot cases including the other row and a robot gone from the roster);
+  re-pins: Task 16's bob now holds its spot, its tempo test's slack 10 → 5 s (short of any job), six older "a recalled
+  transit works the job" tests (two given time for the job, four now leave on arrival), and the integration hidden-tab
+  case (a recalled robot leaves from its last job's park, 0.26 s from cover: the swim must be over six frames, and the
+  throttle scales to it). The 60 and 200 BPM ending cases pass unchanged. All 13 mutants killed (the fit's trip 9
+  tests, its job 22, the arrival check 8, the cooldown 1, the cache never read 1, the box 1, search first 3, the bob's
+  spot 3, the job's spot 3, the confirm 3, the arrival from the cache 1, kept past `'active'` 2, the row 1); the ending
+  cases pass without the bob's hold or the job's (the arrival's hold covers them there), so the unit tests are those
+  mutants' proof. Verification: 401 passed; `build:types` clean; lint 0 errors, the 4 standing warnings. Reviewed
+  twice; the first review's must fix was this note, its two nits fixed (the roster guard, the variety test).
 
 ### Checkpoint: leaving
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
