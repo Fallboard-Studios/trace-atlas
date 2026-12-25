@@ -446,9 +446,14 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
         for (const id of MEMBERS) AudioEngine.cancelExitFade(id);
       }
 
-      // Each reached its port before the hold's last bar, the three at different times, and waited there.
-      for (const id of MEMBERS) expect(arrivedAt[id], id).toBeLessThan(exitTurn * 16);
-      expect(new Set(MEMBERS.map((id) => arrivedAt[id])).size).toBeGreaterThan(1);
+      // Each reached its spot by the tick before the hold's last bar, having waited out its slack in the world (roadmap
+      // 107 Task 16, spec §7.1 A4): with one deadline the three arrive together, to a tick. Before Task 16 they left at
+      // the recall and arrived bars apart. A tick early is the sim's frames against the transport's sixteenths (75 ms at
+      // 200 BPM); either way the robot is 'hiding' when the last bar's own tick runs, so its fade takes the whole bar.
+      for (const id of MEMBERS) {
+        expect(arrivedAt[id], id).toBeLessThan(exitTurn * 16);
+        expect(arrivedAt[id], id).toBeGreaterThanOrEqual(exitTurn * 16 - 2);
+      }
       // One fade each, all started on the bar line of the exit turn's measure and ending on the hold's bar line.
       expect(fades.map((f) => f.id).sort()).toEqual([...MEMBERS].sort());
       for (const f of fades) {
@@ -681,7 +686,11 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(f.time + f.seconds, f.id).toBeCloseTo(gapStart * sim.measureSeconds, 9);
       }
       for (const id of ALL) {
-        expect(seen.firstAt(id, 'offstage'), id).toBe((gapStart - 1) * 16);
+        // 'offstage' is written by the slide's end, on the last sixteenth before the gap's bar line, as in the chorus-to-
+        // verse case above. Before roadmap 107 Task 16 this read the outro's last bar's FIRST sixteenth: the sim's GSAP root
+        // was clamped with every robot gone in early (that case's comment), so the slide ran out in one jump. Now each robot
+        // works and bobs out in the world until its deadline, the root keeps pace, and the slide takes its whole bar.
+        expect(seen.firstAt(id, 'offstage'), id).toBe(gapStart * 16 - 1);
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(gapStart);
       }
       // Nobody out in the gap.

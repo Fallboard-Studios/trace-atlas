@@ -971,7 +971,7 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   warnings. Reviewed once, APPROVE, nothing required; nit left: the inverted case no longer checks `secondsUntilHeard`'s
   argument (the slide cases do). Next: `git stash pop` for Task 16.
 
-- [ ] **Task 16: `workLoop.ts` — a recalled robot waits until it's time, then leaves**
+- [x] **Task 16: `workLoop.ts` — a recalled robot waits until it's time, then leaves**
 
   **Description:** `onLifecycleChange(…, 'recalled')` does nothing on the spot (it stays in `LifecycleChange`: §7.1
   A18, Architecture Decisions): a transit swims on, a job finishes, a bob finishes. `resume` for a robot that is not
@@ -991,11 +991,11 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   that bobs calls it once.
 
   **Acceptance criteria:**
-  - [ ] The decisions of spec §1.4 but the job (Task 17).
-  - [ ] The last bob ends when it is time to go, so the robot reaches `short` by the tick before its last bar (§7.1
+  - [x] The decisions of spec §1.4 but the job (Task 17).
+  - [x] The last bob ends when it is time to go, so the robot reaches `short` by the tick before its last bar (§7.1
         A4, as amended for Task 15a), and the last bar's own tick starts its whole-bar fade.
-  - [ ] A tempo change between two decisions is read (the next decision uses the overwritten `lastBarAt`).
-  - [ ] One search per decision: a leave after a decision takes the decision's spot.
+  - [x] A tempo change between two decisions is read (the next decision uses the overwritten `lastBarAt`).
+  - [x] One search per decision: a leave after a decision takes the decision's spot.
 
   **Mutants:** the old recall (leaving at once); the bob at full length past the slack; the trip left out of the
   slack; a robot with no deadline leaving at once; a late Docked robot bobbing; `leave` searching again after the
@@ -1006,21 +1006,33 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
 
   **Dependencies:** Task 12, Task 13, Task 15a.
 
-  **In progress (2026-12-24):** built and green in `workLoop.test.ts` (216), now in `git stash`; resume with `git stash
-  pop` once Task 15a is in. Found while building: a bob cut to the slack left a rounding hair (about 1e-14 s) that GSAP
-  finished inside `play()`, so the robot decided again on an unmoved clock without end; a slack under 1 ms
-  (`SLACK_EPSILON`) now leaves at once, with its test. Older tests that pinned the old recall's timing take
-  `lastBarIn(id, 0)` (a `recall()` helper; `world()` tells each Recalled robot so by default); the ones that pinned
-  the old recall itself (transit and waiting left at once, the dissolve legs it dropped) are rewritten to the leg going
-  on. With Task 15a's formula tried on top, seven of the ten failing integration cases passed; the other two (in the
-  company case and the ending case) are Task 16's to re-pin: the company's three now reach their spots on the same
-  sixteenth (one deadline), so "at different times" goes; and the ending's `'offstage'` lands on the bar's last sixteenth
-  (`gapStart × 16 − 1`), the slide's true end, which the boundary case already pins (its comment explains the old first-
-  sixteenth reading as a sim artifact).
-
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-24), on `feature/robots-out-of-sight`:** built before Task 15a, parked in `git stash`, popped on top of
+  it cleanly. `goOrWait` is `resume`'s branch for a robot that isn't Active: not Recalled → `leave`; no `lastBarAt` →
+  one `wait` at full length; `left ≤ 0` → `leave`; else one `searchFrom` (the spot and box), the trip its `short` over
+  `SWIM_SPEED`, a `wait` of `min(WAIT_RETRY_SECONDS, left − trip)` while the slack is over `SLACK_EPSILON` (1 ms), else
+  `leave(loop, robot, found)` on that search. `wait` takes its seconds; `leave` takes an optional `Found`, else searches
+  (a late robot). The `'recalled'` branch of `onLifecycleChange` is gone. `SLACK_EPSILON` is not in the spec: a bob cut
+  to the slack left a rounding hair (about 1e-14 s) that GSAP finished inside `play()`, deciding again on an unmoved
+  clock without end; a slack under 1 ms leaves at once (at most that early), pinned at 1e-12 and 0.0005 s. Spec A4
+  could name it (his call). Tests: 20 new in a Task 16 describe (the trips, slack under and over 2 s, no deadline, late
+  Docked and Undocking, past the deadline, the last bob landing on the deadline, the epsilon, a tempo change, one search
+  per decision with `findHideSpot` spied through `importOriginal`, Strict Separation); six older tests that pinned the
+  old recall rewritten to the leg going on (transit, waiting, the dissolve legs, Task 13's recall in transit, its
+  conditional made an assert); older timing tests take `lastBarIn(id, 0)` (`recall()`; `world()` tells each Recalled
+  robot so by default); 196 → 216. Integration re-pins (two): the company's three arrive within the two sixteenths
+  before the last bar (probe: 60 BPM all on 111 of 112; 200 BPM 366, 367, 367 of 368, the sim's frames against 75 ms
+  sixteenths), replacing "at different times", and the fades still start on the bar line; the ending's `'offstage'` on
+  `gapStart × 16 − 1`, the slide's true end, as the chorus-to-verse case. All six mutants killed: the old recall (10
+  tests), the bob at full length (2), the trip left out (8), no deadline leaving at once (1), a late Docked robot
+  bobbing (3), `leave` searching again (1). Verification: 344 passed; `build:types` clean; lint 0 errors, the 4
+  standing warnings. Reviewed twice, APPROVE both; first pass's nits fixed (stale `dropLeg` and `next()` comments, the
+  conditional in Task 13's test); left: `robotSystems.ts`'s "sends it home" comment (Task 32), the two new "at recall"
+  tests overlapping the rewritten older ones, a recalled transit still working a job that overruns its deadline (Task
+  17's arrival check).
 
 - [ ] **Task 17: `workLoop.ts` — a recalled robot takes a job that fits**
 

@@ -7,6 +7,12 @@
 // park, site held) → 'working' (buildJobTimeline: lock → run → unlock) → release with a cooldown →
 // next(). No ready site → 'waiting' (one finite bob of WAIT_RETRY_SECONDS) → next().
 //
+// Waiting its time (spec §1.4, roadmap 107 Task 16): a recall changes nothing on the spot; at its
+// next decision a Recalled robot bobs while the trip from here fits in the time left before its
+// deadline (lastBarIn: the cue tick before its last bar), the last bob cut so it arrives by then and
+// the last bar's own tick starts its whole-bar fade, and with no deadline yet bobs once; then it
+// leaves on the same search. Past its deadline, or Docked or Undocking, it leaves now.
+//
 // Leaving (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, roadmap 107 Task 13): a robot that isn't Active
 // leaves — 'leaving' (findHideSpot in its own row from its body, the spots other robots in that row
 // hold taken; a cover spot held from the decision, the edge never; one swim to the spot's `short`,
@@ -164,6 +170,11 @@ const sqrtEase = (t: number) => Math.sqrt(t);
 /** How far the body may sit from the store's position and still count as there. GSAP keeps
  *  transforms to about four decimals, so a body at rest reads a hair off a fractional position. */
 const SETTLE_EPSILON = 0.01;
+
+/** Seconds of slack too few to bob for: what the last bob, cut to the slack, leaves of it is rounding, and a bob that
+ *  short finishes inside GSAP's play() and decides again at once on an unmoved clock, without end. Leave instead
+ *  (at most this early: spec §7.1 A4). */
+const SLACK_EPSILON = 0.001;
 
 // ========================================
 // STATE
@@ -436,7 +447,7 @@ function killLegs(robotId: string): void {
   endDissolve(robotId);
 }
 
-/** A leg cut short (recall, turn-back): the swim, the bob and the dissolve go. */
+/** A leg cut short (a turn-back): the swim, the bob and the dissolve go. */
 function dropLeg(robotId: string): void {
   killTimeline(`swim-${robotId}`);
   killTimeline(`bob-wait-${robotId}`);
@@ -589,20 +600,21 @@ function release(loop: LoopRun, robotId: string, siteId: string): void {
   write(loop, robotId, { siteId: undefined });
 }
 
-/** No ready site: one finite bob in place (a pause under reduced motion), then ask again. */
-function wait(loop: LoopRun, robot: Robot): void {
+/** One finite bob in place lasting `seconds` (a pause under reduced motion), then ask again: no ready site, or a
+ *  Recalled robot with time to spare before it must leave (spec §1.4). */
+function wait(loop: LoopRun, robot: Robot, seconds = WAIT_RETRY_SECONDS): void {
   write(loop, robot.id, { activity: 'waiting', siteId: undefined });
   const again = live(loop, () => next(robot.id));
   const el = bodyOf(robot.id);
   const tl = el && !prefersReducedMotion()
     ? gsap.timeline({ paused: true, onComplete: again }).to(el, {
       y: robot.position.y - BOB_PX,
-      duration: WAIT_RETRY_SECONDS / 2,
+      duration: seconds / 2,
       ease: 'sine.inOut',
       yoyo: true,
       repeat: 1,
     })
-    : timed(WAIT_RETRY_SECONDS, again);
+    : timed(seconds, again);
   setTimeline(`bob-wait-${robot.id}`, tl, 'world');
   tl.play();
 }
@@ -689,16 +701,29 @@ function takenIn(loop: LoopRun, row: RobotLayer, selfId: string): Box[] {
   return taken;
 }
 
+/** A spot search's answer and the box (relative to the robot's position) it placed. */
+interface Found {
+  spot: HideSpot;
+  box: Box;
+}
+
+/** The spot findHideSpot gives the robot in its own row from its body, the other robots' spots in that row taken: where
+ *  it would leave for now, and (its `short`) the trip from here (spec §1.4). */
+function searchFrom(loop: LoopRun, robot: Robot): Found {
+  const row = rowOfRobot(robot);
+  const box = hideBoxOf(robot);
+  return { spot: findHideSpot(loop.cover[row], box, robot.position, takenIn(loop, row, robot.id)), box };
+}
+
 /**
- * Leave now (spec §1.4): the spot findHideSpot gives in the robot's own row from its body, the other robots' spots in
- * that row taken; the spot is kept for the slide, and a cover one is held from here (its box taken; the edge never
+ * Leave now (spec §1.4), for `found`: the search the decision already made, else one made here (a leave nothing weighed
+ * first: a late robot). The spot is kept for the slide, and a cover one is held from here (its box taken; the edge never
  * is); 'leaving', and one swim to the spot's `short` in the robot's row — no row switch, no station. On arrival
  * 'hiding': it holds at `short`, visible and still playing, until the cue tick's hideOnBar slides it in on the bar line.
  */
-function leave(loop: LoopRun, robot: Robot): void {
+function leave(loop: LoopRun, robot: Robot, found: Found = searchFrom(loop, robot)): void {
   const row = rowOfRobot(robot);
-  const box = hideBoxOf(robot);
-  const spot = findHideSpot(loop.cover[row], box, robot.position, takenIn(loop, row, robot.id));
+  const { spot, box } = found;
   const { hidden } = spot;
   loop.spots.set(robot.id, spot.kind === 'cover'
     ? { spot, box: { x0: hidden.x + box.x0, y0: hidden.y + box.y0, x1: hidden.x + box.x1, y1: hidden.y + box.y1 } }
@@ -796,10 +821,41 @@ function hideAtStation(localeId: string, robot: Robot, stations: Station[]): voi
 // ========================================
 // DECISIONS
 // ========================================
-/** The decision, from wherever the robot is: leave if it isn't Active, else a site or a wait. */
+/**
+ * The decision for a robot that isn't Active (spec §1.4), from wherever it is. Recalled with its deadline (lastBarAt:
+ * the cue tick before its last bar) still ahead: a bob while the trip from here fits in the time left, cut so the last
+ * one ends when it is time to go (spec §7.1 A4), else leave now on the same search. Recalled and not yet told its
+ * deadline: one bob, then decide again. Past its deadline, or Docked or Undocking and still in view (late): leave now.
+ */
+function goOrWait(loop: LoopRun, robot: Robot): void {
+  if (robot.docking !== DockingState.Recalled) {
+    leave(loop, robot);
+    return;
+  }
+  const lastBarAt = loop.lastBarAt.get(robot.id);
+  if (lastBarAt === undefined) {
+    wait(loop, robot);
+    return;
+  }
+  const left = lastBarAt - loop.now();
+  if (left <= 0) {
+    leave(loop, robot);
+    return;
+  }
+  const found = searchFrom(loop, robot);
+  const { short } = found.spot;
+  const trip = Math.hypot(short.x - robot.position.x, short.y - robot.position.y) / SWIM_SPEED;
+  if (left - trip > SLACK_EPSILON) {
+    wait(loop, robot, Math.min(WAIT_RETRY_SECONDS, left - trip));
+    return;
+  }
+  leave(loop, robot, found);
+}
+
+/** The decision, from wherever the robot is: if it isn't Active, leave or wait (goOrWait), else a site or a wait. */
 function resume(loop: LoopRun, robot: Robot): void {
   if (robot.docking !== DockingState.Active) {
-    leave(loop, robot);
+    goOrWait(loop, robot);
     return;
   }
   const t = loop.now();
@@ -922,8 +978,8 @@ export function resumeWorkLoop(): void {
 
 /**
  * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
- * in flight decides, so nothing. Offstage: exit if it's Active again. Otherwise leave if it isn't
- * Active, else a ready site (`chooseNextSite`) or a wait.
+ * in flight decides, so nothing. Offstage: exit if it's Active again. Otherwise, if it isn't
+ * Active, leave or wait (goOrWait), else a ready site (`chooseNextSite`) or a wait.
  */
 export function next(robotId: string): void {
   const loop = run;
@@ -976,12 +1032,11 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
 
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
- * `'recalled'`: in transit, the swim is dropped and the site released with no cooldown; waiting,
- * the bob is dropped — either way it leaves now. Working or emerging, the leg finishes first
- * and its next() sends it off. `'active'`: offstage, it exits; leaving, it turns back (its spot let
- * go) and goes to work; hiding, it turns back where it holds — at once while it holds there, else
- * the slide reverses and it resumes at the reverse's end (turnBackAtCover). `'docked'`: nothing — the
- * slide ends in 'offstage' on its own.
+ * `'recalled'`: nothing on the spot (spec §1.4, §7.1 A18) — a swim swims on, a job, a bob or an
+ * exit finishes, and the next decision (goOrWait) waits or leaves. `'active'`: offstage, it exits;
+ * leaving, it turns back (its spot let go) and goes to work; hiding, it turns back where it holds —
+ * at once while it holds there, else the slide reverses and it resumes at the reverse's end
+ * (turnBackAtCover). `'docked'`: nothing — the slide ends in 'offstage' on its own.
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
   const loop = run;
@@ -989,12 +1044,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
   const robot = robotOf(loop, robotId);
   if (!robot) return;
 
-  if (to === 'recalled') {
-    if (robot.activity !== 'transit' && robot.activity !== 'waiting') return;
-    dropLeg(robotId);
-    abandonSites(loop, robotId);
-    leave(loop, settle(loop, robotOf(loop, robotId)!));
-  } else if (to === 'active') {
+  if (to === 'active') {
     loop.lastBarAt.delete(robotId);
     if (robot.activity === 'offstage') {
       exitStation(loop, robot);
