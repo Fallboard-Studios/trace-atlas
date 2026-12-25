@@ -1124,7 +1124,10 @@ amended. Task 16's code waits in `git stash` ("roadmap 107 Task 16 (waits for Ta
   twice; the first review's must fix was this note, its two nits fixed (the roster guard, the variety test).
 
 ### Checkpoint: leaving
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. **Done (2026-12-24), at `f7d8bfce`:**
+      `build:types` clean; lint 0 errors, 4 warnings, the same `react-refresh/only-export-components` in
+      `Scenery.tsx` and `gemShape.tsx` as Checkpoint A. `npm test`: 412 files, 17,822 passed, 1 skipped, 0 failed, in
+      344 s; exit 1 from one unhandled error, the known `onTaskUpdate` worker timeout (backlog 66).
 - [ ] In the dev server, one song ending watched once: robots work on, swim to cover or the edge, slide in on the
       last bar and are gone. They still come out by the old arc: expected until Task 21.
 - [ ] `/checkpoint-review` of Tasks 8 to 17 in a fresh session.
