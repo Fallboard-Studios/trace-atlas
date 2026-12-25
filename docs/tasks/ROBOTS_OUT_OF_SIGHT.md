@@ -1286,7 +1286,7 @@ are not taken up here.
   path, and a body-scale change still empties it. The loop start's cover build is the Risks table's second row, which
   already names its remedy (build at the world's placement).
 
-- [ ] **Task 17d: `workLoop.ts` — the lazy search: only the chosen site is searched (ruled 2026-12-25)**
+- [x] **Task 17d: `workLoop.ts` — the lazy search: only the chosen site is searched (ruled 2026-12-25)**
 
   **Description:** Crawford chose option A from Task 17c ("write the lazy search as a new task"); spec §1.4 is amended
   to match. A Recalled robot's job (`takeJobThatFits`) works out its candidates once per decision: the ready sites it
@@ -1319,11 +1319,11 @@ are not taken up here.
     against the lazy search where a title names the cache.
 
   **Acceptance criteria:**
-  - [ ] Spec §1.4 as amended 2026-12-25: only chosen sites are searched, one per choice, a miss dropped and the choice
+  - [x] Spec §1.4 as amended 2026-12-25: only chosen sites are searched, one per choice, a miss dropped and the choice
         made again, no slack (§7.1 A5).
-  - [ ] A decision ends after at most one pass per candidate.
-  - [ ] Nothing named `parkTrip`, `parkTrips`, `mayFit` or `withinACell` is left in `src/`.
-  - [ ] Task 17c's probe re-run at 1× and 4× in one session, with a sweep of deadlines added (from a job's length to
+  - [x] A decision ends after at most one pass per candidate.
+  - [x] Nothing named `parkTrip`, `parkTrips`, `mayFit` or `withinACell` is left in `src/`.
+  - [x] Task 17c's probe re-run at 1× and 4× in one session, with a sweep of deadlines added (from a job's length to
         the job and the world's widest swim, so some decisions miss several sites before one fits or none does); the
         numbers in the Done note and under Results, whatever they say. The aim is no decision over 100 ms at 4×; one
         over is reported, not tuned away (Crawford's call).
@@ -1341,6 +1341,41 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `takeJobThatFits` works out its candidates once (ready,
+  `reachable`, whose switch points are found there alone, and `swimSeconds + jobDuration ≤ left`, no search), then
+  chooses among them with `chooseAmong` (the `chooseNextSite` call `chooseSite`, the Active path's, now shares, with no
+  `fit` argument) and searches the chosen site alone (`planFromPark`); a miss goes in a `dropped` set and the choice is
+  made again, at most `candidates.length` passes. `parkTrips`, `parkTrip`, `mayFit`, `withinACell` and the
+  `COVER_CELL` import are gone. RED first: a new describe of five replaces Task 17's cache describe (its four cases and
+  Task 17a's): a far deadline on the fixture world's sites makes one search in all, for the site taken (16 before); the
+  kept job's site, whose trip with another robot's held spot taken overruns while its trip with nothing taken fits, is
+  dropped and the other site taken, two searches (it bobbed before); with every park out of reach (the search spy
+  answering a far spot from a park), each of five candidates is searched once and the robot bobs; a site whose swim and
+  job overrun is never searched (kept); a back-row candidate's switch point is found once though the decision takes two
+  choices. The last three passed on the old code, as pins for the mutants. Task 17's fit cases pass unchanged; one title
+  that named "the cached trip" now says "its trip with nothing taken". Mutants, all killed: the confirm dropped (9
+  tests), the miss not dropped (3), a park search for every candidate (4), the switch points found on every pass (1);
+  the pass bound checked by reading. Verification: the four files, 340 passed; `build:types` clean; lint 0 errors, the
+  4 known warnings. **The probe, re-run: no decision passed 100 ms at 4× in either run** (Results): the first Recalled
+  decision a mean of about 4.3 ms, worst 10.5 ms (113 ms and 215 ms before); a roster of twelve a mean of about 3 ms,
+  worst 13.5 ms. The sweep's dearest decisions are where the time left is close to the swim and the job, where misses
+  are likeliest (job + 2.4 s: 17 of 39 bob, 22 take a job), a worst of 68 ms; with more time a decision costs about
+  4 ms. The probe counts no misses, so how many choices a decision took is not recorded. The loop's start at 4× passed
+  100 ms in neither run (worst 68 ms; 5 of 39 in Task 17c's runs); this change never touches the start, and the
+  difference is not explained here.
+
+  **The probe** (`decision-probe.mjs`, the session scratchpad, not kept), rebuilt from Task 17c's description: `npx
+  vite --port 5199 --strictPort`; `withChrome` (port 9333, `--mute-audio`), the page loaded and left 6 s, then at rate
+  1 the app's modules imported from `/trace-atlas/src/…`, the 121 `SIM_SEED_COORDS` worlds added (`addLocale`,
+  `placeDistrict`, `setLocaleData`) and the 13 with the most eligible sites kept (`isWorkSiteEligible` with
+  `BACK_HOSTS_ENABLED`). Per rate, one `Runtime.evaluate` per world, `performance.now()` around each call, on a fake
+  clock: per start (a quarter, half and three quarters across, two fifths down; gem seeds 20261004 to 20261006) a fresh
+  `startWorkLoop` (timed, the start case), `lastBarIn(id, 1000)` and `next` (first), the robot written back and `next`
+  again (second), a fresh run told 3 s (bob), and 21 fresh runs told the job plus twentieths of 16 s (sweep); then
+  twelve robots on a 4 × 3 grid, each told 1000 s and decided in turn. No body mounted. Rates 1 then 4 in one browser,
+  twice, one run at a time in the foreground; no orphaned `trace-atlas-perf-` Chrome before or after. Crawford's dev
+  server was running on 5173, so the machine was not confirmed idle; the two runs' means at 4× agree within 20%.
 
 ### Checkpoint: leaving
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean. **Done (2026-12-24), at `f7d8bfce`:**
@@ -2060,6 +2095,38 @@ call per world builds both cover masks. Method and caveats in Task 17c's Done no
 
 With a 20 s deadline in place of 1000 s (one run each): first at 1×, a mean of 15.6, worst 35.8, none over; at 4×, a
 mean of 104.5, median 107.0, worst 166.4, 25 of 39 over. Roster at 4×: a mean of 83.2, worst 143.9, 30 of 156 over.
+
+### Results: the lazy search at 4× CPU throttle (Task 17d)
+
+Run 2026-12-25 on Task 17d's change (uncommitted, on `a56b3be8`), Task 17c's probe rebuilt, headless Chrome, the 13
+densest grid worlds (61 or 62 sites each), in milliseconds; two runs at each rate, given as run 1 / run 2. The cases
+as in Task 17c; "second" is no longer cached (there is no cache): it is the same decision made again with the robot
+written back to `'waiting'` at its start. "Sweep": a lone robot from the same three starts a world, told a deadline of
+the job (8.49 s at the 88 BPM the page's audio store held, never powered on; Task 17c's note says 74) plus 0 to 1 of
+the world's widest swim (1920 / `SWIM_SPEED` = 16 s) in twentieths, a fresh run each. Method and caveats in Task 17d's
+Done note.
+
+| Case (n) | Rate | Mean | Median | p90 | Worst | Over 100 ms |
+|---|---|---|---|---|---|---|
+| First (39) | 1× | 0.7 / 0.9 | 0.5 / 0.7 | 1.1 / 1.3 | 4.7 / 6.9 | 0 / 0 |
+| First (39) | 4× | 4.2 / 4.4 | 3.2 / 3.5 | 7.6 / 8.0 | 10.5 / 9.5 | 0 / 0 |
+| Second (39) | 1× | 0.5 / 0.6 | 0.4 / 0.4 | 1.0 / 1.3 | 1.7 / 1.8 | 0 / 0 |
+| Second (39) | 4× | 3.3 / 3.9 | 2.3 / 2.9 | 6.9 / 7.6 | 8.4 / 10.9 | 0 / 0 |
+| Bob (39) | 1× | 1.0 / 1.1 | 0.8 / 1.1 | 1.4 / 1.7 | 2.3 / 2.9 | 0 / 0 |
+| Bob (39) | 4× | 6.3 / 6.8 | 5.8 / 6.4 | 9.8 / 9.5 | 10.7 / 11.7 | 0 / 0 |
+| Roster (156) | 1× | 0.5 / 0.6 | 0.3 / 0.4 | 1.0 / 1.3 | 2.2 / 3.5 | 0 / 0 |
+| Roster (156) | 4× | 3.1 / 3.4 | 2.0 / 2.3 | 7.2 / 6.9 | 13.5 / 11.7 | 0 / 0 |
+| Start (39) | 1× | 8.1 / 9.4 | 5.5 / 5.9 | 16.3 / 19.1 | 23.0 / 26.2 | 0 / 0 |
+| Start (39) | 4× | 35.7 / 39.2 | 35.3 / 37.2 | 43.2 / 47.8 | 45.9 / 67.9 | 0 / 0 |
+| Sweep, all (819) | 1× | 0.8 / 1.0 | 0.5 / 0.6 | 1.5 / 1.7 | 8.9 / 9.0 | 0 / 0 |
+| Sweep, all (819) | 4× | 5.7 / 6.1 | 3.9 / 4.1 | 9.6 / 9.7 | 62.8 / 68.0 | 0 / 0 |
+
+The sweep at 4× by deadline (mean / worst, run 1; run 2's means within 10% of these). The outcomes were the same in both runs:
+
+| Deadline: job + | 0 | 0.8 s | 1.6 s | 2.4 s | 3.2 s | 4.0 s | 4.8 s to 16 s |
+|---|---|---|---|---|---|---|---|
+| Mean / worst | 6.3 / 10.3 | 8.2 / 19.8 | 13.8 / 36.8 | 20.1 / 62.8 | 6.8 / 27.6 | 4.5 / 24.5 | 3.7 to 4.3 / at most 12.5 |
+| Outcome (39) | 39 bob | 39 bob | 36 bob, 3 job | 17 bob, 22 job | 39 job | 39 job | 39 job each |
 
 ### Results: the sim (Task 27)
 
