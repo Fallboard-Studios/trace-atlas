@@ -25,6 +25,7 @@ import {
   onLifecycleChange,
   onRobotMounted,
   hideOnBar,
+  emergeOnBar,
   slideRunning,
   lastBarIn,
   getLastBarAt,
@@ -4262,5 +4263,295 @@ describe('workLoop — a recalled robot takes a job that fits (roadmap 107 Task 
       next('r2');
       expect(getHeldSpot('r2')).not.toEqual(spot);
     });
+  });
+});
+
+// ========================================
+// ROADMAP 107 TASK 18 — THE SLIDE OUT
+// ========================================
+describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 Task 18, spec §1.6)', () => {
+  /** Not a round number, so a duration that ignores `seconds` shows. */
+  const SECONDS = 2.6;
+  const sineOut = (t: number) => Math.sin((t * Math.PI) / 2);
+  const parkOf = (actor: Actor) => positionForCentre(siteOf(actor).park, gem);
+  /** Where r1 hid: below the world's bottom left, far from every park. */
+  const HID_AT: Vec2 = { x: 100, y: 1140 };
+
+  /** The loop's asks for a layer switch point since the spy was made. */
+  let switchSpy: MockInstance<typeof layerSwitchModule.findLayerSwitchPoint>;
+  const switchCalls = () => switchSpy.mock.calls.length;
+  beforeEach(() => {
+    switchSpy = vi.spyOn(layerSwitchModule, 'findLayerSwitchPoint');
+  });
+  afterEach(() => {
+    switchSpy.mockRestore();
+  });
+
+  /** The world's site hosts, background buildings included. */
+  const hosts = () => WORLD.filter((actor) => getWorkSite(actor) && isWorkSiteEligible(actor, { backHosts: true }));
+  /** The world's actors that host no site (its cover) and `host`: a world of one site. */
+  const oneSite = (host: Actor) => [...WORLD.filter((actor) => !hosts().includes(actor)), host];
+
+  /** A one-site world whose site is in `row` and whose park's spot is cover, that spot not the one from HID_AT. */
+  function siteIn(row: Row): { host: Actor; actors: Actor[] } {
+    for (const host of hosts()) {
+      if ((siteOf(host).depth === 'background') !== (row === 'background')) continue;
+      const actors = oneSite(host);
+      registerLocale(actors, []);
+      const spot = spotFor(row, parkOf(host));
+      if (spot.kind === 'cover' && distance(spot.short, spot.hidden) > 1 && distance(spotFor(row, HID_AT).hidden, spot.hidden) > 1) {
+        return { host, actors };
+      }
+    }
+    throw new Error(`no ${row} site whose park has cover`);
+  }
+
+  /** r1 Undocking and 'offstage' at HID_AT in row `from` (with `over`), beside `others`; the loop running; r1 mounted
+   *  hidden (as a mount hides it) with its `.robot__row` at `from`'s scale, unless `body` is false. */
+  function offstage(actors: Actor[], { from = 'foreground' as Row, body = true, over = {} as Partial<Robot>, others = [] as Robot[] } = {}) {
+    registerLocale(actors, [{ ...robot('r1', { x: 0, y: 0 }, { docking: 'undocking', activity: 'offstage', layer: from, ...over }), position: HID_AT }, ...others]);
+    startWorkLoop(LOCALE, { now, backHosts: true });
+    if (!body) return {};
+    const { el } = mount('r1');
+    const row = el.querySelector('svg')!.appendChild(document.createElementNS(SVG_NS, 'g'));
+    row.setAttribute('class', 'robot__row');
+    gsap.set(row, { scale: from === 'background' ? BACK_LAYER_SCALE : 1, immediateRender: true });
+    gsap.set(el, { autoAlpha: 0, immediateRender: true });
+    return { el, row };
+  }
+
+  /** A front-row site whose park has cover; r1 offstage at HID_AT; the spot from the park. */
+  function frontOffstage(options: Parameters<typeof offstage>[1] = {}) {
+    const { host, actors } = siteIn('foreground');
+    const spot = spotFor('foreground', parkOf(host));
+    return { host, actors, spot, ...offstage(actors, options) };
+  }
+
+  it("holds the site from the start, writes its job and siteId, 'emerging', and holds the spot from the site's park", () => {
+    const { host, spot, el } = frontOffstage();
+    expect(isHidden(el!)).toBe(true);
+    emergeOnBar('r1', SECONDS);
+
+    expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+    expect(get('r1').siteId).toBe(siteOf(host).id);
+    expect(get('r1').job).toBe(siteOf(host).jobs[0]);
+    expect(get('r1').activity).toBe('emerging');
+    expect(getHeldSpot('r1')).toEqual(spot); // from the park, not from where it hid
+  });
+
+  it("a 'world' timeline keyed slide-, of the given seconds: shown at hidden, then hidden → short on sine.out, never faded or scaled on the way", () => {
+    const { spot, el } = frontOffstage();
+    const deco = decorate('r1');
+    emergeOnBar('r1', SECONDS);
+
+    const slide = getTimeline('slide-r1')!;
+    expect(slide).toBeDefined();
+    expect(getTimelineScope('slide-r1')).toBe('world');
+    expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+    expect(get('r1').position).toEqual(spot.hidden);
+    // Shown where it is covered: at hidden, before the slide has moved it.
+    expect(isShown(el!)).toBe(true);
+    expect(xy(el!).x).toBeCloseTo(spot.hidden.x, 3);
+    expect(xy(el!).y).toBeCloseTo(spot.hidden.y, 3);
+    for (const t of [0.25, 0.5, 0.999]) {
+      slide.progress(t);
+      expect(xy(el!).x).toBeCloseTo(spot.hidden.x + (spot.short.x - spot.hidden.x) * sineOut(t), 2);
+      expect(xy(el!).y).toBeCloseTo(spot.hidden.y + (spot.short.y - spot.hidden.y) * sineOut(t), 2);
+      expect(isShown(el!)).toBe(true);
+      expect(scale(el!)).toBe(1);
+      expect(get('r1').activity).toBe('emerging');
+      expect(getHeldSpot('r1')).toEqual(spot); // held until the slide ends
+    }
+    expect(deco).not.toHaveBeenCalled(); // no halo ripple
+    expect(getTimeline('station-r1')).toBeUndefined();
+  });
+
+  it("still Undocking at its end: it waits at short, the spot let go and the site still held; 'active' then starts the swim to the park at once", () => {
+    const { host, spot, el } = frontOffstage();
+    emergeOnBar('r1', SECONDS);
+    finish('slide-r1');
+
+    expect(get('r1').position).toEqual(spot.short);
+    expect(xy(el!).x).toBeCloseTo(spot.short.x, 3);
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(get('r1').activity).toBe('emerging');
+    expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+    expect(getTimeline('swim-r1')).toBeUndefined();
+
+    land('r1', 'active', 'active');
+    expect(get('r1').activity).toBe('transit');
+    expect(get('r1').siteId).toBe(siteOf(host).id);
+    expect(getTimeline('swim-r1')).toBeDefined();
+    finish('swim-r1');
+    expect(get('r1').position).toEqual(parkOf(host));
+    expect(get('r1').activity).toBe('working');
+  });
+
+  it("'active' mid-slide: the slide finishes first, then the swim to the park starts at its end", () => {
+    const { host, spot } = frontOffstage();
+    emergeOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    slide.progress(0.5);
+    land('r1', 'active', 'active');
+
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(slide.reversed()).toBe(false);
+    expect(slide.progress()).toBeCloseTo(0.5, 6);
+    expect(getTimeline('swim-r1')).toBeUndefined();
+    expect(get('r1').activity).toBe('emerging');
+
+    slide.progress(1);
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(get('r1').activity).toBe('transit');
+    expect(get('r1').siteId).toBe(siteOf(host).id);
+    expect(getTimeline('swim-r1')).toBeDefined();
+    expect(distance(get('r1').position, spot.short)).toBeLessThan(1e-6); // the swim sets off from short
+  });
+
+  it("the spot is searched with the other robots' spots taken: one held at the park's spot sends it to another", () => {
+    const { host, actors } = siteIn('foreground');
+    const spot = spotFor('foreground', parkOf(host));
+    offstage(actors, { others: [recalledAt('r2', parkOf(host))] });
+    mount('r2');
+    lastBarIn('r2', 0);
+    next('r2'); // leaves from the park: the park's spot, held
+    expect(getHeldSpot('r2')).toEqual(spot);
+
+    const other = spotFor('foreground', parkOf(host), [boxAt(spot.hidden)]);
+    expect(distance(other.short, spot.short)).toBeGreaterThan(1);
+    emergeOnBar('r1', SECONDS);
+    expect(get('r1').siteId).toBe(siteOf(host).id);
+    expect(get('r1').position).toEqual(other.hidden); // shown at the other spot
+    finish('slide-r1');
+    expect(get('r1').position).toEqual(other.short);
+  });
+
+  /** The front-row box of the fixture robot placed at `p`. */
+  const boxAt = (p: Vec2): Box => {
+    const b = boxIn('foreground');
+    return { x0: p.x + b.x0, y0: p.y + b.y0, x1: p.x + b.x1, y1: p.y + b.y1 };
+  };
+
+  it('no other robot takes the site during the slide', () => {
+    const { host } = siteIn('foreground');
+    const actors = oneSite(host);
+    offstage(actors, { others: [robot('r2', { x: 960, y: 500 }, { activity: 'waiting' })] });
+    mount('r2');
+    emergeOnBar('r1', SECONDS);
+    next('r2');
+    expect(get('r2').activity).toBe('waiting');
+    expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+  });
+
+  it("a back-row robot coming out to a front site is written to the front row, its row at 1, before it shows", () => {
+    const { host, spot, el, row } = frontOffstage({ from: 'background' });
+    emergeOnBar('r1', SECONDS);
+    expect(get('r1').layer).toBe('foreground');
+    expect(Number(gsap.getProperty(row!, 'scaleX'))).toBe(1);
+    expect(isShown(el!)).toBe(true);
+    expect(getHeldSpot('r1')).toEqual(spot);
+    expect(get('r1').siteId).toBe(siteOf(host).id);
+  });
+
+  it("a front-row robot coming out to a background site is written to the back row at BACK_LAYER_SCALE, its spot searched in that row", () => {
+    const { host, actors } = siteIn('background');
+    const spot = spotFor('background', parkOf(host));
+    const { row } = offstage(actors, { from: 'foreground' });
+    emergeOnBar('r1', SECONDS);
+    expect(get('r1').layer).toBe('background');
+    expect(Number(gsap.getProperty(row!, 'scaleX'))).toBeCloseTo(BACK_LAYER_SCALE, 6);
+    expect(getHeldSpot('r1')).toEqual(spot);
+    finish('slide-r1');
+    land('r1', 'active', 'active');
+    expect(switchCalls()).toBe(0); // already in the site's row: one swim, no switch point
+  });
+
+  it('with no mounted body it still takes the given seconds, then waits at short', () => {
+    const { host, spot } = frontOffstage({ body: false });
+    emergeOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(SECONDS, 6);
+    expect(getTimelineScope('slide-r1')).toBe('world');
+    expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+    finish('slide-r1');
+    expect(get('r1').position).toEqual(spot.short);
+    expect(getHeldSpot('r1')).toBeUndefined();
+  });
+
+  it('a second call mid-slide: nothing (the first slide is kept)', () => {
+    frontOffstage();
+    emergeOnBar('r1', SECONDS);
+    const slide = getTimeline('slide-r1')!;
+    slide.progress(0.5);
+    emergeOnBar('r1', 1.7);
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+    expect(slide.progress()).toBeCloseTo(0.5, 6);
+  });
+
+  it('a second call once it waits at short: nothing', () => {
+    const { spot } = frontOffstage();
+    emergeOnBar('r1', SECONDS);
+    finish('slide-r1');
+    const slide = getTimeline('slide-r1');
+    emergeOnBar('r1', 1.7);
+    expect(getTimeline('slide-r1')).toBe(slide);
+    expect(get('r1').position).toEqual(spot.short);
+    expect(getHeldSpot('r1')).toBeUndefined();
+  });
+
+  it.each([
+    ['a Docked robot', { docking: 'docked', activity: 'offstage' }],
+    ['an Active robot', { docking: 'active', activity: 'offstage' }],
+    ['an Undocking robot in view', { docking: 'undocking', activity: 'waiting' }],
+  ] as const)('%s: nothing', (_, over) => {
+    const { host, el } = frontOffstage({ over });
+    emergeOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(getSiteState(siteOf(host).id)).toBeUndefined();
+    expect(getHeldSpot('r1')).toBeUndefined();
+    expect(get('r1').activity).toBe(over.activity);
+    expect(isHidden(el!)).toBe(true);
+  });
+
+  it('no loop running, an unknown robot, or one of another locale: nothing', () => {
+    frontOffstage();
+    const here = useLocaleStore.getState().locales[LOCALE];
+    useLocaleStore.setState({
+      locales: {
+        ...useLocaleStore.getState().locales,
+        elsewhere: { ...here, id: 'elsewhere', robots: [robot('r9', { x: 300, y: 300 }, { docking: 'undocking', activity: 'offstage' })] },
+      },
+    });
+    expect(() => emergeOnBar('nobody', SECONDS)).not.toThrow();
+    emergeOnBar('r9', SECONDS);
+    expect(getTimeline('slide-r9')).toBeUndefined();
+    stopWorkLoop();
+    emergeOnBar('r1', SECONDS);
+    expect(getTimeline('slide-r1')).toBeUndefined();
+    expect(get('r1').activity).toBe('offstage');
+  });
+
+  it('stop kills a slide out in flight with the run', () => {
+    frontOffstage();
+    emergeOnBar('r1', SECONDS);
+    getTimeline('slide-r1')!.progress(0.5);
+    stopWorkLoop();
+    expect(getTimeline('slide-r1')).toBeUndefined();
+  });
+
+  it("a slide out, an 'active' mid-slide, its end and the swim to work touch no AudioEngine function (Strict Separation)", () => {
+    const spies = Object.entries(AudioEngine)
+      .filter(([, v]) => typeof v === 'function')
+      .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+    expect(spies.length).toBeGreaterThan(10);
+    frontOffstage();
+    emergeOnBar('r1', SECONDS);
+    getTimeline('slide-r1')!.progress(0.5);
+    land('r1', 'active', 'active');
+    finish('slide-r1');
+    finish('swim-r1');
+    expect(get('r1').activity).toBe('working');
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    for (const spy of spies) spy.mockRestore();
   });
 });

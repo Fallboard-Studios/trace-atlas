@@ -1399,7 +1399,7 @@ are not taken up here.
 
 ### Phase 6: Coming back
 
-- [ ] **Task 18: `workLoop.ts` — `emergeOnBar`: the slide out to a first site**
+- [x] **Task 18: `workLoop.ts` — `emergeOnBar`: the slide out to a first site**
 
   **Description:** `emergeOnBar(robotId, seconds)`: a no-op unless the loop is live for the robot, which is
   Undocking, `'offstage'` and not emerging. It chooses a first site with `chooseNextSite` from the hidden position,
@@ -1416,10 +1416,10 @@ are not taken up here.
   end; the spot is gone at the end; a second call, a Docked robot and an Active robot do nothing.
 
   **Acceptance criteria:**
-  - [ ] The four steps of spec §1.6 "The slide out", with a ready site.
-  - [ ] The first site is held from the slide's start (§7.1 A15).
-  - [ ] The body is shown only at `hidden` (§7.1 A8).
-  - [ ] No engine call in the slide out (Strict Separation pin with an emerge in the cycle).
+  - [x] The four steps of spec §1.6 "The slide out", with a ready site.
+  - [x] The first site is held from the slide's start (§7.1 A15).
+  - [x] The body is shown only at `hidden` (§7.1 A8).
+  - [x] No engine call in the slide out (Strict Separation pin with an emerge in the cycle).
 
   **Mutants:** the spot searched from where the robot hid, not from the park; the site not held until `'active'`;
   the body shown at `short`; the swim started before the slide ends; the row left as it was.
@@ -1431,6 +1431,31 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `emergeOnBar` (exported, no caller but the tests) guards on
+  a live loop and a robot of its locale that is Undocking and `'offstage'`, then `slideOut`: the first site from
+  `chooseAmong` over the ready sites (no `reachable`: the robot comes out in the site's row, so no switch point is
+  asked), held in `siteState`; the spot from `planFromPark` (the site's row, the others' spots taken), held; one write
+  of `'emerging'`, `siteId`, `job`, `layer` and `position: hidden`; `placeRow` at the row's scale; the body placed at
+  `hidden` with `autoAlpha: 1`; `hidden` → `short` on `sine.out` over the seconds, `slide-${id}` in `'world'` (a
+  stand-in with no body). `endSlideOut` lets the spot go, writes `short`, and Active by then calls `transit` (the site
+  re-held as it was). The `'active'` seam's new `'emerging'` branch (`sendOut`) does nothing mid-slide or for a robot
+  whose held site the loop does not hold (the station arc's exit, until Task 23), else `transit` from `short`. With no
+  ready site, nothing yet (Task 19). RED first: a describe of 17 (all failing on the missing export): the site, job,
+  `siteId`, `'emerging'` and the park's spot held at once; the timeline (scope, seconds), the body shown at `hidden`
+  before any progress and on `sine.out` after, never faded or scaled, the spot held through it; still Undocking at the
+  end, it waits at `short` with the spot let go and the site held, and `'active'` then starts the swim at once and the
+  job on arrival; `'active'` mid-slide lets the slide finish, the swim from `short` at its end; a spot held at the
+  park's spot sends it to another (added from the review); no other robot takes the site mid-slide; back row → front
+  site and front row → back site, each row written and scaled, the second asking for no switch point; no body; a
+  second call mid-slide and once at `short`; a Docked, an Active and an in-view Undocking robot; no loop, an unknown
+  robot, another locale; stop; Strict Separation. Mutants, all killed: the spot searched from where it hid (8 tests),
+  the site not held until `'active'` (4), the body shown at `short` (1), the swim started before the slide ends (1),
+  the row left as it was (2), and two more: the layer written with the row's scale left unset (2), the search with
+  nothing taken (1). Verification: `workLoop.test.ts` 265 passed; `build:types` clean; lint 0 errors, the 4 known
+  warnings. Reviewer: APPROVE twice; the second pass's nit (an assertion after stop that always passed) removed. For
+  Crawford, not acted on (outside this task's files): `heldJobs` (`siteChoice.ts`) counts only Active robots, so a
+  robot coming out with its job held does not count toward the others' variety through the Undocking bar.
 
 - [ ] **Task 19: `workLoop.ts` — the slide out with no ready site**
 

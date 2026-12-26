@@ -866,6 +866,59 @@ function slideBack(loop: LoopRun, robotId: string, slide: gsap.core.Timeline): v
   slide.reverse();
 }
 
+/**
+ * The slide out (spec §1.6), keyed `slide-${robotId}` in the `'world'` scope. Its first site, chosen from where it hid
+ * (`chooseNextSite` among the ready sites: it comes out in the site's row, so no switch point is asked), is held from
+ * here (§7.1 A15) and its job written, as transit does; its spot is the one from that site's park, in that row, with the
+ * others' spots taken, held until the slide ends. The row is written and set, then the body is placed at `hidden` and
+ * shown (§7.1 A8: only where it is covered), 'emerging', and slides `hidden` → `short` over `seconds` on sine.out (it
+ * comes to rest in view). With no body, the same time on a stand-in. Its end is endSlideOut. No ready site: nothing yet
+ * (Task 19).
+ */
+function slideOut(loop: LoopRun, robot: Robot, seconds: number): void {
+  const t = loop.now();
+  const choice = chooseAmong(loop, robot, [...loop.sites.values()], (s) => isReady(loop, s.id, t));
+  if (!choice) return;
+  const site = loop.sites.get(choice.siteId)!;
+  const row = layerOf(site);
+  const found = planFromPark(loop, robot, site);
+  const { hidden, short } = found.spot;
+  loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
+  hold(loop, robot.id, found, row);
+  write(loop, robot.id, { activity: 'emerging', siteId: site.id, job: choice.job, layer: row, position: hidden });
+  placeRow(robot, rowScale(row));
+  const done = live(loop, () => endSlideOut(loop, robot.id, site, short));
+  const el = bodyOf(robot.id);
+  if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 1 });
+  const tl = el
+    ? gsap.timeline({ paused: true, onComplete: done }).fromTo(
+      el,
+      { x: hidden.x, y: hidden.y },
+      { x: short.x, y: short.y, duration: seconds, ease: 'sine.out' },
+    )
+    : timed(seconds, done);
+  setTimeline(`slide-${robot.id}`, tl, 'world');
+  tl.play();
+}
+
+/** The slide out's end: at rest at `short`, the spot let go. Active by then, it swims to its site (transit's leg, the
+ *  site already held); still Undocking, it waits there, 'emerging', and the 'active' seam sends it (sendOut). */
+function endSlideOut(loop: LoopRun, robotId: string, site: WorkSite, short: Vec2): void {
+  loop.spots.delete(robotId);
+  write(loop, robotId, { position: short });
+  const robot = robotOf(loop, robotId);
+  if (robot?.docking === DockingState.Active) transit(loop, robot, site, robot.job);
+}
+
+/** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
+ *  holding its first site: off to it now. Out of a station by the arc (the old path, until Task 23): nothing, the arc's
+ *  end decides. */
+function sendOut(loop: LoopRun, robot: Robot): void {
+  if (slideRunning(robot.id) || !robot.siteId) return;
+  const site = loop.sites.get(robot.siteId);
+  if (site && loop.siteState.get(site.id)?.heldBy === robot.id) transit(loop, settle(loop, robot), site, robot.job);
+}
+
 /** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), offstage. */
 function hideAtStation(localeId: string, robot: Robot, stations: Station[]): void {
   const station = stations.find((s) => s.id === robot.stationId)
@@ -1115,6 +1168,20 @@ export function hideOnBar(robotId: string, seconds: number): void {
 }
 
 /**
+ * The slide out (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6), with the seconds until the robot's entrance is heard: its first
+ * site held, shown at `hidden` behind cover or past the edge, `hidden` → `short` over `seconds`, then to work once it is
+ * Active. A no-op unless the loop is running, the robot is one of its locale's, Undocking and `'offstage'` (so not
+ * already emerging). No caller yet but the tests (the cue: Task 20).
+ */
+export function emergeOnBar(robotId: string, seconds: number): void {
+  const loop = run;
+  if (!loop) return;
+  const robot = robotOf(loop, robotId);
+  if (!robot || robot.docking !== DockingState.Undocking || robot.activity !== 'offstage') return;
+  slideOut(loop, robot, seconds);
+}
+
+/**
  * The seconds until the cue tick before a Recalled robot's last bar runs (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5
  * step 1): a robot just short of cover by then is 'hiding' when the last bar's own tick starts its whole-bar fade. Told
  * by the stage cue tick every sixteenth: kept as a deadline on the loop's own clock (`now() + seconds`), each call
@@ -1162,6 +1229,8 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
       resume(loop, settle(loop, robot));
     } else if (robot.activity === 'hiding') {
       turnBackAtCover(loop, robot);
+    } else if (robot.activity === 'emerging') {
+      sendOut(loop, robot);
     } else if (robot.activity && PLANNING.has(robot.activity)) {
       loop.spots.delete(robotId); // its planned spot (spec §1.4); the leg, job or bob goes on
     }
