@@ -1784,6 +1784,8 @@ are not taken up here.
   that ends holding nothing, which no path produces (left). Not checked by the reviewer: an Undocking robot turning
   Docked while it holds would stand in view, `'emerging'` (the `'docked'` seam does nothing). A robot waiting at `short`
   after a full slide (Task 18) has the same exposure.
+  **Ruled 2026-12-25:** "keep the swim to the nearest park": at `'active'`, a held robot with no ready site swims to
+  the nearest site's park, as built; the Description's `resume` is read as the three outcomes it lists.
 
 - [x] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
 
