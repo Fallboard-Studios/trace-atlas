@@ -291,20 +291,21 @@ describe('audioDiagnostics runtime', () => {
       expect(audible()).toEqual({ audibleRobots: 2, totalRobots: 5 });
     });
 
-    // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins at 'offstage'.
-    it('counts a Docked robot on its way home, and not one charging in its station', () => {
+    // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock.
+    it('counts a Recalled robot on its way home, and not a Docked or Undocking one whatever it is doing', () => {
       fakeLocales = {
         L1: {
           robots: [
-            { id: 'r', audioMode: 'none', docking: 'docked', activity: 'leaving' },
+            { id: 'r', audioMode: 'none', docking: 'recalled', activity: 'leaving' },
+            { id: 'l', audioMode: 'none', docking: 'docked', activity: 'leaving' },
             { id: 'e', audioMode: 'none', docking: 'docked', activity: 'hiding' },
             { id: 'c', audioMode: 'none', docking: 'docked', activity: 'offstage' },
-            { id: 'u', audioMode: 'none', docking: 'undocking', activity: 'offstage' },
+            { id: 'u', audioMode: 'none', docking: 'undocking', activity: 'emerging' },
             { id: 'a', audioMode: 'none', docking: 'active', activity: 'transit' },
           ],
         },
       };
-      expect(audible()).toEqual({ audibleRobots: 3, totalRobots: 5 });
+      expect(audible()).toEqual({ audibleRobots: 2, totalRobots: 6 });
     });
 
     it('reads 0 of the roster when every robot is muted', () => {

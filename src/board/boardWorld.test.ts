@@ -782,9 +782,10 @@ describe('the board world', () => {
         // out of the set does not read as the budget's.
         expect(parts[0]).toBe('1 docked/offstage muted');
         expect(parts[1]).toBe(`2 ${left.docking}/${left.activity} standing by`);
-        // The rest sound; a robot the roster starts in the dock (Docked, charging) is muted by the dock alone.
+        // The rest sound; a robot the roster starts in the dock is muted by the dock alone, whatever it is doing (roadmap
+        // 107, §1.13 step 2).
         rest.forEach((robot, i) => {
-          const muted = robot.docking === DockingState.Docked && robot.activity === 'offstage';
+          const muted = robot.docking === DockingState.Docked || robot.docking === DockingState.Undocking;
           expect(parts[i + 2]).toBe(
             `${i + 3} ${robot.docking}/${robot.activity}${muted ? ' muted' : ''}`
           );

@@ -441,7 +441,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
         for (const id of MEMBERS) {
           const r = get(id);
           if (r.activity === 'hiding' && arrivedAt[id] === undefined) arrivedAt[id] = sim!.sixteenths();
-          if (sim!.sixteenths() < barLine && isDockMuted(r.docking, r.activity)) mutedEarly = true;
+          if (sim!.sixteenths() < barLine && isDockMuted(r.docking)) mutedEarly = true;
         }
       });
       try {

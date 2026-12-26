@@ -2177,7 +2177,7 @@ deadline Tasks 12 to 17d built (§1.4) with the leave after the music. The order
 first the silence, then the power handle, then `goHome` on its own, then the switch that uses them, then the way back,
 the camera and adopt. The old code is deleted last, once nothing reaches it.
 
-- [ ] **Task 24g: `robotAudibility.ts`, `audioBudgetSystem.ts` — the dock's silence begins at the dock**
+- [x] **Task 24g: `robotAudibility.ts`, `audioBudgetSystem.ts` — the dock's silence begins at the dock**
 
   **Description:** `isDockMuted(docking)` is Docked or Undocking, whatever the activity (spec §1.13 step 2). Its
   `activity` parameter goes, and so does `isOutOfSight`'s use in the budget's key, which reads the docking alone.
@@ -2194,8 +2194,8 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
     an activity move alone.
 
   **Acceptance criteria:**
-  - [ ] Nothing reads an activity to decide the dock's silence.
-  - [ ] `boardWorld.test.ts` passes, and the Done note says what its report shows now.
+  - [x] Nothing reads an activity to decide the dock's silence.
+  - [x] `boardWorld.test.ts` passes, and the Done note says what its report shows now.
 
   **Mutants:** Undocking left out; the old `isOutOfSight` gate kept for Docked; the key still carrying the activity
   bit.
@@ -2211,6 +2211,22 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   `build:types` names
 
   **Estimated scope:** S
+
+  **Done (2026-12-26):** `isDockMuted(docking)` is Docked or Undocking; `isOutOfSight` is gone from
+  `robotAudibility.ts` (deckCamera.ts's own stays, for Task 24m), and so is `activity` from `isRobotAudible` and
+  `isRobotEmitting`. Their callers pass the docking alone: AudioEngine.ts, audioDiagnostics.ts, useRobotMeta.ts,
+  MetaBox.tsx, companySeats.ts (`SeatRobot` drops `activity`), boardWorld.ts and the budget, whose key is
+  `id:audioMode:docking`. The board's report now marks every Docked or Undocking robot `muted`, whatever it is doing:
+  a Docked robot in view reads `docked/leaving muted` from its Docked landing, where it read `faded` (its exit faded)
+  or nothing before. `boardWorld.test.ts` passes; its own expected `muted` now reads the docking alone (its spawned
+  roster has no Docked robot in view, so it does not tell the two rules apart; the unit and budget tests do). Tests
+  that pinned backlog 84's rule (a homebound Docked robot heard) are rewritten to §1.13 in `useRobotMeta`, `MetaBox`,
+  `audioDiagnostics`, `AudioEngine` and `companySeats`; the companySeats case for an undefined activity went with the
+  input, its every-activity case covering it. Robot.ts's two docblocks no longer say audio reads `'offstage'`.
+  Mutants: Undocking left out (8 tests fail), the gate kept for a Docked robot in the budget's `mutedIds` (3 fail), the
+  key's activity bit kept (1 fails), each put back. Ran: the Verification files plus `workLoop.integration.test.ts`
+  and `songSingers.test.ts`, 831 passed; the 21 files that touch audibility, 3,011 passed; `build:types` clean; lint 0
+  errors, the 4 known warnings. Review: APPROVE, nits only (a test repeating a case the Proof names, kept).
 
 - [ ] **Task 24h: `robotMotionRegistry.ts`, the world body — the power handle**
 

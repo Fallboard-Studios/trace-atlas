@@ -156,15 +156,15 @@ describe('MetaBox — the world line (NavStatusBlock’s telemetry, moved verbat
     expect(screen.getByText(/^2 of \d+ Probes active\.$/)).toBeTruthy();
   });
 
-  // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins in the station ('offstage').
-  it('counts a Docked robot on its way home, and not one charging in its station', () => {
+  // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock.
+  it('counts a Recalled robot on its way home, and not a Docked one whatever it is doing', () => {
     useLocaleStore.setState((s) => ({
       locales: {
         ...s.locales,
         [DEFAULT_LOCALE_ID]: {
           ...s.locales[DEFAULT_LOCALE_ID],
           robots: [
-            makeRobot('r1', { docking: DockingState.Docked, activity: 'leaving' }),
+            makeRobot('r1', { docking: DockingState.Recalled, activity: 'leaving' }),
             makeRobot('r2', { docking: DockingState.Docked, activity: 'hiding' }),
             makeRobot('r3', { docking: DockingState.Docked, activity: 'offstage' }),
             makeRobot('r4', { docking: DockingState.Active, activity: 'transit' }),
@@ -174,9 +174,9 @@ describe('MetaBox — the world line (NavStatusBlock’s telemetry, moved verbat
     }));
     useAudioStore.setState({ soundingRobotIds: ['r1', 'r2', 'r3', 'r4'] });
     render(<MetaBox />);
-    expect(screen.getByText(/^3 of \d+ Probes active\.$/)).toBeTruthy();
-    act(() => useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'r2', { activity: 'offstage' }));
     expect(screen.getByText(/^2 of \d+ Probes active\.$/)).toBeTruthy();
+    act(() => useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'r1', { docking: DockingState.Docked }));
+    expect(screen.getByText(/^1 of \d+ Probes active\.$/)).toBeTruthy();
   });
 });
 

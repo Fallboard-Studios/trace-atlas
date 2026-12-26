@@ -99,17 +99,18 @@ describe('useRobotMeta — lit', () => {
     expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'offstage', audioMode: 'solo' })).lit).toBe(true);
   });
 
-  // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins in the station ('offstage').
-  it('is lit for a Docked robot still on its way home, dim once it is charging', () => {
+  // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock.
+  it('is lit for a Recalled robot on its way home, dim for a Docked one whatever it is doing', () => {
     useAudioStore.setState({ soundingRobotIds: ['r0'] });
-    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'leaving' })).lit).toBe(true);
-    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'hiding', audioMode: 'highlight' })).lit).toBe(true);
+    expect(metaOf(makeRobot('r0', { docking: 'recalled', activity: 'leaving' })).lit).toBe(true);
+    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'leaving' })).lit).toBe(false);
+    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'hiding', audioMode: 'highlight' })).lit).toBe(false);
     expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'offstage' })).lit).toBe(false);
   });
 
-  it('is dim for a homebound Docked robot the budget holds standing by', () => {
+  it('is dim for a homebound Recalled robot the budget holds standing by', () => {
     useAudioStore.setState({ soundingRobotIds: ['r1'] });
-    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'leaving' }), makeRobot('r1')).lit).toBe(false);
+    expect(metaOf(makeRobot('r0', { docking: 'recalled', activity: 'leaving' }), makeRobot('r1')).lit).toBe(false);
   });
 
   it('is dim while the budget holds the robot standing by', () => {

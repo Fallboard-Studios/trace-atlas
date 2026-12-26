@@ -189,7 +189,7 @@ function reportLine(measure: number): string {
   const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
   const sounding = useAudioStore.getState().soundingRobotIds;
   const parts = robots.map((robot, i) => {
-    const mark = isDockMuted(robot.docking, robot.activity)
+    const mark = isDockMuted(robot.docking)
       ? ' muted'
       : AudioEngine.hasExitFade(robot.id)
         ? ' faded'

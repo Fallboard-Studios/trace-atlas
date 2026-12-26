@@ -37,10 +37,9 @@ export const JobType = {
 export type JobType = (typeof JobType)[keyof typeof JobType];
 
 /**
- * The work loop's live visual state (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.2). Never replayed. Audio reads one
- * thing from it, whether the robot is in its station (`'offstage'`): the dock's silence begins there, not at the
- * Docked landing (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3, robotAudibility.ts's isDockMuted). The docking
- * machine never reads it. Stored on `Robot.activity`.
+ * The work loop's live visual state (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.2). Never replayed. The dock's silence
+ * does not read it: it begins at the Docked landing (roadmap 107, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2,
+ * robotAudibility.ts's isDockMuted). The docking machine never reads it. Stored on `Robot.activity`.
  */
 export type RobotActivity = 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'leaving' | 'hiding';
 
@@ -272,9 +271,8 @@ export interface Robot {
    *  and heldJobs ignores it there. */
   job?: JobType;
   /** The work loop's visual state (spec §1.2). Set at spawn from `docking` (Docked → 'offstage',
-   *  Active → 'emerging'), the work loop's from then on. Live only — never replayed. Audibility reads
-   *  whether it is `'offstage'` (in the station, where the dock's silence begins; isDockMuted); the
-   *  docking machine never reads it. */
+   *  Active → 'emerging'), the work loop's from then on. Live only — never replayed. Neither
+   *  audibility (isDockMuted reads the docking alone) nor the docking machine reads it. */
   activity: RobotActivity;
   /** The station the robot is in, heading to, or last left (spec §1.6). Assigned at locale load. */
   stationId?: string;

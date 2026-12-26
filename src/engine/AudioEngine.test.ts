@@ -343,7 +343,8 @@ import { spellOf } from './songForm';
 const TEST_ADSR = { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 };
 
 /** The activity a test robot rests in for its docking state: in its station ('offstage') when Docked or Undocking, out
- *  at work otherwise. The dock's silence begins in the station (backlog 84), so a fixture names where the robot is. */
+ *  at work otherwise. The dock's silence reads the docking alone (roadmap 107, §1.13 step 2); the fixture keeps a
+ *  robot whole. */
 const restingActivity = (docking: string): string => (docking === 'docked' || docking === 'undocking' ? 'offstage' : 'transit');
 
 describe('AudioEngine.reReserveVoice', () => {
@@ -1500,18 +1501,17 @@ describe('AudioEngine - audioMode enforcement (solo/mute/highlight)', () => {
       expect(recalled).toBeDefined();
     });
 
-    // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins when the robot is in its
-    // station ('offstage'), not at the battery's Docked landing, which comes while it is still swimming home.
-    it('a Docked robot on its way home triggers; a Docked or Undocking one that is charging does not', async () => {
+    // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock.
+    it('a Recalled robot on its way home triggers; a Docked or Undocking one does not, whatever it is doing', async () => {
       const at = (id: string, docking: string, activity: string) => ({ ...robotAt(id, 'none', docking), activity });
-      const [returning, entering, charging, undockingCharging, active] = await velocities(
-        [at('r', 'docked', 'leaving'), at('e', 'docked', 'hiding'), at('c', 'docked', 'offstage'), at('u', 'undocking', 'offstage'), at('a', 'active', 'transit')],
-        [{ robotId: 'r', note: 'C9' }, { robotId: 'e', note: 'D9' }, { robotId: 'c', note: 'E9' }, { robotId: 'u', note: 'F9' }, { robotId: 'a', note: 'G9' }],
+      const [recalled, dockedLeaving, charging, undockingEmerging, active] = await velocities(
+        [at('r', 'recalled', 'leaving'), at('l', 'docked', 'leaving'), at('c', 'docked', 'offstage'), at('u', 'undocking', 'emerging'), at('a', 'active', 'transit')],
+        [{ robotId: 'r', note: 'C9' }, { robotId: 'l', note: 'D9' }, { robotId: 'c', note: 'E9' }, { robotId: 'u', note: 'F9' }, { robotId: 'a', note: 'G9' }],
       );
-      expect(returning).toBe(0.8);
-      expect(entering).toBe(0.8);
+      expect(recalled).toBe(0.8);
+      expect(dockedLeaving).toBeUndefined();
       expect(charging).toBeUndefined();
-      expect(undockingCharging).toBeUndefined();
+      expect(undockingEmerging).toBeUndefined();
       expect(active).toBe(0.8);
     });
 

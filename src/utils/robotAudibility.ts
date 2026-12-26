@@ -1,25 +1,17 @@
-import { DockingState, type Robot, type RobotActivity } from '@/types/Robot';
+import { DockingState, type Robot } from '@/types/Robot';
 
 /**
- * The dock's own mute: a robot in the station — Docked, or Undocking on its way out — is silent whatever its
- * audioMode, which stays the user's alone (Crawford, 2026-11-11: the dock used to write `audioMode` itself, which
- * overwrote a Solo, Mute or Highlight at every landing). A Recalled robot is still heard on its way home.
+ * The dock's own mute: a robot Docked, or Undocking on its way out, is silent whatever its audioMode, which stays the
+ * user's alone (Crawford, 2026-11-11: the dock used to write `audioMode` itself, which overwrote a Solo, Mute or
+ * Highlight at every landing). A Recalled robot is still heard until its hold's bar line.
  *
- * "In the station" is read from the work loop's `activity` too (backlog 84, docs/specs/PLAY_UNTIL_IN_THE_STATION.md
- * §1.3): the battery lands a robot on Docked while it is still swimming home, so a Docked robot that is `'leaving'`
- * or `'hiding'` is heard; the silence begins at `'offstage'` and covers the slide out, `'emerging'` (roadmap 107,
- * docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.7). An Active `'emerging'` robot is heard. `activity` is required so no reader
- * can leave it out; an undefined one (a robot not yet in the store) is not in the station, as an undefined `docking`
- * is not.
+ * The silence begins at the dock (roadmap 107, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): no activity is read,
+ * so a Docked robot finishing its job, pausing, powering down or swimming off is silent, and so is an Undocking one
+ * sliding out. An Active robot is heard wherever it is, a missed cue's emergence included. An undefined docking (a
+ * robot not yet in the store) is not docked.
  */
-export function isDockMuted(docking: DockingState | undefined, activity: RobotActivity | undefined): boolean {
-  return (docking === DockingState.Docked || docking === DockingState.Undocking) && isOutOfSight(activity);
-}
-
-/** The two activities the dock's silence covers: behind cover (`'offstage'`) and sliding out (`'emerging'`). The
- *  budget's key reads the same bit, so the move between the two recomputes nothing. */
-export function isOutOfSight(activity: RobotActivity | undefined): boolean {
-  return activity === 'offstage' || activity === 'emerging';
+export function isDockMuted(docking: DockingState | undefined): boolean {
+  return docking === DockingState.Docked || docking === DockingState.Undocking;
 }
 
 /**
@@ -44,26 +36,24 @@ export function isRobotAudible(
   audioMode: Robot['audioMode'],
   anySolo: boolean,
   docking: DockingState | undefined,
-  activity: RobotActivity | undefined,
 ): boolean {
   if (audioMode === 'mute') return false;
   if (anySolo) return audioMode === 'solo';
-  return !isDockMuted(docking, activity);
+  return !isDockMuted(docking);
 }
 
 /**
  * True while a robot is heard right now: audible by the mute/solo/dock rule AND in the Audio Load budget's sounding
  * set (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.5). The Deck's "n of m" counts it; the mode light is lit by it.
- * `isRobotAudible`'s four arguments in its order, then `isSounding`.
+ * `isRobotAudible`'s three arguments in its order, then `isSounding`.
  */
 export function isRobotEmitting(
   audioMode: Robot['audioMode'],
   anySolo: boolean,
   docking: DockingState | undefined,
-  activity: RobotActivity | undefined,
   isSounding: boolean,
 ): boolean {
-  return isRobotAudible(audioMode, anySolo, docking, activity) && isSounding;
+  return isRobotAudible(audioMode, anySolo, docking) && isSounding;
 }
 
 /**

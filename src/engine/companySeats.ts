@@ -20,7 +20,7 @@ import { DEFAULT_SUBDIVISIONS } from './melodyGenerator';
 export type SeatRole = 'lead' | 'second' | 'third';
 
 /** What the seats read of a robot, in roster order: its id, its company, and whether it is out. */
-export type SeatRobot = Pick<Robot, 'id' | 'companyId' | 'docking' | 'activity'>;
+export type SeatRobot = Pick<Robot, 'id' | 'companyId' | 'docking'>;
 
 /** A robot's seat this measure: its role and its company's first lead (itself, for the first lead). */
 export interface Seat {
@@ -47,7 +47,7 @@ export function seatsAt(roster: readonly SeatRobot[], onOwn?: ReadonlySet<string
   const seats = new Map<string, Seat>();
   const dealt = new Map<string, { count: number; leadId: string }>();
   for (const robot of roster) {
-    if (robot.companyId === undefined || isDockMuted(robot.docking, robot.activity) || onOwn?.has(robot.id)) continue;
+    if (robot.companyId === undefined || isDockMuted(robot.docking) || onOwn?.has(robot.id)) continue;
     const company = dealt.get(robot.companyId) ?? { count: 0, leadId: robot.id };
     const role = SEAT_ORDER[company.count % SEAT_ORDER.length];
     seats.set(robot.id, { role, leadId: company.leadId });

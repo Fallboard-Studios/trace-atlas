@@ -1,7 +1,7 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { DockingState, type MelodyEvent, type RobotActivity } from '../types/Robot';
+import { DockingState, type MelodyEvent } from '../types/Robot';
 import {
   chairEvents,
   chairInterval,
@@ -15,14 +15,9 @@ import {
 import { chordLadder, pitchClass, stepInPalette, voiceChord } from './harmonySystem';
 import { ROLES } from '../data/chordRoles';
 
-/** A roster robot: out (Active, working) unless told otherwise. */
-function bot(
-  id: string,
-  companyId?: string,
-  docking: DockingState = DockingState.Active,
-  activity: RobotActivity = 'working',
-): SeatRobot {
-  return { id, companyId, docking, activity };
+/** A roster robot: out (Active) unless told otherwise. */
+function bot(id: string, companyId?: string, docking: DockingState = DockingState.Active): SeatRobot {
+  return { id, companyId, docking };
 }
 
 /** The seat map as plain [id, role, leadId] rows in the map's order. */
@@ -89,14 +84,14 @@ describe('seatsAt', () => {
   });
 
   it('a company with nobody out has no seats; an empty roster has none', () => {
-    const home = [bot('r1', 'a', DockingState.Docked, 'offstage'), bot('r2', 'a', DockingState.Docked, 'offstage')];
+    const home = [bot('r1', 'a', DockingState.Docked), bot('r2', 'a', DockingState.Docked)];
     expect(seatsAt(home).size).toBe(0);
     expect(seatsAt([]).size).toBe(0);
   });
 
   it('a docked first member is skipped and the seats close up: the second member leads', () => {
     const roster = [
-      bot('r1', 'a', DockingState.Docked, 'offstage'),
+      bot('r1', 'a', DockingState.Docked),
       bot('r2', 'a'),
       bot('r3', 'a'),
       bot('r4', 'a'),
@@ -109,25 +104,24 @@ describe('seatsAt', () => {
   });
 
   it('a docked member in the middle is skipped and the members after it close up', () => {
-    const roster = [bot('r1', 'a'), bot('r2', 'a', DockingState.Docked, 'offstage'), bot('r3', 'a')];
+    const roster = [bot('r1', 'a'), bot('r2', 'a', DockingState.Docked), bot('r3', 'a')];
     expect(rows(seatsAt(roster))).toEqual([
       ['r1', 'lead', 'r1'],
       ['r3', 'second', 'r1'],
     ]);
   });
 
-  it('a member landed Docked but still returning or entering is out; at charging it is not', () => {
-    for (const activity of ['leaving', 'hiding'] as const) {
-      const roster = [bot('r1', 'a', DockingState.Docked, activity), bot('r2', 'a')];
-      expect(rows(seatsAt(roster))).toEqual([
-        ['r1', 'lead', 'r1'],
-        ['r2', 'second', 'r1'],
-      ]);
+  // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock, so a member
+  // landed Docked has no seat whatever the robot (as the store holds it) is doing.
+  it('a member landed Docked is not out, whatever it is doing', () => {
+    for (const activity of ['working', 'leaving', 'hiding', 'offstage', undefined] as const) {
+      const landed = { ...bot('r1', 'a', DockingState.Docked), activity };
+      expect(rows(seatsAt([landed, bot('r2', 'a')])), String(activity)).toEqual([['r2', 'lead', 'r2']]);
     }
   });
 
   it('a recalled member swimming home is out and keeps its seat', () => {
-    const roster = [bot('r1', 'a', DockingState.Recalled, 'leaving'), bot('r2', 'a'), bot('r3', 'a')];
+    const roster = [bot('r1', 'a', DockingState.Recalled), bot('r2', 'a'), bot('r3', 'a')];
     expect(rows(seatsAt(roster))).toEqual([
       ['r1', 'lead', 'r1'],
       ['r2', 'second', 'r1'],
@@ -136,23 +130,12 @@ describe('seatsAt', () => {
   });
 
   it('an Undocking member (still in its station) is not yet out', () => {
-    const roster = [bot('r1', 'a', DockingState.Undocking, 'offstage'), bot('r2', 'a')];
+    const roster = [bot('r1', 'a', DockingState.Undocking), bot('r2', 'a')];
     expect(rows(seatsAt(roster))).toEqual([['r2', 'lead', 'r2']]);
   });
 
-  it('a robot with no activity yet (not in the store) is out, as isDockMuted reads it', () => {
-    const roster: SeatRobot[] = [
-      { id: 'r1', companyId: 'a', docking: DockingState.Docked, activity: undefined as unknown as RobotActivity },
-      bot('r2', 'a'),
-    ];
-    expect(rows(seatsAt(roster))).toEqual([
-      ['r1', 'lead', 'r1'],
-      ['r2', 'second', 'r1'],
-    ]);
-  });
-
   it('freelancers have no seat, out or not', () => {
-    const roster = [bot('f1'), bot('r1', 'a'), bot('f2'), bot('r2', 'a'), bot('f3', undefined, DockingState.Docked, 'offstage')];
+    const roster = [bot('f1'), bot('r1', 'a'), bot('f2'), bot('r2', 'a'), bot('f3', undefined, DockingState.Docked)];
     const seats = seatsAt(roster);
     expect(seats.has('f1')).toBe(false);
     expect(seats.has('f2')).toBe(false);
@@ -210,7 +193,7 @@ describe('seatsAt with robots on their own melodies (HOW_BUSY Task 26)', () => {
   });
 
   it('with no set, or an empty one, the seats are today\'s exactly', () => {
-    const roster = [bot('a1', 'A'), bot('f1'), bot('b1', 'B'), bot('a2', 'A'), bot('b2', 'B', DockingState.Docked, 'offstage'), bot('a3', 'A'), bot('a4', 'A')];
+    const roster = [bot('a1', 'A'), bot('f1'), bot('b1', 'B'), bot('a2', 'A'), bot('b2', 'B', DockingState.Docked), bot('a3', 'A'), bot('a4', 'A')];
     const today = [
       ['a1', 'lead', 'a1'],
       ['b1', 'lead', 'b1'],
@@ -246,7 +229,7 @@ describe('seatsAt with robots on their own melodies (HOW_BUSY Task 26)', () => {
   });
 
   it('a robot in the set is absent from the map, whatever else it is: out, docked or a freelancer', () => {
-    const roster = [bot('r1', 'a'), bot('r2', 'a', DockingState.Docked, 'offstage'), bot('f1'), bot('r3', 'a')];
+    const roster = [bot('r1', 'a'), bot('r2', 'a', DockingState.Docked), bot('f1'), bot('r3', 'a')];
     const seats = seatsAt(roster, new Set(['r1', 'r2', 'f1']));
     for (const id of ['r1', 'r2', 'f1']) expect(seats.has(id), id).toBe(false);
     expect(rows(seats)).toEqual([['r3', 'lead', 'r3']]);

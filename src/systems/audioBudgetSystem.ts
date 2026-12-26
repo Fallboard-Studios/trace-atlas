@@ -22,7 +22,7 @@ import {
   withParam,
 } from '../utils/audioBudget';
 import { getActiveLocaleId } from '../utils/localeHelpers';
-import { isDockMuted, isOutOfSight, isRobotAudible } from '../utils/robotAudibility';
+import { isDockMuted, isRobotAudible } from '../utils/robotAudibility';
 import { primeRobotLinks } from './robotLfoLinks';
 
 // ========================================
@@ -79,19 +79,18 @@ function activeSingerRanks(): { tuneIds: readonly string[]; singerIds: readonly 
 }
 
 /**
- * The active locale plus `id:audioMode:docking:inStation` per robot, then the ids of the group in front, the tune's
- * singer and the other singers. `updateRobot` rewrites the locale on every battery tick and swell write (backlog items
- * 21–27), so subscribing to the robots themselves would run this 12×/measure; the signature only changes when a
- * robot's audibility or rank can. `inStation` is one bit of `activity` (`'offstage'` or `'emerging'`, `isOutOfSight`:
- * backlog 84, the dock's silence begins at `'offstage'`; roadmap 107, it covers the slide out), so the work loop's
- * other legs, and the move between those two, change nothing. The group in front (HOW_BUSY Task 30b) and the singers
+ * The active locale plus `id:audioMode:docking` per robot, then the ids of the group in front, the tune's singer and
+ * the other singers. `updateRobot` rewrites the locale on every battery tick and swell write (backlog items 21–27), so
+ * subscribing to the robots themselves would run this 12×/measure; the signature only changes when a robot's
+ * audibility or rank can. No activity is read (the dock's silence begins at the dock, roadmap 107 §1.13 step 2), so
+ * the work loop's moves change nothing. The group in front (HOW_BUSY Task 30b) and the singers
  * (THE_SINGER Task 54) move only on a section's bar line, so the tick that lays a new section reconciles even when no
  * robot's docking changes.
  */
 function signature(): string {
   const localeId = getActiveLocaleId();
   const robots = useLocaleStore.getState().locales[localeId]?.robots ?? [];
-  const robotsPart = robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}:${isOutOfSight(r.activity) ? 1 : 0}`).join(',');
+  const robotsPart = robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}`).join(',');
   const { tuneIds, singerIds } = activeSingerRanks();
   return `${localeId}|${robotsPart}|${activeFrontIds().join(',')}|${tuneIds.join(',')}|${singerIds.join(',')}`;
 }
@@ -136,15 +135,14 @@ function applyHighlighted(next: readonly string[], force: boolean): void {
 function reconcile(force = false): void {
   const robots = activeRobots();
   const anySolo = robots.some((r) => r.audioMode === 'solo');
-  const eligible = robots.filter((r) => isRobotAudible(r.audioMode, anySolo, r.docking, r.activity)).map((r) => r.id);
+  const eligible = robots.filter((r) => isRobotAudible(r.audioMode, anySolo, r.docking)).map((r) => r.id);
   const soloIds = robots.filter((r) => r.audioMode === 'solo').map((r) => r.id);
   const highlighted = new Set(robots.filter((r) => r.audioMode === 'highlight').map((r) => r.id));
   // G1: a muted robot triggers nothing, so it stands by at every tier — muted by the user, or by the dock unless it is
   // soloed (Solo beats the dock). A solo-silenced one keeps its voice, since an un-solo would readmit eleven at once.
-  // The dock mutes only once the robot is out of sight, behind cover or sliding out (backlog 84; roadmap 107), so a
-  // homebound Docked robot keeps its voice.
+  // The dock mutes from the Docked landing, whatever the robot is doing (roadmap 107, §1.13 step 2).
   const mutedIds = robots
-    .filter((r) => r.audioMode === 'mute' || (isDockMuted(r.docking, r.activity) && r.audioMode !== 'solo'))
+    .filter((r) => r.audioMode === 'mute' || (isDockMuted(r.docking) && r.audioMode !== 'solo'))
     .map((r) => r.id);
   const { robotLoad, effectsLoad } = useAudioStore.getState();
   const limits: LoadLimits = { ...robotLoadToLimits(robotLoad), ...effectsLoadToLimits(effectsLoad) };
