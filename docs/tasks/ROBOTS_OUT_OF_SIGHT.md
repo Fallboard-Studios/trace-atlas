@@ -2110,7 +2110,7 @@ file Slice C rewrites in part.
   `holdsJob`'s comment names the job it last worked for a robot coming out with no ready site. Left for Task 32:
   `siteChoice.test.ts`'s "charging, returning and entering" title and `Robot.ts`'s "stale while charging".
 
-- [ ] **Task 24f: `workLoop.ts` — `nearestSite`'s comment**
+- [x] **Task 24f: `workLoop.ts` — `nearestSite`'s comment**
 
   **Description:** No behaviour. Since Task 24d `nearestSite` is `siteChoice.ts`'s `nearest` over the run's sites, so its
   docblock's "(ties to the earlier, as chooseNextSite's nearest)" describes a copy that is gone. It says what it calls.
@@ -2118,7 +2118,7 @@ file Slice C rewrites in part.
   **Proof:** Read: a comment. No test.
 
   **Acceptance criteria:**
-  - [ ] Only the comment changes.
+  - [x] Only the comment changes.
 
   **Verification:** `npm run build:types`, `npm run lint`.
 
@@ -2127,6 +2127,10 @@ file Slice C rewrites in part.
   **Files:** `src/systems/workLoop.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-26):** the docblock says the site is siteChoice.ts's `nearest` over the run's sites, the tie rule
+  left to that function's own comment. Proof: read; the diff is the comment's first line. `build:types` clean; lint 0
+  errors, the 4 known warnings.
 
 ### Checkpoint B: the moves
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

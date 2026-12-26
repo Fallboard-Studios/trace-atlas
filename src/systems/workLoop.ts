@@ -794,7 +794,7 @@ function sendOut(loop: LoopRun, robot: Robot): void {
 // ========================================
 // DECISIONS
 // ========================================
-/** The site whose park is nearest the robot's centre, ready or not (ties to the earlier, as chooseNextSite's nearest).
+/** The site whose park is nearest the robot's centre, ready or not: siteChoice.ts's `nearest` over the run's sites.
  *  Null in a world with no site. */
 function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
   return nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), loop.sites.values());
