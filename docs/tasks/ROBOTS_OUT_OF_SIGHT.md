@@ -1826,7 +1826,7 @@ are not taken up here.
   §1.8 but unpinned, and the indicator's hiding test overlaps the follow's `it.each` (kept as the indicator's own pin).
   `docs/ANIMATION_SYSTEM.md`'s "until it docks" is Task 35's.
 
-- [ ] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (ruled 2026-12-25: "split the file")**
+- [x] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (ruled 2026-12-25: "split the file")**
 
   **Description:** The leaving checkpoint's review (Consider 4): `workLoop.ts` passed 1,200 lines with Task 17, and the
   recalled robot's decision is a block of its own (`swimSeconds`, `takenIn`, `searchAt`, `planFromPark`, `hold`,
@@ -1839,8 +1839,8 @@ are not taken up here.
   **Proof:** Read — a refactor; the loop's tests pass unmodified. No new test.
 
   **Acceptance criteria:**
-  - [ ] `workLoop.test.ts` and `workLoop.integration.test.ts` pass unmodified.
-  - [ ] The new module imports nothing from `workLoop.ts`.
+  - [x] `workLoop.test.ts` and `workLoop.integration.test.ts` pass unmodified.
+  - [x] The new module imports nothing from `workLoop.ts`.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
 
@@ -1849,6 +1849,22 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, a new module in `src/systems/`
 
   **Estimated scope:** M
+
+  **Done:** `src/systems/recallDecision.ts` (300 lines) takes the decision: `goOrWait` returns a `Decision` (`job`,
+  `wait` with its seconds and the spot to hold, or `leave` with its search), and `takeJobThatFits` returns the fitting
+  job and its planned spot in place of holding and swimming. With it go what it shares with the loop's other choices:
+  `swimSeconds`, `takenIn`, `searchAt`/`searchFrom`, `tripTo`, `planFromPark`, `planOnArrival`, `heldSpot` (the box
+  `hold` computed), `isReady`, `reachable`, `switchPointFor`, `chooseAmong`, `chooseSite`, the row and box helpers
+  (`rowOfRobot`, `rowScale`, `bodyScaleOf`, `hideBoxOf`) and the types `SiteSlot` (still exported from the loop),
+  `HeldSpot`, `Found`, `Choice`. It reads only a `Ground` the loop hands it (`groundOf`: the run's sites, site state,
+  midground, cover, spots, deadlines, clock and `rand`, with the roster, the live tempo and a `canDissolve` query read at
+  the decision), and draws from `rand`; no store, ref or GSAP. The loop (1,241 → 1,092 lines) keeps the legs: `hold`
+  is one `spots.set`, `act` carries out a `Decision` in the old order (hold then transit, hold then wait, leave),
+  `leave` takes its search from the decision, and `hiddenOf` uses `searchFrom`. No new test (Proof: Read). Verification:
+  301 passed, the two files unmodified; `stageCues` and `robotSystems` 176 passed; `build:types` clean; lint 0 errors,
+  the 4 known warnings. Reviewer, APPROVE twice; nits: "pure" overstated with `rand` drawn (headers reworded),
+  `isReady` undocumented (documented); left: `hiddenOf` builds a whole Ground for its rare search, the `SiteSlot`
+  re-export (`getSiteState`'s type), `takenIn`'s roster `some` (12 robots).
 
 ### Checkpoint B: the moves
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

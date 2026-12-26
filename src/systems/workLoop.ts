@@ -20,7 +20,10 @@
 // next decision a Recalled robot bobs while the trip from here fits in the time left before its
 // deadline (lastBarIn: the cue tick before its last bar), the last bob cut so it arrives by then and
 // the last bar's own tick starts its whole-bar fade, and with no deadline yet bobs once; then it
-// leaves on the same search. Past its deadline, or Docked or Undocking, it leaves now.
+// leaves on the same search. Past its deadline, or Docked or Undocking, it leaves now. That decision,
+// and the site choice and spot search it shares with the rest of the loop, are recallDecision.ts's
+// (Task 24a): it reads only what groundOf hands it (drawing from the run's `rand`); this module
+// holds the spot and starts the leg.
 //
 // Leaving (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, roadmap 107 Task 13): a robot that isn't Active
 // leaves — 'leaving' (findHideSpot in its own row from its body, the spots other robots in that row
@@ -72,20 +75,38 @@
 import gsap from 'gsap';
 import Alea from 'alea';
 
-import { chooseNextSite, heldJobs, siteCooldown } from './siteChoice';
+import { siteCooldown } from './siteChoice';
 import { eligibleWorkSites, layerOf, type WorkSite } from './workSites';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
-import { findHideSpot, getRowCover, type HideSpot, type RowCover } from './cover';
+import { getRowCover, type HideSpot, type RowCover } from './cover';
+import {
+  bodyScaleOf,
+  chooseAmong,
+  chooseSite,
+  goOrWait,
+  heldSpot,
+  isReady,
+  planFromPark,
+  planOnArrival,
+  rowOfRobot,
+  rowScale,
+  searchFrom,
+  switchPointFor,
+  type Decision,
+  type Found,
+  type Ground,
+  type HeldSpot,
+  type RobotLayer,
+  type SiteSlot,
+} from './recallDecision';
 import { createSwimTimeline } from '../animation/swimAnimation';
 import { getTimeline, killTimeline, setTimeline, timelineMap } from '../animation/timelineMap';
 import { getOrbiterWork } from '../animation/robotMotionRegistry';
-import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
 import { buildJobTimeline } from '../animation/jobMoves/buildJobTimeline';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { decorTier } from '../animation/jobMoves/decor/decorTier';
 import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { GEM_CANVAS_H, gemWidth, getRobotGem } from '../components/robot/gem/polygon';
-import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
 import { getRef, type RefElement } from '../utils/refs';
@@ -115,11 +136,8 @@ export interface WorkLoopOptions {
   backHosts?: boolean;
 }
 
-/** A site's runtime state: who holds it, and when its rest runs out. */
-export interface SiteSlot {
-  heldBy?: string;
-  readyAt: number;
-}
+/** A site's runtime state: who holds it, and when its rest runs out (recallDecision.ts). */
+export type { SiteSlot };
 
 /** The lifecycle transitions with a visual consequence (spec §1.1). Undocking is a hold only. */
 export type LifecycleChange = 'recalled' | 'active' | 'docked';
@@ -148,13 +166,11 @@ interface LoopRun {
    *  (spec §1.4), let go at 'active'. Each records the row its spot is in, which a robot swimming to a site in the other
    *  row is not yet in. A cover spot carries its box at `hidden` in scene units and is held: the box is what the search
    *  takes for the other robots in the same row (spec §7.1 A13). The edge carries none: never held. */
-  spots: Map<string, { spot: HideSpot; row: RobotLayer; box?: Box }>;
+  spots: Map<string, HeldSpot>;
   /** The site each robot that came out with none ready is headed for, by robot id (spec §1.6 step 1, §7.2 Q4): the
    *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
   headedFor: Map<string, WorkSite>;
 }
-
-type RobotLayer = NonNullable<Robot['layer']>;
 
 // ========================================
 // CONSTANTS
@@ -174,11 +190,6 @@ const PLANNING: ReadonlySet<RobotActivity> = new Set(['waiting', 'transit', 'wor
 /** How far the body may sit from the store's position and still count as there. GSAP keeps
  *  transforms to about four decimals, so a body at rest reads a hair off a fractional position. */
 const SETTLE_EPSILON = 0.01;
-
-/** Seconds of slack too few to bob for: what the last bob, cut to the slack, leaves of it is rounding, and a bob that
- *  short finishes inside GSAP's play() and decides again at once on an unmoved clock, without end. Leave instead
- *  (at most this early: spec §7.1 A4). */
-const SLACK_EPSILON = 0.001;
 
 // ========================================
 // STATE
@@ -230,41 +241,24 @@ function live<A extends unknown[]>(loop: LoopRun, fn: (...args: A) => void): (..
   };
 }
 
-function isReady(loop: LoopRun, siteId: string, t: number): boolean {
-  const slot = loop.siteState.get(siteId);
-  return !slot || (!slot.heldBy && t >= slot.readyAt);
-}
-
 const actorsOf = (localeId: string) => useLocaleStore.getState().getLocaleById(localeId)?.actors ?? [];
 
-/** The robot row a robot is drawn in (OceanScene), unset meaning the front. */
-const rowOfRobot = (robot: Robot): RobotLayer => robot.layer ?? 'foreground';
-
-/** A robot row's scale: the back row is drawn BACK_LAYER_SCALE smaller. */
-const rowScale = (layer: RobotLayer) => (layer === 'background' ? BACK_LAYER_SCALE : 1);
-
-/** The robot's switch point toward `destination` (a robot position), or null (layerSwitch.ts). */
-function switchPointFor(loop: LoopRun, robot: Robot, destination: Vec2): Vec2 | null {
-  const gem = getRobotGem(robot.gemSeed);
-  return findLayerSwitchPoint(robot.position, destination, robotBoxAt(gem, bodyScaleOf(robot)), loop.midground);
-}
-
-/**
- * Whether the robot can reach the site: in its own layer always; in the other only when the leg
- * to its park has a layer switch point (spec §1.10) — none, and the site is skipped this decision.
- * A found point goes in `points`, so the leg uses the decision's answer.
- */
-function reachable(loop: LoopRun, robot: Robot, site: WorkSite, points: Map<string, Vec2>): boolean {
-  if (layerOf(site) === rowOfRobot(robot)) return true;
-  const point = switchPointFor(loop, robot, positionForCentre(site.park, getRobotGem(robot.gemSeed)));
-  if (point) points.set(site.id, point);
-  return point !== null;
-}
-
-/** The body-scale dial RobotBody's audio memo computes, read at job start. */
-function bodyScaleOf(robot: Robot): number {
-  const octaveRange = robot.audioAttributes.octaveRange ?? robot.octaveRange;
-  return calculateBodyScale(octaveRange, bodyShapeFromAdsr(robot.audioAttributes.adsr).scale);
+/** What a decision reads (recallDecision.ts): the run's sites, cover, spots, deadlines and clock, with the roster, the
+ *  live tempo and whether a dissolve copy can fade, all as they stand now. */
+function groundOf(loop: LoopRun): Ground {
+  return {
+    sites: loop.sites,
+    siteState: loop.siteState,
+    midground: loop.midground,
+    cover: loop.cover,
+    spots: loop.spots,
+    lastBarAt: loop.lastBarAt,
+    now: loop.now,
+    rand: loop.rand,
+    robots: robotsOf(loop.localeId),
+    bpm: useAudioStore.getState().bpm,
+    canDissolve: (robotId) => !!bodyOf(robotId) && !!dissolveLayer(),
+  };
 }
 
 /** A timeline with no target that lasts `duration` — for a robot with no mounted body. */
@@ -493,7 +487,7 @@ function legTo(
     swimTo(loop, robot, destination, rowScale(layer), onArrive);
     return;
   }
-  const at = point ?? switchPointFor(loop, robot, destination) ?? { ...robot.position };
+  const at = point ?? switchPointFor(robot, destination, loop.midground) ?? { ...robot.position };
   swimTo(loop, robot, at, rowScale(from), () => {
     const here = robotOf(loop, robot.id);
     if (!here) return;
@@ -545,7 +539,7 @@ function work(loop: LoopRun, robotId: string, site: WorkSite): void {
   const robot = robotOf(loop, robotId);
   if (!robot) return;
   if (robot.docking !== DockingState.Active) {
-    const plan = planOnArrival(loop, robot, site);
+    const plan = planOnArrival(groundOf(loop), robot, site);
     if (!plan) {
       abandonSites(loop, robotId);
       next(robotId);
@@ -611,92 +605,19 @@ function wait(loop: LoopRun, robot: Robot, seconds = WAIT_RETRY_SECONDS): void {
 // ========================================
 // LEGS — COVER
 // ========================================
-/** The robot's drawn box relative to its position, at its body scale and row `row`'s (its own by default; spec §1.3):
- *  what the spot search places. Read when the spot is chosen (spec §7.1 A11). */
-function hideBoxOf(robot: Robot, row: RobotLayer = rowOfRobot(robot)): Box {
-  return robotBoxAt(getRobotGem(robot.gemSeed), bodyScaleOf(robot) * rowScale(row));
-}
-
-/** Whether the leg to `site` ends only once the front copy has faded in too (intoFrontRow): back row to front, with a
- *  body and the dissolve layer to fade a copy over (without either, dissolve ends at once). Task 17b. */
-const waitsForFade = (robot: Robot, site: WorkSite) =>
-  rowOfRobot(robot) === 'background' && layerOf(site) === 'foreground' && !!bodyOf(robot.id) && !!dissolveLayer();
-
-/** The leg to `site`'s park, in seconds: through `point`, the layer switch point, when the site is in the other row. A
- *  back-to-front leg's second swim takes at least the copy's fade, which it waits for (waitsForFade; Task 17b). */
-function swimSeconds(robot: Robot, site: WorkSite, point?: Vec2): number {
-  const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
-  const via = point ?? park;
-  const first = Math.hypot(via.x - robot.position.x, via.y - robot.position.y) / SWIM_SPEED;
-  const second = Math.hypot(park.x - via.x, park.y - via.y) / SWIM_SPEED;
-  return first + (waitsForFade(robot, site) ? Math.max(second, LAYER_DISSOLVE_SECONDS) : second);
-}
-
-/** The boxes the spots held by robots other than `selfId` in row `row` cover (spec §1.4: the search's `taken`). Each
- *  held spot's own row counts, not the row its robot is in now (one swimming to a site in the other row holds its
- *  spot there). A robot gone from the roster holds nothing. */
-function takenIn(loop: LoopRun, row: RobotLayer, selfId: string): Box[] {
-  const taken: Box[] = [];
-  for (const [id, held] of loop.spots) {
-    if (id !== selfId && held.box && held.row === row && robotOf(loop, id)) taken.push(held.box);
-  }
-  return taken;
-}
-
-/** A spot search's answer and the box (relative to the robot's position) it placed. */
-interface Found {
-  spot: HideSpot;
-  box: Box;
-}
-
-/** The spot findHideSpot gives the robot in row `row` from `from` (a robot position), the other robots' spots in that row
- *  taken (its own, if any, is not). */
-function searchAt(loop: LoopRun, robot: Robot, from: Vec2, row: RobotLayer): Found {
-  const box = hideBoxOf(robot, row);
-  return { spot: findHideSpot(loop.cover[row], box, from, takenIn(loop, row, robot.id)), box };
-}
-
-/** The spot the robot would leave for from its body in its own row: where it would go now, and (its `short`) the trip
- *  from here (spec §1.4). */
-const searchFrom = (loop: LoopRun, robot: Robot): Found => searchAt(loop, robot, robot.position, rowOfRobot(robot));
-
-/** The seconds from `from` to a search's `short` at SWIM_SPEED. */
-const tripTo = (found: Found, from: Vec2) => Math.hypot(found.spot.short.x - from.x, found.spot.short.y - from.y) / SWIM_SPEED;
-
-/** The spot from `site`'s park, in the site's row, with the others' spots taken: the job's planned spot. */
-const planFromPark = (loop: LoopRun, robot: Robot, site: WorkSite): Found =>
-  searchAt(loop, robot, positionForCentre(site.park, getRobotGem(robot.gemSeed)), layerOf(site));
-
-/** Keep `found` as the robot's spot in row `row`: a cover one is held (its box at `hidden` taken by the others' searches;
- *  spec §7.1 A13), the edge kept but never held. */
+/** Keep `found` as the robot's spot in row `row` (heldSpot): a cover one is held (its box at `hidden` taken by the
+ *  others' searches; spec §7.1 A13), the edge kept but never held. */
 function hold(loop: LoopRun, robotId: string, found: Found, row: RobotLayer): void {
-  const { spot, box } = found;
-  const { hidden } = spot;
-  loop.spots.set(robotId, spot.kind === 'cover'
-    ? { spot, row, box: { x0: hidden.x + box.x0, y0: hidden.y + box.y0, x1: hidden.x + box.x1, y1: hidden.y + box.y1 } }
-    : { spot, row });
+  loop.spots.set(robotId, heldSpot(found, row));
 }
 
 /**
- * For a robot that isn't Active, arrived at `site`'s park: the spot from the park with the others' spots taken, when the
- * job and the trip to it still fit before the robot's deadline (spec §1.4), else null. Always null Docked or Undocking
- * (late: it leaves), or Recalled and not yet told its deadline (it decides again, which bobs once: spec §7.1 A3).
+ * Leave now (spec §1.4), for `found`: the search the decision made (goOrWait). The spot is kept for the slide, and a
+ * cover one is held from here (its box taken; the edge never is); 'leaving', and one swim to the spot's `short` in the
+ * robot's row — no row switch. On arrival 'hiding': it holds at `short`, visible and still playing, until the cue
+ * tick's hideOnBar slides it in on the bar line.
  */
-function planOnArrival(loop: LoopRun, robot: Robot, site: WorkSite): Found | null {
-  const lastBarAt = loop.lastBarAt.get(robot.id);
-  if (robot.docking !== DockingState.Recalled || lastBarAt === undefined) return null;
-  const plan = planFromPark(loop, robot, site);
-  const job = jobDuration(useAudioStore.getState().bpm);
-  return job + tripTo(plan, robot.position) <= lastBarAt - loop.now() ? plan : null;
-}
-
-/**
- * Leave now (spec §1.4), for `found`: the search the decision already made, else one made here (a leave nothing weighed
- * first: a late robot). The spot is kept for the slide, and a cover one is held from here (its box taken; the edge never
- * is); 'leaving', and one swim to the spot's `short` in the robot's row — no row switch. On arrival
- * 'hiding': it holds at `short`, visible and still playing, until the cue tick's hideOnBar slides it in on the bar line.
- */
-function leave(loop: LoopRun, robot: Robot, found: Found = searchFrom(loop, robot)): void {
+function leave(loop: LoopRun, robot: Robot, found: Found): void {
   const row = rowOfRobot(robot);
   const { spot } = found;
   hold(loop, robot.id, found, row);
@@ -718,8 +639,7 @@ export function slideRunning(robotId: string): boolean {
 function hiddenOf(loop: LoopRun, robot: Robot): Vec2 {
   const kept = loop.spots.get(robot.id)?.spot;
   if (kept) return kept.hidden;
-  const row = rowOfRobot(robot);
-  return findHideSpot(loop.cover[row], hideBoxOf(robot), robot.position, takenIn(loop, row, robot.id)).hidden;
+  return searchFrom(groundOf(loop), robot).spot.hidden;
 }
 
 /**
@@ -787,12 +707,13 @@ function slideBack(loop: LoopRun, robotId: string, slide: gsap.core.Timeline): v
  * that site (`headedFor`). A world with no site at all: nothing.
  */
 function slideOut(loop: LoopRun, robot: Robot, seconds: number): void {
+  const ground = groundOf(loop);
   const t = loop.now();
-  const choice = chooseAmong(loop, robot, [...loop.sites.values()], (s) => isReady(loop, s.id, t));
+  const choice = chooseAmong(ground, robot, [...loop.sites.values()], (s) => isReady(ground, s.id, t));
   const site = choice ? loop.sites.get(choice.siteId)! : nearestSite(loop, robot);
   if (!site) return;
   const row = layerOf(site);
-  const found = planFromPark(loop, robot, site);
+  const found = planFromPark(ground, robot, site);
   const { hidden, short } = found.spot;
   if (choice) loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
   else loop.headedFor.set(robot.id, site);
@@ -863,7 +784,7 @@ function sendOut(loop: LoopRun, robot: Robot): void {
     setOff(loop, here, held);
     return;
   }
-  const choice = chooseSite(loop, here);
+  const choice = chooseSite(groundOf(loop), here);
   if (choice) {
     transit(loop, here, choice.site, choice.job, choice.point);
     return;
@@ -876,23 +797,6 @@ function sendOut(loop: LoopRun, robot: Robot): void {
 // ========================================
 // DECISIONS
 // ========================================
-/** A site `chooseSite` picked: the site, its job, and the switch point of the leg to it when it is in the other row. */
-interface Choice {
-  site: WorkSite;
-  job: Robot['job'];
-  point?: Vec2;
-}
-
-/** `chooseNextSite` (its variety and keep-your-job rules) among `sites`, those `ready` accepts offered as ready. */
-function chooseAmong(loop: LoopRun, robot: Robot, sites: WorkSite[], ready: (site: WorkSite) => boolean) {
-  return chooseNextSite({
-    robot: { id: robot.id, job: robot.job, centre: robotCentre(robot, getRobotGem(robot.gemSeed)) },
-    sites: sites.map((s) => ({ id: s.id, jobs: s.jobs, park: s.park, ready: ready(s) })),
-    heldJobs: heldJobs(robotsOf(loop.localeId), robot.id),
-    rand: loop.rand,
-  });
-}
-
 /** The site whose park is nearest the robot's centre, ready or not (ties to the earlier, as chooseNextSite's nearest).
  *  Null in a world with no site. */
 function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
@@ -909,86 +813,34 @@ function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
   return best;
 }
 
-/** A ready site among those the robot can reach (an Active robot's choice: no fit, no search). Null when none is. */
-function chooseSite(loop: LoopRun, robot: Robot): Choice | null {
-  const t = loop.now();
-  const points = new Map<string, Vec2>();
-  const choice = chooseAmong(loop, robot, [...loop.sites.values()], (s) => isReady(loop, s.id, t) && reachable(loop, robot, s, points));
-  return choice && { site: loop.sites.get(choice.siteId)!, job: choice.job, point: points.get(choice.siteId) };
-}
-
 /**
- * A Recalled robot's job, with `left` seconds to its deadline (spec §1.4, the lazy search ruled 2026-12-25). Its
- * candidates, worked out once (the switch points with them): the ready sites it can reach whose swim and job fit in
- * `left`, with no search. A site is chosen among them, and it alone is searched from its park with the other robots'
- * spots taken: if the swim, the job and that trip fit, with no slack (§7.1 A5), the robot holds that spot, its planned
- * spot, and swims to the site: true. If not, the site is dropped and the choice made again among the rest. At most one
- * pass per candidate, so no site is searched twice and the decision ends; false with none left, and nothing done.
+ * What goOrWait decided (recallDecision.ts), done: a job that fits, its planned spot held in the site's row and a swim
+ * to the site (transit); a bob, holding the spot its search found in the robot's row when it gave one; or a leave.
  */
-function takeJobThatFits(loop: LoopRun, robot: Robot, left: number): boolean {
-  const t = loop.now();
-  const job = jobDuration(useAudioStore.getState().bpm);
-  const points = new Map<string, Vec2>();
-  const candidates = [...loop.sites.values()].filter((s) =>
-    isReady(loop, s.id, t) && reachable(loop, robot, s, points) && swimSeconds(robot, s, points.get(s.id)) + job <= left);
-  const dropped = new Set<string>();
-  for (let pass = 0; pass < candidates.length; pass++) {
-    const choice = chooseAmong(loop, robot, candidates, (s) => !dropped.has(s.id));
-    if (!choice) return false;
-    const site = loop.sites.get(choice.siteId)!;
-    const point = points.get(site.id);
-    const plan = planFromPark(loop, robot, site);
-    const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
-    if (swimSeconds(robot, site, point) + job + tripTo(plan, park) <= left) {
+function act(loop: LoopRun, robot: Robot, decision: Decision): void {
+  switch (decision.kind) {
+    case 'job': {
+      const { site, job, point, plan } = decision.take;
       hold(loop, robot.id, plan, layerOf(site));
-      transit(loop, robot, site, choice.job, point);
-      return true;
+      transit(loop, robot, site, job, point);
+      return;
     }
-    dropped.add(site.id);
+    case 'wait':
+      if (decision.hold) hold(loop, robot.id, decision.hold, rowOfRobot(robot));
+      wait(loop, robot, decision.seconds);
+      return;
+    case 'leave':
+      leave(loop, robot, decision.found);
   }
-  return false;
-}
-
-/**
- * The decision for a robot that isn't Active (spec §1.4), from wherever it is. Recalled with its deadline (lastBarAt:
- * the cue tick before its last bar) still ahead: a job if one fits (takeJobThatFits), else a bob while the trip from
- * here fits in the time left, cut so the last one ends when it is time to go (spec §7.1 A4), holding the spot that
- * search found (its planned spot), else leave now on the same search. Recalled and not yet told its deadline: one bob,
- * then decide again. Past its deadline, or Docked or Undocking and still in view (late): leave now.
- */
-function goOrWait(loop: LoopRun, robot: Robot): void {
-  if (robot.docking !== DockingState.Recalled) {
-    leave(loop, robot);
-    return;
-  }
-  const lastBarAt = loop.lastBarAt.get(robot.id);
-  if (lastBarAt === undefined) {
-    wait(loop, robot);
-    return;
-  }
-  const left = lastBarAt - loop.now();
-  if (left <= 0) {
-    leave(loop, robot);
-    return;
-  }
-  if (takeJobThatFits(loop, robot, left)) return;
-  const found = searchFrom(loop, robot);
-  const trip = tripTo(found, robot.position);
-  if (left - trip > SLACK_EPSILON) {
-    hold(loop, robot.id, found, rowOfRobot(robot));
-    wait(loop, robot, Math.min(WAIT_RETRY_SECONDS, left - trip));
-    return;
-  }
-  leave(loop, robot, found);
 }
 
 /** The decision, from wherever the robot is: if it isn't Active, leave or wait (goOrWait), else a site or a wait. */
 function resume(loop: LoopRun, robot: Robot): void {
   if (robot.docking !== DockingState.Active) {
-    goOrWait(loop, robot);
+    act(loop, robot, goOrWait(groundOf(loop), robot));
     return;
   }
-  const choice = chooseSite(loop, robot);
+  const choice = chooseSite(groundOf(loop), robot);
   if (choice) transit(loop, robot, choice.site, choice.job, choice.point);
   else wait(loop, robot);
 }
