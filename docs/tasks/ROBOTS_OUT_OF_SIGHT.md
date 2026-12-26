@@ -2164,7 +2164,9 @@ file Slice C rewrites in part.
         work, no React render of the writes, sparser worlds untimed); a `perf:trace` of a group entrance at Gate 1
         would close it. Three mutants run, all killed. Ran: `build:types` clean; lint 0 errors, the 4 known warnings;
         the nine test files the tasks name, 1,039 passed.
-- [ ] Task 24b's numbers read by Crawford; any task they ask for written before Gate 1.
+- [x] Task 24b's numbers read by Crawford; any task they ask for written before Gate 1. **Done (2026-12-26):**
+      Crawford: "I accept the numbers." No task asked for; neither option (A, B) is built, the sparser worlds stay
+      untimed, and the whole-tick `perf:trace` stays the second review's suggestion for Gate 1, not a written step.
 
 ### GATE 1: a first look — STOP, Crawford's eye
 The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
