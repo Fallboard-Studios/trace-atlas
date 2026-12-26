@@ -14,7 +14,7 @@ import gsap from 'gsap';
 import Alea from 'alea';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 
-import { startWorkLoop, stopWorkLoop, onRobotMounted } from './workLoop';
+import { startWorkLoop, stopWorkLoop, onRobotMounted, goingHome } from './workLoop';
 import { startStageCues, stopStageCues } from './stageCues';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
 import { recallLeadBars, tickRobotLifecycle } from './robotSystems';
@@ -291,6 +291,15 @@ function wentHomeAfter(changes: { activity?: RobotActivity; sixteenth: number }[
   expect(at('leaving'), id).toBeGreaterThanOrEqual(at('powering-down'));
   expect(at('offstage'), id).toBeGreaterThanOrEqual(at('leaving'));
   expect(changes.map((c) => c.activity), id).not.toContain('hiding');
+}
+
+/** Called back before it was home (roadmap 107 Task 24k, spec §1.13 step 6): the next song brought it back while it was
+ *  still in view, so after its dock it was never 'offstage', and it is out again (no longer Docked). */
+function calledBackAfter(changes: { activity?: RobotActivity; sixteenth: number }[], dockedOn: number, id: string): void {
+  const after = changes.filter((c) => c.sixteenth >= dockedOn * 16).map((c) => c.activity);
+  expect(after, id).not.toContain('offstage');
+  expect(after, id).not.toContain('hiding');
+  expect(get(id).docking, id).not.toBe('docked');
 }
 
 // ========================================
@@ -679,12 +688,15 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       });
       const seen = watch(sim);
       let sectionInGap = -1;
+      // Every robot seen going home (the cue's goHome), sampled on every step.
+      const sentHome = new Set<string>();
+      const sample = () => ALL.forEach((id) => goingHome(id) && sentHome.add(id));
       try {
-        expect(sim.runUntil(() => sim!.sixteenths() > gapStart * 16 + 4, (gapStart + 2) * sim.measureSeconds + 30)).toBe(true);
+        expect(sim.runUntil(() => (sample(), sim!.sixteenths() > gapStart * 16 + 4), (gapStart + 2) * sim.measureSeconds + 30)).toBe(true);
         sectionInGap = useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index;
-        // ... and on until every robot is home (roadmap 107 Task 24j: they leave after the music; a robot may still be
-        // swimming off when the next song starts, spec §1.13).
-        expect(sim.runUntil(() => ALL.every((id) => get(id).activity === 'offstage'), 30)).toBe(true);
+        // ... and on until no robot is going home (roadmap 107 Task 24j: they leave after the music). Each is home, or,
+        // still in view when the next song's cue brings it back, called back (Task 24k, spec §1.13 step 6).
+        expect(sim.runUntil(() => (sample(), ALL.every((id) => !goingHome(id))), 30)).toBe(true);
       } finally {
         seen.stop();
       }
@@ -697,10 +709,18 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(f.time, f.id).toBeCloseTo((gapStart - 1) * sim.measureSeconds, 9);
         expect(f.time + f.seconds, f.id).toBeCloseTo(gapStart * sim.measureSeconds, 9);
       }
+      let home = 0;
       for (const id of ALL) {
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(gapStart);
-        wentHomeAfter(seen.changes[id], gapStart, id);
+        expect(sentHome.has(id), id).toBe(true); // each was sent home, whether it got there or was called back
+        if (seen.changes[id].some((c) => c.activity === 'offstage' && c.sixteenth >= gapStart * 16)) {
+          wentHomeAfter(seen.changes[id], gapStart, id);
+          home++;
+        } else {
+          calledBackAfter(seen.changes[id], gapStart, id);
+        }
       }
+      expect(home).toBeGreaterThan(0);
       // The gap began on that bar line, with nobody cast in it.
       expect(sectionInGap).toBe(7);
     },

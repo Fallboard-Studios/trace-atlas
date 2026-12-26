@@ -645,6 +645,30 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     expect(emergeOnBar).not.toHaveBeenCalled();
   });
 
+  // Roadmap 107 Task 24k (spec §1.13 step 6): the branch widened to an Undocking robot still in view, going home. The
+  // loop's side of the cue there: the robot stops going home (workLoop's call back).
+  it.each<RobotActivity>(['working', 'powering-down', 'leaving'])(
+    'an Undocking robot in view going home (%s) is sent one cue, the seconds until its entrance is heard',
+    (a) => {
+      vi.mocked(emergeOnBar).mockImplementation((id) => void homeward.delete(id));
+      setRoster([undocking('r1', 12, { activity: a })]);
+      homeward.add('r1');
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(11, 3);
+      for (let step = 4; step <= SIXTEENTHS; step++) tickIn(11, step);
+      expect(vi.mocked(emergeOnBar).mock.calls).toEqual([['r1', (SIXTEENTHS - 2) * TICK + 0.09]]);
+      expect(goHome).not.toHaveBeenCalled();
+    },
+  );
+
+  it('an Undocking robot going home with no hold is told nothing', () => {
+    setRoster([undocking('r1', undefined, { activity: 'leaving' })]);
+    homeward.add('r1');
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(emergeOnBar).not.toHaveBeenCalled();
+  });
+
   it('an Undocking robot with no hold is told nothing', () => {
     setRoster([undocking('r1', undefined)]);
     startStageCues(DEFAULT_LOCALE_ID);

@@ -30,6 +30,7 @@ import {
   getLastBarAt,
   getHeldSpot,
   goHome,
+  goingHome,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
 import { placeDistrict } from './districts';
@@ -59,7 +60,7 @@ import { useAudioStore } from '../stores/audioStore';
 import { AudioEngine } from '../engine/AudioEngine';
 import {
   AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, LAYER_DISSOLVE_SECONDS, POWER_DOWN_SECONDS,
-  SWIM_SPEED, WAIT_RETRY_SECONDS,
+  POWER_UP_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS,
 } from '../constants';
 import type { Actor } from '../types/Actor';
 import type { Box } from '../types/Box';
@@ -3051,6 +3052,80 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       for (const spy of spies) spy.mockRestore();
     });
   });
+
+  describe('coming back powered down (roadmap 107 Task 24k, spec §1.13 step 5)', () => {
+    /** Half a bar at `bpm`: eight sixteenths. */
+    const halfBar = (bpm: number) => (8 * 60) / bpm / 4;
+
+    /** A spy power handle, registered for `id` as the world body registers its own (usePowerMotion); `set` records
+     *  whether the body was shown when it was called. */
+    function powerOf(id: string, el?: HTMLElement) {
+      const shownAtSet: boolean[] = [];
+      const power = { down: vi.fn(), up: vi.fn(), set: vi.fn(() => void shownAtSet.push(!!el && isShown(el))) };
+      registerPowerHandle(id, power);
+      return { power, shownAtSet };
+    }
+
+    it("the slide out sets the body to the floor before it shows it, then powers it up over the slide's last POWER_UP_SECONDS, ending with the slide", () => {
+      const { el } = frontOffstage();
+      const { power, shownAtSet } = powerOf('r1', el);
+      emergeOnBar('r1', SECONDS);
+
+      expect(power.set.mock.calls).toEqual([[0]]);
+      expect(shownAtSet).toEqual([false]); // dark before it is shown at hidden
+      expect(isShown(el!)).toBe(true);
+      expect(power.up).not.toHaveBeenCalled(); // not from the slide's start
+      const wake = getTimeline('wake-r1')!;
+      expect(getTimelineScope('wake-r1')).toBe('world');
+      expect(wake.duration()).toBeCloseTo(SECONDS - POWER_UP_SECONDS, 6);
+      wake.progress(0.99);
+      expect(power.up).not.toHaveBeenCalled();
+      wake.progress(1);
+      expect(power.up.mock.calls).toEqual([[POWER_UP_SECONDS]]);
+      // Its start and its length end on the slide's end: the entrance as heard.
+      expect(wake.duration() + POWER_UP_SECONDS).toBeCloseTo(getTimeline('slide-r1')!.duration(), 6);
+      expect(power.down).not.toHaveBeenCalled();
+    });
+
+    it('a slide shorter than POWER_UP_SECONDS powers up over its whole length, from its start', () => {
+      const { el } = frontOffstage();
+      const { power } = powerOf('r1', el);
+      emergeOnBar('r1', 0.6);
+      expect(power.set.mock.calls).toEqual([[0]]);
+      expect(power.up.mock.calls).toEqual([[0.6]]);
+      expect(getTimeline('wake-r1')).toBeUndefined();
+    });
+
+    it.each([60, BPM])('at %s BPM the missed cue sets the body dark before it shows it, and powers up over its whole half bar', (bpm) => {
+      const { el } = frontOffstage();
+      const { power, shownAtSet } = powerOf('r1', el);
+      useAudioStore.setState({ bpm });
+      land('r1', 'active', 'active');
+      expect(halfBar(bpm)).toBeGreaterThan(POWER_UP_SECONDS); // so the whole half bar, not its last second, shows
+      expect(power.set.mock.calls).toEqual([[0]]);
+      expect(shownAtSet).toEqual([false]);
+      expect(power.up).toHaveBeenCalledTimes(1);
+      expect(power.up.mock.calls[0][0]).toBeCloseTo(halfBar(bpm), 6);
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(halfBar(bpm), 6);
+    });
+
+    it('adopted mid-slide out, the pending power-up goes with the slide', () => {
+      const { el } = frontOffstage();
+      powerOf('r1', el);
+      emergeOnBar('r1', SECONDS);
+      expect(getTimeline('wake-r1')).toBeDefined();
+      onRobotMounted(LOCALE, 'r1');
+      expect(getTimeline('wake-r1')).toBeUndefined();
+    });
+
+    it('stopWorkLoop kills a pending power-up', () => {
+      const { el } = frontOffstage();
+      powerOf('r1', el);
+      emergeOnBar('r1', SECONDS);
+      stopWorkLoop();
+      expect(getTimeline('wake-r1')).toBeUndefined();
+    });
+  });
 });
 
 // ========================================
@@ -3346,6 +3421,241 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
       expect(getTimeline('home-r1')).toBeUndefined();
       startWorkLoop(LOCALE, { now, backHosts: false });
       expect(() => goHome('nobody', 0, 0)).not.toThrow();
+    });
+  });
+
+  // Roadmap 107 Task 24k (spec §1.13 step 6): the cue's slide out widened to an Undocking robot still in view, going home.
+  describe('called back mid-leave (roadmap 107 Task 24k, spec §1.13 step 6)', () => {
+    /** The seconds until the entrance is heard, as the cue gives them; not a round number. */
+    const ENTRANCE = 2.6;
+    const halfBar = () => (8 * 60) / BPM / 4;
+    /** The lifecycle's Docked → Undocking turn: a hold only, with no seam call. */
+    const undock = (id: string) => useLocaleStore.getState().updateRobot(LOCALE, id, { docking: 'undocking' });
+    /** The cue tick's call for an Undocking robot in view (stageCues.ts). */
+    const callBack = (id: string, seconds = ENTRANCE) => {
+      undock(id);
+      emergeOnBar(id, seconds);
+    };
+    const untouched = (power: { up: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> }) => {
+      expect(power.up).not.toHaveBeenCalled();
+      expect(power.set).not.toHaveBeenCalled();
+    };
+
+    it("finishing its job: it stops going home, finishes the job lit, then stands where it is, 'emerging'; 'active' sends it from there", () => {
+      const { power } = dockedAtWork();
+      goHome('r1', 0, 0.5);
+      callBack('r1');
+      expect(goingHome('r1')).toBe(false);
+      expect(get('r1').activity).toBe('working');
+      expect(getTimeline('work-r1')).toBeDefined();
+      const at = get('r1').position;
+      const swimToWork = getTimeline('swim-r1'); // the finished swim that brought it to the site
+      finish('work-r1');
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').position).toEqual(at);
+      expect(getTimeline('home-r1')).toBeUndefined();
+      expect(getTimeline('swim-r1')).toBe(swimToWork); // no new swim
+      expect(getTimeline('bob-wait-r1')).toBeUndefined();
+      expect(power.down).not.toHaveBeenCalled();
+      untouched(power);
+
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+      expect(getTimeline('swim-r1')).not.toBe(swimToWork);
+    });
+
+    it("in its pause: it stops going home where it stands, lit and 'emerging'; nothing moves it until 'active', which sends it from there", () => {
+      const { el, power } = dockedInTransit();
+      goHome('r1', 3, 0.5);
+      const at = get('r1').position;
+      callBack('r1');
+      expect(goingHome('r1')).toBe(false);
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').position).toEqual(at);
+      expect(getTimeline('home-r1')).toBeUndefined();
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(getTimeline('wake-r1')).toBeUndefined();
+      expect(power.down).not.toHaveBeenCalled();
+      untouched(power);
+
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+      getTimeline('swim-r1')!.progress(0);
+      expect(distance(xy(el), at)).toBeLessThan(0.01); // sets off from where it stood
+    });
+
+    it("powering down: it stops where it is, 'emerging' in place with no slide, and powers up over the last POWER_UP_SECONDS before its entrance is heard", () => {
+      const { el, power } = dockedInTransit();
+      goHome('r1', 0, 0.25);
+      finish('home-r1'); // the pause: now powering down
+      expect(power.down).toHaveBeenCalledTimes(1);
+      const at = xy(el);
+      callBack('r1');
+      expect(goingHome('r1')).toBe(false);
+      expect(get('r1').activity).toBe('emerging');
+      expect(getTimeline('home-r1')).toBeUndefined(); // no swim off after the power-down
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(getTimeline('slide-r1')).toBeUndefined();
+      expect(xy(el)).toEqual(at);
+      expect(power.set).not.toHaveBeenCalled(); // from where the body stands
+      expect(power.up).not.toHaveBeenCalled();
+      const wake = getTimeline('wake-r1')!;
+      expect(wake.duration()).toBeCloseTo(ENTRANCE - POWER_UP_SECONDS, 6);
+      finish('wake-r1');
+      expect(power.up.mock.calls).toEqual([[POWER_UP_SECONDS]]);
+
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+    });
+
+    it("swimming off: the swim is killed where it is, its spot let go, 'emerging' in place, powering up to end on its entrance; 'active' sends it from there", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const [{ el }] = world([dockedAt('r1', from)]);
+      const power = powerOf('r1');
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toBeDefined();
+      getTimeline('swim-r1')!.progress(0.5);
+      const at = xy(el);
+      callBack('r1', 0.6);
+      expect(getTimeline('swim-r1')).toBeUndefined(); // not on into cover
+      expect(getHeldSpot('r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('emerging');
+      expect(distance(get('r1').position, at)).toBeLessThan(0.01);
+      expect(xy(el)).toEqual(at);
+      expect(isShown(el)).toBe(true);
+      expect(power.up.mock.calls).toEqual([[0.6]]); // shorter than POWER_UP_SECONDS: over the whole of it
+
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+      getTimeline('swim-r1')!.progress(0);
+      expect(distance(xy(el), at)).toBeLessThan(0.01);
+    });
+
+    it("its spot let go: another robot going home may take it", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const first = spotFor('foreground', from);
+      world([dockedAt('r1', from), dockedAt('r2', from)]);
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      callBack('r1');
+      goHome('r2', 0, 0.25);
+      throughPowerDown('r2');
+      expect(getHeldSpot('r2')).toEqual(first);
+    });
+
+    it('one cue: a second call changes nothing', () => {
+      const { power } = dockedInTransit();
+      goHome('r1', 0, 0.25);
+      finish('home-r1');
+      callBack('r1');
+      const wake = getTimeline('wake-r1');
+      emergeOnBar('r1', 1.4);
+      expect(getTimeline('wake-r1')).toBe(wake);
+      expect(wake!.duration()).toBeCloseTo(ENTRANCE - POWER_UP_SECONDS, 6);
+      expect(get('r1').activity).toBe('emerging');
+      expect(power.up).not.toHaveBeenCalled();
+    });
+
+    it("never sent home (a Docked bar the cue did not see): Undocking in view, it stands 'emerging' at its leg's end, not off to more work", () => {
+      const { power } = dockedInTransit();
+      undock('r1');
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('working');
+      const at = get('r1').position;
+      finish('work-r1');
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').position).toEqual(at);
+      expect(getTimeline('bob-wait-r1')).toBeUndefined();
+      untouched(power);
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+    });
+
+    it("an Undocking robot in view that is not going home is not called back: emergeOnBar leaves it alone", () => {
+      const { power } = dockedInTransit();
+      undock('r1');
+      emergeOnBar('r1', ENTRANCE);
+      expect(get('r1').activity).toBe('transit');
+      expect(getTimeline('swim-r1')).toBeDefined();
+      untouched(power);
+    });
+
+    it('the call back touches no AudioEngine function (Strict Separation)', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      world([dockedAt('r1', from)]);
+      powerOf('r1');
+      const spies = Object.entries(AudioEngine)
+        .filter(([, v]) => typeof v === 'function')
+        .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      callBack('r1');
+      finish('wake-r1');
+      land('r1', 'active', 'active');
+      finish('swim-r1');
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      for (const spy of spies) spy.mockRestore();
+    });
+
+    describe("'active' with no call back (the cue missed it)", () => {
+      it("powering down: it stops, powers up over half a bar from where it stands, and decides", () => {
+        const { power } = dockedInTransit();
+        goHome('r1', 0, 0.25);
+        finish('home-r1');
+        land('r1', 'active', 'active');
+        expect(goingHome('r1')).toBe(false);
+        expect(getTimeline('home-r1')).toBeUndefined();
+        expect(power.up).toHaveBeenCalledTimes(1);
+        expect(power.up.mock.calls[0][0]).toBeCloseTo(halfBar(), 6);
+        expect(power.set).not.toHaveBeenCalled();
+        expect(get('r1').activity).toBe('transit');
+      });
+
+      it("swimming off: the swim off is killed and its spot let go; half a bar's power-up; it decides from where it is", () => {
+        registerLocale(WORLD, []);
+        const from = startFor('foreground', 'cover');
+        const [{ el }] = world([dockedAt('r1', from)]);
+        const power = powerOf('r1');
+        goHome('r1', 0, 0.25);
+        throughPowerDown('r1');
+        getTimeline('swim-r1')!.progress(0.5);
+        const at = xy(el);
+        land('r1', 'active', 'active');
+        expect(getHeldSpot('r1')).toBeUndefined();
+        expect(get('r1').activity).toBe('transit');
+        expect(power.up.mock.calls[0][0]).toBeCloseTo(halfBar(), 6);
+        getTimeline('swim-r1')!.progress(0);
+        expect(distance(xy(el), at)).toBeLessThan(0.01); // the new swim sets off from where the old one was cut
+        finish('swim-r1');
+        expect(get('r1').activity).toBe('working');
+      });
+
+      it('in its pause: it stops going home and decides, lit, with no power-up', () => {
+        const { power } = dockedInTransit();
+        goHome('r1', 3, 0.5);
+        land('r1', 'active', 'active');
+        expect(goingHome('r1')).toBe(false);
+        expect(getTimeline('home-r1')).toBeUndefined();
+        expect(get('r1').activity).toBe('transit');
+        expect(power.down).not.toHaveBeenCalled();
+        untouched(power);
+      });
+
+      it("finishing its job: the job goes on, and its end sends it to work, not home", () => {
+        const { power } = dockedAtWork();
+        goHome('r1', 0, 0.5);
+        land('r1', 'active', 'active');
+        expect(goingHome('r1')).toBe(false);
+        expect(get('r1').activity).toBe('working');
+        finish('work-r1');
+        expect(get('r1').activity).toBe('transit');
+        expect(getTimeline('home-r1')).toBeUndefined();
+        expect(power.down).not.toHaveBeenCalled();
+      });
     });
   });
 

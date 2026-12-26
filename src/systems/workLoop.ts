@@ -110,6 +110,7 @@ import {
   EXIT_FADE_MIN_STEPS,
   LAYER_DISSOLVE_SECONDS,
   POWER_DOWN_SECONDS,
+  POWER_UP_SECONDS,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
 } from '../constants';
@@ -168,21 +169,24 @@ interface LoopRun {
   homeward: Map<string, Homeward>;
 }
 
-/** A robot going home: when, on the loop's clock, its hold's bar line is heard, and its own pause after that. */
+/** A robot going home: when, on the loop's clock, its hold's bar line is heard, and its own pause after that; and whether
+ *  its power-down has begun (`dark`), which a call back reads: before it, the robot is still lit (spec §1.13 step 6). */
 interface Homeward {
   at: number;
   pause: number;
+  dark: boolean;
 }
 
 // ========================================
 // CONSTANTS
 // ========================================
 /** The timeline keys this loop owns. `slide-` covers each robot's slide behind cover and out from it; `dissolve-` a
- *  layer switch's copy fade; `home-` a robot going home's pause and then its power-down. */
-const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'home-', 'dissolve-'] as const;
+ *  layer switch's copy fade; `home-` a robot going home's pause and then its power-down; `wake-` the wait before a
+ *  coming-back robot's power-up (not `power-`: that is the body's own tween, usePowerMotion). */
+const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'home-', 'wake-', 'dissolve-'] as const;
 
 /** A robot's own legs other than its job and its dissolve, by key prefix. */
-const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'slide-', 'home-'] as const;
+const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'slide-', 'home-', 'wake-'] as const;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -683,8 +687,12 @@ function slideBack(loop: LoopRun, robotId: string, slide: gsap.core.Timeline): v
  * comes to rest in view). With no body, the same time on a stand-in. Its end is endSlideOut. No ready site (§7.2 Q4):
  * the same toward the nearest site's park, ready or not, with nothing held and no job written; the robot is headed for
  * that site (`headedFor`). A world with no site at all: nothing.
+ *
+ * Powered down coming back (§1.13 step 5): the body is set to the floor before it is shown, and powers up over the
+ * slide's last `powerUp` seconds (POWER_UP_SECONDS, or the whole slide if it is shorter), so it is lit as its entrance
+ * is heard.
  */
-function slideOut(loop: LoopRun, robot: Robot, seconds: number): void {
+function slideOut(loop: LoopRun, robot: Robot, seconds: number, powerUp = Math.min(seconds, POWER_UP_SECONDS)): void {
   const ground = groundOf(loop);
   const t = loop.now();
   const choice = chooseAmong(ground, robot, [...loop.sites.values()], (s) => isReady(ground, s.id, t));
@@ -701,7 +709,9 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number): void {
   placeRow(robot, rowScale(row));
   const done = live(loop, () => endSlideOut(loop, robot.id, site, short));
   const el = bodyOf(robot.id);
+  getPowerHandle(robot.id)?.set(0);
   if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 1 });
+  wake(loop, robot.id, seconds, powerUp);
   const tl = el
     ? gsap.timeline({ paused: true, onComplete: done }).fromTo(
       el,
@@ -739,10 +749,35 @@ function toPark(loop: LoopRun, robot: Robot, site: WorkSite): void {
 
 /** The missed cue (spec §1.6, §7.1 A14): Active and still 'offstage' (a re-mount mid-bar, or an Undocking bar shorter
  *  than the slide could use). It slides out at once over half a bar — EXIT_FADE_MIN_STEPS sixteenths at the live tempo
- *  — then, Active at the slide's end, goes to work. Heard as it comes out: the engine's, not the loop's. A world with
- *  no site at all (a test fixture: jobCoverage.ts gives every real world sites) leaves it hidden, as slideOut does. */
+ *  — then, Active at the slide's end, goes to work. Heard as it comes out: the engine's, not the loop's. It powers up
+ *  over the whole half bar (spec §1.13 step 5). A world with no site at all (a test fixture: jobCoverage.ts gives every
+ *  real world sites) leaves it hidden, as slideOut does. */
 function missedCue(loop: LoopRun, robot: Robot): void {
-  slideOut(loop, robot, (EXIT_FADE_MIN_STEPS * 60) / useAudioStore.getState().bpm / 4);
+  const seconds = halfBar();
+  slideOut(loop, robot, seconds, seconds);
+}
+
+/** Half a bar at the live tempo: EXIT_FADE_MIN_STEPS sixteenths, the missed cue's length (spec §1.6, §1.13 step 6). */
+function halfBar(): number {
+  return (EXIT_FADE_MIN_STEPS * 60) / useAudioStore.getState().bpm / 4;
+}
+
+/**
+ * The power-up of a robot coming back (spec §1.13 steps 5 and 6): the body's power handle (usePowerMotion) tweens it lit
+ * over `over` seconds, ending `until` seconds from now (its entrance as heard). When that starts later than now, a
+ * target-less wait keyed `wake-${robotId}` in the `'world'` scope comes first, killed with the robot's other legs. With
+ * no world body there is no handle and nothing to see.
+ */
+function wake(loop: LoopRun, robotId: string, until: number, over: number): void {
+  const start = Math.max(0, until - over);
+  const up = () => getPowerHandle(robotId)?.up(until - start);
+  if (start === 0) {
+    up();
+    return;
+  }
+  const tl = timed(start, live(loop, up));
+  setTimeline(`wake-${robotId}`, tl, 'world');
+  tl.play();
 }
 
 /** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
@@ -804,6 +839,8 @@ function pauseHome(loop: LoopRun, robotId: string, home: Homeward): void {
 /** The power-down: the body's power handle (usePowerMotion) tweens it to the battery dim's floor over POWER_DOWN_SECONDS,
  *  and the loop waits as long. With no world body there is no handle: the wait alone. Then the swim off. */
 function powerDown(loop: LoopRun, robotId: string): void {
+  const home = loop.homeward.get(robotId);
+  if (home) home.dark = true;
   getPowerHandle(robotId)?.down(POWER_DOWN_SECONDS);
   homeStep(loop, robotId, POWER_DOWN_SECONDS, () => swimOff(loop, robotId));
 }
@@ -830,6 +867,50 @@ function endHome(loop: LoopRun, robotId: string, hidden: Vec2): void {
   loop.spots.delete(robotId);
   loop.homeward.delete(robotId);
   write(loop, robotId, { activity: 'offstage' });
+}
+
+// ========================================
+// LEGS — CALLED BACK (spec §1.13 step 6)
+// ========================================
+/**
+ * Going home given up: no longer homeward. Finishing its job, it finishes it (its end calls next(), which decides) and
+ * this answers null. Otherwise it stops where it is (standStill: the pause, the power-down's wait or the swim off killed,
+ * written where its body is), its spot let go, and this answers whether it had begun to power down.
+ */
+function giveUpHome(loop: LoopRun, robot: Robot): boolean | null {
+  const dark = (loop.homeward.get(robot.id)?.dark ?? false) || robot.activity === 'leaving';
+  loop.homeward.delete(robot.id);
+  if (robot.activity === 'working' && getTimeline(`work-${robot.id}`)) return null;
+  standStill(loop, robot);
+  loop.spots.delete(robot.id);
+  return dark;
+}
+
+/**
+ * Called back while still in view (the cue's slide out for an Undocking robot going home): it stops going home. Before
+ * its power-down it stays lit: finishing its job, it stands where it is at the job's end (next()); in its pause, it
+ * stands now. Powering down or swimming off, it stops where it is, and powers up to end `seconds` from now, as its
+ * entrance is heard (wake, as the slide out does). Standing, it is 'emerging' in place, with no slide, until the
+ * 'active' seam decides from there (sendOut).
+ */
+function callBack(loop: LoopRun, robot: Robot, seconds: number): void {
+  const dark = giveUpHome(loop, robot);
+  if (dark === null) return;
+  write(loop, robot.id, { activity: 'emerging' });
+  if (dark) wake(loop, robot.id, seconds, Math.min(seconds, POWER_UP_SECONDS));
+}
+
+/** 'active' on a robot still going home (the cue never called it back): it gives up going home and, dark, powers up over
+ *  half a bar, heard as it does; then it decides from where it is. Finishing its job, its job's end decides. */
+function backToWork(loop: LoopRun, robot: Robot): void {
+  const dark = giveUpHome(loop, robot);
+  if (dark === null) return;
+  if (dark) {
+    const seconds = halfBar();
+    wake(loop, robot.id, seconds, seconds);
+  }
+  const here = robotOf(loop, robot.id);
+  if (here) resume(loop, here);
 }
 
 // ========================================
@@ -961,8 +1042,10 @@ export function resumeWorkLoop(): void {
 /**
  * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
  * in flight decides, so nothing. Offstage: the missed cue if it's Active again. Going home (goHome): its job's end
- * starts the pause; once it is 'powering-down' the step in flight decides. Otherwise, whatever its docking, a ready
- * site (`chooseNextSite`) or a wait (spec §1.13: Recalled changes nothing).
+ * starts the pause; once it is 'powering-down' the step in flight decides. Undocking in view (called back finishing its
+ * job, spec §1.13 step 6, or never sent home: a Docked bar the cue did not see): it stands where it is, 'emerging', for
+ * the 'active' seam. Otherwise, whatever its docking, a
+ * ready site (`chooseNextSite`) or a wait (spec §1.13: Recalled changes nothing).
  */
 export function next(robotId: string): void {
   const loop = run;
@@ -977,6 +1060,10 @@ export function next(robotId: string): void {
   const home = loop.homeward.get(robotId);
   if (home) {
     if (robot.activity !== 'powering-down') pauseHome(loop, robotId, home);
+    return;
+  }
+  if (robot.docking === DockingState.Undocking) {
+    write(loop, robotId, { activity: 'emerging' });
     return;
   }
   resume(loop, robot);
@@ -997,7 +1084,7 @@ export function goHome(robotId: string, seconds: number, pause: number): void {
   if (!loop) return;
   const robot = robotOf(loop, robotId);
   if (!robot || robot.docking !== DockingState.Docked || robot.activity === 'offstage' || loop.homeward.has(robotId)) return;
-  const home: Homeward = { at: loop.now() + seconds, pause };
+  const home: Homeward = { at: loop.now() + seconds, pause, dark: false };
   loop.homeward.set(robotId, home);
   loop.spots.delete(robotId); // a planned spot (spec §1.4) is not where it goes: it searches when it swims off
   if (robot.activity === 'working' && getTimeline(`work-${robotId}`)) return; // the job's end calls next(): the pause
@@ -1028,15 +1115,18 @@ export function hideOnBar(robotId: string, seconds: number): void {
 /**
  * The slide out (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6), with the seconds until the robot's entrance is heard: its first
  * site held, shown at `hidden` behind cover or past the edge, `hidden` → `short` over `seconds`, then to work once it is
- * Active. A no-op unless the loop is running, the robot is one of its locale's, Undocking and `'offstage'` (so not
- * already emerging). Called by the stage cue tick (stageCues.ts, Task 20).
+ * Active, set dark as it is shown and lit as its entrance is heard (spec §1.13 step 5). Still in view and going home
+ * (spec §1.13 step 6): called back (callBack), to end lit on the entrance where it stops. A no-op unless the loop is
+ * running, the robot is one of its locale's, Undocking, and `'offstage'` (so not already emerging) or going home (so
+ * not already called back). Called by the stage cue tick (stageCues.ts, Tasks 20, 24k).
  */
 export function emergeOnBar(robotId: string, seconds: number): void {
   const loop = run;
   if (!loop) return;
   const robot = robotOf(loop, robotId);
-  if (!robot || robot.docking !== DockingState.Undocking || robot.activity !== 'offstage') return;
-  slideOut(loop, robot, seconds);
+  if (!robot || robot.docking !== DockingState.Undocking) return;
+  if (robot.activity === 'offstage') slideOut(loop, robot, seconds);
+  else if (loop.homeward.has(robotId)) callBack(loop, robot, seconds);
 }
 
 /**
@@ -1065,7 +1155,8 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
  * `'recalled'`: nothing (spec §1.13) — the robot works on as an Active one until it is Docked, when the stage cues
- * send it home (goHome). `'active'`: offstage, the missed cue (missedCue);
+ * send it home (goHome). `'active'`: still going home (the cue never called it back, spec §1.13 step 6), it gives up
+ * going home where it is and decides, dark powering up over half a bar (backToWork); offstage, the missed cue (missedCue);
  * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; hiding, it turns back
  * where it holds — at once while it holds there, else the slide reverses and it resumes at the reverse's end
  * (turnBackAtCover); bobbing, swimming to a job or working, its planned spot is let go and the leg goes on.
@@ -1079,7 +1170,9 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
 
   if (to === 'active') {
     loop.lastBarAt.delete(robotId);
-    if (robot.activity === 'offstage') {
+    if (loop.homeward.has(robotId)) {
+      backToWork(loop, robot);
+    } else if (robot.activity === 'offstage') {
       missedCue(loop, robot);
     } else if (robot.activity === 'leaving') {
       dropLeg(robotId);

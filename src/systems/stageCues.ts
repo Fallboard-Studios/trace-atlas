@@ -13,7 +13,8 @@
 //   (workLoop.goHome) with the seconds until its hold's bar line is heard and its own seeded pause. A Docked robot keeps
 //   its hold, the bar line it was due to dock on (robotSystems.ts, roadmap 107 Task 24j1).
 // - **The slide out** (§1.5 step 3, §1.6). An Undocking robot still 'offstage' is cued to slide out by the time its
-//   entrance is heard (workLoop.emergeOnBar).
+//   entrance is heard (workLoop.emergeOnBar). One still in view and going home is called back by the same cue (§1.13
+//   step 6, roadmap 107 Task 24k): it stops where it is, lit by the time its entrance is heard.
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). Its own records are the repeat's id and
@@ -96,11 +97,13 @@ function onTick(localeId: string, time: number): void {
       const seconds = Math.max(0, (barLine * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
       goHome(robot.id, seconds, goHomePause(localeId, robot.id, barLine));
     }
-    // The slide out (spec §1.5 step 3, §1.6): an Undocking robot still 'offstage' is told the seconds until its
-    // entrance, the hold's bar line, is heard. Seen on the Undocking bar's own tick or the one after (§1.1), the seconds
-    // count from the tick that sees it, so the slide ends on the entrance as heard either way. The loop writes
-    // 'emerging' as the slide starts, so the cue is sent once; nothing here sounds for the robot.
-    if (robot.docking === DockingState.Undocking && robot.activity === 'offstage' && hold !== undefined) {
+    // The slide out (spec §1.5 step 3, §1.6): an Undocking robot still 'offstage', or still in view going home (called
+    // back, §1.13 step 6), is told the seconds until its entrance, the hold's bar line, is heard. Seen on the Undocking
+    // bar's own tick or the one after (§1.1), the seconds count from the tick that sees it, so the slide, or the power-up
+    // where a called-back robot stops, ends on the entrance as heard either way. The loop writes 'emerging' as the slide
+    // starts, or stops the robot going home, so the cue is sent once; nothing here sounds for the robot.
+    const outOrHomeward = robot.activity === 'offstage' || goingHome(robot.id);
+    if (robot.docking === DockingState.Undocking && outOrHomeward && hold !== undefined) {
       emergeOnBar(robot.id, (hold * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
     }
   }

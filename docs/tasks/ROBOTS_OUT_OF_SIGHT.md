@@ -2497,7 +2497,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   robot was due to dock on, so the comments and docs now say that, not "the bar line it docked on". Saves never read
   docking (`sessionDiff.ts`), so a kept hold is not saved.
 
-- [ ] **Task 24k: `workLoop.ts`, `stageCues.ts` — coming back powered down, and called back mid-leave**
+- [x] **Task 24k: `workLoop.ts`, `stageCues.ts` — coming back powered down, and called back mid-leave**
 
   **Description:** Spec §1.13 steps 5 and 6.
   - The slide out sets the body to the floor at `hidden` and powers it up over the slide's last `POWER_UP_SECONDS`, or
@@ -2516,7 +2516,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - The cue sends an Undocking robot in view one cue.
 
   **Acceptance criteria:**
-  - [ ] The power-up ends on the entrance as heard in every path.
+  - [x] The power-up ends on the entrance as heard in every path.
 
   **Mutants:** the power-up starting at the slide's start; a called-back robot swimming on into cover; the spot kept.
 
@@ -2529,6 +2529,37 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   `src/systems/stageCues.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-26):** **Coming back:** the slide out calls the power handle's `set(0)` before it shows the body at
+  `hidden`, then `wake`s it. `wake(until, over)` calls `up(over)` so that it ends `until` seconds on. When that starts
+  later than now, a target-less `'world'` wait keyed `wake-${id}` comes first. It is in the loop's and the legs' key
+  prefixes, so adopt, `standStill` and stop kill it. It is not `power-`, the body's own tween. A slide gets its last
+  `POWER_UP_SECONDS`, or all of it if shorter. The missed cue gets its whole half bar (a new `halfBar()` helper).
+  **Called back:** the cue's slide-out branch now also sends an Undocking robot that is `goingHome`. `emergeOnBar`
+  then calls `callBack`, and since that clears `homeward`, the cue is sent once. `Homeward` gains `dark`, set as
+  `powerDown` starts. `giveUpHome` drops `homeward`. A robot finishing its job keeps it. Otherwise it stands still
+  (legs killed, written where its body is) with its spot let go, and `dark` says whether it was powering down or
+  swimming off. In its pause the robot is `'emerging'` at once, lit, with no power call. Dark, it is `'emerging'` in
+  place and `wake`s to end on the entrance. `next()` stands any Undocking robot in view `'emerging'` at its leg's end:
+  a called-back robot at its job's end, or one the cue never sent home. **`'active'` on a robot still going home** (the
+  cue missed it, spec §1.13 step 6, third bullet): `backToWork` gives up going home. If the robot was dark it powers up
+  over half a bar from where it stands. Then it decides from there. A robot finishing its job decides at the job's end,
+  so Tasks 24i's and 24j's left-over (the `homeward` entry an `'active'` landing left) is closed.
+  `workLoop.integration.test.ts` (not on the Files line) had to change. The ending case ran on into the next song,
+  whose cue now calls back the robots still in view (r1 and r4), so "every robot `'offstage'`" no longer holds. It now
+  runs until no robot is going home. Each robot must have been sent home (sampled every step). Each is either home
+  (`wentHomeAfter`) or called back (never `'offstage'` after its dock, no longer Docked), and at least one is home.
+  Mutants: the power-up from the slide's start (2 tests fail), a called-back robot swimming on into cover (1 fails),
+  the spot kept (3 fail). Also: the cue not widened (3 fail), `next()`'s Undocking stand dropped (2 fail), and the cue
+  skipping `goHome` for one robot in the integration ending (2 fail). Each was put back. Ran: the Verification files,
+  330 passed; lifecycleSim, deckCamera, recallDecision, robotSystems and boardWorld, 464 passed and 1 skipped;
+  `build:types` clean; lint 0 errors, the 4 known warnings. Review: APPROVE twice, nits only. Taken up: `next()`'s
+  docblock widened, with a test for a robot never sent home; the integration check made to require each robot was sent
+  home. Left: a `stageCues.test.ts` mock implementation that `clearAllMocks` keeps. Its describe's `beforeEach` sets it
+  again before every test, and it is the file's last describe. Left for later tasks:
+  - Adopting a robot mid-`wake` (a re-mount) kills the wait. The re-mounted body's level is 24m's to set.
+  - `up(0)` (a cue with no seconds left) shows on the next GSAP tick, as 24h noted. The cue's seconds include the
+    lead, so this does not arise in practice.
 
 - [ ] **Task 24l: `deckCamera.ts` — the camera lets go as the robot powers down**
 
