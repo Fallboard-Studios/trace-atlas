@@ -1878,7 +1878,7 @@ rather than a copy of spec §1.4, changes tasks not yet built, so Tasks 25 and 2
 Crawford's call), and the per-task Strict Separation pins, which overlap Task 23's full-cycle pin but each walk a
 branch of their own.
 
-- [ ] **Task 24b: the slide out's cue tick, timed at 4× CPU throttle**
+- [x] **Task 24b: the slide out's cue tick, timed at 4× CPU throttle**
 
   **Description:** The stage cue tick (`stageCues.ts`'s `onTick`, a transport callback) calls `emergeOnBar` for every
   Undocking robot still `'offstage'`, and each slide out searches cover once (`slideOut`'s `planFromPark`). A group
@@ -1899,8 +1899,8 @@ branch of their own.
   rebuilt. No test.
 
   **Acceptance criteria:**
-  - [ ] Both rates and every N measured in one session, in two runs.
-  - [ ] The numbers written down whatever they say; no threshold moved. Anything they ask for is Crawford's call.
+  - [x] Both rates and every N measured in one session, in two runs.
+  - [x] The numbers written down whatever they say; no threshold moved. Anything they ask for is Crawford's call.
 
   **For Crawford, if a tick passes 100 ms (not built):**
   - **A:** set the slide out up off the transport callback. The cue hands the loop its seconds, and the loop starts the
@@ -1914,6 +1914,47 @@ branch of their own.
   **Files:** none in the repo (`docs/tasks/ROBOTS_OUT_OF_SIGHT.md` for the record)
 
   **Estimated scope:** S
+
+  **Done (2026-12-25), at `3884d030` (`src/` as at `919f061a`):** the table is under Results. **No tick passed 100 ms
+  at 4× in either run.** The dearest was twelve robots cued together with every site held: a mean of 25 ms, worst
+  69 ms. With the sites free, twelve took a mean of about 13.5 ms, worst 25 ms. A slide out's search costs about 1 ms a
+  robot at 4× (0.2 ms at 1×), well under the 4.3 ms estimate the Description took from Task 17d. That estimate was a
+  whole Recalled decision, with its candidates' swims and switch points; a slide out weighs no fit and asks for no
+  switch point. With the sites free the cost grows with N in a straight line, about 1.1 ms a robot. With every site held
+  it grows faster than N, from 0.5 ms a robot at N = 1 to 2.1 ms at N = 12. Each of those robots takes the nearest
+  site's park, so several likely search one park, each with the earlier robots' spots taken; the probe did not record
+  which park each robot searched. In the app twelve robots cannot hold every site of these worlds (61 or 62 sites); a
+  robot takes the nearest park when the sites it might take are held or resting (`isReady`'s `readyAt`). The held case
+  is the most that path cost on the densest worlds. Sparser worlds were not timed: fewer sites put more robots on each
+  nearest park, and robots holding a site hold a spot at its park too, so a group's last robots there could cost more
+  each. Neither option above is asked for. At 4× the two runs' means agree within 20% (six of eight within 5%); at 1×
+  they differ by 0.1 ms at most.
+
+  **The probe** (`cue-probe.mjs` and `cue-stats.mjs`, the session scratchpad, not kept). It was rebuilt from Task 17d's,
+  with the same server, browser, worlds and throttle:
+  - **Setup.** `npx vite --port 5199 --strictPort`; `withChrome` (port 9333, `--mute-audio`), a fresh browser per run.
+    The page was loaded and left 6 s. Then, at rate 1, the app's modules were imported from `/trace-atlas/src/…`, the
+    121 `SIM_SEED_COORDS` worlds added (`addLocale`, `placeDistrict`) and the 13 with the most eligible sites kept
+    (`isWorkSiteEligible` with `BACK_HOSTS_ENABLED`; five of 62 sites, eight of 61). Each world's loop was started once
+    and stopped, untimed, so its cover masks were built before any timing.
+  - **A tick.** A fresh `startWorkLoop` on a fake clock (`now` = 0), with no body mounted, so a slide's timeline is the
+    loop's stand-in. The robots were minimal `Robot` objects (as `workLoop.test.ts`'s `robot()` builds them), each
+    Undocking and `'offstage'`, its centre 120 px below the world at a seeded x between 100 and 1820. Gem seeds were
+    20261004 onward, a different run of them for each start.
+  - **What was timed.** `performance.now()` around N `emergeOnBar(id, 2)` calls in a row. The tick's own store reads
+    were left out, and so, with no body mounted, was each slide's body work: its `place` (`gsap.set`) and its
+    `fromTo` tween in place of the stand-in.
+  - **Sites held.** Before the timing, one holder robot per site was cued (`emergeOnBar`) and its `slide-` timeline run
+    to its end (`progress(1)`). So every site was held, the holder at rest with its spot let go, as a robot at work holds
+    nothing. The timed robots then each took the nearest park.
+  - **Checks, every tick of both runs.** Every holder held a site. Every timed robot was `'emerging'`. With the sites
+    free each timed robot had a site; with them held none had.
+  - **The order.** N = 1, 4, 8 and 12, free then held, each from three starts per world (39 ticks a cell). One
+    discarded warm-up tick at each rate. Rate 1 then rate 4 in one browser, then the same again in a fresh one, one run
+    at a time in the foreground. No orphaned `trace-atlas-perf-` Chrome before or after.
+  - **The tempo.** The page's audio store held 53 BPM in run 1 and 68 in run 2, never powered on. A slide out reads no
+    tempo, so this cannot change the numbers.
+  - **The machine.** Crawford's dev server was running on 5173 through the runs, so the machine was not confirmed idle.
 
 - [ ] **Task 24c: `spawnSystem.test.ts` — the first bar's held jobs pinned**
 
@@ -2527,7 +2568,33 @@ The sweep at 4× by deadline (mean / worst, run 1; run 2's means within 10% of t
 
 ### Results: the slide out's cue tick at 4× CPU throttle (Task 24b)
 
-_Not yet run._
+Run 2026-12-25 at `3884d030` (`src/` as at `919f061a`), headless Chrome, the 13 densest grid worlds (61 or 62 sites
+each), in milliseconds; two runs at each rate, given as run 1 / run 2.
+- **A tick** is N `emergeOnBar` calls back to back, from three starts per world (39 ticks a cell).
+- **Free:** every site ready, so each robot gets a ready site.
+- **Held:** every site held, so each robot gets the nearest park.
+- **Per robot** is the tick's mean over N.
+
+Method and caveats in Task 24b's Done note.
+
+| Case (n) | Rate | Mean | Median | p90 | Worst | Per robot | Over 100 ms |
+|---|---|---|---|---|---|---|---|
+| Free, N = 1 (39) | 1× | 0.2 / 0.3 | 0.2 / 0.2 | 0.4 / 0.4 | 0.7 / 0.8 | 0.2 / 0.3 | 0 / 0 |
+| Free, N = 1 (39) | 4× | 1.3 / 1.3 | 1.1 / 1.1 | 2.1 / 2.2 | 2.3 / 2.7 | 1.3 / 1.3 | 0 / 0 |
+| Free, N = 4 (39) | 1× | 0.9 / 0.9 | 0.7 / 0.7 | 1.4 / 1.4 | 1.7 / 2.5 | 0.2 / 0.2 | 0 / 0 |
+| Free, N = 4 (39) | 4× | 3.9 / 4.6 | 3.6 / 4.4 | 5.2 / 6.6 | 6.7 / 7.6 | 1.0 / 1.2 | 0 / 0 |
+| Free, N = 8 (39) | 1× | 1.5 / 1.6 | 1.4 / 1.4 | 2.3 / 2.3 | 4.4 / 4.1 | 0.2 / 0.2 | 0 / 0 |
+| Free, N = 8 (39) | 4× | 8.2 / 8.3 | 7.9 / 7.6 | 11.4 / 12.1 | 20.6 / 19.6 | 1.0 / 1.0 | 0 / 0 |
+| Free, N = 12 (39) | 1× | 2.3 / 2.3 | 2.1 / 2.2 | 3.3 / 3.5 | 5.2 / 4.3 | 0.2 / 0.2 | 0 / 0 |
+| Free, N = 12 (39) | 4× | 13.4 / 13.8 | 12.5 / 13.8 | 19.5 / 18.8 | 24.9 / 20.8 | 1.1 / 1.2 | 0 / 0 |
+| Held, N = 1 (39) | 1× | 0.1 / 0.1 | 0.1 / 0.1 | 0.2 / 0.2 | 0.3 / 0.3 | 0.1 / 0.1 | 0 / 0 |
+| Held, N = 1 (39) | 4× | 0.5 / 0.6 | 0.5 / 0.6 | 1.0 / 1.0 | 1.4 / 2.0 | 0.5 / 0.6 | 0 / 0 |
+| Held, N = 4 (39) | 1× | 0.5 / 0.5 | 0.5 / 0.5 | 0.7 / 0.7 | 1.2 / 0.9 | 0.1 / 0.1 | 0 / 0 |
+| Held, N = 4 (39) | 4× | 2.7 / 2.8 | 2.8 / 2.7 | 3.7 / 4.2 | 4.6 / 4.9 | 0.7 / 0.7 | 0 / 0 |
+| Held, N = 8 (39) | 1× | 1.7 / 1.8 | 1.4 / 1.3 | 3.2 / 3.3 | 7.2 / 7.6 | 0.2 / 0.2 | 0 / 0 |
+| Held, N = 8 (39) | 4× | 9.6 / 9.3 | 7.6 / 7.7 | 19.1 / 17.0 | 37.0 / 35.6 | 1.2 / 1.2 | 0 / 0 |
+| Held, N = 12 (39) | 1× | 4.7 / 4.8 | 4.4 / 4.0 | 9.6 / 9.6 | 13.8 / 14.2 | 0.4 / 0.4 | 0 / 0 |
+| Held, N = 12 (39) | 4× | 25.2 / 25.1 | 22.2 / 23.6 | 50.9 / 48.9 | 69.0 / 69.1 | 2.1 / 2.1 | 0 / 0 |
 
 ### Results: the sim (Task 27)
 
