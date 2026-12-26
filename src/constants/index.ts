@@ -737,6 +737,11 @@ export const MOVE_APPROACH_FRACTION = 0.25;
 /** Robot swim speed, scene units per second (swimAnimation.ts; the loop sim's swims). */
 export const SWIM_SPEED = 120;
 
+/** Seconds a robot going home takes to power down, and one sliding out to power up, through the world body's power
+ *  handle (usePowerMotion; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 steps 3 to 5). Tuned at Gate 1. */
+export const POWER_DOWN_SECONDS = 1;
+export const POWER_UP_SECONDS = 1;
+
 /** 4/4 throughout (beatClock.ts); one measure lasts BEATS_PER_MEASURE × 60 / BPM seconds. */
 export const BEATS_PER_MEASURE = 4;
 

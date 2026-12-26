@@ -2228,7 +2228,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   and `songSingers.test.ts`, 831 passed; the 21 files that touch audibility, 3,011 passed; `build:types` clean; lint 0
   errors, the 4 known warnings. Review: APPROVE, nits only (a test repeating a case the Proof names, kept).
 
-- [ ] **Task 24h: `robotMotionRegistry.ts`, the world body — the power handle**
+- [x] **Task 24h: `robotMotionRegistry.ts`, the world body — the power handle**
 
   **Description:** The world body registers a power handle with the motion registry, as `useOrbiterMotion` registers
   its lock (spec §1.13 step 4): `down(seconds)`, `up(seconds)` and `set(level)`, level 1 lit and 0 at the floor. Its
@@ -2248,9 +2248,9 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
     immediate; a card or avatar registers nothing; unmount kills `power-${id}`.
 
   **Acceptance criteria:**
-  - [ ] No Zustand write and no per-frame React render from the tween.
-  - [ ] The battery dim and the power dim combine as the deeper of the two.
-  - [ ] The way the facets are tweened is in the Done note.
+  - [x] No Zustand write and no per-frame React render from the tween.
+  - [x] The battery dim and the power dim combine as the deeper of the two.
+  - [x] The way the facets are tweened is in the Done note.
 
   **Mutants:** the tween writing the store; `set` tweening; the handle registered for a card.
 
@@ -2263,6 +2263,31 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   `src/components/robot/RobotBody.tsx`, `src/constants/index.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-26):** `usePowerMotion.ts` beside `useOrbiterMotion`. In the world context it registers a
+  `PowerHandle` (`down`, `up`, `set`) in a layout effect, so it is there by the parent Robot's mount, as the orbiter
+  lock is. `robotMotionRegistry.ts` gains its third map. The tween is a `'world'` timeline keyed `power-${id}` that
+  moves a plain level in a ref (1 lit, 0 at the floor) and is killed on unmount. **How the facets are tweened:** the
+  tween's `onUpdate` writes two numbers on the root `g.gem` as CSS custom properties, `--gem-light-power` and
+  `--gem-facet-power`. RobotGem (outside the Files line, needed for this) gives a power body one flat underlay per
+  bevelled part: the outline in the face colour, beneath the facets. Its facet paths read `--gem-facet-power` as their
+  opacity, so each facet blends toward the face and its lightness offset (the contrast) scales with it. Its lights sit
+  in one `g.gem__lights` that reads `--gem-light-power`. No render and no store write happen per frame. `powerDim`
+  divides the battery's own dim back out (lights against `dimOpacity`, facets against `max(dim, floor)`, as
+  `batteryFacetContrast` draws them), so the deeper of the two shows. A battery tier change while dark re-applies it.
+  The lights' floor is `computeBatteryDimOpacity(0)`. Cards and the avatar get no handle, no underlay and no vars.
+  `POWER_DOWN_SECONDS` and `POWER_UP_SECONDS` (1) are in `constants/index.ts`. Mutants: the tween writing the store
+  (1 test fails), `set` tweening (3 fail), the handle registered for a card through RobotBody (1 fails), and from the
+  review the timeline scope `'ui'` (1 fails); each was put back. Ran: the Verification files plus `RobotGem.test.tsx`,
+  139 passed; `src/components/robot` and `src/animation`, 1,764 passed; the screens and world view, 597 passed;
+  `build:types` clean; lint 0 errors, the 4 known warnings. Review: APPROVE twice. The first review's nits were taken
+  up: the `'world'` scope is now pinned, and the test harness uses a stable `useRef`. Left for Gate 1:
+  - Each world body now draws 7 underlay polygons and one group even when lit. The moving layer's cost tracks element
+    count, so a perf look is due before Gate 1.
+  - While dark, the outer half of each facet's stroke fades to the backdrop, not to the face, and seams between facet
+    paths blend twice. This is a faint rim, for his eye.
+  - `down(0)` and `up(0)` show on the next GSAP tick, not at once. `set` is the immediate path, which Task 24j should
+    note.
 
 - [ ] **Task 24i: `workLoop.ts` — `goHome`: finish, pause, power down, swim off**
 

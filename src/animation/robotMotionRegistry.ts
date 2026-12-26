@@ -4,7 +4,8 @@
 // The work loop's only bridge to React-owned robot motion, keyed by robot id — the same shape as
 // `utils/refs.ts`'s setRef/getRef/deleteRef. World-context `RobotBody`s register on mount and
 // delete on unmount; cards and the detail avatar never register, so a lookup always means the
-// robot drawn in the world.
+// robot drawn in the world. Three maps: the halo's arc decorator, the orbiter lock and the body's power handle
+// (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4, Task 24h).
 //
 // Deletes take an optional owner: a delete only removes the entry if it is still that owner's,
 // so an old mount's cleanup running after a new mount's register (a remount) can't strip the new one.
@@ -30,11 +31,23 @@ export interface OrbiterWork {
   unlock(): void;
 }
 
+/** What `usePowerMotion` (world only) hands the work loop and the slide out: the body's power, 1 lit and 0 at the
+ *  battery dim's deepest look (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4). */
+export interface PowerHandle {
+  /** Tweens to 0 over `seconds`, from where the body stands. */
+  down(seconds: number): void;
+  /** Tweens to 1 over `seconds`, from where the body stands. */
+  up(seconds: number): void;
+  /** Goes to `level` at once, stopping any tween. */
+  set(level: number): void;
+}
+
 // ========================================
 // STATE
 // ========================================
 const arcDecorators = new Map<string, ArcDecorator>();
 const orbiterWork = new Map<string, OrbiterWork>();
+const powerHandles = new Map<string, PowerHandle>();
 
 // ========================================
 // HELPERS
@@ -73,8 +86,22 @@ export function deleteOrbiterWork(robotId: string, owner?: OrbiterWork): void {
   deleteOwned(orbiterWork, robotId, owner);
 }
 
-/** Clear both maps (for testing/reset). */
+export function registerPowerHandle(robotId: string, handle: PowerHandle): void {
+  powerHandles.set(robotId, handle);
+}
+
+export function getPowerHandle(robotId: string): PowerHandle | undefined {
+  return powerHandles.get(robotId);
+}
+
+/** Removes the robot's power handle — only if it is still `owner`'s, when an owner is given. */
+export function deletePowerHandle(robotId: string, owner?: PowerHandle): void {
+  deleteOwned(powerHandles, robotId, owner);
+}
+
+/** Clear every map (for testing/reset). */
 export function clearRobotMotionRegistry(): void {
   arcDecorators.clear();
   orbiterWork.clear();
+  powerHandles.clear();
 }

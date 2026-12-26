@@ -20,7 +20,7 @@ import { getActiveLocaleId } from '@/utils/localeHelpers';
 import type { Locale } from '@/types/locale';
 import { useUIStore } from '@/stores/uiStore';
 import { timelineMap, killAllTimelines } from '@/animation/timelineMap';
-import { getArcDecorator, getOrbiterWork, clearRobotMotionRegistry } from '@/animation/robotMotionRegistry';
+import { getArcDecorator, getOrbiterWork, getPowerHandle, clearRobotMotionRegistry } from '@/animation/robotMotionRegistry';
 import type { Robot } from '@/types/Robot';
 import type { OscillatorLayer } from '@/types/layeredAudio';
 import { emitRobotNote, hasRobotNoteListener } from '@/engine/noteEvents';
@@ -567,19 +567,40 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
           expect(getOrbiterWork('r-card')).toBeUndefined();
         });
 
+        it('the power handle (Task 24h, spec §1.13 step 4): the world body registers one and draws the underlay; the avatar and a card do neither', () => {
+          const { container: world } = draw(makeRobot({ id: 'r-world' }), false, 'world');
+          const { container: avatar } = draw(makeRobot({ id: 'r-avatar' }), false, 'avatar');
+          const { container: card } = draw(makeRobot({ id: 'r-card' }));
+          expect(getPowerHandle('r-world')).toBeDefined();
+          expect(getPowerHandle('r-avatar')).toBeUndefined();
+          expect(getPowerHandle('r-card')).toBeUndefined();
+          expect(world.querySelectorAll('.gem__underlay').length).toBeGreaterThan(0);
+          expect(avatar.querySelectorAll('.gem__underlay')).toHaveLength(0);
+          expect(card.querySelectorAll('.gem__underlay')).toHaveLength(0);
+        });
+
+        it('unmount unregisters the power handle', () => {
+          const { unmount } = draw(makeRobot({ id: 'r-gone' }), false, 'world');
+          expect(getPowerHandle('r-gone')).toBeDefined();
+          unmount();
+          expect(getPowerHandle('r-gone')).toBeUndefined();
+        });
+
         it("both are registered by the time the parent Robot's mount (layout) effect runs (Phase 43 Task 23)", () => {
           // Robot.tsx's useGSAP mount calls onRobotMounted, which plays the exit arc at once and
           // reads the decorator then — a passive-effect registration would miss the first arc.
           const seen: unknown[] = [];
           function Parent({ children }: { children: React.ReactNode }) {
             useLayoutEffect(() => {
-              seen.push(getArcDecorator('r-mount'), getOrbiterWork('r-mount'));
+              seen.push(getArcDecorator('r-mount'), getOrbiterWork('r-mount'), getPowerHandle('r-mount'));
             }, []);
             return <g>{children}</g>;
           }
           render(<svg><Parent><RobotBody robot={makeRobot({ id: 'r-mount' })} motion="world" /></Parent></svg>);
           expect(typeof seen[0]).toBe('function');
           expect(seen[1]).toBeDefined();
+          // The power handle too (Task 24h): adopt sets a robot that was going home dark inside that mount (§1.13 step 9).
+          expect(seen[2]).toBeDefined();
         });
 
         it('unmount deregisters both', () => {
