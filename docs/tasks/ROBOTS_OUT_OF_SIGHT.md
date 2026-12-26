@@ -1866,13 +1866,145 @@ are not taken up here.
   `isReady` undocumented (documented); left: `hiddenOf` builds a whole Ground for its rare search, the `SiteSlot`
   re-export (`getSiteState`'s type), `takenIn`'s roster `some` (12 robots).
 
+### Phase 7a: The review's follow-ups (Checkpoint B's review of Tasks 18 to 24a, 2026-12-25: APPROVE)
+
+The review found nothing required. Its five Considers and three of its nits are taken up here, before the rest of
+Checkpoint B. The first Consider is a cost nobody has timed: every slide out searches cover inside the stage cue's
+transport callback, and a group's robots are cued on the same tick. Task 24b measures it, as Task 17c measured the
+first decision, and anything the numbers ask for is Crawford's call and a new task. The unpinned held jobs at spawn are
+Task 24c. The names and the duplicates are Task 24d. The second Consider, that the sim should read `recallDecision.ts`
+rather than a copy of spec §1.4, changes tasks not yet built, so Tasks 25 and 26 are amended in place (marked
+"Amended 2026-12-25"). Nits left: `hiddenOf`'s fallback search, which nothing in the app reaches (removing it is
+Crawford's call), and the per-task Strict Separation pins, which overlap Task 23's full-cycle pin but each walk a
+branch of their own.
+
+- [ ] **Task 24b: the slide out's cue tick, timed at 4× CPU throttle**
+
+  **Description:** The stage cue tick (`stageCues.ts`'s `onTick`, a transport callback) calls `emergeOnBar` for every
+  Undocking robot still `'offstage'`, and each slide out searches cover once (`slideOut`'s `planFromPark`). A group
+  comes out whole on one bar line, so its robots are cued on the same tick and their searches run back to back, in the
+  callback that schedules the notes. Task 17d's probe timed `next()` alone. By its numbers (one search, a mean of
+  4.3 ms and worst 10.5 ms at 4×), four robots cost about 17 ms (worst ~42 ms) and eight about 35 ms (worst ~84 ms),
+  against Tone's 100 ms lookahead. A scratch probe outside the repo, rebuilt from Task 17d's (`decision-probe.mjs`;
+  method in its Done note), times it on the 13 densest grid worlds:
+  - The loop is started on a fake clock with no body mounted.
+  - N robots, Undocking and `'offstage'`, are placed below the world at seeded x. N is 1, 4, 8 and 12.
+  - `performance.now()` is taken around N `emergeOnBar` calls in a row, which is what one tick does. The tick's own
+    store reads are left out: one read per robot.
+  - Each N runs twice: with the sites free (each robot gets a ready site), and with every site held (each gets the
+    nearest park).
+  - Rates 1 and 4, in one session, twice over.
+
+  **Proof:** The run, recorded in this task's Done note and under Results; the probe is described there so it can be
+  rebuilt. No test.
+
+  **Acceptance criteria:**
+  - [ ] Both rates and every N measured in one session, in two runs.
+  - [ ] The numbers written down whatever they say; no threshold moved. Anything they ask for is Crawford's call.
+
+  **For Crawford, if a tick passes 100 ms (not built):**
+  - **A:** set the slide out up off the transport callback. The cue hands the loop its seconds, and the loop starts the
+    slide on the next GSAP tick, with the seconds cut by the time passed on its own clock (a `'world'` delayedCall keyed
+    `slide-`; visual timing only, it schedules no sound). The searches still share one frame.
+  - **B:** one slide out per tick. The rest are cued on the following ticks, each counting from the tick that sees it,
+    as §1.5 already allows for a robot seen a tick late. Each later slide is a tick shorter.
+
+  **Dependencies:** Task 24a.
+
+  **Files:** none in the repo (`docs/tasks/ROBOTS_OUT_OF_SIGHT.md` for the record)
+
+  **Estimated scope:** S
+
+- [ ] **Task 24c: `spawnSystem.test.ts` — the first bar's held jobs pinned**
+
+  **Description:** `placeRosterAtStart` hands `chooseNextSite` the jobs that robots earlier in roster order took
+  (`heldJobs`), so the variety rule spreads the first bar's jobs. Task 22 added this beyond the task's and the spec's
+  text, and no test pins it: with `heldJobs.add(choice.job)` removed, `spawnSystem.test.ts`,
+  `spawnSystem.songStart.test.ts` and `worldTransition.test.ts` still pass (455; the review's mutant). Pin it, and name
+  it in spec §1.6 "The world's first bar". Crawford's to veto: drop it instead and leave the spec as it is.
+
+  **Proof:** Test, a pin (it passes on today's code; the mutant failing is its proof). `src/systems/spawnSystem.test.ts`,
+  in the `placeRosterAtStart` describe, over the grid worlds the describe already uses: while a job with a free site
+  remains that no earlier Active robot holds, each Active robot's job is one that no earlier robot holds. Before relying
+  on it, check that the mutant fails the test on at least one of those worlds. If none does, add a world where it does.
+
+  **Acceptance criteria:**
+  - [ ] The mutant (`heldJobs.add` removed) fails the new test.
+  - [ ] Spec §1.6 "The world's first bar" names the jobs earlier robots took as `chooseNextSite`'s held jobs.
+
+  **Mutants:** `heldJobs.add` removed; the held jobs filled from every robot's job, Docked ones included.
+
+  **Verification:** `npx vitest run src/systems/spawnSystem.test.ts src/systems/spawnSystem.songStart.test.ts`
+
+  **Dependencies:** Task 22.
+
+  **Files:** `src/systems/spawnSystem.test.ts`, `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 24d: `deckCamera.ts`, `recallDecision.ts`, `workSites.ts`, `siteChoice.ts`, `workLoop.ts` — the names and
+  the duplicates**
+
+  **Description:** No behaviour.
+  1. **One `isOutOfSight`.** `deckCamera.ts`'s `isOutOfSight` (`'hiding'` or `'offstage'`; Task 24) becomes
+     `isSlippingBehind`. `robotAudibility.ts`'s `isOutOfSight` (`'offstage'` or `'emerging'`; Task 11), which the
+     budget's key reads too, keeps its name.
+  2. **The robot's row in one place.** `RobotLayer`, `rowOfRobot` and `rowScale` move from `recallDecision.ts` to
+     `workSites.ts`, beside `layerOf`, whose return type becomes `RobotLayer`. `recallDecision.ts`'s header then says
+     what it holds besides the recall decision: the loop's site choice (`chooseSite`, `chooseAmong`, `isReady`), a
+     site's reach (`switchPointFor`) and the spot search.
+  3. **One park.** `parkOf(robot, site)` moves from `recallDecision.ts`, where it is private, to `workSites.ts`. It is
+     exported and read by `transit` and `toPark` (`workLoop.ts`), by `recallDecision.ts`, and by `placeRosterAtStart`'s
+     `firstPlace` (`spawnSystem.ts`), each of which works out `positionForCentre(site.park, gem)` today.
+  4. **One nearest park.** `siteChoice.ts`'s `nearest` is exported, typed over anything with a `park`.
+     `workLoop.ts`'s `nearestSite` calls it in place of its own loop, with the same tie rule.
+  5. **A test title.** "a Docked 'emerging' robot at adopt (its Undocking cut short)" (`workLoop.test.ts`) gives a
+     reason that cannot happen: Undocking only ever steps to Active (`robotSystems.ts`'s `stepSongDocking`). The title
+     says instead that it pins adopt's branch for an `'emerging'` robot that is not Undocking. Only the title changes.
+
+  **Proof:** Read: a refactor. The tests pass unmodified but for the one title. No new test.
+
+  **Acceptance criteria:**
+  - [ ] The test files below pass unmodified but for that title.
+  - [ ] One function named `isOutOfSight` in `src/`.
+  - [ ] One place works out a robot's park at a site (`parkOf`), and one loop finds the nearest park (`nearest`).
+  - [ ] `recallDecision.ts` still imports nothing from `workLoop.ts`, and `workSites.ts` imports nothing from either.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/animation/deckCamera.test.ts src/systems/spawnSystem.test.ts src/systems/siteChoice.test.ts
+  src/systems/stageCues.test.ts src/systems/workSites.test.ts`. Before committing, grep for `vi.mock` of `workSites`
+  and `siteChoice` (none at the review) and run any file that mocks them.
+
+  **Dependencies:** Task 24a.
+
+  **Files:** `src/animation/deckCamera.ts`, `src/systems/recallDecision.ts`, `src/systems/workSites.ts`,
+  `src/systems/siteChoice.ts`, `src/systems/workLoop.ts`, `src/systems/spawnSystem.ts`,
+  `src/systems/workLoop.test.ts` (the title)
+
+  **Estimated scope:** S
+
 ### Checkpoint B: the moves
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] In the dev server with `?debug`: a fresh page shows the robots that are out at their sites under the veil; a
       song ending and a song start watched in the console's robot lines (`docking/activity`); no robot visible while
       `'offstage'`; an Undocking robot silent (the Deck's "n of m", its mode light dark) until its entrance (spec
       §5.3).
-- [ ] `/checkpoint-review` of Tasks 18 to 24a (23a included) in a fresh session.
+- [x] `/checkpoint-review` of Tasks 18 to 24a (23a included) in a fresh session. **Done (2026-12-25), at `919f061a`
+      (`81f6b4d6..919f061a`):** APPROVE, nothing required.
+      - Considers: the slide out's cover search runs in the cue tick's transport callback, once per robot cued, a
+        group on one tick, and is untimed (Task 24b); the sim should read `recallDecision.ts`, not a copy of §1.4
+        (Tasks 25 and 26 amended); two functions named `isOutOfSight` mean different sets, and `recallDecision.ts` holds
+        more than its name says (Task 24d); spawn's held jobs are unpinned, the mutant passing 455 tests (Task 24c).
+      - Nits taken up in Task 24d: `nearestSite` repeats `siteChoice.ts`'s `nearest`; a robot's park is worked out in
+        three places; a test title gives a reason that cannot happen. Nits left: `hiddenOf`'s fallback search (now
+        building a whole `Ground`; nothing in the app reaches it), and the per-task Strict Separation pins overlapping
+        Task 23's.
+      - Closed: Undocking only ever steps to Active (`robotSystems.ts`'s `stepSongDocking`), so Task 19's and Task
+        23a's notes about an Undocking robot going back to Docked cannot happen through the tick.
+      - Seen, left for Gate 1 and the sim: a late robot that hides on its Undocking bar's last tick is cued with about
+        the audio lead, so it slides out in about a tenth of a second, with no half-bar floor as the missed cue has.
+      - Ran: `build:types` clean; lint 0 errors, the 4 known warnings; the eight test files the tasks name, 984 passed.
+- [ ] Task 24b's numbers read by Crawford; any task they ask for written before Gate 1.
 
 ### GATE 1: a first look — STOP, Crawford's eye
 The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
@@ -1897,25 +2029,42 @@ PR.
   `chargingWhileVisible` becomes `offstageWhileVisible`. The door wait is the seconds a robot stands at `short`
   before its slide.
 
+  **Amended 2026-12-25 (Checkpoint B's review, Consider 2):** the decisions are `recallDecision.ts`'s (Task 24a), not a
+  copy of spec §1.4.
+  - The sim hands `goOrWait` and `planOnArrival` a `Ground` of its own: its sites and their state, each row's cover,
+    the held spots, the deadlines, its clock in seconds, `rand`, its roster and its tempo, with `canDissolve` false, as
+    for a robot with no body. It carries out each `Decision` in the loop's order (`act`): hold, then swim; hold, then
+    bob; or leave.
+  - Its robots carry what those functions read: id, docking, job, position, layer, gem seed, and the audio fields the
+    body scale reads. If a whole `Robot` is more than the sim holds, the functions take a `Pick<Robot, …>` of what they
+    read.
+  - The first sites come from `placeRosterAtStart`'s choice (`firstPlace`), moved into an exported pure function that
+    spawn and the sim both call.
+
   **Proof:** RED test — `src/systems/lifecycleSim.test.ts`, on a few placed worlds: every leave's event carries a
   spot of kind `'cover'` or `'edge'`; `offstageWhileVisible` is 0; no two robots hold one cover spot at a time; a
   recalled robot with time works a job that fits (a `'working'` event after its recall); the run is deterministic
   and store-free.
 
   **Acceptance criteria:**
-  - [ ] The sim's decisions are spec §1.4's, read from the same `cover.ts` and `siteChoice.ts` the loop reads (spec
-        §1.11).
+  - [ ] The sim's decisions are spec §1.4's, read from the same `recallDecision.ts` (and through it `cover.ts` and
+        `siteChoice.ts`) the loop reads, with no copy of the fit, the lazy search or the bob (spec §1.11; amended
+        2026-12-25).
+  - [ ] The sim's first sites and spawn's come from one function.
   - [ ] `lifecycleSim.ts` imports nothing from `stations.ts`.
   - [ ] `formatDoorReport` and `runReadinessSim` still run (the `sketch:songs` harness reads them).
+  - [ ] `workLoop.test.ts`, `workLoop.integration.test.ts` and `spawnSystem.test.ts` pass unmodified.
 
   **Mutants:** the sim leaving at recall; the spots not held; the trip left out of the fit; a robot counted
   `'offstage'` before its slide ends.
 
-  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/spawnSystem.test.ts`
 
   **Dependencies:** Checkpoint B merged.
 
-  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`, `src/systems/recallDecision.ts` (a
+  narrower robot type, if needed), `src/systems/spawnSystem.ts` (the first sites' function)
 
   **Estimated scope:** M
 
@@ -1929,6 +2078,11 @@ PR.
   (median, p90, longest), trip seconds (median, p90, longest), the edge share, the most on one spot (spec §1.11,
   §5.3).
 
+  **Amended 2026-12-25 (Checkpoint B's review, Consider 2):** the first site and the spot are chosen as the loop's
+  `slideOut` chooses them (a ready site by `chooseAmong`, else the nearest site's park, then `planFromPark`). That
+  choice moves out of `workLoop.ts` into `recallDecision.ts` as a pure function over a `Ground`, which `slideOut` and
+  the sim both call; the loop keeps the holds, the writes and the slide.
+
   **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: every leave has a trip recorded; the edge share and the
   late counts are in the result and add up to the events; a world built with an Undocking bar shorter than the tick
   that sees it counts a late entrance; `formatOutOfSightReport` has a row per tempo; two runs are deep-equal.
@@ -1936,15 +2090,18 @@ PR.
   **Acceptance criteria:**
   - [ ] The result fields of spec §1.11.
   - [ ] `offstageWhileVisible` stays 0 with the slide out in the run.
+  - [ ] The slide out's site and spot are chosen by one function, for the loop and the sim (amended 2026-12-25);
+        `workLoop.test.ts` passes unmodified.
 
   **Mutants:** the edge counted as cover; a missed cue not counted; trips recorded only for cover; the most on one
   spot counting held spots (always 1) in place of hidden robots.
 
-  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts src/systems/workLoop.test.ts`
 
   **Dependencies:** Task 25.
 
-  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`, `src/systems/recallDecision.ts`,
+  `src/systems/workLoop.ts` (the slide out's choice moved)
 
   **Estimated scope:** M
 
@@ -2367,6 +2524,10 @@ The sweep at 4× by deadline (mean / worst, run 1; run 2's means within 10% of t
 |---|---|---|---|---|---|---|---|
 | Mean / worst | 6.3 / 10.3 | 8.2 / 19.8 | 13.8 / 36.8 | 20.1 / 62.8 | 6.8 / 27.6 | 4.5 / 24.5 | 3.7 to 4.3 / at most 12.5 |
 | Outcome (39) | 39 bob | 39 bob | 36 bob, 3 job | 17 bob, 22 job | 39 job | 39 job | 39 job each |
+
+### Results: the slide out's cue tick at 4× CPU throttle (Task 24b)
+
+_Not yet run._
 
 ### Results: the sim (Task 27)
 
