@@ -827,10 +827,12 @@ function endSlideOut(loop: LoopRun, robotId: string, site: WorkSite, short: Vec2
  *  'transit' with no site, and the decision there (a site come ready, else a wait: §1.6 step 1); else to its held site
  *  (transit's leg). */
 function setOff(loop: LoopRun, robot: Robot, site: WorkSite): void {
-  if (!loop.headedFor.delete(robot.id)) {
-    transit(loop, robot, site, robot.job);
-    return;
-  }
+  if (loop.headedFor.delete(robot.id)) toPark(loop, robot, site);
+  else transit(loop, robot, site, robot.job);
+}
+
+/** Headed for `site` with nothing held: 'transit' with no site, a swim to its park in its row, and the decision there. */
+function toPark(loop: LoopRun, robot: Robot, site: WorkSite): void {
   write(loop, robot.id, { activity: 'transit' });
   const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
   legTo(loop, robot, park, layerOf(site), () => next(robot.id));
@@ -845,17 +847,30 @@ function missedCue(loop: LoopRun, robot: Robot): void {
 }
 
 /** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
- *  headed for a site or holding its first: off now (setOff). */
+ *  headed for a site or holding its first: off now (setOff). Holding where adopt left it, with nothing held (Task 23a,
+ *  spec §1.6 Adopt): it decides from where it is, as the slide out does — a ready site (transit), else a swim to the
+ *  nearest site's park (toPark), else (a world with no site) a wait. */
 function sendOut(loop: LoopRun, robot: Robot): void {
   if (slideRunning(robot.id)) return;
+  const here = settle(loop, robot);
   const headed = loop.headedFor.get(robot.id);
   if (headed) {
-    setOff(loop, settle(loop, robot), headed);
+    setOff(loop, here, headed);
     return;
   }
-  if (!robot.siteId) return;
-  const site = loop.sites.get(robot.siteId);
-  if (site && loop.siteState.get(site.id)?.heldBy === robot.id) setOff(loop, settle(loop, robot), site);
+  const held = robot.siteId ? loop.sites.get(robot.siteId) : undefined;
+  if (held && loop.siteState.get(held.id)?.heldBy === robot.id) {
+    setOff(loop, here, held);
+    return;
+  }
+  const choice = chooseSite(loop, here);
+  if (choice) {
+    transit(loop, here, choice.site, choice.job, choice.point);
+    return;
+  }
+  const nearest = nearestSite(loop, here);
+  if (nearest) toPark(loop, here, nearest);
+  else wait(loop, here);
 }
 
 // ========================================
@@ -983,10 +998,11 @@ function resume(loop: LoopRun, robot: Robot): void {
  * site, its spot and the site it was headed for given up. 'offstage': Active, it takes the missed cue (as next() does);
  * otherwise (Docked, Undocking, or Recalled between its slide's end and its dock) it is hidden where it is and its
  * deadline dropped — shown, it would come out from behind cover only to hide again. Any other activity: its row's scale
- * set (whatever a cut-off leg left it at), shown, and it decides from where its body is — 'emerging' as if settled there,
- * 'hiding' too (for a robot that isn't Active, a fresh leave). An Active 'transit' robot at its park keeps its job
- * there: chooseNextSite keeps a job at the nearest ready site hosting it, here distance 0, so the swim is zero-length
- * and it works.
+ * set (whatever a cut-off leg left it at) and shown. 'emerging' and still Undocking (a slide out cut short): it holds
+ * where its body is, written there, and waits for the 'active' seam, which decides from there (sendOut; Task 23a,
+ * ruled 2026-12-25). Otherwise it decides from where its body is — 'emerging' as if settled there, 'hiding' too (for a
+ * robot that isn't Active, a fresh leave). An Active 'transit' robot at its park keeps its job there: chooseNextSite
+ * keeps a job at the nearest ready site hosting it, here distance 0, so the swim is zero-length and it works.
  */
 function adopt(loop: LoopRun, robot: Robot): void {
   killLegs(robot.id);
@@ -1006,7 +1022,9 @@ function adopt(loop: LoopRun, robot: Robot): void {
   placeRow(current, rowScale(rowOfRobot(current)));
   const el = bodyOf(current.id);
   if (el) place(el, { autoAlpha: 1 });
-  resume(loop, settle(loop, current));
+  const here = settle(loop, current);
+  if (here.activity === 'emerging' && here.docking === DockingState.Undocking) return;
+  resume(loop, here);
 }
 
 // ========================================

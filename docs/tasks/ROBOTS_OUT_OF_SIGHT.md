@@ -1721,7 +1721,7 @@ are not taken up here.
   **Ruled 2026-12-25:** the Recalled `'offstage'` adopt stays hidden ("keep it hidden"; spec §1.6 Adopt amended to
   match); the Undocking re-mount mid-slide out holds in view ("hold in view": Task 23a).
 
-- [ ] **Task 23a: `workLoop.ts` — an Undocking robot adopted mid-slide out holds in view (ruled 2026-12-25)**
+- [x] **Task 23a: `workLoop.ts` — an Undocking robot adopted mid-slide out holds in view (ruled 2026-12-25)**
 
   **Description:** Crawford's ruling on Task 23's second open ask; spec §1.6 "Adopt" is amended to match. `adopt` takes
   an `'emerging'` robot that is still Undocking as the slide out's end would leave it: its legs dropped and its site,
@@ -1745,10 +1745,10 @@ are not taken up here.
     in view (not "it leaves, late"); Active, unchanged.
 
   **Acceptance criteria:**
-  - [ ] Spec §1.6 "Adopt" as amended 2026-12-25: an Undocking `'emerging'` robot is shown where it is and waits for
+  - [x] Spec §1.6 "Adopt" as amended 2026-12-25: an Undocking `'emerging'` robot is shown where it is and waits for
         `'active'`, which decides from where it is.
-  - [ ] An adopted Active `'emerging'` robot still decides at once (Task 23's test passes unmodified).
-  - [ ] A slide out that ran to its end still sends its robot to the site it held at `'active'` (Tasks 18 and 19's
+  - [x] An adopted Active `'emerging'` robot still decides at once (Task 23's test passes unmodified).
+  - [x] A slide out that ran to its end still sends its robot to the site it held at `'active'` (Tasks 18 and 19's
         tests pass unmodified).
 
   **Mutants:** the held robot decides at adopt (it swims off before `'active'`); `sendOut` returns with nothing held
@@ -1761,6 +1761,29 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `adopt` drops the legs, site, spot and `headedFor` as
+  before, sets the row's scale, shows the body and settles it; an `'emerging'` robot still Undocking then returns with
+  no decision, so it holds where the slide was cut. `sendOut` settles first, keeps its `headedFor` and held-site
+  branches (Tasks 18, 19), and with nothing held decides from where the robot is: a ready site (`transit`), else a swim
+  to the nearest site's park, else (a world with no site) a wait. `setOff`'s headed branch moved into `toPark`, which
+  the new branch calls too. **Departs from the Description's wording** (the reviewer's nit; Crawford's to veto): the
+  Description names `resume`, but `resume` with no ready site bobs in place and never swims to a park, so `sendOut` has a
+  branch of its own that gives the three outcomes the Description lists and Proof bullet 3 asks for. It calls `toPark`
+  directly rather than setting `headedFor` (the same swim: `setOff` drops `headedFor` before `toPark` on Task 19's path).
+  RED first: a describe of 3 in the emergeOnBar suite (re-mounted halfway: shown where the slide was cut, its position
+  written there, `'emerging'`, no leg, no site, spot or site hold, and still so after a minute and a later cue; then
+  `'active'` swims from there to the ready site, held, and works; a Docked `'emerging'` robot at adopt leaves from where
+  it is), plus Task 19's describe: Task 23's "re-mounted mid-slide toward a resting site" re-pinned (Undocking, it holds
+  in view; `'active'` after the rest works the site), and the same with the site still resting (`'active'` swims it to
+  the park, nothing held, and it waits there). 3 failing before the change; the ready-site `'active'` test and the
+  Docked test passed before too, since they pin behaviour that stays. Mutants, all killed: the held robot decides at
+  adopt (3 tests), `sendOut` returns with nothing held (3), a Docked `'emerging'` robot held in view (2), plus the swim
+  to the park replaced by a wait (1). Verification: 301 passed; `build:types` clean; lint 0 errors, the 4 known
+  warnings. Reviewer, APPROVE; nits: the two wording points above (recorded here); the fallback also covers a full slide
+  that ends holding nothing, which no path produces (left). Not checked by the reviewer: an Undocking robot turning
+  Docked while it holds would stand in view, `'emerging'` (the `'docked'` seam does nothing). A robot waiting at `short`
+  after a full slide (Task 18) has the same exposure.
 
 - [x] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
 

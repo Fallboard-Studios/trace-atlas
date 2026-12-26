@@ -4544,21 +4544,41 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect([siteOf(far), siteOf(near)].map((s) => getSiteState(s.id)?.heldBy).sort()).toEqual(['r2', 'r3']);
     });
 
-    it('re-mounted mid-slide toward a resting site: shown where it is and decides (Undocking: it leaves, late); Active, it turns back and works the site come ready (Task 23)', () => {
+    it("re-mounted mid-slide toward a resting site: Undocking, it holds in view where the slide was cut, 'emerging'; Active, it works the site come ready (Tasks 23, 23a)", () => {
       const { host, el } = resting();
       emergeOnBar('r1', SECONDS);
       getTimeline('slide-r1')!.progress(0.5);
+      const cut = xy(el!);
       onRobotMounted(LOCALE, 'r1'); // a real re-mount: adopted
       expect(getTimeline('slide-r1')).toBeUndefined();
       expect(isShown(el!)).toBe(true);
-      expect(get('r1').activity).toMatch(/^(leaving|hiding)$/);
-      if (get('r1').activity === 'leaving') finish('swim-r1');
+      expect(get('r1').activity).toBe('emerging');
+      expect(xy(el!)).toEqual(cut);
+      expect(getTimeline('swim-r1')).toBeUndefined();
 
       clock += 10_000; // the rest is over
       land('r1', 'active', 'active');
-      if (get('r1').activity === 'transit') finish('swim-r1');
+      expect(get('r1').activity).toBe('transit');
+      finish('swim-r1');
       expect(get('r1').activity).toBe('working');
       expect(get('r1').siteId).toBe(siteOf(host).id);
+    });
+
+    it("re-mounted mid-slide with no ready site, it holds in view; 'active' sends it to the nearest site's park, holding nothing, and it waits there while the site rests (Task 23a)", () => {
+      const { host } = resting();
+      emergeOnBar('r1', SECONDS);
+      getTimeline('slide-r1')!.progress(0.5);
+      onRobotMounted(LOCALE, 'r1');
+      expect(get('r1').activity).toBe('emerging');
+
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+      expect(get('r1').siteId).toBeUndefined();
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined();
+      expect(getTimeline('swim-r1')).toBeDefined();
+      finish('swim-r1');
+      expect(get('r1').position).toEqual(parkOf(host));
+      expect(get('r1').activity).toBe('waiting');
     });
 
     it("a world with no site at all: nothing (it stays 'offstage', hidden)", () => {
@@ -4582,6 +4602,66 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(get('r1').activity).toBe('waiting');
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
       for (const spy of spies) spy.mockRestore();
+    });
+  });
+
+  describe("adopted mid-slide out: Undocking, it holds in view until 'active' (roadmap 107 Task 23a, spec §1.6 Adopt, ruled 2026-12-25)", () => {
+    /** The timelines keyed to r1. */
+    const legsOfR1 = () => [...timelineMap.keys()].filter((key) => key.endsWith('-r1'));
+
+    it("re-mounted halfway: shown where the slide was cut, 'emerging', no leg, and no site, spot or job's site held; nothing moves it, however long it waits", () => {
+      const { host, el } = frontOffstage();
+      emergeOnBar('r1', SECONDS);
+      getTimeline('slide-r1')!.progress(0.5);
+      const cut = xy(el!);
+      onRobotMounted(LOCALE, 'r1');
+
+      expect(isShown(el!)).toBe(true);
+      expect(xy(el!)).toEqual(cut);
+      expect(distance(get('r1').position, cut)).toBeLessThan(1e-6); // written where it stands (settled)
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').siteId).toBeUndefined();
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined();
+      expect(getHeldSpot('r1')).toBeUndefined();
+      expect(legsOfR1()).toEqual([]);
+
+      clock += 60_000;
+      emergeOnBar('r1', SECONDS); // a later tick's cue: not 'offstage', so nothing
+      expect(legsOfR1()).toEqual([]);
+      expect(xy(el!)).toEqual(cut);
+      expect(get('r1').activity).toBe('emerging');
+    });
+
+    it("then 'active': it decides from where it is and swims to the ready site, holding it, and works", () => {
+      const { host, el } = frontOffstage();
+      emergeOnBar('r1', SECONDS);
+      getTimeline('slide-r1')!.progress(0.5);
+      const cut = xy(el!);
+      onRobotMounted(LOCALE, 'r1');
+
+      land('r1', 'active', 'active');
+      expect(get('r1').activity).toBe('transit');
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+      const swim = getTimeline('swim-r1')!;
+      swim.progress(0);
+      expect(distance(xy(el!), cut)).toBeLessThan(1e-6); // sets off from where it held
+      finish('swim-r1');
+      expect(get('r1').position).toEqual(parkOf(host));
+      expect(get('r1').activity).toBe('working');
+    });
+
+    it("a Docked 'emerging' robot at adopt (its Undocking cut short) still leaves, from where it is", () => {
+      const { el } = frontOffstage();
+      emergeOnBar('r1', SECONDS);
+      getTimeline('slide-r1')!.progress(0.5);
+      const cut = xy(el!);
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'docked' });
+      onRobotMounted(LOCALE, 'r1');
+
+      expect(isShown(el!)).toBe(true);
+      expect(get('r1').activity).toMatch(/^(leaving|hiding)$/);
+      expect(getHeldSpot('r1')).toEqual(spotFor('foreground', cut));
     });
   });
 
