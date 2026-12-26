@@ -82,7 +82,7 @@ Fields on `Robot`:
 
 ```typescript
 docking: DockingState;
-/** Measure at which an Undocking/Recalled hold ends. Undefined when docking is Docked or Active. */
+/** Measure at which an Undocking/Recalled hold ends. Undefined when Active; kept when Docked. */
 dockingHoldUntilMeasure?: number;
 /** 0-100, fractional. A gauge: falls while out, rises while home. Seeded at spawn. */
 batteryLevel: number;
@@ -609,8 +609,9 @@ spawn (`spawnSystem.ts`'s `spawnRobot`), regardless of docking state, and they s
 dock cycles. The docking state is the only thing that changes.
 
 **`landOnDocked(localeId, robotId)`** — called when a `Recalled` robot's hold elapses:
-1. Sets `docking: Docked` and clears `dockingHoldUntilMeasure`. Docking mutes it; its `audioMode`
-   is left alone.
+1. Sets `docking: Docked` and keeps `dockingHoldUntilMeasure`: the bar line it was due to dock on, which the
+   stage cues time its going home from (roadmap 107 Task 24j1). Docking mutes it; its `audioMode` is
+   left alone.
 2. Calls `onLifecycleChange(localeId, robotId, 'docked')`. **No position write** here — position is
    the work loop's.
 

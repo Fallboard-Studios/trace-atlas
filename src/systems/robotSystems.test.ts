@@ -445,7 +445,9 @@ describe('robotSystems', () => {
       expect(updated?.docking).toBe(DockingState.Undocking);
     });
 
-    it('a Recalled robot whose hold has elapsed lands on Docked', () => {
+    // Roadmap 107 Task 24j1 (ruled 2026-12-26): a Docked robot keeps its hold, the bar line it was due to dock on, so the
+    // stage cues time its going home from it (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3).
+    it('a Recalled robot whose hold has elapsed lands on Docked, keeping its hold: the bar line it was due to dock on', () => {
       const robot = makeRobot({ docking: DockingState.Recalled, dockingHoldUntilMeasure: 10, batteryLevel: 5 });
       setupLocaleWithRobots([robot]);
 
@@ -453,7 +455,18 @@ describe('robotSystems', () => {
 
       const updated = useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, robot.id);
       expect(updated?.docking).toBe(DockingState.Docked);
-      expect(updated?.dockingHoldUntilMeasure).toBeUndefined();
+      expect(updated?.dockingHoldUntilMeasure).toBe(10);
+    });
+
+    it('a Recalled robot landing late, past its hold, keeps the hold, not the measure it landed on', () => {
+      const robot = makeRobot({ docking: DockingState.Recalled, dockingHoldUntilMeasure: 10, batteryLevel: 5 });
+      setupLocaleWithRobots([robot]);
+
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 13);
+
+      const updated = useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, robot.id);
+      expect(updated?.docking).toBe(DockingState.Docked);
+      expect(updated?.dockingHoldUntilMeasure).toBe(10);
     });
 
     // Roadmap 92 Task 8 (docs/specs/MELODY_JOURNEY.md): docking pitch drift is gone, so the home melody holds still.
@@ -528,7 +541,7 @@ describe('robotSystems', () => {
 
       tickRobotLifecycle(DEFAULT_LOCALE_ID, 144);
       expect(at().docking).toBe(DockingState.Docked);
-      expect(at().dockingHoldUntilMeasure).toBeUndefined();
+      expect(at().dockingHoldUntilMeasure).toBe(144); // kept: the bar line it was due to dock on (roadmap 107 Task 24j1)
       expect(at().batteryLevel).toBe(BATTERY_CRITICAL_THRESHOLD);
       expect(a1Calls()).toEqual([
         [DEFAULT_LOCALE_ID, 'a1', 'recalled'],
@@ -537,6 +550,13 @@ describe('robotSystems', () => {
       // Home, it has its entrance written on the next tick: the last chorus (172-195) has company A out again.
       tickRobotLifecycle(DEFAULT_LOCALE_ID, 145);
       expect(at().entersAtMeasure).toBe(172);
+      // Docked, it keeps the hold it docked on until the Undocking turn writes its entrance over it.
+      for (let m = 146; m <= 170; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+      expect(at().docking).toBe(DockingState.Docked);
+      expect(at().dockingHoldUntilMeasure).toBe(144);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 171);
+      expect(at().docking).toBe(DockingState.Undocking);
+      expect(at().dockingHoldUntilMeasure).toBe(172);
     });
   });
 
@@ -659,7 +679,8 @@ describe('robotSystems', () => {
   describe('landOnDocked', () => {
     // Roadmap 92 Task 8 (docs/specs/MELODY_JOURNEY.md): docking pitch drift is gone, so a landing writes the
     // docking state only and leaves the melody, stored and registered, as it was.
-    it('sets docking to Docked and clears the hold', () => {
+    // Roadmap 107 Task 24j1: the hold is kept, the bar line it was due to dock on, for the stage cues' going home.
+    it('sets docking to Docked and keeps the hold', () => {
       const robot = makeRobot({ docking: DockingState.Recalled, dockingHoldUntilMeasure: 5 });
       setupLocaleWithRobots([robot]);
 
@@ -667,7 +688,7 @@ describe('robotSystems', () => {
 
       const updated = useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, robot.id);
       expect(updated?.docking).toBe(DockingState.Docked);
-      expect(updated?.dockingHoldUntilMeasure).toBeUndefined();
+      expect(updated?.dockingHoldUntilMeasure).toBe(5);
     });
 
     // The Docked state itself mutes the robot; a Solo set on it still lets it be heard (Crawford, 2026-11-11).
@@ -1410,6 +1431,9 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       expect(at(143 - LEAD, 'a1')).toBe(DockingState.Recalled);
       expect(at(143, 'a1')).toBe(DockingState.Recalled);
       expect(at(144, 'a1')).toBe(DockingState.Docked);
+      // Roadmap 107 Task 24j1: the step lands it Docked with its hold kept, the bar line it was due to dock on.
+      const a1 = stepOne(CHORUS_OUTRO, 144, { a1: { docking: DockingState.Recalled, dockingHoldUntilMeasure: 144, exitsAtMeasure: 143 } }, 'a1');
+      expect([a1.docking, a1.dockingHoldUntilMeasure]).toEqual([DockingState.Docked, 144]);
     });
 
     it('at a boundary the leavers land Docked and the arrivals land Active on one measure', () => {

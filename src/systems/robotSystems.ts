@@ -165,7 +165,10 @@ function writeSongMoves(robot: SongLifecycleSnapshot, sections: readonly LaidSec
 /**
  * One state at most (spec §1.9, today's transitions): Docked begins Undocking the measure before its entrance, held to
  * it; Undocking lands Active on its hold, the entrance spent; Active is Recalled the lead before its exit, held to the
- * bar line after it; Recalled lands Docked on its hold, the exit spent. A hold is never nearer than the next measure.
+ * bar line after it; Recalled lands Docked on its hold, the exit spent and the hold kept, the bar line it was due to
+ * dock on, which the stage cues time its going home from (roadmap 107 Task 24j1, docs/specs/ROBOTS_OUT_OF_SIGHT.md
+ * §1.13 step 3). A Docked robot's hold is no deadline: the Undocking turn writes its entrance over it. A hold is never
+ * nearer than the next measure.
  */
 function stepSongDocking(robot: SongLifecycleSnapshot, measure: number, lead: number): void {
   const held = robot.dockingHoldUntilMeasure !== undefined && measure < robot.dockingHoldUntilMeasure;
@@ -191,8 +194,7 @@ function stepSongDocking(robot: SongLifecycleSnapshot, measure: number, lead: nu
     case DockingState.Recalled:
       if (held) break;
       robot.docking = DockingState.Docked;
-      robot.dockingHoldUntilMeasure = undefined;
-      robot.exitsAtMeasure = undefined;
+      robot.exitsAtMeasure = undefined; // the hold is kept: going home is timed from it (roadmap 107 Task 24j1)
       break;
   }
 }
@@ -366,18 +368,15 @@ export function landOnActive(localeId: string, robotId: string): void {
  * the docking state is the dock's mute; `audioMode` stays the user's). A robot
  * soloed in the station is still heard (Solo beats the dock). The melody is
  * untouched: a docking never changes it (roadmap 92, docs/specs/MELODY_JOURNEY.md),
- * so nothing is re-registered with AudioEngine. No position write — the visual
- * side (nothing: the entry ends in charging by itself) is the onLifecycleChange
- * seam's, called last.
+ * so nothing is re-registered with AudioEngine. The hold is kept: the bar line it
+ * docked on, which the stage cues time its going home from (roadmap 107 Task 24j1).
+ * No position write — the visual side is the onLifecycleChange seam's, called last.
  */
 export function landOnDocked(localeId: string, robotId: string): void {
   const robot = useLocaleStore.getState().getRobotById(localeId, robotId);
   if (!robot) return;
 
-  useLocaleStore.getState().updateRobot(localeId, robotId, {
-    docking: DockingState.Docked,
-    dockingHoldUntilMeasure: undefined,
-  });
+  useLocaleStore.getState().updateRobot(localeId, robotId, { docking: DockingState.Docked });
 
   onLifecycleChange(localeId, robotId, 'docked');
 }

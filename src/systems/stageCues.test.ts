@@ -99,7 +99,7 @@ const holdWhere = (pick: (r: number) => boolean): number => {
 const FADES = holdWhere((r) => r < EXIT_FADE_ODDS);
 const PLAYS = holdWhere((r) => r >= EXIT_FADE_ODDS);
 
-/** A going home's seeded pause (spec §1.13 step 3), keyed by the robot and the bar line it docked on. */
+/** A going home's seeded pause (spec §1.13 step 3), keyed by the robot and the bar line it was due to dock on. */
 const pauseOf = (id: string, measure: number): number =>
   Alea(`${DEFAULT_LOCALE_ID}:go-home:${id}:${measure}`)() * GO_HOME_PAUSE_MAX_SECONDS;
 
@@ -416,10 +416,12 @@ describe("stageCues — the exit's roll (roadmap 107 Task 24j, spec §1.13 step 
 
 // Roadmap 107 Task 24j (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): the first tick that sees a Docked robot in view
 // (not 'offstage', not already going home) calls goHome with the seconds until its hold's bar line is heard, at least 0,
-// and its seeded pause. A Docked robot's hold is spent (robotSystems clears it on the landing), so the bar line is the
-// one the tick's own measure began on: the robot docked there or earlier.
+// and its seeded pause keyed by that hold. A Docked robot keeps its hold, the bar line it was due to dock on (Task 24j1,
+// ruled 2026-12-26); one with none is timed from the bar line the tick's measure began on.
 describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', () => {
-  const docked = (id: string, overrides: Partial<Robot> = {}) => makeRobot(id, { docking: DockingState.Docked, activity: 'working', ...overrides });
+  /** A Docked robot in view, docked on bar line 12 unless told otherwise. */
+  const docked = (id: string, overrides: Partial<Robot> = {}) =>
+    makeRobot(id, { docking: DockingState.Docked, dockingHoldUntilMeasure: 12, activity: 'working', ...overrides });
 
   it('on its bar line\'s tick a Docked robot in view goes home, with the seconds until that bar line is heard and its seeded pause', () => {
     heard.mockReturnValue(0.09);
@@ -446,6 +448,35 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     tickIn(12, 2);
     const [, seconds] = vi.mocked(goHome).mock.calls[0];
     expect(seconds).toBeCloseTo(0.3 - TICK, 9);
+  });
+
+  // Task 24j1: timed from its hold, so a robot first seen in a later bar (a restart, a re-mount) goes at once, its pause
+  // the one its docking bar line draws.
+  it('first seen a bar after its hold, it goes at once, whatever the lead, with its hold\'s pause', () => {
+    heard.mockReturnValue(0.3);
+    setRoster([docked('r1')]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(13, 1);
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12));
+  });
+
+  it('first seen bars after its hold, its pause is still its hold\'s', () => {
+    setRoster([docked('r1')]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(15, 6);
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12));
+  });
+
+  it.each([
+    [12, 1, 0.09],
+    [14, 1, 0.09],
+    [14, 5, 0],
+  ])('with no hold, it is timed from its tick\'s bar line: measure %i step %i, %s s', (measure, step, seconds) => {
+    heard.mockReturnValue(0.09);
+    setRoster([docked('r1', { dockingHoldUntilMeasure: undefined })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(measure, step);
+    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure));
   });
 
   it('the pause is each robot\'s own, under GO_HOME_PAUSE_MAX_SECONDS', () => {
@@ -498,13 +529,14 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     expect(goHome).not.toHaveBeenCalled();
   });
 
-  it('a Recalled robot is sent on the first tick after its dock', () => {
+  it('a Recalled robot is sent on the first tick after its dock, timed from the hold it keeps', () => {
+    heard.mockReturnValue(0.09);
     setRoster([docked('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: 13 })]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(12, 16);
-    update('r1', { docking: DockingState.Docked, dockingHoldUntilMeasure: undefined });
+    update('r1', { docking: DockingState.Docked }); // the landing keeps the hold (Task 24j1)
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 13));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13));
   });
 
   it('a soloed robot is sent the same: going home is the picture\'s', () => {

@@ -249,8 +249,10 @@ export interface Robot {
   docking: DockingState;
   /**
    * Measure at which an Undocking/Recalled hold ends and the robot lands on
-   * Active/Docked. Undefined when docking is Docked or Active (no hold in
-   * progress). Set by robotSystems.ts's song step when the robot begins undocking or is recalled.
+   * Active/Docked. Undefined when docking is Active (no hold in progress). Docked,
+   * it is kept: the bar line the robot was due to dock on, which the stage cues time its
+   * going home from (roadmap 107 Task 24j1); no deadline, written over when it
+   * begins undocking. Set by robotSystems.ts's song step when the robot begins undocking or is recalled.
    */
   dockingHoldUntilMeasure?: number;
   /** 0-100, fractional. A gauge (docs/specs/SONG_FORM.md §1.11): falls while out, toward 10 on the bar line after

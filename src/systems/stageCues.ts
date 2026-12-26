@@ -10,7 +10,8 @@
 //   shares the roll. The fade is the sound's alone: nothing moves with it. A Solo mid-fade cancels it, and a Solo that
 //   comes off later in the bar starts nothing: the exit was rolled.
 // - **Going home** (§1.13 step 3). A Docked robot still in view, not already going home, is sent home
-//   (workLoop.goHome) with the seconds until its hold's bar line is heard and its own seeded pause.
+//   (workLoop.goHome) with the seconds until its hold's bar line is heard and its own seeded pause. A Docked robot keeps
+//   its hold, the bar line it was due to dock on (robotSystems.ts, roadmap 107 Task 24j1).
 // - **The slide out** (§1.5 step 3, §1.6). An Undocking robot still 'offstage' is cued to slide out by the time its
 //   entrance is heard (workLoop.emergeOnBar).
 //
@@ -86,13 +87,14 @@ function onTick(localeId: string, time: number): void {
         if (!soloed && exitFades(localeId, hold)) AudioEngine.scheduleExitFade(robot.id, time, left * tick);
       }
     }
-    // Going home (spec §1.13 step 3). A Docked robot's hold is spent (the lifecycle clears it on the landing), so its bar
-    // line is the one this tick's measure began on: it docked there, or earlier for a robot first seen late, whose
-    // seconds are then 0. As heard: the tick runs a lead ahead of its audio, so the robot waits for its last note to
-    // leave the speakers.
+    // Going home (spec §1.13 step 3). A Docked robot keeps its hold, the bar line it was due to dock on (Task 24j1): the
+    // seconds until it is heard, 0 for a robot first seen later, and the pause its bar line draws. As heard: the tick runs a lead
+    // ahead of its audio, so the robot waits for its last note to leave the speakers. One with no hold (built by hand,
+    // or placed Docked and shown) is timed from the bar line this tick's measure began on, so it is never left in view.
     if (robot.docking === DockingState.Docked && robot.activity !== 'offstage' && !goingHome(robot.id)) {
-      const seconds = Math.max(0, (at.measure * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
-      goHome(robot.id, seconds, goHomePause(localeId, robot.id, at.measure));
+      const barLine = hold ?? at.measure;
+      const seconds = Math.max(0, (barLine * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
+      goHome(robot.id, seconds, goHomePause(localeId, robot.id, barLine));
     }
     // The slide out (spec §1.5 step 3, §1.6): an Undocking robot still 'offstage' is told the seconds until its
     // entrance, the hold's bar line, is heard. Seen on the Undocking bar's own tick or the one after (§1.1), the seconds
