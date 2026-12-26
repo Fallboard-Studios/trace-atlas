@@ -1647,7 +1647,7 @@ are not taken up here.
   input) recorded here. For Task 23: until then `onRobotMounted` with no loop still runs `hideAtStation` on a Docked
   robot, which writes a `stationId` and moves it to a port.
 
-- [ ] **Task 23: `workLoop.ts` — adopt and mount with no station**
+- [x] **Task 23: `workLoop.ts` — adopt and mount with no station**
 
   **Description:** `onRobotMounted` with no loop hides only `'offstage'` robots and leaves the rest shown where they
   stand. `adopt`: Docked or Undocking and `'offstage'` → hidden where it is (`autoAlpha: 0`); Active or Recalled →
@@ -1665,9 +1665,9 @@ are not taken up here.
   `'offstage'`, the slide out, `'active'`, and a turn-back, with no `AudioEngine` function called.
 
   **Acceptance criteria:**
-  - [ ] The mounts and adoptions of spec §1.6 "The world's first bar" and "Adopt".
-  - [ ] `workLoop.ts` imports nothing from `stations.ts`, `stationRipple.ts` or the arc decorator.
-  - [ ] The loop never touches `AudioEngine` through a full cycle (spec §3 "Always").
+  - [x] The mounts and adoptions of spec §1.6 "The world's first bar" and "Adopt".
+  - [x] `workLoop.ts` imports nothing from `stations.ts`, `stationRipple.ts` or the arc decorator.
+  - [x] The loop never touches `AudioEngine` through a full cycle (spec §3 "Always").
 
   **Mutants:** an Active robot hidden at mount (the still world empty); an `'offstage'` robot shown at adopt; the
   adopted robot at its park swimming away to another site; an `AudioEngine` call added to the slide's end.
@@ -1681,6 +1681,43 @@ are not taken up here.
   `src/components/robot/Robot.tsx` (comment)
 
   **Estimated scope:** M
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `onRobotMounted` with no loop hides only an `'offstage'`
+  robot, where it is (`hideWhereItIs`: `autoAlpha` 0 at its store position, nothing written); the rest stay shown.
+  `adopt`: legs, site, spot and `headedFor` dropped as before; `'offstage'` and Active → the missed cue (as `next()`
+  does); `'offstage'` otherwise → hidden where it is, its deadline dropped; any other activity → its row's scale set,
+  `autoAlpha` 1, and `resume(settle(...))` (an Active `'transit'` robot at its park keeps its job there through
+  `chooseNextSite`, a zero-length swim, and works). `hideAtStation`, `exitStation`, `stationArc`, `sqrtEase`,
+  `occupancy`/`OCCUPYING`, `portPosition`, `isDockedOrUndocking`, `loop.stations`, the `station-` key prefix, the forced
+  front row, the body's `scale: 1` reset (only the arc scaled the body) and the imports of `stations.ts`,
+  `stationRipple.ts`, `getArcDecorator`, `ArcKind` and the three `STATION_*` constants are gone; `writeTo` folded into
+  `write`; the header rewritten to the new cycle; Robot.tsx's two comments. **Departs from the Description's wording**
+  (the reviewer's nit; Crawford's to veto): a Recalled `'offstage'` robot (between its slide's end and its dock) is
+  hidden, not shown and decided (shown, it would come out from behind cover only to hide again), pinned by its own test;
+  an Active `'offstage'` one takes the missed cue rather than being shown in place. RED first: a describe of 10 replacing
+  the station `onRobotMounted` describe (the first bar mounted with no loop; `startWorkLoop` keeps r1's job at its park
+  with no swim, r2 hidden and unwritten; a Docked/Undocking `'offstage'` re-mount hidden where it is; an adopted Active
+  `'emerging'` robot shown and to a site, no halo ripple; an adopted `'hiding'` Recalled robot leaves afresh; a late
+  Docked robot leaves in its own row; the restart and other-locale tests kept, station-free), edges re-pinned (a Docked
+  re-mount mid-transit leaves late; Active `'offstage'` takes the missed cue; a stale `siteId` dropped; a Docked robot in
+  view mounted before the loop left as it stands; a Recalled `'offstage'` adopt stays hidden), and the full-cycle Strict
+  Separation pin rewritten to the Proof line's cycle; 11 failing before the change. Removed with the behaviour they
+  pinned: the exit arc, its ripple, its reduced-motion fade, `stop` killing station arcs, "recalled while exiting", the
+  port-not-centre and nearest-free-station tests, the station-exit copy test (the plain back → front one kept), and
+  Task 34b's back-row exits (its two station-free tests kept, the describe renamed). Re-pinned: a Docked back-row robot
+  in view leaves in the back row (plus one `'offstage'` hidden in it); the last-bar record and the held spot dropped by
+  a mount that hides a Docked `'offstage'` robot; Task 19's re-mount mid-slide out (now shown, leaves late, turns back at
+  `'active'` and works the rested site). `workLoop.integration.test.ts`: the trace starts `'transit'` and the decorator
+  is never called. Mutants, all killed: an Active robot hidden at mount (2 tests), an `'offstage'` robot shown at adopt
+  (4), the robot at its park swimming off (1, once r3 was given the same job so a robot that lost its own draws b's), an
+  `AudioEngine` call at the slide out's end (1), plus a Recalled `'offstage'` robot sent to decide (1). Verification:
+  414 passed; the loop-adjacent files (Robot ×4, OceanScene.clicks, boardWorld, powerController.world, ChargingStation,
+  stageCues, spawnSystem) green, 996 in all; `build:types` clean; lint 0 errors, the 4 known warnings. Reviewer, APPROVE
+  twice; first-pass nits acted on (the Recalled test; the vacuous checks in the new tests removed). Left: the
+  `station-r1` / `stationId` checks in earlier tasks' tests (Task 29), the integration fixture's `stationId` (Slice C).
+  **Open for Crawford:** an Undocking robot re-mounted mid-slide out is `'emerging'`, so adopt shows it and it decides
+  — late, it swims back toward cover, then turns round at `'active'`; the spec's slide out instead has a still-Undocking
+  robot wait in view for `'active'`. Built to the literal "decides"; hold in view instead?
 
 - [ ] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
 

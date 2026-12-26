@@ -1,11 +1,20 @@
 // ========================================
-// workLoop (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6/§1.7, Phase 43)
+// workLoop (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4/§1.6, roadmap 107; the site cycle from Phase 43)
 // ========================================
-// The visual side of a robot's working life, on wall-clock time.
+// The visual side of a robot's working life, on wall-clock time. There are no stations: a robot
+// leaves behind cover or past the edge of the world, and comes back out from there.
 //
-// The site cycle (Task 22), for an Active robot: next() → chooseNextSite → 'transit' (swim to the
-// park, site held) → 'working' (buildJobTimeline: lock → run → unlock) → release with a cooldown →
-// next(). No ready site → 'waiting' (one finite bob of WAIT_RETRY_SECONDS) → next().
+// The cycle: out in view at a site → work → (recalled) wait its time → leave for a spot just short of
+// cover → hide on the bar line → 'offstage' → (undocking) slide out on the cue → back to a site.
+//
+// The site cycle, for an Active robot: next() → chooseNextSite → 'transit' (swim to the park, site
+// held) → 'working' (buildJobTimeline: lock → run → unlock) → release with a cooldown → next(). No
+// ready site → 'waiting' (one finite bob of WAIT_RETRY_SECONDS) → next().
+//
+// The world's first bar (spec §1.6, Task 23): spawn writes each Active robot 'transit' at a first
+// site's park and each Docked one 'offstage' below the world (placeRosterAtStart). A mount with no
+// loop hides only the 'offstage' ones, so the still world under the veil already shows the rest; at
+// startWorkLoop each is adopted where it stands, and one at its park keeps its job there and works.
 //
 // Waiting its time (spec §1.4, roadmap 107 Task 16): a recall changes nothing on the spot; at its
 // next decision a Recalled robot bobs while the trip from here fits in the time left before its
@@ -20,8 +29,7 @@
 // hideOnBar: the slide `short` → `hidden` over the seconds until the fade is heard to end, no fade
 // and no scale, Task 14) → 'offstage' (autoAlpha 0 at `hidden`, its spot let go). Coming back, it
 // slides out — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage',
-// the missed cue at once over half a bar, Task 21) → its site. Only adopt still plays the station
-// arc (until Task 23), with the robot's halo ripple and the station's own (stationRipple.ts).
+// the missed cue at once over half a bar, Task 21) → its site.
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -66,20 +74,17 @@ import Alea from 'alea';
 
 import { chooseNextSite, heldJobs, siteCooldown } from './siteChoice';
 import { eligibleWorkSites, layerOf, type WorkSite } from './workSites';
-import { getStations, nearestFreeStation, type Station } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { findHideSpot, getRowCover, type HideSpot, type RowCover } from './cover';
 import { createSwimTimeline } from '../animation/swimAnimation';
 import { getTimeline, killTimeline, setTimeline, timelineMap } from '../animation/timelineMap';
-import { getArcDecorator, getOrbiterWork } from '../animation/robotMotionRegistry';
-import { playStationRipple } from '../animation/stationRipple';
+import { getOrbiterWork } from '../animation/robotMotionRegistry';
 import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
 import { buildJobTimeline } from '../animation/jobMoves/buildJobTimeline';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { decorTier } from '../animation/jobMoves/decor/decorTier';
 import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { GEM_CANVAS_H, gemWidth, getRobotGem } from '../components/robot/gem/polygon';
-import type { ArcKind } from '../components/robot/gem/useHaloMotion';
 import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -91,9 +96,6 @@ import {
   BOB_PX,
   EXIT_FADE_MIN_STEPS,
   LAYER_DISSOLVE_SECONDS,
-  STATION_ARC_SECONDS,
-  STATION_PORT_SCALE,
-  STATION_REDUCED_ARC_SECONDS,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
 } from '../constants';
@@ -130,7 +132,6 @@ interface LoopRun {
    *  must stay clear of. Fixed for the run. */
   midground: Box[];
   siteState: Map<string, SiteSlot>;
-  stations: Station[];
   /** The loop's clock: `baseNow` minus every paused span (pauseWorkLoop / resumeWorkLoop), frozen while paused. */
   now: () => number;
   /** Wall-clock seconds as given (`WorkLoopOptions.now`, default `gsap.ticker.time`); only `now` above reads it. */
@@ -158,23 +159,17 @@ type RobotLayer = NonNullable<Robot['layer']>;
 // ========================================
 // CONSTANTS
 // ========================================
-/** The timeline keys this loop owns. `station-` covers each robot's arcs and each station's ripple;
- *  `slide-` each robot's slide behind cover; `dissolve-` a layer switch's copy fade. */
-const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'station-', 'slide-', 'dissolve-'] as const;
+/** The timeline keys this loop owns. `slide-` covers each robot's slide behind cover and out from it; `dissolve-` a
+ *  layer switch's copy fade. */
+const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'dissolve-'] as const;
 
 /** A robot's own legs other than its job and its dissolve, by key prefix. */
-const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'station-', 'slide-'] as const;
+const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'slide-'] as const;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** A station's occupants (spec §1.6): robots heading in, entering or charging there. */
-const OCCUPYING: ReadonlySet<RobotActivity> = new Set(['leaving', 'hiding', 'offstage']);
-
 /** The activities in which a Recalled robot holds its planned spot (spec §1.4): a bob, a swim to a job, the job. */
 const PLANNING: ReadonlySet<RobotActivity> = new Set(['waiting', 'transit', 'working']);
-
-/** The exit arc's scale ease — the station sketch's √v, so the robot blooms out of the port. */
-const sqrtEase = (t: number) => Math.sqrt(t);
 
 /** How far the body may sit from the store's position and still count as there. GSAP keeps
  *  transforms to about four decimals, so a body at rest reads a hair off a fractional position. */
@@ -209,12 +204,8 @@ function robotsOf(localeId: string): Robot[] {
   return useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
 }
 
-function writeTo(localeId: string, robotId: string, updates: Partial<Robot>): void {
-  useLocaleStore.getState().updateRobot(localeId, robotId, updates);
-}
-
 function write(loop: LoopRun, robotId: string, updates: Partial<Robot>): void {
-  writeTo(loop.localeId, robotId, updates);
+  useLocaleStore.getState().updateRobot(loop.localeId, robotId, updates);
 }
 
 const bodyOf = (robotId: string) => getRef(`robot-${robotId}`);
@@ -225,8 +216,12 @@ function place(el: RefElement, vars: gsap.TweenVars): void {
   gsap.set(el, { ...vars, immediateRender: true });
 }
 
-const isDockedOrUndocking = (robot: Robot) =>
-  robot.docking === DockingState.Docked || robot.docking === DockingState.Undocking;
+/** Hidden where the store has it (spec §1.6): `autoAlpha` 0 at its position, nothing written. An 'offstage' robot is
+ *  already behind cover or past the edge, so this shows nothing going. */
+function hideWhereItIs(robot: Robot): void {
+  const el = bodyOf(robot.id);
+  if (el) place(el, { x: robot.position.x, y: robot.position.y, autoAlpha: 0 });
+}
 
 /** A callback that runs only if `loop` is still the live run. */
 function live<A extends unknown[]>(loop: LoopRun, fn: (...args: A) => void): (...args: A) => void {
@@ -265,19 +260,6 @@ function reachable(loop: LoopRun, robot: Robot, site: WorkSite, points: Map<stri
   if (point) points.set(site.id, point);
   return point !== null;
 }
-
-/** Robots per station among its occupants, leaving `selfId` out. */
-function occupancy(robots: Robot[], selfId: string): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const r of robots) {
-    if (r.id === selfId || !r.stationId || !r.activity || !OCCUPYING.has(r.activity)) continue;
-    counts[r.stationId] = (counts[r.stationId] ?? 0) + 1;
-  }
-  return counts;
-}
-
-/** The port position (a robot `position`, not a centre) for this robot's gem. */
-const portPosition = (station: Station, robot: Robot) => positionForCentre(station.port, getRobotGem(robot.gemSeed));
 
 /** The body-scale dial RobotBody's audio memo computes, read at job start. */
 function bodyScaleOf(robot: Robot): number {
@@ -627,70 +609,8 @@ function wait(loop: LoopRun, robot: Robot, seconds = WAIT_RETRY_SECONDS): void {
 }
 
 // ========================================
-// LEGS — STATIONS
+// LEGS — COVER
 // ========================================
-/**
- * The station arc, keyed `station-${robotId}`: `'spawn'` appears at the port (scale
- * STATION_PORT_SCALE → 1 on √v, autoAlpha 0 → 1), `'despawn'` vanishes into it (scale 1 →
- * STATION_PORT_SCALE on v², autoAlpha 1 → 0), both over STATION_ARC_SECONDS. Since roadmap 107
- * Task 14 only the exit plays it (a leaving robot slides behind cover: hideOnBar). The robot's halo
- * ripple rides on the arc and the station's ripple plays beside it, both over the same duration.
- * Reduced motion: a fade in place over STATION_REDUCED_ARC_SECONDS, no scale and no station ripple.
- */
-function stationArc(
-  loop: LoopRun,
-  robot: Robot,
-  kind: ArcKind,
-  station: Station | undefined,
-  onDone: () => void,
-): void {
-  const key = `station-${robot.id}`;
-  const done = live(loop, onDone);
-  const reduced = prefersReducedMotion();
-  const duration = reduced ? STATION_REDUCED_ARC_SECONDS : STATION_ARC_SECONDS;
-  const el = bodyOf(robot.id);
-  if (!el) {
-    const tl = timed(duration, done);
-    setTimeline(key, tl, 'world');
-    tl.play();
-    return;
-  }
-
-  const appear = kind === 'spawn';
-  const tl = gsap.timeline({ paused: true, onComplete: done });
-  tl.fromTo(el, { autoAlpha: appear ? 0 : 1 }, { autoAlpha: appear ? 1 : 0, duration, ease: 'none' }, 0);
-  if (reduced) {
-    tl.set(el, { scale: 1 }, 0);
-  } else {
-    tl.fromTo(
-      el,
-      { scale: appear ? STATION_PORT_SCALE : 1 },
-      { scale: appear ? 1 : STATION_PORT_SCALE, duration, ease: appear ? sqrtEase : 'power1.in' },
-      0,
-    );
-  }
-  getArcDecorator(robot.id)?.(kind, duration, tl);
-  if (!reduced && station) playStationRipple(station.id, kind, robot.identityColor, duration);
-  setTimeline(key, tl, 'world');
-  tl.play();
-}
-
-/**
- * Out of the station: the slot frees as the robot appears, then it goes to work. It leaves from the
- * back row (Task 34b, spec §1.6) — between the station's L4 and L3 — so a robot not already there is
- * written to it first, and the arc plays on the same body at once (Phase 53 Task 14), at the back
- * row's scale. The arc's first frame is the body hidden, so nothing shows in the front row on the way.
- */
-function exitStation(loop: LoopRun, robot: Robot): void {
-  write(loop, robot.id, { activity: 'emerging' });
-  const station = loop.stations.find((s) => s.id === robot.stationId);
-  if (rowOfRobot(robot) !== 'background') write(loop, robot.id, { layer: 'background' });
-  const here = robotOf(loop, robot.id);
-  if (!here) return;
-  placeRow(here, BACK_LAYER_SCALE);
-  stationArc(loop, here, 'spawn', station, () => next(robot.id));
-}
-
 /** The robot's drawn box relative to its position, at its body scale and row `row`'s (its own by default; spec §1.3):
  *  what the spot search places. Read when the spot is chosen (spec §7.1 A11). */
 function hideBoxOf(robot: Robot, row: RobotLayer = rowOfRobot(robot)): Box {
@@ -773,7 +693,7 @@ function planOnArrival(loop: LoopRun, robot: Robot, site: WorkSite): Found | nul
 /**
  * Leave now (spec §1.4), for `found`: the search the decision already made, else one made here (a leave nothing weighed
  * first: a late robot). The spot is kept for the slide, and a cover one is held from here (its box taken; the edge never
- * is); 'leaving', and one swim to the spot's `short` in the robot's row — no row switch, no station. On arrival
+ * is); 'leaving', and one swim to the spot's `short` in the robot's row — no row switch. On arrival
  * 'hiding': it holds at `short`, visible and still playing, until the cue tick's hideOnBar slides it in on the bar line.
  */
 function leave(loop: LoopRun, robot: Robot, found: Found = searchFrom(loop, robot)): void {
@@ -925,8 +845,7 @@ function missedCue(loop: LoopRun, robot: Robot): void {
 }
 
 /** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
- *  headed for a site or holding its first: off now (setOff). Out of a station by the arc (the old path, until Task 23):
- *  nothing, the arc's end decides. */
+ *  headed for a site or holding its first: off now (setOff). */
 function sendOut(loop: LoopRun, robot: Robot): void {
   if (slideRunning(robot.id)) return;
   const headed = loop.headedFor.get(robot.id);
@@ -937,20 +856,6 @@ function sendOut(loop: LoopRun, robot: Robot): void {
   if (!robot.siteId) return;
   const site = loop.sites.get(robot.siteId);
   if (site && loop.siteState.get(site.id)?.heldBy === robot.id) setOff(loop, settle(loop, robot), site);
-}
-
-/** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), offstage. */
-function hideAtStation(localeId: string, robot: Robot, stations: Station[]): void {
-  const station = stations.find((s) => s.id === robot.stationId)
-    ?? nearestFreeStation(robotCentre(robot, getRobotGem(robot.gemSeed)), stations, occupancy(robotsOf(localeId), robot.id));
-  const position = station ? portPosition(station, robot) : robot.position;
-  const el = bodyOf(robot.id);
-  if (el) place(el, { x: position.x, y: position.y, autoAlpha: 0 });
-  placeRow(robot, 1);
-  // Stations are in the front row. Hidden, so the slot change shows nothing.
-  const layer = rowOfRobot(robot) === 'background' ? { layer: 'foreground' as const } : {};
-  run?.lastBarAt.delete(robot.id);
-  writeTo(localeId, robot.id, { activity: 'offstage', position, ...layer, ...(station ? { stationId: station.id } : {}) });
 }
 
 // ========================================
@@ -1074,9 +979,14 @@ function resume(loop: LoopRun, robot: Robot): void {
 }
 
 /**
- * Take over a mounted robot from scratch: its legs are dropped and its site, its spot and the site it was headed for
- * given up, then it is hidden in its station (Docked/Undocking), exits it ('emerging', or 'offstage' but Active), or is
- * shown at full size and decides from where its body is.
+ * Take over a mounted robot from scratch (spec §1.6 "Adopt": a power-on or a real re-mount): its legs are dropped and its
+ * site, its spot and the site it was headed for given up. 'offstage': Active, it takes the missed cue (as next() does);
+ * otherwise (Docked, Undocking, or Recalled between its slide's end and its dock) it is hidden where it is and its
+ * deadline dropped — shown, it would come out from behind cover only to hide again. Any other activity: its row's scale
+ * set (whatever a cut-off leg left it at), shown, and it decides from where its body is — 'emerging' as if settled there,
+ * 'hiding' too (for a robot that isn't Active, a fresh leave). An Active 'transit' robot at its park keeps its job
+ * there: chooseNextSite keeps a job at the nearest ready site hosting it, here distance 0, so the swim is zero-length
+ * and it works.
  */
 function adopt(loop: LoopRun, robot: Robot): void {
   killLegs(robot.id);
@@ -1084,18 +994,18 @@ function adopt(loop: LoopRun, robot: Robot): void {
   loop.spots.delete(robot.id);
   loop.headedFor.delete(robot.id);
   const current = robotOf(loop, robot.id) ?? robot;
-  if (isDockedOrUndocking(current)) {
-    hideAtStation(loop.localeId, current, loop.stations);
+  if (current.activity === 'offstage') {
+    if (current.docking === DockingState.Active) {
+      missedCue(loop, current);
+      return;
+    }
+    loop.lastBarAt.delete(current.id);
+    hideWhereItIs(current);
     return;
   }
-  // Its row's scale, whatever a cut-off leg left it at (a leave stays in its row; the station paths are front-row: 1).
   placeRow(current, rowScale(rowOfRobot(current)));
-  if (current.activity === 'emerging' || current.activity === 'offstage') {
-    exitStation(loop, current);
-    return;
-  }
   const el = bodyOf(current.id);
-  if (el) place(el, { autoAlpha: 1, scale: 1 });
+  if (el) place(el, { autoAlpha: 1 });
   resume(loop, settle(loop, current));
 }
 
@@ -1116,7 +1026,6 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     sites: eligibleWorkSites(actorsOf(localeId), { backHosts: options.backHosts ?? BACK_HOSTS_ENABLED }),
     midground: getMidgroundSilhouettes(localeId),
     siteState: new Map(),
-    stations: getStations(localeId),
     baseNow,
     // Frozen at the pause's start while paused; otherwise wall time less every paused span.
     now: () => (pauseAtBase ?? baseNow()) - pausedSeconds,
@@ -1133,7 +1042,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
 }
 
 /**
- * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `station-*`, `slide-*` and `dissolve-*` timeline
+ * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `slide-*` and `dissolve-*` timeline
  * is killed and the site state, spots and last-bar deadlines cleared (they go with the run). A job in
  * progress is first run to its end without its callback, so the orbiters are back on their docks
  * and the bob at rest before they're unlocked.
@@ -1244,8 +1153,8 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
 
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
- * `'recalled'`: nothing on the spot (spec §1.4, §7.1 A18) — a swim swims on, a job, a bob or an
- * exit finishes, and the next decision (goOrWait) waits or leaves. `'active'`: offstage, the missed cue (missedCue);
+ * `'recalled'`: nothing on the spot (spec §1.4, §7.1 A18) — a swim swims on, a job, a bob or a
+ * slide out finishes, and the next decision (goOrWait) waits or leaves. `'active'`: offstage, the missed cue (missedCue);
  * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; hiding, it turns back
  * where it holds — at once while it holds there, else the slide reverses and it resumes at the reverse's end
  * (turnBackAtCover); bobbing, swimming to a job or working, its planned spot is let go and the leg goes on.
@@ -1293,8 +1202,9 @@ function turnBackAtCover(loop: LoopRun, robot: Robot): void {
 /**
  * A world-context robot body has mounted (Robot.tsx) — a real mount: a row switch no longer
  * re-mounts (Phase 53 Task 14). With the loop running for its locale, the loop adopts it. With none
- * yet (a power-on), Docked and Undocking robots are hidden at their station and emerging or offstage
- * ones hidden in place, so nothing shows for a frame before startWorkLoop adopts them.
+ * yet (a power-on, spec §1.6 "The world's first bar"), only an 'offstage' robot is hidden, where it
+ * is; the rest stay shown where they stand, so the still world under the veil already has the robots
+ * that are out at their sites. Nothing is written until startWorkLoop adopts them.
  */
 export function onRobotMounted(localeId: string, robotId: string): void {
   const robot = useLocaleStore.getState().getRobotById(localeId, robotId);
@@ -1304,12 +1214,7 @@ export function onRobotMounted(localeId: string, robotId: string): void {
     adopt(run, robot);
     return;
   }
-  if (isDockedOrUndocking(robot)) {
-    hideAtStation(localeId, robot, getStations(localeId));
-  } else if (robot.activity === 'emerging' || robot.activity === 'offstage') {
-    const el = bodyOf(robotId);
-    if (el) place(el, { autoAlpha: 0 });
-  }
+  if (robot.activity === 'offstage') hideWhereItIs(robot);
 }
 
 /** A site's runtime state, for tests and diagnostics. Undefined if never taken this run. */

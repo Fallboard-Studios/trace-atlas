@@ -140,7 +140,8 @@ interface SimulateOptions {
 }
 
 /**
- * The world with r1 (mounted, exiting its station) and two body-less companions on the other station.
+ * The world with r1 (mounted, Active and in view at a station's port, so adopt sends it to a site: roadmap 107 Task 23)
+ * and two body-less companions at the other port.
  * Returns the stepping controls and r1's trace.
  */
 function simulate(bpm: number, { company = false, start, song, bodies }: SimulateOptions = {}) {
@@ -335,7 +336,9 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       sim.castIn();
       expect(sim.runUntil(() => sim!.activity() === 'working', 4 * sim!.measureSeconds + 60)).toBe(true);
 
-      expect(hasSubsequence(sim.trace, ['emerging', 'transit', 'working', 'leaving', 'hiding', 'offstage', 'emerging', 'transit', 'working'])).toBe(true);
+      // Adopted in view (roadmap 107 Task 23): it decides where it stands, so its first activity is the swim to a site.
+      expect(sim.trace[0].activity).toBe('transit');
+      expect(hasSubsequence(sim.trace, ['transit', 'working', 'leaving', 'hiding', 'offstage', 'emerging', 'transit', 'working'])).toBe(true);
       // It goes home only once the tick has recalled it.
       const firstReturn = sim.trace.find((e) => e.activity === 'leaving')!;
       expect(firstReturn.docking).not.toBe('active');
@@ -343,9 +346,9 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       expect(sim.charging).toEqual([{ hidden: true, lit: COLOR }]);
       // Every job ran its full length — a recall mid-job lets it finish.
       for (const w of workStretches(sim.trace)) expect(w.length).toBeGreaterThanOrEqual(jobDuration(bpm) - 2 * DT);
-      // The decorator saw the first exit only (adopt's station arc, until roadmap 107 Task 23): the slide behind cover
-      // (Task 14) and the slide out (Tasks 18 to 21) carry no halo ripple.
-      expect(sim.decorate.mock.calls.map(([kind]) => kind)).toEqual(['spawn']);
+      // No halo ripple anywhere in the cycle: adopt plays no arc (roadmap 107 Task 23), and neither the slide behind
+      // cover (Task 14) nor the slide out (Tasks 18 to 21) carries one.
+      expect(sim.decorate).not.toHaveBeenCalled();
       if (bpm >= 110) {
         // A measure is shorter than a job here, so the recall lands mid-job.
         const recall = sim.trace.slice(recalledFrom).find((e) => e.docking === 'recalled')!;
