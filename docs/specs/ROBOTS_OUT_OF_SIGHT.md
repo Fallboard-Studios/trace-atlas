@@ -16,6 +16,9 @@ and the restate; its five open questions ruled the same day) and [the idea file]
 Roadmap [107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
 ahead of the audio overhaul's Stage 10 in [plan.md](../todo/plan.md). **Approved by Crawford 2026-12-24, with every
 recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing. No plan yet.**
+**Amended 2026-12-26 at Checkpoint B (§1.13, Crawford's rulings): a robot leaves after the music, not on its last bar.**
+It sings its last note, finishes its job, powers down and swims behind cover or past the edge. §1.13 replaces the
+leaving half of §1.2, §1.4, §1.5 steps 1 and 2, the dock's silence in §1.7, and §1.8's moment; each says so at its top.
 
 **Where the facts come from.** Everything marked **(code)** was read in the repo on 2026-12-24 at `main` = PR #716
 (`de4ee2bf`) while writing this spec. The idea file's figures (121 worlds, swim times, overlaps) were measured in a
@@ -143,6 +146,9 @@ This spec keeps whatever the board does today and only renames what it calls (§
 
 ### 1.2 What a viewer meets (the behaviour)
 
+> **Leaving replaced 2026-12-26 by §1.13** (what a viewer meets there). Coming back and the world's first bar stand,
+> with the slide out powered down (§1.13 step 5).
+
 A robot sent home keeps working while there is time. When no job fits, it bobs where it is. Late enough to arrive just
 before its last bar begins, it swims to a spot just beside something in its own row that can hide all of it, or to the
 world's left or right edge. Over its last bar, as its sound fades, it slides behind the cover (or past the edge) and
@@ -194,6 +200,9 @@ Returns `{ kind: 'cover' | 'edge', hidden: H, short: S }` as robot positions (`p
 boxes the loop holds for other robots in the same row (§1.4).
 
 ### 1.4 Leaving (`workLoop.ts`)
+
+> **Replaced 2026-12-26 by §1.13.** Built in Tasks 12 to 17d and removed by Phase 7c; kept here as the record of what
+> was built. Nothing below is the rule any more.
 
 **The last bar's time reaches the loop from the music.** The stage cue tick (§1.5) calls `workLoop.lastBarIn(robotId,
 seconds)` every sixteenth for each Recalled robot with a hold: the seconds from now until the cue tick before its hold's
@@ -247,6 +256,9 @@ ramps back over `EXIT_FADE_RECOVER_SECONDS` (`landOnActive` → `cancelExitFade`
 
 ### 1.5 The stage cue tick (`stageCues.ts`, renamed from `stationFadeSystem.ts`)
 
+> **Steps 1 and 2 replaced 2026-12-26 by §1.13** (step 1, the exit's roll; step 3, going home's cue). Step 3, the
+> slide out, stands, with its called-back branch (§1.13 step 6).
+
 The same `'16n'` transport repeat, started and stopped where it is today (`startLocaleSystems`,
 `tearDownPausedWorld`, `src/systems/worldTransition.ts`). A transport callback, so it may call the engine and the loop;
 the loop still never calls the engine. Per tick, with `at = positionAt(time)` and `tick = getTickSeconds(time)`:
@@ -266,6 +278,9 @@ the loop still never calls the engine. Per tick, with `at = positionAt(time)` an
    that sees it, so the slide ends when the entrance is heard either way.
 
 ### 1.6 Coming back (`workLoop.ts`)
+
+> **Amended 2026-12-26 by §1.13:** the slide out and the missed cue power the body up (step 5); a robot called back
+> while still in view (step 6); adopt of a robot going home (step 9).
 
 **The slide out** (`emergeOnBar(robotId, seconds)`), a no-op unless the loop is live for the robot, which is
 Undocking, `'offstage'` and not emerging:
@@ -309,6 +324,9 @@ at its position and decides; `'hiding'`: decides, which for a Recalled robot is 
 
 ### 1.7 The sound (`robotAudibility.ts`, `AudioEngine.ts`, `audioBudgetSystem.ts`)
 
+> **Amended 2026-12-26 by §1.13:** the fade is rolled per exit (step 1); the dock's silence begins at the dock,
+> whatever the activity (step 2), replacing the second bullet.
+
 - **Leaving: unchanged.** The fade is today's station fade, renamed: `scheduleStationFade` → `scheduleExitFade`,
   `cancelStationFade` → `cancelExitFade`, `hasStationFade` → `hasExitFade`, `STATION_FADE_MIN_STEPS` →
   `EXIT_FADE_MIN_STEPS`, `STATION_FADE_RECOVER_SECONDS` → `EXIT_FADE_RECOVER_SECONDS`. Same arithmetic, same
@@ -323,6 +341,8 @@ at its position and decides; `'hiding'`: decides, which for a Recalled robot is 
   the melody, `audioMode`.
 
 ### 1.8 The camera (`deckCamera.ts`)
+
+> **Amended 2026-12-26 by §1.13 step 8:** the follow ends at `'powering-down'`, in place of `'hiding'`.
 
 - **Lets go as the robot starts to slip behind:** `followSubject` ends the follow when its subject is `'hiding'` or
   `'offstage'` (or gone), in place of "Docked". A late robot still swimming while Docked stays followed.
@@ -349,6 +369,8 @@ at its position and decides; `'hiding'`: decides, which for a Recalled robot is 
 
 ### 1.10 The words (the intent's Q6; placeholders until UI Phase B)
 
+> **Amended 2026-12-26 by §1.13 step 10:** `hiding` goes; `powering-down` is added.
+
 Every word that speaks of a station or a dock changes, so nothing on screen claims a station that isn't there. The
 battery word and number stay. The `DockingState` values (`docked`, `undocking`, …) stay as code; only their words
 change. The `RobotActivity` values are renamed with their meaning (§7.1 A1), and the option keys follow them.
@@ -371,6 +393,9 @@ reads "… · Off shift · Off shift · 85%" (§7.2 Q1). `probe.band.statusLine`
 
 ### 1.11 The sim (`lifecycleSim.ts`)
 
+> **Replaced 2026-12-26 by §1.13 step 11:** the sim leaves by going home, and its report measures the time in view
+> after the music, not late members.
+
 `runLoopSim` moves to the new trips: `buildLoopWorld` returns the sites and each row's cover (from the same
 `cover.ts`, pure over the actors), the loop's decisions of §1.4 (fit, bob to the slack, leave), the spot search with
 spots held, the slide in on the last bar by today's door rule, and the slide out in the Undocking bar. `deriveStations`,
@@ -388,13 +413,121 @@ approves the wording at the docs task:
 |---|---|---|
 | `docs/ANIMATION_SYSTEM.md` | "the robots' swim, job, station-arc and layer-switch timelines (Phase 43)" | "the robots' swim, job, slide and layer-switch timelines (Phase 43, roadmap 107)" |
 | `docs/BUILDING_DESIGN.md` | "the robot-job hosts, work sites, coverage guarantee, station placement and midground silhouettes (Phase 43)" | "the robot-job hosts, work sites, coverage guarantee and midground silhouettes (Phase 43), and the cover a robot hides behind (roadmap 107)" |
-| `docs/ROBOT_LIFECYCLE.md` | "activity (the work loop on wall-clock time: work sites, charging stations, recall, the wait at the port and turn-back)" | "activity (the work loop on wall-clock time: work sites, working until it's time, leaving behind cover or by the edge on the last bar, the silent slide out in the Undocking bar, and turn-back)" |
+| `docs/ROBOT_LIFECYCLE.md` | "activity (the work loop on wall-clock time: work sites, charging stations, recall, the wait at the port and turn-back)" | "activity (the work loop on wall-clock time: work sites, going home after the music (the job finished, a pause, the power-down and the swim behind cover or past the edge), the silent slide out in the Undocking bar, powering up on the entrance, and a robot called back mid-leave)" (amended 2026-12-26, §1.13) |
 
 `docs/ROBOT_DESIGN.md`'s CLAUDE.md line names no station and stays; its halo section goes. The docs that describe
 stations follow: ROBOT_LIFECYCLE (Charging Stations, Recall, Turn-back, Roster Creation, Audibility, Mounts, Headless
 Sims), BUILDING_DESIGN, ANIMATION_SYSTEM, ROBOT_DESIGN, AUDIO_SYSTEM (the budget paragraph and the fade), and every
 other doc that names a station (LISTENING_BOARD, MELODY_SYSTEM, PERFORMANCE, POLYPHONY_GUIDE, PROCEDURAL_GENERATION,
 SESSION_STORAGE, SONG_SYSTEM, CONSOLE_THEMING: the plan lists each line).
+
+**Amended 2026-12-26 (§1.13 step 4):** CLAUDE.md's Visual Mapping guardrail names the power-down as the battery
+dimming overlay's deepest look, driven by the leave as well as the battery. Proposed: "Day/night lightness and battery
+dimming remain the first two overlay exceptions; a robot powering down on its way out of sight, and powering up as it
+comes back, wears the battery dim's deepest look, tweened, never a pop." Crawford approves the wording at the docs
+task, with the three lines above.
+
+### 1.13 Leaving after the music (amended 2026-12-26)
+
+**Why.** At Checkpoint B Crawford watched a large company leave at once: every robot got in position beside cover and
+slid behind on the same bar line, which looked unnatural. His ruling (2026-12-26): a robot sings its last note,
+finishes its job if it is doing one, powers down its lights, then swims behind the nearest building or past the
+nearest screen edge. The music no longer times the leave; the leave follows the music. His answers the same day:
+the power-down is the battery dim at its deepest; the last bar sometimes fades and sometimes plays to the end, by a
+seeded roll per exit; a small seeded pause spreads a group out; coming back mirrors it. The defaults stated with the
+questions stood: one swim straight into cover, no stop beside it; a robot on its way to a job does not start it; it
+is silent from its last note; a robot called back mid-leave goes back to work from where it is; a robot may still be
+swimming off when the next song starts.
+
+**What a viewer meets** (replaces §1.2's leaving). A robot sent home works and plays as before until its part ends on
+its hold's bar line: Recalled changes nothing the loop does. Some exits fade over the last bar; some play to the end,
+the last note ringing out on its own release. From the bar line the robot is silent. One at work finishes its job.
+Then, after a short pause of its own, it powers down over about a second (its lights and its facets' shading drop to
+the battery dim's deepest look) and swims, dark, straight in behind the nearest cover in its row or past the nearer
+edge, and is gone. Robots that were not working leave one by one, each after its own pause. Coming back is the
+mirror: a robot slides out dark in its Undocking bar, and its lights are full as its first note is heard.
+
+1. **The exit's roll** (`stageCues.ts`; replaces §1.5 step 2). On the first tick the cue sees of a Recalled robot's
+   last bar (`at.measure = hold − 1`) with at least `EXIT_FADE_MIN_STEPS` left, the exit is rolled:
+   `Alea(\`${localeId}:exit-fade:${hold}\`)() < EXIT_FADE_ODDS` (0.5) fades: `scheduleExitFade(id, time, left ×
+   tick)`, not for a soloed robot, ending on the bar line as before. Otherwise there is no fade, and the robot plays to
+   the end. Every robot whose hold ends on the same bar line shares the roll, so robots leaving together fade or play
+   out together. A thinning fade's groups leave on different bar lines and roll apart. A robot first seen with fewer
+   than `EXIT_FADE_MIN_STEPS` left plays to the end. A master fade sinks every robot to nothing on its last bar line
+   whatever the roll, through the song's share. The fade is the sound's alone: no `'hiding'` gate, no slide. A Solo
+   mid-fade cancels it, as before.
+2. **The dock's silence begins at the dock** (`robotAudibility.ts`, `audioBudgetSystem.ts`; replaces §1.7's second
+   bullet). `isDockMuted(docking)` is Docked or Undocking, whatever the activity. A robot finishing its job, pausing,
+   powering down, swimming off or sliding out is silent. An Active robot is heard wherever it is, such as a missed
+   cue's half-bar emergence. Solo beats the dock as before. The dock stops new notes (`mayRobotTrigger`), so a note
+   sounding at the bar line rings out its release; the plan's task checks that the budget, on dropping a docked robot
+   from its eligible list, does not cut that release. The budget key's activity bit goes.
+3. **Going home** (`workLoop.goHome(robotId, seconds, pause)`, called by the cue tick; replaces §1.4 and §1.5 step
+   1). The first tick that sees a Docked robot in view (not `'offstage'`, not already going home) calls it.
+   `seconds` is the time until its hold's bar line is heard: `(hold × 16 − at.sixteenth) × tick +
+   secondsUntilHeard(time)`, at least 0. `pause` is `Alea(\`${localeId}:go-home:${robotId}:${hold}\`)() ×
+   GO_HOME_PAUSE_MAX_SECONDS` (2). The loop then:
+   - **Stops taking work.** A robot working finishes its job (its orbiters fly home as ever). One in transit or
+     bobbing drops the swim or the bob at once and stands where it is; its site is released with no cooldown.
+   - **Pauses.** It waits, lit, until the later of `seconds` and its job's end, then `pause` more. Its activity is
+     `'powering-down'` from the moment it stops working or moving.
+   - **Powers down** over `POWER_DOWN_SECONDS` (1), through the body's power handle (step 4).
+   - **Swims off.** `findHideSpot` in its own row from its body's centre, `taken` = the spots the others hold; the
+     spot is held until `'offstage'`. Activity `'leaving'`; one swim at `SWIM_SPEED` straight to `hidden`, eased as
+     every swim (`createSwimTimeline`), with no stop at `short` and no row switch. At its end: `autoAlpha: 0`, the spot
+     let go, `'offstage'`.
+
+   Headless (no body), each step is a `timed` stand-in, as before. The loop reads no transport: the music's time
+   reaches it only through `seconds`, as the slide out's does.
+4. **Power** (the body; the battery dim's deepest look, reached by a tween). The world body registers a power handle
+   with `robotMotionRegistry.ts`, as `useOrbiterMotion` registers its lock: `down(seconds)`, `up(seconds)` and
+   `set(level)`. Its tween, a `'world'` timeline keyed `power-${robotId}`, takes the lights' opacity to the battery
+   dim's floor (0.1 of their level) and the facets' contrast to `GEM_BATTERY_CONTRAST_FLOOR`, and back. It writes
+   nothing to the store: the battery level and its tiers are untouched, and the deeper of the two dims shows. With no
+   world body (headless, a card, the avatar) there is no handle and nothing happens. Reduced motion: the same tween,
+   since it moves nothing. The Visual Mapping guardrail is amended to name it (§1.12).
+5. **Coming back, mirrored** (amends §1.6). The slide out places the body powered down (`set` to the floor) at
+   `hidden`, then powers it up over the slide's last `POWER_UP_SECONDS` (1), or over the whole slide if it is shorter,
+   so its lights are full as its first note is heard. The missed cue powers up over its half bar.
+6. **Called back mid-leave** (the cue's slide-out branch widened). An Undocking robot still in view:
+   - **Before it powers down** (finishing its job, or in its pause): it stops going home, stays lit and silent, and at
+     its job's end stands where it is. At `'active'` it decides from there.
+   - **Powering down or swimming off:** it stops where it is (the swim killed, its spot let go), is `'emerging'` in
+     place with no slide, and powers up to end on its entrance as heard. At `'active'` it decides from there.
+   - **`'active'` on a robot still dark** (the cue missed): it powers up over half a bar, heard, and decides.
+7. **What goes** (adds to §1.9):
+   - `lastBarIn` and the loop's `lastBarAt`.
+   - The Recalled decisions: the fit, the lazy search, the bob to the slack, the planned spots and the check on
+     arrival (`recallDecision.ts`'s `goOrWait` and `planOnArrival`, and whatever only they use).
+   - `leave`'s stop at `short`, `hideOnBar`, the reverse at cover (`turnBackAtCover`, `slideBack`), the `'hiding'`
+     activity and its word.
+   - The cue's step 1 and its `'hiding'` gate.
+   - The late robot's path: a Docked robot in view is now the ordinary leave.
+
+   `findHideSpot`'s `short` stays for the slide out. The fade (`scheduleExitFade`, `cancelExitFade`,
+   `EXIT_FADE_MIN_STEPS`) stays, called by the roll.
+8. **The camera** (amends §1.8). The follow ends when its subject is `'powering-down'`, `'leaving'` or `'offstage'`,
+   or gone. The pool keeps Active or Recalled robots that are none of those and not `'emerging'`.
+9. **Adopt** (amends §1.6's adopt). A Docked robot that is not `'offstage'` (it was going home) is shown powered down
+   where it is and goes home at once, with `seconds` and `pause` 0. An Undocking robot in view: step 6.
+10. **The words** (amends §1.10). Activity `powering-down`: Powering down / POWERING DOWN (a placeholder until UI
+    Phase B). `hiding` and its word go.
+11. **The sim** (replaces §1.11 and amends §5.3). `runLoopSim` leaves by step 3 and comes back by §1.6. Late members
+    are zero by construction, since nothing races the bar line, so the door report's baseline is no longer the bar.
+    Per tempo it reports: the seconds from silence to hidden (median, p90, longest); the robots still in view when
+    the next song's first note is heard; the robots called back mid-leave; the missed cues; the edge share; and the
+    most robots hidden on one spot. `offstageWhileVisible` stays pinned at 0.
+
+**Constants** (each one name, tuned at the gate): `EXIT_FADE_ODDS` 0.5, `GO_HOME_PAUSE_MAX_SECONDS` 2,
+`POWER_DOWN_SECONDS` 1, `POWER_UP_SECONDS` 1.
+
+**Boundaries** (add to §3). The leave's and the power's timelines call no engine (Strict Separation): the roll and the
+fade are the cue tick's, a transport callback. The power level is runtime only, in the tween, never in Zustand.
+Seeded draws use `Alea` keys of their own, so no other draw moves.
+
+**The gate** (amends §5.4). A large company leaving at once reads as a shift ending, one by one, with no line-up; the
+power-down reads at 40 and 160 BPM; the mix of faded and played-out exits sounds right (`EXIT_FADE_ODDS` tuned); the
+slide out's lights are full on the first note; nothing pops.
 
 ---
 
@@ -466,7 +599,8 @@ docs/specs/ROBOTS_OUT_OF_SIGHT.md         # an "As built" section
 **Ask first**
 
 - A new drawn layer, a new piece of art, or a robot moving to the other row to hide.
-- Any change to the fade's rule, its length or its half-bar boundary.
+- Any change to the fade's rule, its length or its half-bar boundary. (Crawford changed the rule on 2026-12-26: a seeded
+  roll per exit, §1.13 step 1.)
 - A slack in the fit or a trip estimate other than §1.4's.
 - Keeping any piece of the station or the halo.
 - Renaming a `DockingState` value.
@@ -617,6 +751,8 @@ checkpoint.
 
 ### 5.4 Gate: Crawford's eye (stop)
 
+> **Amended 2026-12-26:** the leaving bullets below are §1.13's gate.
+
 From the intent: he watches a song ending and a song start in a dense world, a habitat world and a construction world,
 at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
 
@@ -648,6 +784,9 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
 ## 7. Assumptions and Open Questions
 
 ### 7.1 Assumptions (defaults the plan builds on; each Crawford's to veto)
+
+> **Amended 2026-12-26 (§1.13):** A2, A3, A4, A5 and A9 went with §1.4's deadline. A13's planned spot goes; spots are
+> held while `'leaving'` and `'emerging'`.
 
 - **A1. The activity values are renamed, the docking values are not.** `'charging'` → `'offstage'`, `'exiting'` →
   `'emerging'`, `'returning'` → `'leaving'`, `'entering'` → `'hiding'`: each now means something else (no charging,

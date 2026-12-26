@@ -2138,10 +2138,8 @@ file Slice C rewrites in part.
       `Scenery.tsx` and `gemShape.tsx`; `build` clean (the standing chunk-size and dynamic-import notes). `npm test`:
       412 files, 17,880 passed, 1 skipped, 0 failed, in 326 s; exit 1 from one unhandled error, the known
       `onTaskUpdate` worker timeout (backlog 66), the same in a JSON-reporter run and a default-reporter run.
-- [ ] In the dev server with `?debug`: a fresh page shows the robots that are out at their sites under the veil; a
-      song ending and a song start watched in the console's robot lines (`docking/activity`); no robot visible while
-      `'offstage'`; an Undocking robot silent (the Deck's "n of m", its mode light dark) until its entrance (spec
-      §5.3).
+- **Moved to Checkpoint B2 (2026-12-26).** The dev-server look waits for Phase 7c, since the leave it would watch
+  changed: Crawford, watching a large company leave at once, found it "too unnatural" (spec §1.13).
 - [x] `/checkpoint-review` of Tasks 18 to 24a (23a included) in a fresh session. **Done (2026-12-25), at `919f061a`
       (`81f6b4d6..919f061a`):** APPROVE, nothing required.
       - Considers: the slide out's cover search runs in the cue tick's transport callback, once per robot cued, a
@@ -2168,11 +2166,296 @@ file Slice C rewrites in part.
       Crawford: "I accept the numbers." No task asked for; neither option (A, B) is built, the sparser worlds stay
       untimed, and the whole-tick `perf:trace` stays the second review's suggestion for Gate 1, not a written step.
 
+### Phase 7c: Leaving after the music (ruled 2026-12-26, spec §1.13)
+
+Crawford watched a large company leave at once and found it "too unnatural": every robot got in position beside
+cover and slid behind on the same bar line. His ruling: a robot sings its last note, finishes its job if it is doing
+one, powers down its lights, then swims behind the nearest building or past the nearest screen edge. His answers:
+the power-down is the battery dim at its deepest; each exit's bar line rolls fade or play to the end from the seed; a
+seeded pause of 0 to 2 s spreads a group; coming back mirrors it. Spec §1.13 is the rule. These tasks replace the
+deadline Tasks 12 to 17d built (§1.4) with the leave after the music. The order keeps the suite green at each step:
+first the silence, then the power handle, then `goHome` on its own, then the switch that uses them, then the way back,
+the camera and adopt. The old code is deleted last, once nothing reaches it.
+
+- [ ] **Task 24g: `robotAudibility.ts`, `audioBudgetSystem.ts` — the dock's silence begins at the dock**
+
+  **Description:** `isDockMuted(docking)` is Docked or Undocking, whatever the activity (spec §1.13 step 2). Its
+  `activity` parameter goes, and so does `isOutOfSight`'s use in the budget's key, which reads the docking alone.
+  Every caller is updated: `isRobotAudible`, `isRobotEmitting`, `companySeats.ts`, `boardWorld.ts`,
+  `audioBudgetSystem.ts`. If `activity` is left unused in `isRobotAudible`'s signature, it goes too, with its callers.
+  Today's late robot (Docked, still `'leaving'` or `'hiding'`) becomes silent at the dock. Run `boardWorld.test.ts`
+  and say in the Done note what the board's report now shows for a Docked robot in view.
+
+  **Proof:** RED test —
+  - `src/utils/robotAudibility.test.ts`: `isDockMuted` is true for Docked and Undocking in every activity, and false
+    for Active and Recalled in every activity; Mute and Solo as before; an Active `'emerging'` robot (a missed cue) is
+    heard.
+  - `src/systems/audioBudgetSystem.test.ts`: a Docked `'leaving'` robot is in `mutedIds`; the key does not change on
+    an activity move alone.
+
+  **Acceptance criteria:**
+  - [ ] Nothing reads an activity to decide the dock's silence.
+  - [ ] `boardWorld.test.ts` passes, and the Done note says what its report shows now.
+
+  **Mutants:** Undocking left out; the old `isOutOfSight` gate kept for Docked; the key still carrying the activity
+  bit.
+
+  **Verification:** `npx vitest run src/utils/robotAudibility.test.ts src/systems/audioBudgetSystem.test.ts
+  src/engine/companySeats.test.ts src/board/boardWorld.test.ts src/systems/stageCues.test.ts
+  src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 24f.
+
+  **Files:** `src/utils/robotAudibility.ts`, `src/utils/robotAudibility.test.ts`, `src/systems/audioBudgetSystem.ts`,
+  `src/systems/audioBudgetSystem.test.ts`, `src/engine/companySeats.ts`, `src/board/boardWorld.ts`, and the callers
+  `build:types` names
+
+  **Estimated scope:** S
+
+- [ ] **Task 24h: `robotMotionRegistry.ts`, the world body — the power handle**
+
+  **Description:** The world body registers a power handle with the motion registry, as `useOrbiterMotion` registers
+  its lock (spec §1.13 step 4): `down(seconds)`, `up(seconds)` and `set(level)`, level 1 lit and 0 at the floor. Its
+  tween is a `'world'` timeline keyed `power-${robotId}`, killed on unmount. It takes the lights' opacity to 0.1 of
+  their level and the facets' contrast to `GEM_BATTERY_CONTRAST_FLOOR`, and back, with no React render per frame and
+  nothing written to the store. The battery tiers still apply, and the deeper of the two dims shows. Cards and the
+  avatar register nothing. Reduced motion uses the same tween. This task's first finding goes in its Done note: how
+  the facets' contrast is tweened (for example a facet-shading layer's opacity, or a CSS variable the palette reads).
+  If neither works without a per-frame render, stop and ask. `POWER_DOWN_SECONDS` and `POWER_UP_SECONDS` (1 each)
+  join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/animation/robotMotionRegistry.test.ts`: a power handle registered for a robot is returned for it, and
+    unregistered on unmount.
+  - The body's hook test, real GSAP (the `useGSAP` recipe: `gsap.registerPlugin(useGSAP)`): `down(1)` brings the
+    lights' opacity to 0.1 of their level after 1 s and the facets to the floor; `up(1)` brings them back; `set(0)` is
+    immediate; a card or avatar registers nothing; unmount kills `power-${id}`.
+
+  **Acceptance criteria:**
+  - [ ] No Zustand write and no per-frame React render from the tween.
+  - [ ] The battery dim and the power dim combine as the deeper of the two.
+  - [ ] The way the facets are tweened is in the Done note.
+
+  **Mutants:** the tween writing the store; `set` tweening; the handle registered for a card.
+
+  **Verification:** `npx vitest run src/animation/robotMotionRegistry.test.ts` and the hook's test;
+  `src/components/robot/RobotBody.test.tsx` if it exists.
+
+  **Dependencies:** Task 24g.
+
+  **Files:** `src/animation/robotMotionRegistry.ts` and its test, a hook beside `useOrbiterMotion` and its test,
+  `src/components/robot/RobotBody.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 24i: `workLoop.ts` — `goHome`: finish, pause, power down, swim off**
+
+  **Description:** A new export, `goHome(robotId, seconds, pause)` (spec §1.13 step 3). It is a no-op unless the loop
+  is live for the robot, which must be Docked, in view and not already going home. A working robot finishes its job.
+  One in transit or bobbing stops where it is, its site released with no cooldown. It waits, lit, until the later of
+  `seconds` and its job's end, then `pause` more, as `'powering-down'`. It powers down over `POWER_DOWN_SECONDS`
+  (`getPowerHandle(id)?.down`). Then it searches `findHideSpot` in its own row from its body's centre, with the others'
+  spots taken, holds the spot, and is `'leaving'` for one swim straight to `hidden`. At the swim's end: `autoAlpha: 0`,
+  the spot let go, `'offstage'`. Headless, each step is `timed`. The new activity `'powering-down'` joins
+  `RobotActivity`, with a placeholder word in `probe.ts` (Powering down / POWERING DOWN) and its `ACTIVITY_LABELS`
+  entry. Nothing calls `goHome` yet: Task 24j wires it.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`, a `goHome` suite on a fake clock:
+  - A working robot is `'working'` until its job ends, then `'powering-down'`.
+  - A robot in transit stops and releases its site with no cooldown.
+  - The pause runs from the later of `seconds` and the job's end.
+  - The power handle's `down` is called once, before the swim.
+  - The swim goes to `hidden` in the robot's own row with no stop at `short`; the spot is held until `'offstage'`, so
+    a second robot going home gets another.
+  - The end sets `autoAlpha: 0` and writes `'offstage'`.
+  - A no-op for a robot that is Active, Recalled, `'offstage'` or already going home.
+  - The "never touches AudioEngine through a full cycle" pin passes with `goHome` in the cycle; `stopWorkLoop` kills
+    the leg and clears the spot.
+
+  **Acceptance criteria:**
+  - [ ] `goHome` reads no transport; its timelines call no engine.
+  - [ ] `content.test.ts` passes with the new word.
+
+  **Mutants:** the pause counted from `seconds` alone, ignoring the job; the swim stopping at `short`; the spot not
+  held; a transit robot starting its job.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/content/content.test.ts src/systems/siteChoice.test.ts`
+
+  **Dependencies:** Task 24h.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/types/Robot.ts`,
+  `src/content/copy/probe.ts`, `src/data/robotSelectionConfig.ts`, `src/constants/index.ts`
+  (`GO_HOME_PAUSE_MAX_SECONDS`)
+
+  **Estimated scope:** M
+
+- [ ] **Task 24j: `stageCues.ts`, `workLoop.ts` — the switch: the exit's roll and going home**
+
+  **Description:** The cue tick stops calling `lastBarIn` and `hideOnBar` (spec §1.13 steps 1 and 3):
+  - **The roll.** On the first tick it sees of a Recalled robot's last bar with at least `EXIT_FADE_MIN_STEPS` left,
+    `Alea(\`${localeId}:exit-fade:${hold}\`)() < EXIT_FADE_ODDS` (0.5) starts `scheduleExitFade` to the bar line (not
+    for a soloed robot); otherwise there is no fade. A Solo mid-fade cancels it.
+  - **Going home.** The first tick that sees a Docked robot in view calls `goHome(id, seconds, pause)`, with `seconds`
+    to its hold's bar line as heard and `pause` its seeded draw over `GO_HOME_PAUSE_MAX_SECONDS`.
+
+  In the loop, a Recalled robot is decided as an Active one: `next()` and the arrival check take no Recalled branch.
+  The old code is unreachable from here and goes in Task 24n. One check for the play-out: a note sounding at the bar
+  line rings out its release when the budget drops the docked robot. Read `audioBudgetSystem.ts`'s path for a robot
+  leaving its eligible list. If it cuts the voice, stop and ask before changing the budget.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: robots with one hold share one roll; two holds can differ; a roll under the odds
+    fades over the last bar and one over plays out (no `scheduleExitFade`); fewer than `EXIT_FADE_MIN_STEPS` left
+    means no fade; a soloed robot gets no fade; a Docked robot in view gets one `goHome` with `seconds` to the bar
+    line as heard and its seeded `pause`, and none once it is going home or `'offstage'`; no `lastBarIn` and no
+    `hideOnBar` is called.
+  - `src/systems/workLoop.test.ts`: a Recalled robot takes a job as an Active one does, with no fit to a deadline.
+
+  **Acceptance criteria:**
+  - [ ] What the budget does to a docked robot's release is in the Done note.
+  - [ ] `workLoop.integration.test.ts` runs a song ending through to `'offstage'` by the new path.
+
+  **Mutants:** the roll keyed per robot (a group splits); the fade kept for every exit; `goHome` called before the
+  dock; the pause left out.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/audioBudgetSystem.test.ts src/engine/AudioEngine.test.ts`
+
+  **Dependencies:** Task 24i.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/workLoop.ts`,
+  `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`, `src/constants/index.ts`
+  (`EXIT_FADE_ODDS`)
+
+  **Estimated scope:** M
+
+- [ ] **Task 24k: `workLoop.ts`, `stageCues.ts` — coming back powered down, and called back mid-leave**
+
+  **Description:** Spec §1.13 steps 5 and 6.
+  - The slide out sets the body to the floor at `hidden` and powers it up over the slide's last `POWER_UP_SECONDS`, or
+    over the whole slide if it is shorter, ending on the entrance as heard.
+  - The missed cue powers up over its half bar.
+  - The cue's slide-out branch widens to an Undocking robot still in view. Before it powers down, it stops going home
+    and stands, lit, where its job or pause ends. Powering down or swimming off, it stops where it is (swim killed,
+    spot let go), is `'emerging'` in place with no slide, and powers up to end on its entrance.
+  - At `'active'`, either decides from where it is.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts` and `src/systems/stageCues.test.ts`:
+  - The slide out calls `set(0)` before it shows the body, and `up` with the right seconds and start.
+  - A slide shorter than `POWER_UP_SECONDS` powers up over its whole length.
+  - The missed cue's `up` runs over half a bar.
+  - Each called-back case behaves as described, with its spot let go.
+  - The cue sends an Undocking robot in view one cue.
+
+  **Acceptance criteria:**
+  - [ ] The power-up ends on the entrance as heard in every path.
+
+  **Mutants:** the power-up starting at the slide's start; a called-back robot swimming on into cover; the spot kept.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/stageCues.test.ts
+  src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 24j.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/stageCues.ts`,
+  `src/systems/stageCues.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 24l: `deckCamera.ts` — the camera lets go as the robot powers down**
+
+  **Description:** Spec §1.13 step 8. `followSubject` ends the follow when its subject is `'powering-down'`,
+  `'leaving'` or `'offstage'`, or gone, in place of `'hiding'`. The pool keeps Active or Recalled robots that are none
+  of those and not `'emerging'`.
+
+  **Proof:** RED test — `src/animation/deckCamera.test.ts`: the follow ends at `'powering-down'`; a Docked robot still
+  `'working'` (finishing its job) stays followed; the pool leaves out the four activities.
+
+  **Acceptance criteria:**
+  - [ ] `isOutOfSight` in `deckCamera.ts` names the new set.
+
+  **Mutants:** `'powering-down'` left out of the follow's end; `'leaving'` left in the pool.
+
+  **Verification:** `npx vitest run src/animation/deckCamera.test.ts`
+
+  **Dependencies:** Task 24i.
+
+  **Files:** `src/animation/deckCamera.ts`, `src/animation/deckCamera.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 24m: `workLoop.ts` — adopt a robot that was going home**
+
+  **Description:** Spec §1.13 step 9. Adopt (a power-on or a real re-mount) finds a Docked robot that is
+  `'powering-down'` or `'leaving'`. It is shown powered down (`set(0)`) where it is and goes home at once, with
+  `seconds` and `pause` 0. An Undocking robot in view is handled as in Task 24k.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`, the adopt suite: each case above, the robot shown dark and
+  `'leaving'` toward a fresh spot; an Undocking `'leaving'` robot stops and waits for its entrance.
+
+  **Acceptance criteria:**
+  - [ ] No adopt case shows a lit body that then goes dark.
+
+  **Mutants:** an adopted robot going home lit; the pause kept on adopt.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 24k.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 24n: the deadline's code — deleted**
+
+  **Description:** Spec §1.13 step 7. Deleted, now that nothing reaches them since Task 24j:
+  - `lastBarIn` and `lastBarAt`.
+  - `recallDecision.ts`'s `goOrWait`, `planOnArrival` and what only they use: the fit, the lazy search, the bob to
+    the slack, the planned spots, `PLANNING`.
+  - `leave`'s stop at `short`, `hideOnBar`, `turnBackAtCover`, `slideBack`.
+  - The `'hiding'` activity, its word and its label.
+  - The cue's `'hiding'` gate.
+
+  What remains of `recallDecision.ts` (the slide out's choice) is renamed for what it holds, or moved back beside its
+  caller if it is small. The tests of deleted code go with it.
+
+  **Proof:** No test (it only deletes). The suite green, `build:types` and lint clean, and a search for each deleted
+  name finding nothing outside the spec's record.
+
+  **Acceptance criteria:**
+  - [ ] No caller left of any deleted name.
+  - [ ] `content.test.ts` passes without the `'hiding'` word.
+
+  **Verification:** `npm run build:types`, `npm run lint`, `npx vitest run src/systems src/animation src/utils
+  src/content`
+
+  **Dependencies:** Tasks 24j to 24m.
+
+  **Files:** `src/systems/recallDecision.ts` (renamed or folded) and its test, `src/systems/workLoop.ts` and its
+  tests, `src/systems/stageCues.ts`, `src/types/Robot.ts`, `src/content/copy/probe.ts`,
+  `src/data/robotSelectionConfig.ts`
+
+  **Estimated scope:** M
+
+### Checkpoint B2: leaving after the music
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] In the dev server with `?debug`:
+  - A fresh page shows the robots that are out at their sites under the veil.
+  - A song ending and a song start watched in the console's robot lines (`docking/activity`): each robot finishes its
+    job, pauses, goes `'powering-down'`, then `'leaving'`, then `'offstage'`.
+  - No robot visible while `'offstage'`.
+  - A robot silent from its dock and while Undocking (the Deck's "n of m", its mode light dark) until its entrance
+    (spec §5.3, §1.13).
+- [ ] `/checkpoint-review` of Tasks 24g to 24n in a fresh session.
+
 ### GATE 1: a first look — STOP, Crawford's eye
 The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
-one song ending and one song start on desktop, at about 40 and 160 BPM, and says only whether the slide reads as
-"went somewhere" and whether anything pops. Anything he asks for is written as a new task before Slice C. Then his
-PR.
+one song ending and one song start on desktop, at about 40 and 160 BPM, and a large company leaving at once. He says
+whether the leave reads as a shift ending (one by one, no line-up), whether the power-down reads, whether the mix of
+faded and played-out exits sounds right, whether the slide out's lights are full on the first note, and whether
+anything pops (spec §1.13's gate). The four constants are tuned here. Anything he asks for is written as a new task
+before Slice C. Then his PR.
 
 ---
 
@@ -2190,6 +2473,16 @@ PR.
   the station occupancy, `STATION_ARC_SECONDS` and the events' `stationId` go from the sim.
   `chargingWhileVisible` becomes `offstageWhileVisible`. The door wait is the seconds a robot stands at `short`
   before its slide.
+
+  **Amended 2026-12-26 (spec §1.13 step 11; supersedes the 2026-12-25 amendment below and the leaving in the
+  Description):** the sim leaves by going home: at its dock a robot finishes its job, pauses its seeded pause (the
+  same draw as the cue's, from one exported function), powers down for `POWER_DOWN_SECONDS`, and swims straight to
+  `hidden` with the spots held. A Recalled robot works as an Active one. The decisions and the fit no longer exist
+  (Task 24n), so nothing of `recallDecision.ts` is read but the slide out's choice (Task 26). The door wait goes.
+  Proof's "a recalled robot with time works a job that fits" becomes "a robot working at its dock finishes its job
+  before `'powering-down'`". Mutants: the sim leaving at recall; the spots not held; the pause left out; a robot counted
+  `'offstage'` before its swim ends. The first acceptance criterion reads: the sim's leave is §1.13 step 3's, its
+  pause from the cue's function, with no copy.
 
   **Amended 2026-12-25 (Checkpoint B's review, Consider 2):** the decisions are `recallDecision.ts`'s (Task 24a), not a
   copy of spec §1.4.
@@ -2239,6 +2532,15 @@ PR.
   `formatOutOfSightReport(rows)` prints, per tempo: late members and share, missed cues, the wait at `short`
   (median, p90, longest), trip seconds (median, p90, longest), the edge share, the most on one spot (spec §1.11,
   §5.3).
+
+  **Amended 2026-12-26 (spec §1.13 step 11):** `LoopSimResult` adds, in place of the door wait and late members: the
+  seconds from silence to hidden for every leave (`inViewAfterSeconds`), the robots still in view when the next song's
+  first note is heard (`inViewAtNextSong`), the robots called back mid-leave (`calledBackMidLeave`), the missed cues
+  (`lateEntrances`), the edge's count (`edgeLeaves`) and the most robots hidden on one spot (`mostOnOneSpot`).
+  `formatOutOfSightReport(rows)` prints per tempo: seconds in view after silence (median, p90, longest), in view at the
+  next song, called back mid-leave, missed cues, the edge share, the most on one spot. The trip seconds stay as part
+  of the seconds in view. Proof: every leave has its seconds recorded; the counts add up to the events; a world whose
+  break is shorter than a leave counts a robot in view at the next song.
 
   **Amended 2026-12-25 (Checkpoint B's review, Consider 2):** the first site and the spot are chosen as the loop's
   `slideOut` chooses them (a ready site by `chooseAmong`, else the nearest site's park, then `planFromPark`). That
@@ -2291,9 +2593,15 @@ PR.
   **Estimated scope:** S
 
 ### GATE 2: the numbers — STOP, Crawford's read
-Late members at each tempo no worse than the baseline (spec §7.2 Q3; no number is pinned in a test). He also reads
-the missed cues, the wait at `short`, the trips and the edge share. A slack in the fit, if he wants one, is a new
-task here (spec §3 "Ask first"), before anything is deleted.
+**Amended 2026-12-26 (spec §1.13 step 11):** late members are zero by construction, so Task 1's baseline is history,
+not the bar. He reads, per tempo, the seconds a robot is in view after its music, the robots still in view when the
+next song starts, the robots called back mid-leave, the missed cues and the edge share; no number is pinned in a
+test. A change to the pause, the power-down or the edge preference, if he wants one, is a new task here, before
+anything is deleted.
+
+*As first written:* late members at each tempo no worse than the baseline (spec §7.2 Q3; no number is pinned in a
+test). He also reads the missed cues, the wait at `short`, the trips and the edge share. A slack in the fit, if he
+wants one, is a new task here (spec §3 "Ask first"), before anything is deleted.
 
 ### Phase 9: What goes
 
@@ -2433,6 +2741,9 @@ task here (spec §3 "Ask first"), before anything is deleted.
   `robotSelectionConfig.test.ts` pins the old words and the activities' human labels as seven distinct ones: its
   expectations move to the new words, and the distinct count for the human labels to six (two read "Heading off").
 
+  **Amended 2026-12-26 (spec §1.13 step 10):** `hiding` and its words are gone (Task 24n), and `powering-down`
+  ("Powering down" / "POWERING DOWN") is already in, from Task 24i. The human labels stay seven and distinct.
+
   **Proof:** Look — a robot's screen and a roster tile in the dev server, through one robot's leaving and coming
   back: no word names a station, a dock, a berth or charging; the battery word and number are as before. Copy only:
   no new test; the existing config test is updated to the new words.
@@ -2547,6 +2858,12 @@ looked at again before the docs.
   **Description:** The three lines of spec §1.12's table (ANIMATION_SYSTEM, BUILDING_DESIGN, ROBOT_LIFECYCLE), as
   proposed there. Crawford approves or changes the wording before the commit (ruled 2026-12-24: "update CLAUDE.md";
   Claude proposes, he approves). The Visual Mapping guardrail names no station and is not touched.
+
+  **Amended 2026-12-26 (spec §1.12, §1.13 step 4):** the Visual Mapping guardrail also changes, to name the power-down
+  as the battery dim's deepest look (the wording proposed in spec §1.12). The task title's "three reference lines"
+  becomes three lines and the guardrail, and the acceptance criterion counts four. This task stays a STOP for his
+  wording. Task 24h builds the power-down first: his ruling ("Battery dim, full", 2026-12-26) allows it, and the
+  guardrail's wording follows here.
 
   **Proof:** Read — Crawford's, of the three lines.
 
