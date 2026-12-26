@@ -2047,6 +2047,72 @@ branch of their own.
   `workSites`, `siteChoice`, `recallDecision`, `gem/polygon` or `sceneToOrbiterLocal` in `src/`. Verification: 891
   passed; lint 0 errors (the 4 known warnings); `build:types` clean. Review: APPROVE, no findings.
 
+### Phase 7b: The second review's follow-ups (Checkpoint B's review of Tasks 18 to 24d, 2026-12-26: APPROVE)
+
+The second review read Tasks 18 to 24d as one diff and found nothing required. Crawford asked for its Consider and the
+nits worth fixing (2026-12-26: "take care of the consider item and any nits you deem worthy of fixing"): Tasks 24e and
+24f. The other nit, splitting `workLoop.test.ts` (4,769 lines) as Task 24a split the source, is left: it is churn in a
+file Slice C rewrites in part.
+
+- [ ] **Task 24e: `siteChoice.ts` — a robot coming out holds its job**
+
+  **Description:** `heldJobs` counts the jobs of other Active robots that are `'emerging'`, `'transit'`, `'working'` or
+  `'waiting'`. `'emerging'` stood for the station arc, which ran once the robot was Active. The slide out runs in the
+  Undocking bar (spec §1.6), so a robot coming out is Undocking and its job counts for nobody. A group comes out whole on
+  one bar line, its robots cued on one tick in roster order (Task 20), so each slide out's `chooseNextSite` reads none of
+  the jobs the robots cued before it took: a group of robots with no job can all draw one job while another job has a
+  free site. The world's first bar spreads its jobs (Task 24c); the slide out should too. `heldJobs` also counts an
+  Undocking robot that is `'emerging'`: it holds its first site and job from the slide's start (§7.1 A15). Docked and
+  Recalled robots, and an Undocking robot in any other activity, still hold nothing. A robot coming out toward the
+  nearest park with nothing held (Task 19), or held in view after a re-mount (Task 23a), keeps the job it last worked,
+  and that job counts, as it does for an Active robot that waits or swims to a park holding no site. The sim never has a
+  robot `'emerging'` while Undocking (its station arc runs on the Active bar), so its numbers do not move. Spec §1.6
+  step 1 names the held jobs.
+
+  **Proof:** RED test —
+  - `src/systems/siteChoice.test.ts`: `heldJobs` collects the job of an Undocking `'emerging'` robot; an Undocking
+    `'offstage'`, `'leaving'` or `'hiding'` robot holds nothing; a Docked or Recalled `'emerging'` robot holds nothing
+    (the "not Active" test re-pinned, its Undocking `'emerging'` case moved to the new test).
+  - `src/systems/workLoop.test.ts`, in the emergeOnBar suite: two Undocking `'offstage'` robots with no job, cued one
+    after the other as one tick cues them, in a world of two sites with one job and a third with another, `rand` 0: the
+    first takes the shared job, the second the other job, though the shared job still has a free site.
+
+  **Acceptance criteria:**
+  - [ ] A group cued on one tick spreads its jobs while a job with a free site is unheld.
+  - [ ] Spec §1.6 step 1 names an Undocking `'emerging'` robot's job among the held jobs.
+  - [ ] `lifecycleSim.test.ts` passes unmodified.
+
+  **Mutants:** the Undocking branch removed; every Undocking robot counted, whatever its activity; `'emerging'` counted
+  whatever the docking.
+
+  **Verification:** `npx vitest run src/systems/siteChoice.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/stageCues.test.ts src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** Task 24d.
+
+  **Files:** `src/systems/siteChoice.ts`, `src/systems/siteChoice.test.ts`, `src/systems/workLoop.test.ts`,
+  `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 24f: `workLoop.ts` — `nearestSite`'s comment**
+
+  **Description:** No behaviour. Since Task 24d `nearestSite` is `siteChoice.ts`'s `nearest` over the run's sites, so its
+  docblock's "(ties to the earlier, as chooseNextSite's nearest)" describes a copy that is gone. It says what it calls.
+
+  **Proof:** Read: a comment. No test.
+
+  **Acceptance criteria:**
+  - [ ] Only the comment changes.
+
+  **Verification:** `npm run build:types`, `npm run lint`.
+
+  **Dependencies:** Task 24d.
+
+  **Files:** `src/systems/workLoop.ts`
+
+  **Estimated scope:** XS
+
 ### Checkpoint B: the moves
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] In the dev server with `?debug`: a fresh page shows the robots that are out at their sites under the veil; a
@@ -2068,6 +2134,13 @@ branch of their own.
       - Seen, left for Gate 1 and the sim: a late robot that hides on its Undocking bar's last tick is cued with about
         the audio lead, so it slides out in about a tenth of a second, with no half-bar floor as the missed cue has.
       - Ran: `build:types` clean; lint 0 errors, the 4 known warnings; the eight test files the tasks name, 984 passed.
+      - **A second review, of Tasks 18 to 24d, 2026-12-26, at `364f811b` (`81f6b4d6..364f811b`):** APPROVE, nothing
+        required. Consider: a group cued on one tick does not spread its jobs, since `heldJobs` counts only Active
+        robots (raised in Task 18's Done note; Task 24e). Nits: `nearestSite`'s docblock (Task 24f); `workLoop.test.ts`
+        not split as the source was (left). FYI: Task 24b's numbers time the searches, not the whole tick (no body
+        work, no React render of the writes, sparser worlds untimed); a `perf:trace` of a group entrance at Gate 1
+        would close it. Three mutants run, all killed. Ran: `build:types` clean; lint 0 errors, the 4 known warnings;
+        the nine test files the tasks name, 1,039 passed.
 - [ ] Task 24b's numbers read by Crawford; any task they ask for written before Gate 1.
 
 ### GATE 1: a first look — STOP, Crawford's eye
