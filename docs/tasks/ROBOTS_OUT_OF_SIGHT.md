@@ -2355,7 +2355,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - `endHome` does not drop `lastBarAt`, which `lastBarIn`'s docblock says goes at `'offstage'`. Nothing reaches this
     before 24j, and 24n deletes `lastBarAt`.
 
-- [ ] **Task 24j: `stageCues.ts`, `workLoop.ts` — the switch: the exit's roll and going home**
+- [x] **Task 24j: `stageCues.ts`, `workLoop.ts` — the switch: the exit's roll and going home**
 
   **Description:** The cue tick stops calling `lastBarIn` and `hideOnBar` (spec §1.13 steps 1 and 3):
   - **The roll.** On the first tick it sees of a Recalled robot's last bar with at least `EXIT_FADE_MIN_STEPS` left,
@@ -2378,8 +2378,8 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - `src/systems/workLoop.test.ts`: a Recalled robot takes a job as an Active one does, with no fit to a deadline.
 
   **Acceptance criteria:**
-  - [ ] What the budget does to a docked robot's release is in the Done note.
-  - [ ] `workLoop.integration.test.ts` runs a song ending through to `'offstage'` by the new path.
+  - [x] What the budget does to a docked robot's release is in the Done note.
+  - [x] `workLoop.integration.test.ts` runs a song ending through to `'offstage'` by the new path.
 
   **Mutants:** the roll keyed per robot (a group splits); the fade kept for every exit; `goHome` called before the
   dock; the pause left out.
@@ -2394,6 +2394,48 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   (`EXIT_FADE_ODDS`)
 
   **Estimated scope:** M
+
+  **Done (2026-12-26):** The cue tick no longer calls `lastBarIn` or `hideOnBar`. **The roll:** on the first tick it
+  sees of a Recalled robot's last bar (`hold − 1`) with `left ≥ EXIT_FADE_MIN_STEPS`, the exit is rolled with
+  `Alea(\`${localeId}:exit-fade:${hold}\`)() < EXIT_FADE_ODDS` (0.5, new in the constants). A robot not soloed fades
+  over the `left` sixteenths. A runtime `rolled` map (robot id → hold, cleared on start and stop) holds the roll to that
+  first tick, so a Solo that comes off later in the bar, or after cancelling the fade, starts none. A Solo mid-fade
+  still cancels, timed at the tick. **Going home:** a Docked robot in view (not `'offstage'`, not `goingHome`, a new
+  workLoop export reading `homeward`) gets one `goHome`. The lifecycle clears `dockingHoldUntilMeasure` on the Docked
+  landing (`robotSystems.ts`), so "its hold's bar line" is read as the bar line the tick's measure began on:
+  `seconds = max(0, (at.measure × 16 − at.sixteenth) × tick + lead)`, and `pause` is keyed
+  `${localeId}:go-home:${id}:${at.measure}`. This is the spec exactly for a robot first seen in its docking bar. One seen
+  later gets `seconds` 0 and the later measure's pause. This is for his eye; the spec still writes `hold`.
+  **The loop:** `work()` always writes `'working'`, and `resume()` is `chooseSite` → transit, else wait, for any
+  docking. `act()`, `leave()` and the `goOrWait`/`planOnArrival` imports went, because `noUnusedLocals` refused them
+  once unreached. `hideOnBar`, `slideIn`, `turnBackAtCover`, `lastBarIn`, `lastBarAt` and `PLANNING` stay, unreached,
+  for 24n. **The budget:** a Docked robot is dock-muted, so `audioBudgetSystem.reconcile` puts it in `mutedIds` →
+  `setStandingByRobots`. `standingBy.ts`'s `scheduleStandDown` releases the voice only after the robot's last note end
+  + its release + `STAND_DOWN_MARGIN_SECONDS` (0.05 s), with the context lookahead added back. So a note sounding at
+  the bar line rings out its release, and the budget is unchanged. **Tests of dead code:** per his ruling ("delete them
+  in 24j and rewrite the live ones"), brought forward from 24n. From `workLoop.test.ts`, deleted: the leave,
+  `hideOnBar`, `turnBackAtCover`, Task 16 and Task 17 suites (fit, lazy search, planned spot, arrival check), the
+  turn-back and slide-in cases, the station ripple, the hold at `short`, the layer-aware recall (17b), and the edges'
+  turn-back and mid-leave remount. Rewritten to the new path: the job ending while not Active, the adopted Recalled and
+  Docked robots in view, the three recall tests, `next()` leaving a robot going home alone, the full-cycle Strict
+  Separation pin (now two going homes, one from a job and one from a swim), the remounts, the back-row cases and
+  emergeOnBar's spot taken. New: a suite pinning a Recalled robot decided as an Active one. From the integration suite,
+  deleted: the 200 BPM hidden-tab turn-back. Rewritten: the full cycle (`powering-down`, `leaving`, `offstage`, no
+  `'hiding'`, at 20/110/200 BPM), the company (each member home one by one after the dock), and the boundary, ending,
+  join/leave and thinning cases. Each now runs to `'offstage'` with `wentHomeAfter` and checks the fades by the roll.
+  The seed rolls both ways across them. `stageCues.test.ts` was rewritten around `tickIn` and drops its `slideRunning`
+  mock. The Task 20 slide-out suite is kept verbatim. Mutants: the roll keyed per robot (18 tests fail); a fade for
+  every exit (4 fail); `goHome` for Recalled as well as Docked (2 fail); the pause left out (4 fail). From the review:
+  the roll record keyed by robot alone (1 fails), and the record never cleared (14 fail). Each was put back. Ran: the
+  Verification files, 1,011 passed; boardWorld, worldTransition, powerController, robotSystems, `src/components/robot`,
+  OceanScene.clicks, lifecycleSim, deckCamera and recallDecision, 1,461 passed; `build:types` clean; lint 0 errors,
+  the 4 known warnings. Review: CHANGES NEEDED (this note was missing), then APPROVE. The first review's nits were
+  taken up: the roll held to its first tick (above), and the hold reading and his ruling recorded here. From the
+  second: `wait()`'s docblock and a stale test comment fixed. The other stale deadline docblocks (`LoopRun`'s fields,
+  `adopt`) and the `lastBarIn` suite (passing, on code still there) go with that code in 24n. 24h's `down(0)` note does
+  not arise: `goHome` calls `down(POWER_DOWN_SECONDS)`. Left for later tasks:
+  - An `'active'` landing on a robot going home still leaves its `homeward` entry (24k).
+  - Undocking robots in view, and adopting a `'powering-down'` or `'leaving'` robot, are 24k's and 24m's.
 
 - [ ] **Task 24k: `workLoop.ts`, `stageCues.ts` — coming back powered down, and called back mid-leave**
 

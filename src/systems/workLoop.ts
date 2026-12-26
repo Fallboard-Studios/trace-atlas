@@ -4,8 +4,8 @@
 // The visual side of a robot's working life, on wall-clock time. There are no stations: a robot
 // leaves behind cover or past the edge of the world, and comes back out from there.
 //
-// The cycle: out in view at a site → work → (recalled) wait its time → leave for a spot just short of
-// cover → hide on the bar line → 'offstage' → (undocking) slide out on the cue → back to a site.
+// The cycle: out in view at a site → work (recalled or not) → (docked) go home after the music →
+// 'offstage' → (undocking) slide out on the cue → back to a site.
 //
 // The site cycle, for an Active robot: next() → chooseNextSite → 'transit' (swim to the park, site
 // held) → 'working' (buildJobTimeline: lock → run → unlock) → release with a cooldown → next(). No
@@ -16,29 +16,21 @@
 // loop hides only the 'offstage' ones, so the still world under the veil already shows the rest; at
 // startWorkLoop each is adopted where it stands, and one at its park keeps its job there and works.
 //
-// Waiting its time (spec §1.4, roadmap 107 Task 16): a recall changes nothing on the spot; at its
-// next decision a Recalled robot bobs while the trip from here fits in the time left before its
-// deadline (lastBarIn: the cue tick before its last bar), the last bob cut so it arrives by then and
-// the last bar's own tick starts its whole-bar fade, and with no deadline yet bobs once; then it
-// leaves on the same search. Past its deadline, or Docked or Undocking, it leaves now. That decision,
-// and the site choice and spot search it shares with the rest of the loop, are recallDecision.ts's
-// (Task 24a): it reads only what groundOf hands it (drawing from the run's `rand`); this module
-// holds the spot and starts the leg.
+// Recalled changes nothing the loop does (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13, roadmap 107 Task 24j): every robot,
+// whatever its docking, is decided as an Active one, and one that reaches its park works the job. The site choice and
+// the spot search are recallDecision.ts's (Task 24a): they read only what groundOf hands them (drawing from the run's
+// `rand`); this module holds the spot and starts the leg.
 //
-// Leaving (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, roadmap 107 Task 13): a robot that isn't Active
-// leaves — 'leaving' (findHideSpot in its own row from its body, the spots other robots in that row
-// hold taken; a cover spot held from the decision, the edge never; one swim to the spot's `short`,
-// no row switch) → 'hiding' (it holds at `short`, visible and playing, until the cue tick calls
-// hideOnBar: the slide `short` → `hidden` over the seconds until the fade is heard to end, no fade
-// and no scale, Task 14) → 'offstage' (autoAlpha 0 at `hidden`, its spot let go). Coming back, it
-// slides out — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage',
-// the missed cue at once over half a bar, Task 21) → its site.
+// Going home (§1.13 step 3, Tasks 24i, 24j): the stage cue tick calls goHome for a Docked robot in view — a working robot
+// finishes its job, one moving stands where it is → 'powering-down' (lit, until the later of its bar line as heard and
+// its job's end, then its seeded pause; then the body's power handle takes it dark over POWER_DOWN_SECONDS) → 'leaving'
+// (one swim straight to findHideSpot's `hidden` in its own row, the others' spots taken, its spot held) → 'offstage'
+// (autoAlpha 0 at `hidden`, its spot let go). The pause and the power-down are `home-` steps. Coming back, it slides out
+// — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage', the missed cue at once over half
+// a bar, Task 21) → its site.
 //
-// Going home (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3, Task 24i; replaces the leave above once the cue tick calls
-// it, Task 24j): goHome — a working robot finishes its job, one moving stands where it is → 'powering-down' (lit, until
-// the later of its bar line as heard and its job's end, then its seeded pause; then the body's power handle takes it
-// dark over POWER_DOWN_SECONDS) → 'leaving' (one swim straight to findHideSpot's `hidden` in its own row, the spot
-// held) → 'offstage'. The pause and the power-down are `home-` steps.
+// The deadline's leave (§1.4, Tasks 13 to 17d: the hold at `short`, hideOnBar's slide in, the turn-back at cover) is no
+// longer reached: nothing writes 'hiding'. Task 24n deletes it with lastBarIn.
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -89,14 +81,11 @@ import {
   bodyScaleOf,
   chooseAmong,
   chooseSite,
-  goOrWait,
   heldSpot,
   isReady,
   planFromPark,
-  planOnArrival,
   searchFrom,
   switchPointFor,
-  type Decision,
   type Found,
   type Ground,
   type HeldSpot,
@@ -545,21 +534,11 @@ function transit(loop: LoopRun, robot: Robot, site: WorkSite, job: Robot['job'],
   legTo(loop, robot, park, layerOf(site), () => work(loop, robot.id, site), point);
 }
 
-/** At the site's park: the job, unless the robot isn't Active and it no longer fits (spec §1.4), when the site is given
- *  up with no cooldown — it never worked there — and the robot decides again. A robot that isn't Active and works holds
- *  the spot its arrival's search found, its planned spot. */
+/** At the site's park: the job, whatever the robot's docking (spec §1.13: a robot finishes the job it reaches; one going
+ *  home stands still before it gets here). */
 function work(loop: LoopRun, robotId: string, site: WorkSite): void {
   const robot = robotOf(loop, robotId);
   if (!robot) return;
-  if (robot.docking !== DockingState.Active) {
-    const plan = planOnArrival(groundOf(loop), robot, site);
-    if (!plan) {
-      abandonSites(loop, robotId);
-      next(robotId);
-      return;
-    }
-    hold(loop, robotId, plan, layerOf(site));
-  }
   write(loop, robotId, { activity: 'working' });
   const { bpm, robotLoad } = useAudioStore.getState();
   const done = live(loop, () => {
@@ -596,8 +575,8 @@ function release(loop: LoopRun, robotId: string, siteId: string): void {
   write(loop, robotId, { siteId: undefined });
 }
 
-/** One finite bob in place lasting `seconds` (a pause under reduced motion), then ask again: no ready site, or a
- *  Recalled robot with time to spare before it must leave (spec §1.4). */
+/** One finite bob in place lasting `seconds` (a pause under reduced motion), then ask again: no ready site, whatever
+ *  the robot's docking (a Recalled robot is decided as an Active one, spec §1.13). */
 function wait(loop: LoopRun, robot: Robot, seconds = WAIT_RETRY_SECONDS): void {
   write(loop, robot.id, { activity: 'waiting', siteId: undefined });
   const again = live(loop, () => next(robot.id));
@@ -622,20 +601,6 @@ function wait(loop: LoopRun, robot: Robot, seconds = WAIT_RETRY_SECONDS): void {
  *  others' searches; spec §7.1 A13), the edge kept but never held. */
 function hold(loop: LoopRun, robotId: string, found: Found, row: RobotLayer): void {
   loop.spots.set(robotId, heldSpot(found, row));
-}
-
-/**
- * Leave now (spec §1.4), for `found`: the search the decision made (goOrWait). The spot is kept for the slide, and a
- * cover one is held from here (its box taken; the edge never is); 'leaving', and one swim to the spot's `short` in the
- * robot's row — no row switch. On arrival 'hiding': it holds at `short`, visible and still playing, until the cue
- * tick's hideOnBar slides it in on the bar line.
- */
-function leave(loop: LoopRun, robot: Robot, found: Found): void {
-  const row = rowOfRobot(robot);
-  const { spot } = found;
-  hold(loop, robot.id, found, row);
-  write(loop, robot.id, { activity: 'leaving', siteId: undefined });
-  swimTo(loop, robot, spot.short, rowScale(row), () => write(loop, robot.id, { activity: 'hiding' }));
 }
 
 /** Whether the robot's slide behind cover is under way: part-way forward, or reversing. A finished slide stays
@@ -876,33 +841,9 @@ function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
   return nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), loop.sites.values());
 }
 
-/**
- * What goOrWait decided (recallDecision.ts), done: a job that fits, its planned spot held in the site's row and a swim
- * to the site (transit); a bob, holding the spot its search found in the robot's row when it gave one; or a leave.
- */
-function act(loop: LoopRun, robot: Robot, decision: Decision): void {
-  switch (decision.kind) {
-    case 'job': {
-      const { site, job, point, plan } = decision.take;
-      hold(loop, robot.id, plan, layerOf(site));
-      transit(loop, robot, site, job, point);
-      return;
-    }
-    case 'wait':
-      if (decision.hold) hold(loop, robot.id, decision.hold, rowOfRobot(robot));
-      wait(loop, robot, decision.seconds);
-      return;
-    case 'leave':
-      leave(loop, robot, decision.found);
-  }
-}
-
-/** The decision, from wherever the robot is: if it isn't Active, leave or wait (goOrWait), else a site or a wait. */
+/** The decision, from wherever the robot is: a ready site, else a wait. Whatever its docking (spec §1.13): Recalled
+ *  changes nothing the loop does, and a Docked robot goes home only when the stage cues call goHome. */
 function resume(loop: LoopRun, robot: Robot): void {
-  if (robot.docking !== DockingState.Active) {
-    act(loop, robot, goOrWait(groundOf(loop), robot));
-    return;
-  }
   const choice = chooseSite(groundOf(loop), robot);
   if (choice) transit(loop, robot, choice.site, choice.job, choice.point);
   else wait(loop, robot);
@@ -915,8 +856,8 @@ function resume(loop: LoopRun, robot: Robot): void {
  * deadline dropped — shown, it would come out from behind cover only to hide again. Any other activity: its row's scale
  * set (whatever a cut-off leg left it at) and shown. 'emerging' and still Undocking (a slide out cut short): it holds
  * where its body is, written there, and waits for the 'active' seam, which decides from there (sendOut; Task 23a,
- * ruled 2026-12-25). Otherwise it decides from where its body is — 'emerging' as if settled there, 'hiding' too (for a
- * robot that isn't Active, a fresh leave). An Active 'transit' robot at its park keeps its job there: chooseNextSite
+ * ruled 2026-12-25). Otherwise it decides from where its body is, whatever its docking (spec §1.13: a Docked one goes
+ * home when the stage cues call goHome). A 'transit' robot at its park keeps its job there: chooseNextSite
  * keeps a job at the nearest ready site hosting it, here distance 0, so the swim is zero-length and it works.
  */
 function adopt(loop: LoopRun, robot: Robot): void {
@@ -1020,8 +961,8 @@ export function resumeWorkLoop(): void {
 /**
  * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
  * in flight decides, so nothing. Offstage: the missed cue if it's Active again. Going home (goHome): its job's end
- * starts the pause; once it is 'powering-down' the step in flight decides. Otherwise, if it isn't
- * Active, leave or wait (goOrWait), else a ready site (`chooseNextSite`) or a wait.
+ * starts the pause; once it is 'powering-down' the step in flight decides. Otherwise, whatever its docking, a ready
+ * site (`chooseNextSite`) or a wait (spec §1.13: Recalled changes nothing).
  */
 export function next(robotId: string): void {
   const loop = run;
@@ -1062,6 +1003,12 @@ export function goHome(robotId: string, seconds: number, pause: number): void {
   if (robot.activity === 'working' && getTimeline(`work-${robotId}`)) return; // the job's end calls next(): the pause
   standStill(loop, robot);
   pauseHome(loop, robotId, home);
+}
+
+/** Whether the robot is going home (goHome called, not yet 'offstage' nor adopted): the stage cues read it so the cue is
+ *  sent once, since a robot finishing its job is still 'working'. False with no loop running. */
+export function goingHome(robotId: string): boolean {
+  return run?.homeward.has(robotId) ?? false;
 }
 
 /**
@@ -1117,8 +1064,8 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
 
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
- * `'recalled'`: nothing on the spot (spec §1.4, §7.1 A18) — a swim swims on, a job, a bob or a
- * slide out finishes, and the next decision (goOrWait) waits or leaves. `'active'`: offstage, the missed cue (missedCue);
+ * `'recalled'`: nothing (spec §1.13) — the robot works on as an Active one until it is Docked, when the stage cues
+ * send it home (goHome). `'active'`: offstage, the missed cue (missedCue);
  * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; hiding, it turns back
  * where it holds — at once while it holds there, else the slide reverses and it resumes at the reverse's end
  * (turnBackAtCover); bobbing, swimming to a job or working, its planned spot is let go and the leg goes on.

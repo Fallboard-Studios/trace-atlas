@@ -497,6 +497,11 @@ export const EXIT_FADE_RECOVER_SECONDS = 0.5;
  *  its port, still playing, and the bar-line tick starts it over the whole measure. The gate's to move. */
 export const EXIT_FADE_MIN_STEPS = 8;
 
+/** The odds that an exit fades over its last bar rather than playing to the end, rolled once per bar line from the seed
+ *  (stageCues.ts; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 1): robots leaving together fade or play out together.
+ *  Tuned at Gate 1. */
+export const EXIT_FADE_ODDS = 0.5;
+
 /** A robot's scale at the station port, where it vanishes on entry and appears on exit (spec §1.6,
  *  the station sketch's 0.15 — superseding §1.7's first-draft 0.4). */
 export const STATION_PORT_SCALE = 0.15;

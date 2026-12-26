@@ -2,14 +2,15 @@
 // IMPORTS
 // ========================================
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Alea from 'alea';
 
 import { startStageCues, stopStageCues } from './stageCues';
-import { slideRunning, hideOnBar, lastBarIn, emergeOnBar } from './workLoop';
+import { emergeOnBar, goHome, goingHome, hideOnBar, lastBarIn } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { DEFAULT_LOCALE_ID } from '../stores/attenuationStyleStore';
 import { DEFAULT_LOCALE, useLocaleStore } from '../stores/localeStore';
-import { BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS } from '../constants';
+import { BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS, EXIT_FADE_ODDS, GO_HOME_PAUSE_MAX_SECONDS } from '../constants';
 import { DockingState } from '../types/Robot';
 import type { Robot, RobotActivity } from '../types/Robot';
 
@@ -17,7 +18,7 @@ import type { Robot, RobotActivity } from '../types/Robot';
 // MOCKS
 // ========================================
 
-// The grid: scheduleRepeat hands back its callback (tick() below runs it); the position and the tick length are
+// The grid: scheduleRepeat hands back its callback (tickIn() below runs it); the position and the tick length are
 // whatever each test sets, so a tick's step is chosen, not counted.
 vi.mock('../engine/beatClock', () => ({
   scheduleRepeat: vi.fn(() => 'fade-schedule'),
@@ -26,10 +27,17 @@ vi.mock('../engine/beatClock', () => ({
   getTickSeconds: vi.fn(),
 }));
 
-// The loop's side is its own suite's (workLoop.test.ts); here hideOnBar's call is read, and slideRunning answers from
-// `slides` (below), which hideOnBar fills and a test empties when the slide ends. emergeOnBar's call is read too; its
-// default is a no-op, and the slide out's tests give it the loop's write of 'emerging'.
-vi.mock('./workLoop', () => ({ hideOnBar: vi.fn(), slideRunning: vi.fn(), lastBarIn: vi.fn(), emergeOnBar: vi.fn() }));
+// The loop's side is its own suite's (workLoop.test.ts). Here goHome's call is read, and goingHome answers from `homeward`
+// (below), which goHome fills. emergeOnBar's call is read too; its default is a no-op, and the slide out's tests give it
+// the loop's write of 'emerging'. hideOnBar and lastBarIn are the deadline's (roadmap 107 §1.4), mocked to show the cue
+// no longer calls them.
+vi.mock('./workLoop', () => ({
+  hideOnBar: vi.fn(),
+  lastBarIn: vi.fn(),
+  emergeOnBar: vi.fn(),
+  goHome: vi.fn(),
+  goingHome: vi.fn(),
+}));
 
 // ========================================
 // HELPERS
@@ -47,7 +55,7 @@ function makeRobot(id: string, overrides: Partial<Robot> = {}): Robot {
     gemSeed: 1,
     position: { x: 100, y: 100 },
     docking: DockingState.Docked,
-    activity: 'hiding',
+    activity: 'offstage',
     batteryLevel: 10,
     audioMode: 'none',
     ...overrides,
@@ -62,28 +70,38 @@ const update = (id: string, patch: Partial<Robot>): void =>
 
 const activity = (id: string, a: RobotActivity) => update(id, { activity: a });
 
-// The two records the system reads an entry's start from, faked where they are kept: the engine's fade record (set by
-// the schedule, deleted by the cancel) and the loop's running slide (set by hideOnBar, gone when a test ends it).
+// The engine's fade record, faked where it is kept: set by the schedule, deleted by the cancel.
 const fades = new Set<string>();
-const slides = new Set<string>();
 const fade = vi.spyOn(AudioEngine, 'scheduleExitFade').mockImplementation((id) => void fades.add(id));
 const cancel = vi.spyOn(AudioEngine, 'cancelExitFade').mockImplementation((id) => void fades.delete(id));
 vi.spyOn(AudioEngine, 'hasExitFade').mockImplementation((id) => fades.has(id));
 /** The lead from the context clock to a tick's time leaving the speakers; 0 unless a test sets one. */
 const heard = vi.spyOn(AudioEngine, 'secondsUntilHeard');
 
-/** The slide reached its end ('offstage' written) or was reversed and killed: the loop no longer runs one. */
-const slideEnds = (id: string): void => void slides.delete(id);
-/** The engine's side of an Active landing: landOnActive's cancelExitFade, without counting as this system's cancel. */
-const landedActive = (id: string): void => void fades.delete(id);
+// The loop's record of who is going home, faked: goHome adds, goingHome reads.
+const homeward = new Set<string>();
 
-/** Run the system's '16n' callback for a tick on `step` (1..16) at audio time `time`. */
-function tick(step: number, time = 10 + step * TICK): number {
-  vi.mocked(positionAt).mockReturnValue({ step, sixteenth: 64 + step - 1, measure: 4 });
-  const onTick = vi.mocked(scheduleRepeat).mock.calls.at(-1)![1];
-  onTick(time);
+/** Run the system's '16n' callback for a tick on `step` (1..16) of `measure`, at audio time `time`. */
+function tickIn(measure: number, step: number, time = 100 + measure * SIXTEENTHS * TICK + step * TICK): number {
+  vi.mocked(positionAt).mockReturnValue({ step, sixteenth: measure * SIXTEENTHS + step - 1, measure });
+  vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](time);
   return time;
 }
+
+/** The exit's roll for a hold (spec §1.13 step 1): one draw per bar line, shared by every robot leaving on it. */
+const roll = (hold: number, localeId = DEFAULT_LOCALE_ID): number => Alea(`${localeId}:exit-fade:${hold}`)();
+/** The first hold from 12 whose roll `pick`s (within a thousand bar lines). */
+const holdWhere = (pick: (r: number) => boolean): number => {
+  for (let hold = 12; hold < 1012; hold++) if (pick(roll(hold))) return hold;
+  throw new Error('no hold rolls that way');
+};
+/** A hold whose exit fades, and one whose exit plays to the end. */
+const FADES = holdWhere((r) => r < EXIT_FADE_ODDS);
+const PLAYS = holdWhere((r) => r >= EXIT_FADE_ODDS);
+
+/** A going home's seeded pause (spec §1.13 step 3), keyed by the robot and the bar line it docked on. */
+const pauseOf = (id: string, measure: number): number =>
+  Alea(`${DEFAULT_LOCALE_ID}:go-home:${id}:${measure}`)() * GO_HOME_PAUSE_MAX_SECONDS;
 
 // ========================================
 // SETUP
@@ -92,9 +110,9 @@ function tick(step: number, time = 10 + step * TICK): number {
 beforeEach(() => {
   vi.clearAllMocks();
   fades.clear();
-  slides.clear();
-  vi.mocked(hideOnBar).mockImplementation((id) => void slides.add(id));
-  vi.mocked(slideRunning).mockImplementation((id) => slides.has(id));
+  homeward.clear();
+  vi.mocked(goHome).mockImplementation((id) => void homeward.add(id));
+  vi.mocked(goingHome).mockImplementation((id) => homeward.has(id));
   vi.mocked(getTickSeconds).mockReturnValue(TICK);
   heard.mockReturnValue(0);
   setRoster([makeRobot('r1')]);
@@ -108,414 +126,411 @@ afterEach(() => {
 // TESTS
 // ========================================
 
-describe('stageCues — the grid starts each entry on the half-measure rule (backlog 84 Task 11, spec §1.4)', () => {
+describe('stageCues — the grid', () => {
   it("runs on the sixteenth grid: one '16n' repeat", () => {
     startStageCues(DEFAULT_LOCALE_ID);
     expect(scheduleRepeat).toHaveBeenCalledTimes(1);
     expect(vi.mocked(scheduleRepeat).mock.calls[0][0]).toBe('16n');
   });
 
-  it('half a measure is eight sixteenths', () => {
+  it('half a measure is eight sixteenths; the exit fades on even odds', () => {
     expect(EXIT_FADE_MIN_STEPS).toBe(8);
     expect(SIXTEENTHS).toBe(16);
+    expect(EXIT_FADE_ODDS).toBe(0.5);
+  });
+
+  it('no position (no transport) does nothing', () => {
+    setRoster([makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: FADES }), makeRobot('r2', { activity: 'working' })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    vi.mocked(positionAt).mockReturnValue(undefined);
+    vi.mocked(scheduleRepeat).mock.calls[0][1](10);
+    expect(fade).not.toHaveBeenCalled();
+    expect(goHome).not.toHaveBeenCalled();
+  });
+
+  it('no tick length does nothing, and the robot is seen on the first tick that has one', () => {
+    setRoster([makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: FADES })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    vi.mocked(getTickSeconds).mockReturnValue(undefined);
+    tickIn(FADES - 1, 1);
+    expect(fade).not.toHaveBeenCalled();
+    vi.mocked(getTickSeconds).mockReturnValue(TICK);
+    tickIn(FADES - 1, 2);
+    expect(fade).toHaveBeenCalledTimes(1);
+  });
+
+  it('another locale, or an unknown one, is not read', () => {
+    setRoster([makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: FADES }), makeRobot('r2', { activity: 'working' })]);
+    startStageCues('elsewhere');
+    tickIn(FADES - 1, 1);
+    expect(fade).not.toHaveBeenCalled();
+    expect(goHome).not.toHaveBeenCalled();
+  });
+
+  it('stop cancels the repeat and is idempotent; a restart does not fade again an exit whose fade still runs', () => {
+    setRoster([makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: FADES })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(FADES - 1, 1);
+    stopStageCues();
+    expect(cancelSchedule).toHaveBeenCalledTimes(1);
+    expect(cancelSchedule).toHaveBeenCalledWith('fade-schedule');
+    stopStageCues();
+    expect(cancelSchedule).toHaveBeenCalledTimes(1);
+
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(FADES - 1, 2);
+    expect(fade).toHaveBeenCalledTimes(1); // the roll record goes with the stop; the engine's fade record still runs
+  });
+
+  it('start while running does not schedule a second repeat', () => {
+    startStageCues(DEFAULT_LOCALE_ID);
+    startStageCues(DEFAULT_LOCALE_ID);
+    expect(scheduleRepeat).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<RobotActivity>(['transit', 'working', 'waiting', 'leaving', 'hiding', 'powering-down'])(
+    'the deadline is gone: a Recalled or Docked robot that is %s is never told its last bar nor slid behind cover',
+    (a) => {
+      setRoster([
+        makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: FADES, activity: a }),
+        makeRobot('r2', { docking: DockingState.Docked, activity: a }),
+      ]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      for (const measure of [FADES - 2, FADES - 1, FADES]) for (let step = 1; step <= SIXTEENTHS; step++) tickIn(measure, step);
+      expect(lastBarIn).not.toHaveBeenCalled();
+      expect(hideOnBar).not.toHaveBeenCalled();
+    },
+  );
+});
+
+// Roadmap 107 Task 24j (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 1): on the first tick the cue sees of a Recalled
+// robot's last bar (measure hold − 1) with at least EXIT_FADE_MIN_STEPS left, the exit is rolled, once per bar line:
+// under EXIT_FADE_ODDS it fades to the bar line, otherwise it plays to the end. No slide goes with it.
+describe("stageCues — the exit's roll (roadmap 107 Task 24j, spec §1.13 step 1)", () => {
+  const recalled = (id: string, hold: number, overrides: Partial<Robot> = {}) =>
+    makeRobot(id, { docking: DockingState.Recalled, dockingHoldUntilMeasure: hold, activity: 'working', ...overrides });
+
+  it('the two holds the suite uses roll apart', () => {
+    expect(roll(FADES)).toBeLessThan(EXIT_FADE_ODDS);
+    expect(roll(PLAYS)).toBeGreaterThanOrEqual(EXIT_FADE_ODDS);
+  });
+
+  it('a roll under the odds fades over the whole last bar from its bar line, ending on the hold', () => {
+    setRoster([recalled('r1', FADES)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    const time = tickIn(FADES - 1, 1);
+    expect(fade).toHaveBeenCalledTimes(1);
+    expect(fade).toHaveBeenCalledWith('r1', time, SIXTEENTHS * TICK);
   });
 
   it.each([
-    [1, 16],
     [5, 12],
-    [9, 8], // exactly half a measure left: inclusive, it fades at once
-  ])("a 'hiding' robot seen on step %i fades at once over the %i sixteenths to the bar, the slide with it", (step, left) => {
+    [9, 8], // exactly half a measure left: inclusive
+  ])('first seen on step %i of the last bar, it fades over the %i sixteenths left', (step, left) => {
+    setRoster([recalled('r1', FADES)]);
     startStageCues(DEFAULT_LOCALE_ID);
-    const time = tick(step);
-    expect(fade).toHaveBeenCalledTimes(1);
+    const time = tickIn(FADES - 1, step);
     expect(fade).toHaveBeenCalledWith('r1', time, left * TICK);
-    expect(hideOnBar).toHaveBeenCalledTimes(1);
-    expect(hideOnBar).toHaveBeenCalledWith('r1', left * TICK);
   });
 
-  it.each([10, 12, 16])('on step %i (under half a measure left) it holds until the bar-line tick, then takes the whole measure', (step) => {
+  it.each([10, 12, 16])('first seen on step %i (under half a measure left) it plays to the end: no fade on any later tick', (step) => {
+    setRoster([recalled('r1', FADES)]);
     startStageCues(DEFAULT_LOCALE_ID);
-    for (let s = step; s <= SIXTEENTHS; s += 1) tick(s);
+    for (let s = step; s <= SIXTEENTHS; s++) tickIn(FADES - 1, s);
     expect(fade).not.toHaveBeenCalled();
-    expect(hideOnBar).not.toHaveBeenCalled();
+  });
 
-    const bar = tick(1, 42);
+  it('a roll over the odds plays to the end: no fade on any tick of the last bar', () => {
+    setRoster([recalled('r1', PLAYS)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (let s = 1; s <= SIXTEENTHS; s++) tickIn(PLAYS - 1, s);
+    expect(fade).not.toHaveBeenCalled();
+  });
+
+  it('before the last bar nothing fades', () => {
+    setRoster([recalled('r1', FADES)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (const measure of [FADES - 3, FADES - 2]) for (let s = 1; s <= SIXTEENTHS; s++) tickIn(measure, s);
+    expect(fade).not.toHaveBeenCalled();
+  });
+
+  it('robots with one hold share one roll: all fade together, or all play out together', () => {
+    const ids = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8'];
+    setRoster(ids.map((id) => recalled(id, FADES)));
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(FADES - 1, 1);
+    expect(fade.mock.calls.map(([id]) => id)).toEqual(ids);
+
+    fade.mockClear();
+    fades.clear(); // the first group's fades over: the engine's records gone
+    setRoster(ids.map((id) => recalled(id, PLAYS)));
+    tickIn(PLAYS - 1, 1);
+    expect(fade).not.toHaveBeenCalled();
+  });
+
+  it('two holds can roll apart: a thinning fade\'s groups leave on different bar lines', () => {
+    setRoster([recalled('r1', FADES), recalled('r2', PLAYS)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(FADES - 1, 1);
+    tickIn(PLAYS - 1, 1);
+    expect(fade.mock.calls.map(([id]) => id)).toEqual(['r1']);
+  });
+
+  it('the roll is the locale\'s own: keyed by its id', () => {
+    const elsewhere = 'another-world';
+    const fadesIn = (localeId: string, hold: number) => roll(hold, localeId) < EXIT_FADE_ODDS;
+    let hold = 12;
+    while (hold < 1012 && fadesIn(DEFAULT_LOCALE_ID, hold) === fadesIn(elsewhere, hold)) hold++; // a bar line the two worlds roll apart
+    useLocaleStore.setState({ locales: { [elsewhere]: { ...DEFAULT_LOCALE, id: elsewhere, robots: [recalled('r1', hold)] } } });
+    startStageCues(elsewhere);
+    tickIn(hold - 1, 1);
+    expect(fade).toHaveBeenCalledTimes(fadesIn(elsewhere, hold) ? 1 : 0);
+  });
+
+  it('a started fade is not started again on later ticks', () => {
+    setRoster([recalled('r1', FADES)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (let s = 3; s <= SIXTEENTHS; s++) tickIn(FADES - 1, s);
     expect(fade).toHaveBeenCalledTimes(1);
-    expect(fade).toHaveBeenCalledWith('r1', bar, SIXTEENTHS * TICK);
-    expect(hideOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK);
-  });
-
-  it('the slide ends when the fade is heard: longer by the lead from the context clock to the tick, the fade unchanged', () => {
-    heard.mockReturnValue(0.09); // the tick runs a lookahead ahead of the audio, plus the output latency
-    startStageCues(DEFAULT_LOCALE_ID);
-    const time = tick(5);
-    expect(heard).toHaveBeenCalledWith(time);
-    expect(fade).toHaveBeenCalledWith('r1', time, 12 * TICK);
-    expect(hideOnBar).toHaveBeenCalledWith('r1', 12 * TICK + 0.09);
-  });
-
-  it('a soloed robot (a slide, no fade) gets the same lead', () => {
-    heard.mockReturnValue(0.09);
-    setRoster([makeRobot('r1', { audioMode: 'solo' })]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    tick(1);
-    expect(hideOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK + 0.09);
   });
 
   it("the fade's length is read at the tick that starts it (a tempo change reaches the next fade)", () => {
     vi.mocked(getTickSeconds).mockReturnValue(0.2);
+    setRoster([recalled('r1', FADES)]);
     startStageCues(DEFAULT_LOCALE_ID);
-    const time = tick(5);
+    const time = tickIn(FADES - 1, 5);
     expect(getTickSeconds).toHaveBeenCalledWith(time);
     expect(fade).toHaveBeenCalledWith('r1', time, 12 * 0.2);
   });
 
-  it('a started robot is not started again on later ticks', () => {
+  it('the fade ends on the bar line as the tick has it: no lead is added to the ramp', () => {
+    heard.mockReturnValue(0.09);
+    setRoster([recalled('r1', FADES)]);
     startStageCues(DEFAULT_LOCALE_ID);
-    tick(3);
-    for (let s = 4; s <= SIXTEENTHS; s += 1) tick(s);
-    tick(1);
-    tick(2);
-    expect(fade).toHaveBeenCalledTimes(1);
-    expect(hideOnBar).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(['leaving', 'offstage', 'emerging', 'transit', 'working', 'waiting'] as const)('a %s robot gets nothing', (a) => {
-    setRoster([makeRobot('r1', { activity: a })]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    tick(1);
-    expect(fade).not.toHaveBeenCalled();
-    expect(hideOnBar).not.toHaveBeenCalled();
-    expect(cancel).not.toHaveBeenCalled();
-  });
-
-  it("each 'hiding' robot is started once, on its own tick", () => {
-    setRoster([makeRobot('r1'), makeRobot('r2', { activity: 'leaving' }), makeRobot('r3')]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    const first = tick(2);
-    activity('r2', 'hiding');
-    const second = tick(3);
-    expect(fade.mock.calls).toEqual([
-      ['r1', first, 15 * TICK],
-      ['r3', first, 15 * TICK],
-      ['r2', second, 14 * TICK],
-    ]);
-  });
-
-  it('a robot that left entering and comes back later is started again', () => {
-    startStageCues(DEFAULT_LOCALE_ID);
-    tick(1);
-    slideEnds('r1'); // the slide's end wrote 'offstage'
-    activity('r1', 'offstage');
-    tick(2);
-    landedActive('r1'); // Active again: landOnActive cancelled the fade, then the exit
-    activity('r1', 'emerging');
-    tick(3);
-    activity('r1', 'hiding');
-    const again = tick(4);
-    expect(fade).toHaveBeenCalledTimes(2);
-    expect(fade).toHaveBeenLastCalledWith('r1', again, 13 * TICK);
-    expect(hideOnBar).toHaveBeenCalledTimes(2);
-  });
-
-  describe('the system keeps no record of its own: an entry has started while the engine holds its fade or the loop runs its slide (review R1)', () => {
-    it("a robot that leaves 'hiding' and re-enters between two ticks is started again (a turn-back's reverse ending at its spot while recalled again)", () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      landedActive('r1'); // the turn-back: the fade cancelled, the slide reversing
-      slideEnds('r1'); // the reverse reached its start and the slide was killed; recalled meanwhile, the robot heads home
-      activity('r1', 'leaving'); // ... and the zero-length swim lands at once, within one GSAP tick:
-      activity('r1', 'hiding'); // no sixteenth saw the gap
-      const again = tick(2);
-      expect(fade).toHaveBeenCalledTimes(2);
-      expect(fade).toHaveBeenLastCalledWith('r1', again, 15 * TICK);
-      expect(hideOnBar).toHaveBeenCalledTimes(2);
-    });
-
-    it('a turn-back mid-slide (the fade cancelled, the slide still reversing) is not started again while the slide runs', () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      landedActive('r1');
-      tick(2);
-      tick(3);
-      expect(fade).toHaveBeenCalledTimes(1);
-      expect(hideOnBar).toHaveBeenCalledTimes(1);
-    });
-
-    it('a soloed entry (a slide, no fade) is not started again while its slide runs', () => {
-      setRoster([makeRobot('r1', { audioMode: 'solo' })]);
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      tick(2);
-      expect(hideOnBar).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Solo beats the fade (spec §1.5, A8)', () => {
-    it("a soloed 'hiding' robot gets the slide on the same timing and no fade", () => {
-      setRoster([makeRobot('r1', { audioMode: 'solo' })]);
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(12);
-      expect(hideOnBar).not.toHaveBeenCalled();
-      tick(1);
-      expect(fade).not.toHaveBeenCalled();
-      expect(hideOnBar).toHaveBeenCalledTimes(1);
-      expect(hideOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK);
-    });
-
-    it.each(['mute', 'highlight'] as const)('a %s robot still fades', (audioMode) => {
-      setRoster([makeRobot('r1', { audioMode })]);
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      expect(fade).toHaveBeenCalledTimes(1);
-    });
-
-    it('a started robot that becomes soloed is cancelled on the next tick, once', () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      tick(2);
-      expect(cancel).not.toHaveBeenCalled();
-      update('r1', { audioMode: 'solo' });
-      const at = tick(3);
-      expect(cancel).toHaveBeenCalledTimes(1);
-      expect(cancel).toHaveBeenCalledWith('r1', at); // timed at the tick: no untimed ramp inside a Transport callback
-      tick(4);
-      tick(5);
-      expect(cancel).toHaveBeenCalledTimes(1);
-      expect(fade).toHaveBeenCalledTimes(1);
-      expect(hideOnBar).toHaveBeenCalledTimes(1);
-    });
-
-    it('a robot started soloed is never cancelled (it has no fade)', () => {
-      setRoster([makeRobot('r1', { audioMode: 'solo' })]);
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      tick(2);
-      expect(cancel).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('the edges', () => {
-    it('no position (no transport) does nothing', () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      vi.mocked(positionAt).mockReturnValue(undefined);
-      vi.mocked(scheduleRepeat).mock.calls[0][1](10);
-      expect(fade).not.toHaveBeenCalled();
-      expect(hideOnBar).not.toHaveBeenCalled();
-    });
-
-    it('no tick length does nothing, and the robot is started on the first tick that has one', () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      vi.mocked(getTickSeconds).mockReturnValue(undefined);
-      tick(1);
-      expect(fade).not.toHaveBeenCalled();
-      expect(hideOnBar).not.toHaveBeenCalled();
-      vi.mocked(getTickSeconds).mockReturnValue(TICK);
-      tick(2);
-      expect(fade).toHaveBeenCalledTimes(1);
-    });
-
-    it('another locale, or an unknown one, is not read', () => {
-      startStageCues('elsewhere');
-      tick(1);
-      expect(fade).not.toHaveBeenCalled();
-      expect(hideOnBar).not.toHaveBeenCalled();
-    });
-
-    it('stop cancels the repeat and is idempotent; a restart does not start again an entry whose fade and slide still run', () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(1);
-      stopStageCues();
-      expect(cancelSchedule).toHaveBeenCalledTimes(1);
-      expect(cancelSchedule).toHaveBeenCalledWith('fade-schedule');
-      stopStageCues();
-      expect(cancelSchedule).toHaveBeenCalledTimes(1);
-
-      startStageCues(DEFAULT_LOCALE_ID);
-      tick(2);
-      expect(fade).toHaveBeenCalledTimes(1); // nothing of its own to forget: the records are the engine's and the loop's
-    });
-
-    it('start while running does not schedule a second repeat', () => {
-      startStageCues(DEFAULT_LOCALE_ID);
-      startStageCues(DEFAULT_LOCALE_ID);
-      expect(scheduleRepeat).toHaveBeenCalledTimes(1);
-    });
-  });
-});
-
-// Roadmap 94 Task 24 (docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.11): a Recalled robot at its port waits for
-// its hold, the bar line after its exit turn, and its fade ends there. Measure m runs from bar line m to bar line m + 1,
-// so a hold of H fades over measure H − 1, the exit turn's own bar.
-describe('stageCues — a Recalled robot waits at its port for its hold (roadmap 94 Task 24)', () => {
-  /** A tick on `step` of `measure`. */
-  const tickIn = (measure: number, step: number, time = 100 + measure * SIXTEENTHS * TICK + step * TICK): number => {
-    vi.mocked(positionAt).mockReturnValue({ step, sixteenth: measure * SIXTEENTHS + step - 1, measure });
-    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](time);
-    return time;
-  };
-  const recalled = (hold: number) => setRoster([makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: hold, exitsAtMeasure: hold - 1 })]);
-
-  it('a hold two or more bars ahead gets nothing on any tick', () => {
-    recalled(12);
-    startStageCues(DEFAULT_LOCALE_ID);
-    for (const measure of [9, 10]) for (let step = 1; step <= SIXTEENTHS; step++) tickIn(measure, step);
-    expect(fade).not.toHaveBeenCalled();
-    expect(hideOnBar).not.toHaveBeenCalled();
-  });
-
-  it('on the bar line of the hold\'s last bar it gets the fade and the slide over the whole measure', () => {
-    recalled(12);
-    startStageCues(DEFAULT_LOCALE_ID);
-    for (let step = 1; step <= SIXTEENTHS; step++) tickIn(10, step);
-    const time = tickIn(11, 1);
-    expect(fade).toHaveBeenCalledTimes(1);
+    const time = tickIn(FADES - 1, 1);
     expect(fade).toHaveBeenCalledWith('r1', time, SIXTEENTHS * TICK);
-    expect(hideOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK);
   });
 
   it.each([
-    [5, 12],
-    [9, 8],
-  ])('arriving in the last bar on step %i (half a measure or more left) it gets both over the %i sixteenths left', (step, left) => {
-    recalled(12);
+    ['Active', DockingState.Active],
+    ['Docked', DockingState.Docked],
+    ['Undocking', DockingState.Undocking],
+  ] as const)('only a Recalled robot rolls: a %s one with the same hold gets no fade', (_name, docking) => {
+    setRoster([recalled('r1', FADES, { docking })]);
     startStageCues(DEFAULT_LOCALE_ID);
-    const time = tickIn(11, step);
-    expect(fade).toHaveBeenCalledWith('r1', time, left * TICK);
-    expect(hideOnBar).toHaveBeenCalledWith('r1', left * TICK);
-  });
-
-  it('arriving in the last bar with under half a measure left gets nothing until it is Docked, then today\'s rule', () => {
-    recalled(12);
-    startStageCues(DEFAULT_LOCALE_ID);
-    for (let step = 10; step <= SIXTEENTHS; step++) tickIn(11, step);
+    tickIn(FADES - 1, 1);
     expect(fade).not.toHaveBeenCalled();
-    // The hold lands: Docked on bar line 12, and the whole of measure 12 is its fade.
-    update('r1', { docking: DockingState.Docked, dockingHoldUntilMeasure: undefined });
-    const bar = tickIn(12, 1);
-    expect(fade).toHaveBeenCalledWith('r1', bar, SIXTEENTHS * TICK);
   });
 
-  it('on the hold\'s own bar line, still Recalled (the lifecycle tick not run yet), it takes today\'s rule: the whole measure', () => {
-    recalled(12);
+  it('a Recalled robot with no hold gets no fade', () => {
+    setRoster([recalled('r1', FADES, { dockingHoldUntilMeasure: undefined })]);
     startStageCues(DEFAULT_LOCALE_ID);
-    const bar = tickIn(12, 1);
-    expect(fade).toHaveBeenCalledWith('r1', bar, SIXTEENTHS * TICK);
-  });
-
-  it('only a Recalled robot waits: one already Undocking while still entering (a hidden tab) keeps today\'s rule', () => {
-    setRoster([makeRobot('r1', { docking: DockingState.Undocking, dockingHoldUntilMeasure: 12 })]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    const time = tickIn(9, 1);
-    expect(fade).toHaveBeenCalledWith('r1', time, SIXTEENTHS * TICK);
-  });
-
-  it('a soloed Recalled robot waits the same and then gets the slide alone', () => {
-    setRoster([makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: 12, audioMode: 'solo' })]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    expect(hideOnBar).not.toHaveBeenCalled();
-    tickIn(11, 1);
+    tickIn(FADES - 1, 1);
     expect(fade).not.toHaveBeenCalled();
-    expect(hideOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK);
+  });
+
+  it.each<RobotActivity>(['transit', 'working', 'waiting'])('the roll is the same whatever the robot is doing: %s', (a) => {
+    setRoster([recalled('r1', FADES, { activity: a })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(FADES - 1, 1);
+    expect(fade).toHaveBeenCalledTimes(1);
+  });
+
+  describe('Solo beats the fade', () => {
+    it('a soloed robot gets no fade', () => {
+      setRoster([recalled('r1', FADES, { audioMode: 'solo' })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      for (let s = 1; s <= SIXTEENTHS; s++) tickIn(FADES - 1, s);
+      expect(fade).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
+    });
+
+    it.each(['mute', 'highlight'] as const)('a %s robot still fades', (audioMode) => {
+      setRoster([recalled('r1', FADES, { audioMode })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      expect(fade).toHaveBeenCalledTimes(1);
+    });
+
+    it('a Solo mid-fade cancels it on the next tick, once, timed at the tick', () => {
+      setRoster([recalled('r1', FADES)]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      tickIn(FADES - 1, 2);
+      expect(cancel).not.toHaveBeenCalled();
+      update('r1', { audioMode: 'solo' });
+      const at = tickIn(FADES - 1, 3);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(cancel).toHaveBeenCalledWith('r1', at); // no untimed ramp inside a Transport callback
+      tickIn(FADES - 1, 4);
+      tickIn(FADES - 1, 5);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(fade).toHaveBeenCalledTimes(1);
+    });
+
+    // The roll is made on the first tick the cue sees of the last bar (spec §1.13 step 1), so a Solo that comes off later
+    // in the bar does not start a fade: the exit was rolled while soloed, or its fade was cancelled, and it plays out.
+    it('soloed on the first tick of its last bar, then un-soloed with half a bar left: it plays to the end', () => {
+      setRoster([recalled('r1', FADES, { audioMode: 'solo' })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      tickIn(FADES - 1, 2);
+      update('r1', { audioMode: 'none' });
+      for (let s = 3; s <= SIXTEENTHS; s++) tickIn(FADES - 1, s);
+      expect(fade).not.toHaveBeenCalled();
+    });
+
+    it('a fade a Solo cancelled is not started again when the Solo comes off', () => {
+      setRoster([recalled('r1', FADES)]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      update('r1', { audioMode: 'solo' });
+      tickIn(FADES - 1, 3);
+      update('r1', { audioMode: 'none' });
+      for (let s = 5; s <= SIXTEENTHS; s++) tickIn(FADES - 1, s);
+      expect(fade).toHaveBeenCalledTimes(1);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('each bar line is rolled afresh: a robot recalled again to a later hold rolls that hold', () => {
+      setRoster([recalled('r1', PLAYS)]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(PLAYS - 1, 1);
+      update('r1', { dockingHoldUntilMeasure: FADES });
+      tickIn(FADES - 1, 1);
+      expect(fade).toHaveBeenCalledTimes(1);
+    });
+
+    it('a restarted tick rolls afresh: a world run again is not held to the last run\'s rolls', () => {
+      setRoster([recalled('r1', FADES, { audioMode: 'solo' })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      stopStageCues();
+      update('r1', { audioMode: 'none' });
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      expect(fade).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
-// Roadmap 107 Tasks 12 and 15a (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5 step 1): every sixteenth, each Recalled
-// robot with a hold is told the seconds until the cue tick before its hold's last bar (measure hold − 1) runs, whatever
-// it is doing: a robot just short of cover by then is 'hiding' when the last bar's own tick starts its whole-bar fade.
-describe('stageCues — the last bar\'s time reaches the loop (roadmap 107 Tasks 12, 15a)', () => {
-  const tickIn = (measure: number, step: number, time = 100 + measure * SIXTEENTHS * TICK + step * TICK): number => {
-    vi.mocked(positionAt).mockReturnValue({ step, sixteenth: measure * SIXTEENTHS + step - 1, measure });
-    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](time);
-    return time;
-  };
-  const recalled = (id: string, hold: number, overrides: Partial<Robot> = {}) =>
-    makeRobot(id, { docking: DockingState.Recalled, dockingHoldUntilMeasure: hold, activity: 'transit', ...overrides });
+// Roadmap 107 Task 24j (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): the first tick that sees a Docked robot in view
+// (not 'offstage', not already going home) calls goHome with the seconds until its hold's bar line is heard, at least 0,
+// and its seeded pause. A Docked robot's hold is spent (robotSystems clears it on the landing), so the bar line is the
+// one the tick's own measure began on: the robot docked there or earlier.
+describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', () => {
+  const docked = (id: string, overrides: Partial<Robot> = {}) => makeRobot(id, { docking: DockingState.Docked, activity: 'working', ...overrides });
 
-  it('a Recalled robot with a hold gets the seconds to the tick before its last bar on the tick that sees it', () => {
-    setRoster([recalled('r1', 12)]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(9, 5); // sixteenth 148; the last bar (measure 11) starts on sixteenth 176, the tick before it is 175
-    expect(lastBarIn).toHaveBeenCalledTimes(1);
-    expect(lastBarIn).toHaveBeenCalledWith('r1', 27 * TICK);
-  });
-
-  it('it is told again on every tick, the value counting down: zero on the tick before the last bar, one tick below on its own', () => {
-    setRoster([recalled('r1', 12)]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    tickIn(10, 2);
-    tickIn(10, 16);
-    tickIn(11, 1);
-    expect(vi.mocked(lastBarIn).mock.calls).toEqual([
-      ['r1', 15 * TICK],
-      ['r1', 14 * TICK],
-      ['r1', 0],
-      ['r1', -TICK],
-    ]);
-  });
-
-  it('a tempo change reaches it on the next tick: the seconds are the tick\'s own length', () => {
-    setRoster([recalled('r1', 12)]);
-    startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    vi.mocked(getTickSeconds).mockReturnValue(0.25);
-    tickIn(10, 2);
-    expect(lastBarIn).toHaveBeenLastCalledWith('r1', 14 * 0.25);
-  });
-
-  it('the seconds are as the tick runs: the lead from the tick\'s time to the speakers is not added', () => {
+  it('on its bar line\'s tick a Docked robot in view goes home, with the seconds until that bar line is heard and its seeded pause', () => {
     heard.mockReturnValue(0.09);
-    setRoster([recalled('r1', 12)]);
+    setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    expect(lastBarIn).toHaveBeenCalledWith('r1', 15 * TICK);
+    const time = tickIn(12, 1);
+    expect(heard).toHaveBeenCalledWith(time);
+    expect(goHome).toHaveBeenCalledTimes(1);
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12));
   });
 
-  it('past the tick before the last bar the seconds go below zero', () => {
-    setRoster([recalled('r1', 12)]);
+  it('seen a tick late, the seconds are a tick less: at least 0', () => {
+    heard.mockReturnValue(0.09);
+    setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(11, 5);
-    expect(lastBarIn).toHaveBeenCalledWith('r1', -5 * TICK);
+    tickIn(12, 2);
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12));
   });
 
-  it.each<RobotActivity>(['transit', 'working', 'waiting', 'leaving', 'hiding'])('it is told whatever it is doing: %s', (a) => {
-    setRoster([recalled('r1', 12, { activity: a })]);
+  it('with a longer lead, a tick late still waits out the rest of it', () => {
+    heard.mockReturnValue(0.3);
+    setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    expect(lastBarIn).toHaveBeenCalledWith('r1', 15 * TICK);
+    tickIn(12, 2);
+    const [, seconds] = vi.mocked(goHome).mock.calls[0];
+    expect(seconds).toBeCloseTo(0.3 - TICK, 9);
   });
 
-  it('a Recalled robot with no hold, an Active one, a Docked one and an Undocking one are not told', () => {
-    setRoster([
-      recalled('r1', 12, { dockingHoldUntilMeasure: undefined }),
-      makeRobot('r2', { docking: DockingState.Active, activity: 'transit', dockingHoldUntilMeasure: 12 }),
-      makeRobot('r3', { docking: DockingState.Docked, activity: 'offstage', dockingHoldUntilMeasure: 12 }),
-      makeRobot('r4', { docking: DockingState.Undocking, activity: 'offstage', dockingHoldUntilMeasure: 12 }),
-    ]);
+  it('the pause is each robot\'s own, under GO_HOME_PAUSE_MAX_SECONDS', () => {
+    const ids = ['r1', 'r2', 'r3', 'r4'];
+    setRoster(ids.map((id) => docked(id)));
     startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    expect(lastBarIn).not.toHaveBeenCalled();
+    tickIn(12, 1);
+    const pauses = vi.mocked(goHome).mock.calls.map(([, , pause]) => pause);
+    expect(pauses).toEqual(ids.map((id) => pauseOf(id, 12)));
+    expect(new Set(pauses).size).toBe(ids.length);
+    for (const pause of pauses) {
+      expect(pause).toBeGreaterThanOrEqual(0);
+      expect(pause).toBeLessThan(GO_HOME_PAUSE_MAX_SECONDS);
+    }
   });
 
-  it('each Recalled robot is told its own', () => {
-    setRoster([recalled('r1', 12), recalled('r2', 14)]);
+  it('it is called once: not again once the robot is going home', () => {
+    setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
-    tickIn(10, 1);
-    expect(lastBarIn).toHaveBeenCalledWith('r1', 15 * TICK);
-    expect(lastBarIn).toHaveBeenCalledWith('r2', 47 * TICK);
+    for (let s = 1; s <= SIXTEENTHS; s++) tickIn(12, s);
+    activity('r1', 'powering-down');
+    tickIn(13, 1);
+    activity('r1', 'leaving');
+    tickIn(13, 2);
+    expect(goHome).toHaveBeenCalledTimes(1);
   });
 
-  it('with no position or no tick length nobody is told', () => {
-    setRoster([recalled('r1', 12)]);
+  it("an 'offstage' robot is not sent", () => {
+    setRoster([docked('r1', { activity: 'offstage' })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(12, 1);
+    expect(goHome).not.toHaveBeenCalled();
+  });
+
+  it.each<RobotActivity>(['working', 'transit', 'waiting', 'emerging'])('a Docked robot in view that is %s is sent', (a) => {
+    setRoster([docked('r1', { activity: a })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(12, 1);
+    expect(goHome).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Active', DockingState.Active],
+    ['Recalled', DockingState.Recalled],
+    ['Undocking', DockingState.Undocking],
+  ] as const)('a %s robot in view is not sent: going home waits for the dock', (_name, docking) => {
+    setRoster([docked('r1', { docking, dockingHoldUntilMeasure: 13 })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (let s = 1; s <= SIXTEENTHS; s++) tickIn(12, s);
+    expect(goHome).not.toHaveBeenCalled();
+  });
+
+  it('a Recalled robot is sent on the first tick after its dock', () => {
+    setRoster([docked('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: 13 })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(12, 16);
+    update('r1', { docking: DockingState.Docked, dockingHoldUntilMeasure: undefined });
+    tickIn(13, 1);
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 13));
+  });
+
+  it('a soloed robot is sent the same: going home is the picture\'s', () => {
+    setRoster([docked('r1', { audioMode: 'solo' })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(12, 1);
+    expect(goHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing here fades or cancels for a robot going home', () => {
+    setRoster([docked('r1')]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (let s = 1; s <= SIXTEENTHS; s++) tickIn(12, s);
+    expect(fade).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('with no position or no tick length nobody is sent', () => {
+    setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     vi.mocked(getTickSeconds).mockReturnValue(undefined);
-    tickIn(10, 1);
+    tickIn(12, 1);
     vi.mocked(getTickSeconds).mockReturnValue(TICK);
     vi.mocked(positionAt).mockReturnValue(undefined);
     vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](10);
-    expect(lastBarIn).not.toHaveBeenCalled();
+    expect(goHome).not.toHaveBeenCalled();
   });
 });
 
@@ -525,11 +540,6 @@ describe('stageCues — the last bar\'s time reaches the loop (roadmap 107 Tasks
 // bar's own tick or the one after (§1.1): the seconds count from the tick that sees it, so the slide ends on the
 // entrance as heard either way.
 describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
-  const tickIn = (measure: number, step: number, time = 100 + measure * SIXTEENTHS * TICK + step * TICK): number => {
-    vi.mocked(positionAt).mockReturnValue({ step, sixteenth: measure * SIXTEENTHS + step - 1, measure });
-    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](time);
-    return time;
-  };
   const undocking = (id: string, hold: number | undefined, overrides: Partial<Robot> = {}) =>
     makeRobot(id, { docking: DockingState.Undocking, dockingHoldUntilMeasure: hold, activity: 'offstage', ...overrides });
 
