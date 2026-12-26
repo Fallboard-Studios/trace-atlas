@@ -67,9 +67,9 @@ import { quantizeToStep } from '../utils/math';
 import { ACCENT_COLORS, ROBOT_IDENTITY_COLOR_NAMES } from '../constants/accentColors';
 import type { RobotLfoTargetId, LfoLaneId, LfoLink } from '../types/lfo';
 import { tallyLanes } from '../utils/lfoLaneDraw';
-import { eligibleWorkSites, layerOf } from './workSites';
+import { eligibleWorkSites, layerOf, parkOf } from './workSites';
 import { chooseNextSite } from './siteChoice';
-import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 
 // ========================================
@@ -1061,7 +1061,7 @@ function placeRosterAtStart(
     const site = sites.get(choice.siteId)!;
     taken.add(site.id);
     heldJobs.add(choice.job);
-    return { position: positionForCentre(site.park, gem), layer: layerOf(site), job: choice.job, siteId: site.id, activity: 'transit' };
+    return { position: parkOf(r, site), layer: layerOf(site), job: choice.job, siteId: site.id, activity: 'transit' };
   };
 
   useLocaleStore.getState().setLocaleData(localeId, {

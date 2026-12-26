@@ -4651,7 +4651,7 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(get('r1').activity).toBe('working');
     });
 
-    it("a Docked 'emerging' robot at adopt (its Undocking cut short) still leaves, from where it is", () => {
+    it("a Docked 'emerging' robot at adopt still leaves, from where it is (adopt's branch for an 'emerging' robot that is not Undocking)", () => {
       const { el } = frontOffstage();
       emergeOnBar('r1', SECONDS);
       getTimeline('slide-r1')!.progress(0.5);

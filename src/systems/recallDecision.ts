@@ -11,8 +11,10 @@
 // deadline yet, one bob. Past its deadline, or Docked or Undocking, leave now. At a site's park, whether the job still
 // fits (planOnArrival).
 //
-// Beside it, what the loop's other choices share with it: the robot's row and box, a site's readiness and reach (a
-// layer switch point, layerSwitch.ts), and chooseNextSite's choice among sites (chooseAmong, chooseSite).
+// Beside it, what the loop's other choices share with it: the loop's site choice (chooseSite, chooseAmong: chooseNextSite
+// over the sites that are ready, isReady), a site's reach (switchPointFor: a layer switch point, layerSwitch.ts), and the
+// spot search (searchFrom, planFromPark, heldSpot) over the robot's box at its body scale (bodyScaleOf). The robot's row
+// and its park at a site are workSites.ts's (rowOfRobot, rowScale, parkOf).
 //
 // It imports nothing from workLoop.ts.
 
@@ -20,14 +22,14 @@
 // IMPORTS
 // ========================================
 import { chooseNextSite, heldJobs } from './siteChoice';
-import { layerOf, type WorkSite } from './workSites';
+import { layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
 import { findHideSpot, type HideSpot, type RowCover } from './cover';
 import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
-import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
-import { BACK_LAYER_SCALE, LAYER_DISSOLVE_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS } from '../constants';
+import { LAYER_DISSOLVE_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS } from '../constants';
 import type { Box } from '../types/Box';
 import { DockingState, type Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -35,8 +37,6 @@ import type { Vec2 } from '../types/Vec2';
 // ========================================
 // TYPES
 // ========================================
-export type RobotLayer = NonNullable<Robot['layer']>;
-
 /** A site's runtime state: who holds it, and when its rest runs out. */
 export interface SiteSlot {
   heldBy?: string;
@@ -110,14 +110,8 @@ export interface Ground {
 const SLACK_EPSILON = 0.001;
 
 // ========================================
-// THE ROBOT'S ROW AND BOX
+// THE ROBOT'S BOX
 // ========================================
-/** The robot row a robot is drawn in (OceanScene), unset meaning the front. */
-export const rowOfRobot = (robot: Robot): RobotLayer => robot.layer ?? 'foreground';
-
-/** A robot row's scale: the back row is drawn BACK_LAYER_SCALE smaller. */
-export const rowScale = (layer: RobotLayer) => (layer === 'background' ? BACK_LAYER_SCALE : 1);
-
 /** The body-scale dial RobotBody's audio memo computes. */
 export function bodyScaleOf(robot: Robot): number {
   const octaveRange = robot.audioAttributes.octaveRange ?? robot.octaveRange;
@@ -129,9 +123,6 @@ export function bodyScaleOf(robot: Robot): number {
 function hideBoxOf(robot: Robot, row: RobotLayer = rowOfRobot(robot)): Box {
   return robotBoxAt(getRobotGem(robot.gemSeed), bodyScaleOf(robot) * rowScale(row));
 }
-
-/** The robot's park at `site`: the robot position that centres it on the site's park. */
-const parkOf = (robot: Robot, site: WorkSite) => positionForCentre(site.park, getRobotGem(robot.gemSeed));
 
 // ========================================
 // SITES

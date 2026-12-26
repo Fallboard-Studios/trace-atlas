@@ -42,8 +42,8 @@ const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['
 type Site = SiteChoiceInput['sites'][number];
 
 /** The site whose park is nearest `centre`; ties go to the earlier site. Null for none. */
-function nearest(centre: Vec2, sites: readonly Site[]): Site | null {
-  let best: Site | null = null;
+export function nearest<S extends { park: Vec2 }>(centre: Vec2, sites: Iterable<S>): S | null {
+  let best: S | null = null;
   let bestDistance = Infinity;
   for (const s of sites) {
     const d = Math.hypot(s.park.x - centre.x, s.park.y - centre.y);

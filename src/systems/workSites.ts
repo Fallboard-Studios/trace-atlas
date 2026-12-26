@@ -12,11 +12,16 @@ import { getRecipeRow, DEFAULT_FACTORY_ROW } from './factoryPlacementSystem';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
 import { factoryVentFraction } from '../components/actors/factoryBubbleProps';
 import { sceneryWorkAnchors } from '../components/actors/scenery/sceneryWorkAnchors';
-import { PARK_CLEARANCE, WORLD_MARGIN, WORLD_WIDTH, WORLD_HEIGHT } from '../constants';
+import { getRobotGem } from '../components/robot/gem/polygon';
+import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { BACK_LAYER_SCALE, PARK_CLEARANCE, WORLD_MARGIN, WORLD_WIDTH, WORLD_HEIGHT } from '../constants';
 
 // ========================================
 // TYPES
 // ========================================
+
+/** A robot row: the front (`'foreground'`) or the back (`'background'`). */
+export type RobotLayer = NonNullable<Robot['layer']>;
 
 /**
  * Where a robot works at one host, in scene units (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.5).
@@ -184,4 +189,13 @@ export function eligibleWorkSites(actors: readonly Actor[], { backHosts }: { bac
 }
 
 /** The robot row a site is worked from: background sites from the back row, the rest the front. */
-export const layerOf = (site: WorkSite): NonNullable<Robot['layer']> => (site.depth === 'background' ? 'background' : 'foreground');
+export const layerOf = (site: WorkSite): RobotLayer => (site.depth === 'background' ? 'background' : 'foreground');
+
+/** The robot row a robot is drawn in (OceanScene), unset meaning the front. */
+export const rowOfRobot = (robot: Robot): RobotLayer => robot.layer ?? 'foreground';
+
+/** A robot row's scale: the back row is drawn BACK_LAYER_SCALE smaller. */
+export const rowScale = (layer: RobotLayer) => (layer === 'background' ? BACK_LAYER_SCALE : 1);
+
+/** The robot's park at `site`: the robot position that centres it on the site's park. */
+export const parkOf = (robot: Robot, site: WorkSite): Vec2 => positionForCentre(site.park, getRobotGem(robot.gemSeed));

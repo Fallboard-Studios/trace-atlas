@@ -1994,7 +1994,7 @@ branch of their own.
   339 passed; lint 0 errors (the 4 known warnings); `build:types` clean. Review: APPROVE; two nits, the second mutant's
   equivalence (recorded here) and the boxes (ticked here).
 
-- [ ] **Task 24d: `deckCamera.ts`, `recallDecision.ts`, `workSites.ts`, `siteChoice.ts`, `workLoop.ts` — the names and
+- [x] **Task 24d: `deckCamera.ts`, `recallDecision.ts`, `workSites.ts`, `siteChoice.ts`, `workLoop.ts` — the names and
   the duplicates**
 
   **Description:** No behaviour.
@@ -2017,10 +2017,10 @@ branch of their own.
   **Proof:** Read: a refactor. The tests pass unmodified but for the one title. No new test.
 
   **Acceptance criteria:**
-  - [ ] The test files below pass unmodified but for that title.
-  - [ ] One function named `isOutOfSight` in `src/`.
-  - [ ] One place works out a robot's park at a site (`parkOf`), and one loop finds the nearest park (`nearest`).
-  - [ ] `recallDecision.ts` still imports nothing from `workLoop.ts`, and `workSites.ts` imports nothing from either.
+  - [x] The test files below pass unmodified but for that title.
+  - [x] One function named `isOutOfSight` in `src/`.
+  - [x] One place works out a robot's park at a site (`parkOf`), and one loop finds the nearest park (`nearest`).
+  - [x] `recallDecision.ts` still imports nothing from `workLoop.ts`, and `workSites.ts` imports nothing from either.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
   src/animation/deckCamera.test.ts src/systems/spawnSystem.test.ts src/systems/siteChoice.test.ts
@@ -2034,6 +2034,18 @@ branch of their own.
   `src/systems/workLoop.test.ts` (the title)
 
   **Estimated scope:** S
+
+  **Done (2026-12-26):** `deckCamera.ts`'s set is `isSlippingBehind`; `robotAudibility.ts`'s `isOutOfSight` is the one
+  left in `src/`. `RobotLayer`, `rowOfRobot`, `rowScale` and an exported `parkOf` sit in `workSites.ts` beside `layerOf`
+  (now typed `RobotLayer`). `workSites.ts`'s two new imports, `gem/polygon` and `sceneToOrbiterLocal`, are leaf modules,
+  so it reaches neither `workLoop.ts` nor `recallDecision.ts`. `parkOf` is read by `transit`, `toPark`,
+  `recallDecision.ts` and `firstPlace`, and no `positionForCentre(site.park, …)` is left outside the tests' own helpers.
+  `siteChoice.ts`'s `nearest` is exported over any iterable of things with a `park`. Its strict `<` keeps the tie rule,
+  and `nearestSite` passes it `loop.sites.values()` in insertion order. `sendOut`'s local `nearest` became `closest`, so it
+  no longer shadows the import. `recallDecision.ts`'s header names the site choice, a site's reach and the spot search,
+  and points to `workSites.ts` for the row and the park. The test title is the only test change. No `vi.mock` of
+  `workSites`, `siteChoice`, `recallDecision`, `gem/polygon` or `sceneToOrbiterLocal` in `src/`. Verification: 891
+  passed; lint 0 errors (the 4 known warnings); `build:types` clean. Review: APPROVE, no findings.
 
 ### Checkpoint B: the moves
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

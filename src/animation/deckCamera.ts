@@ -225,7 +225,7 @@ function currentRobots(): Robot[] {
 
 /** A robot slipping behind cover, behind it, or coming out from behind it: one the camera does not
  *  pick and lets go of (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.8). */
-function isOutOfSight(robot: Robot): boolean {
+function isSlippingBehind(robot: Robot): boolean {
   return robot.activity === 'hiding' || robot.activity === 'offstage';
 }
 
@@ -237,7 +237,7 @@ export function undockedRobotIds(): string[] {
     .filter(
       (r) =>
         (r.docking === DockingState.Active || r.docking === DockingState.Recalled) &&
-        !isOutOfSight(r) &&
+        !isSlippingBehind(r) &&
         r.activity !== 'emerging',
     )
     .map((r) => r.id);
@@ -347,7 +347,7 @@ function endFollow(now: number): void {
  *  the locale or its follow time is up (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.8). */
 function followSubject(el: HTMLElement, id: string, now: number): void {
   const robot = currentRobots().find((r) => r.id === id);
-  if (!robot || isOutOfSight(robot) || now - followStartedAt >= DECK_CAMERA_FOLLOW_MS) {
+  if (!robot || isSlippingBehind(robot) || now - followStartedAt >= DECK_CAMERA_FOLLOW_MS) {
     endFollow(now);
     return;
   }

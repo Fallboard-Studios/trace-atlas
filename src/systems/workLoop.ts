@@ -75,8 +75,8 @@
 import gsap from 'gsap';
 import Alea from 'alea';
 
-import { siteCooldown } from './siteChoice';
-import { eligibleWorkSites, layerOf, type WorkSite } from './workSites';
+import { nearest, siteCooldown } from './siteChoice';
+import { eligibleWorkSites, layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { getRowCover, type HideSpot, type RowCover } from './cover';
 import {
@@ -88,15 +88,12 @@ import {
   isReady,
   planFromPark,
   planOnArrival,
-  rowOfRobot,
-  rowScale,
   searchFrom,
   switchPointFor,
   type Decision,
   type Found,
   type Ground,
   type HeldSpot,
-  type RobotLayer,
   type SiteSlot,
 } from './recallDecision';
 import { createSwimTimeline } from '../animation/swimAnimation';
@@ -105,7 +102,7 @@ import { getOrbiterWork } from '../animation/robotMotionRegistry';
 import { buildJobTimeline } from '../animation/jobMoves/buildJobTimeline';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { decorTier } from '../animation/jobMoves/decor/decorTier';
-import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { GEM_CANVAS_H, gemWidth, getRobotGem } from '../components/robot/gem/polygon';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -528,7 +525,7 @@ function intoFrontRow(loop: LoopRun, robot: Robot, destination: Vec2, onArrive: 
 function transit(loop: LoopRun, robot: Robot, site: WorkSite, job: Robot['job'], point?: Vec2): void {
   loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
   write(loop, robot.id, { activity: 'transit', siteId: site.id, job });
-  const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
+  const park = parkOf(robot, site);
   legTo(loop, robot, park, layerOf(site), () => work(loop, robot.id, site), point);
 }
 
@@ -755,7 +752,7 @@ function setOff(loop: LoopRun, robot: Robot, site: WorkSite): void {
 /** Headed for `site` with nothing held: 'transit' with no site, a swim to its park in its row, and the decision there. */
 function toPark(loop: LoopRun, robot: Robot, site: WorkSite): void {
   write(loop, robot.id, { activity: 'transit' });
-  const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
+  const park = parkOf(robot, site);
   legTo(loop, robot, park, layerOf(site), () => next(robot.id));
 }
 
@@ -789,8 +786,8 @@ function sendOut(loop: LoopRun, robot: Robot): void {
     transit(loop, here, choice.site, choice.job, choice.point);
     return;
   }
-  const nearest = nearestSite(loop, here);
-  if (nearest) toPark(loop, here, nearest);
+  const closest = nearestSite(loop, here);
+  if (closest) toPark(loop, here, closest);
   else wait(loop, here);
 }
 
@@ -800,17 +797,7 @@ function sendOut(loop: LoopRun, robot: Robot): void {
 /** The site whose park is nearest the robot's centre, ready or not (ties to the earlier, as chooseNextSite's nearest).
  *  Null in a world with no site. */
 function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
-  const centre = robotCentre(robot, getRobotGem(robot.gemSeed));
-  let best: WorkSite | null = null;
-  let bestDistance = Infinity;
-  for (const site of loop.sites.values()) {
-    const d = Math.hypot(site.park.x - centre.x, site.park.y - centre.y);
-    if (d < bestDistance) {
-      best = site;
-      bestDistance = d;
-    }
-  }
-  return best;
+  return nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), loop.sites.values());
 }
 
 /**
