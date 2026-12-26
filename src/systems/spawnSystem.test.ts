@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import alea from 'alea';
 import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
-import type { AudioAttributes, Robot } from '../types/Robot';
+import type { AudioAttributes, JobType, Robot } from '../types/Robot';
 import { ENVELOPE_CURVE_NAMES } from '../types/Robot';
 
 import { generateSpawnPosition, generateAudioAttributes, generateRobotLfoLinks, generateRobotSends, generateRobotAudioBaseline, generateRobotRosterBaseline, generateCompanyRosterBaseline, generateCompanyMembership, companyFounders, founderIndices, singerIndices, spawnRobot, spawnInitialRoster, spawnInitialCompanies, generateCompanyName, generateCompanyIdentityColor, reRegisterAllRobotsAudio, ADJECTIVES, COMPANY_NOUNS } from './spawnSystem';
@@ -2543,6 +2543,29 @@ describe('spawnSystem', () => {
         });
       }
       expect(docked).toBeGreaterThan(WORLDS.length);
+    });
+
+    // Task 24c: the jobs earlier Active robots took are chooseNextSite's held jobs, so the variety rule spreads the
+    // first bar's jobs.
+    it('gives each Active robot a job no earlier Active robot holds, while a job with a free site remains unheld', () => {
+      let spread = 0;
+      for (const c of WORLDS) {
+        const { robots, sites } = firstBar(c);
+        const taken = new Set<string>();
+        const held = new Set<JobType>();
+        for (const r of robots) {
+          if (r.docking !== DockingState.Active || !r.siteId) continue;
+          const unheldFree = [...sites.values()].some((s) => !taken.has(s.id) && s.jobs.some((j) => !held.has(j)));
+          if (unheldFree) {
+            expect(held.has(r.job!), `${keyOf(c)} ${r.id} took ${r.job}, already held`).toBe(false);
+            spread++;
+          }
+          taken.add(r.siteId);
+          held.add(r.job!);
+        }
+      }
+      // Not vacuous: past the first robot of each world, some robots met the rule.
+      expect(spread).toBeGreaterThan(WORLDS.length * 2);
     });
 
     it('writes no stationId on any robot', () => {

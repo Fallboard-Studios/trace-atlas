@@ -287,7 +287,8 @@ it comes out, then goes to work. Rare; the sim counts it (§5.3, "late entrances
 
 **The world's first bar** (the intent's Q5). `placeRosterAtStations` becomes `placeRosterAtStart` (`spawnSystem.ts`): in roster
 order, each Active robot takes a first site with `chooseNextSite` (the world's eligible sites, as `eligibleSites` lists
-them with `BACK_HOSTS_ENABLED`; sites already taken left out; a seeded `rand`, `Alea(\`${localeId}:first-sites\`)`; its
+them with `BACK_HOSTS_ENABLED`; sites already taken left out; the jobs robots earlier in roster order took as its held
+jobs, so the variety rule spreads the first bar's jobs; a seeded `rand`, `Alea(\`${localeId}:first-sites\`)`; its
 centre a seeded point), and is placed at that site's park, in that site's row, with its job, `'transit'`. Each Docked
 robot is `'offstage'` at its seeded spawn point below the world (`generateSpawnPosition`, as today for a lone spawn).
 `onRobotMounted` with no loop shows Active robots where they stand and hides only `'offstage'` ones, so the still

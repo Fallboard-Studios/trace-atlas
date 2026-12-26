@@ -1956,7 +1956,7 @@ branch of their own.
     tempo, so this cannot change the numbers.
   - **The machine.** Crawford's dev server was running on 5173 through the runs, so the machine was not confirmed idle.
 
-- [ ] **Task 24c: `spawnSystem.test.ts` — the first bar's held jobs pinned**
+- [x] **Task 24c: `spawnSystem.test.ts` — the first bar's held jobs pinned**
 
   **Description:** `placeRosterAtStart` hands `chooseNextSite` the jobs that robots earlier in roster order took
   (`heldJobs`), so the variety rule spreads the first bar's jobs. Task 22 added this beyond the task's and the spec's
@@ -1970,8 +1970,8 @@ branch of their own.
   on it, check that the mutant fails the test on at least one of those worlds. If none does, add a world where it does.
 
   **Acceptance criteria:**
-  - [ ] The mutant (`heldJobs.add` removed) fails the new test.
-  - [ ] Spec §1.6 "The world's first bar" names the jobs earlier robots took as `chooseNextSite`'s held jobs.
+  - [x] The mutant (`heldJobs.add` removed) fails the new test.
+  - [x] Spec §1.6 "The world's first bar" names the jobs earlier robots took as `chooseNextSite`'s held jobs.
 
   **Mutants:** `heldJobs.add` removed; the held jobs filled from every robot's job, Docked ones included.
 
@@ -1982,6 +1982,17 @@ branch of their own.
   **Files:** `src/systems/spawnSystem.test.ts`, `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-26):** "gives each Active robot a job no earlier Active robot holds, while a job with a free site
+  remains unheld", in the first bar's describe over its eight grid worlds. It walks the Active robots in roster order,
+  tracking the sites and jobs earlier ones took, and checks each robot that still had an unheld job with a free site
+  (more than 16 across the worlds, so not vacuous). It passes on today's code. With `heldJobs.add` removed it fails on
+  the first world (-200,-200: a robot took `structuralInspection`, already held). The second mutant, the held jobs
+  filled from every robot's job, also fails, but only because it is the first mutant again: at spawn no robot in the
+  roster carries a job (`spawnRobot` writes none), so the fill leaves the set empty. Added alongside `heldJobs.add` it
+  would change nothing, so it is equivalent at spawn, not a separate kill. Spec §1.6 names the held jobs. Verification:
+  339 passed; lint 0 errors (the 4 known warnings); `build:types` clean. Review: APPROVE; two nits, the second mutant's
+  equivalence (recorded here) and the boxes (ticked here).
 
 - [ ] **Task 24d: `deckCamera.ts`, `recallDecision.ts`, `workSites.ts`, `siteChoice.ts`, `workLoop.ts` — the names and
   the duplicates**
