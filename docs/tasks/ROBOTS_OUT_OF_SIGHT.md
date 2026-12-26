@@ -1543,7 +1543,7 @@ are not taken up here.
   clean; lint 0 errors, the 4 known warnings. Reviewer, first pass APPROVE; its one nit (a long line) is the file's
   existing Prettier state, which failed before the change too, so not acted on.
 
-- [ ] **Task 21: `workLoop.ts` — the missed cue**
+- [x] **Task 21: `workLoop.ts` — the missed cue**
 
   **Description:** `'active'` on a robot that is still `'offstage'` (and `next()` on one that is Active and
   `'offstage'`): it emerges at once over half a bar, `EXIT_FADE_MIN_STEPS` sixteenths at the live tempo (`bpm` from
@@ -1555,8 +1555,8 @@ are not taken up here.
   follow.
 
   **Acceptance criteria:**
-  - [ ] The missed cue of spec §1.6: half a bar, then to work.
-  - [ ] No station arc plays on any `'active'` seam.
+  - [x] The missed cue of spec §1.6: half a bar, then to work.
+  - [x] No station arc plays on any `'active'` seam.
 
   **Mutants:** the robot shown at once with no slide; a fixed second count in place of the tempo's; the robot left
   hidden.
@@ -1568,6 +1568,25 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `missedCue`: `'active'` on an `'offstage'` robot, and `next()`
+  on an Active `'offstage'` one, run Task 18's `slideOut` over `EXIT_FADE_MIN_STEPS × 60 / bpm / 4` seconds, `bpm` read
+  from `useAudioStore` at the seam; Active at the slide's end, it sets off for its site. `exitStation` is left only in
+  `adopt` (Task 23). Heard as it comes out: `isDockMuted` mutes only Docked and Undocking robots, nothing for the loop to
+  do. A world with no site leaves it hidden, as `slideOut` does (a fixture only; commented). RED first: a describe of 9
+  (7 failing; the two guards, `next()` on an Undocking robot and an `'active'` mid-cue slide keeping its seconds,
+  passing): shown at `hidden`, its site held, half a bar `hidden` → `short` on sine.out, then the swim and work, no arc
+  or halo ripple; half a bar at 60, 73 and 200 BPM set after the loop's start; `next()` the same; no ready site toward
+  the nearest park; Strict Separation. Four older unit tests that pinned the station arc on these seams rewritten to the
+  missed cue (charging, no body, the recall's Strict Separation, the back-row exit with no body). **Found:** nine
+  integration runs were red from Task 20 (1c0bd06f), whose Verification ran only `stageCues.test.ts`: they still pinned
+  the robot leaving its station on the Active bar and a second `'spawn'` arc; re-pinned to the slide out starting on the
+  Undocking bar's first sixteenth (spec §1.5 step 3) and one `'spawn'` (adopt's). Mutants, all killed: no slide (9
+  tests), a fixed 110 BPM count (3), left hidden (1). Verification: `workLoop.test.ts` + `workLoop.integration.test.ts`
+  308 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Reviewer, two passes APPROVE: from the first, a
+  loose `transit`/`working` assertion pinned and the no-site comment added; from the second, the no-body test finishes
+  its swim (it had passed by the fixture's `short` lying at the park), `emergeOnBar`'s stale "no caller" doc and a
+  wrap fixed.
 
 ### Phase 7: The world's first bar, mounts and the camera
 

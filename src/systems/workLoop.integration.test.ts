@@ -343,8 +343,9 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       expect(sim.charging).toEqual([{ hidden: true, lit: COLOR }]);
       // Every job ran its full length — a recall mid-job lets it finish.
       for (const w of workStretches(sim.trace)) expect(w.length).toBeGreaterThanOrEqual(jobDuration(bpm) - 2 * DT);
-      // The decorator saw the exit and the exit again: the slide behind cover carries no halo ripple (roadmap 107 Task 14).
-      expect(sim.decorate.mock.calls.map(([kind]) => kind)).toEqual(['spawn', 'spawn']);
+      // The decorator saw the first exit only (adopt's station arc, until roadmap 107 Task 23): the slide behind cover
+      // (Task 14) and the slide out (Tasks 18 to 21) carry no halo ripple.
+      expect(sim.decorate.mock.calls.map(([kind]) => kind)).toEqual(['spawn']);
       if (bpm >= 110) {
         // A measure is shorter than a job here, so the recall lands mid-job.
         const recall = sim.trace.slice(recalledFrom).find((e) => e.docking === 'recalled')!;
@@ -580,9 +581,10 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(barLine);
       }
       expect(seen.changes.r1.map((c) => c.activity)).not.toContain('offstage');
-      // The singer lands Active on that same bar line and leaves its station on its first sixteenth, not before.
+      // The singer lands Active on that same bar line. Its slide out starts on the Undocking bar's first sixteenth, the bar
+      // before, so it is in view as its entrance is heard (roadmap 107 Tasks 18 to 20, spec §1.5 step 3), not before.
       expect(seen.landedOn('r4', 'active' as DockingState)).toBe(barLine);
-      expect(seen.firstAt('r4', 'offstage', true)).toBe(barLine * 16);
+      expect(seen.firstAt('r4', 'offstage', true)).toBe((barLine - 1) * 16);
     },
     60_000,
   );
@@ -628,11 +630,12 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       expect(seen.changes.r4.map((c) => c.activity)).not.toContain('offstage');
       expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
       expect(get('r4').docking).toBe('active');
-      // r1 and r2 land Active on the chorus's bar line and leave their stations on its first sixteenth, not before. r3 is
-      // out from the intro on (THE_SINGER Task 37), so it never goes into its station: it plays on through the chorus.
+      // r1 and r2 land Active on the chorus's bar line; their slides out start on the Undocking bar's first sixteenth, the
+      // bar before (roadmap 107 Tasks 18 to 20), not before. r3 is out from the intro on (THE_SINGER Task 37), so it never
+      // goes into its station: it plays on through the chorus.
       for (const id of ['r1', 'r2']) {
         expect(seen.landedOn(id, 'active' as DockingState), id).toBe(barLine);
-        expect(seen.firstAt(id, 'offstage', true), id).toBe(barLine * 16);
+        expect(seen.firstAt(id, 'offstage', true), id).toBe((barLine - 1) * 16);
       }
       expect(seen.changes.r3.map((c) => c.activity)).not.toContain('offstage');
     },
@@ -736,9 +739,10 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       }
 
       for (const id of COMPANY) {
-        // In: Active on the bar its fade begins, and out of its station on that bar's first sixteenth.
+        // In: Active on the bar its fade begins, its slide out started on the Undocking bar's first sixteenth, the bar
+        // before (roadmap 107 Tasks 18 to 20).
         expect(seen.landedOn(id, 'active' as DockingState), id).toBe(JOIN);
-        expect(seen.firstAt(id, 'offstage', true), id).toBe(JOIN * 16);
+        expect(seen.firstAt(id, 'offstage', true), id).toBe((JOIN - 1) * 16);
         // Home: recalled the lead before its spell's last bar, and in its station by the end of that bar (the entry's
         // arc writes 'offstage' as it ends, with the fade).
         expect(seen.landedOn(id, 'recalled' as DockingState), id).toBe(LAST - recallLeadBars(bpm));

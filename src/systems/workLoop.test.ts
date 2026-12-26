@@ -980,7 +980,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(scale(el)).toBe(1);
     });
 
-    it("'active' while charging: it exits the station", () => {
+    it("'active' while charging: the missed cue's slide out, no station arc (roadmap 107 Task 21)", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       const s = stations()[0];
@@ -991,7 +991,9 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       onRobotMounted(LOCALE, 'r1');
       land('r1', 'active', 'active');
       expect(get('r1').activity).toBe('emerging');
-      expect(deco).toHaveBeenCalledWith('spawn', STATION_ARC_SECONDS, getTimeline('station-r1'));
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo((8 * 60) / BPM / 4, 6);
+      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(deco).not.toHaveBeenCalled();
     });
 
     it('next() leaves a returning or entering robot alone; the leg in flight decides', () => {
@@ -1269,17 +1271,21 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     });
   });
 
-  it('a robot with no mounted body still takes the arc time at the station', () => {
+  it("a robot with no mounted body still takes the missed cue's half bar (roadmap 107 Task 21)", () => {
     const { a } = sitesForSwitch();
     registerLocale([a], []);
     const s = stations()[0];
     setRobots([robot('r1', s.port, { activity: 'offstage', stationId: s.id })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
-    next('r1'); // Active and charging: exit
+    next('r1'); // Active and still 'offstage': the missed cue
     expect(get('r1').activity).toBe('emerging');
-    expect(getTimeline('station-r1')!.duration()).toBeCloseTo(STATION_ARC_SECONDS, 6);
-    finish('station-r1');
-    expect(get('r1').activity).toBe('transit');
+    expect(getTimeline('slide-r1')!.duration()).toBeCloseTo((8 * 60) / BPM / 4, 6);
+    expect(getTimeline('station-r1')).toBeUndefined();
+    finish('slide-r1');
+    // To work: with no body the swim from short is a stand-in of its travel time, keyed like a swim.
+    expect(get('r1').siteId).toBe(siteOf(a).id);
+    finish('swim-r1');
+    expect(get('r1').activity).toBe('working');
   });
 
   describe('the hold at short and the slide in (roadmap 107 Tasks 12, 14; the slide itself: the hideOnBar suite)', () => {
@@ -1343,7 +1349,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('slide-r1');
       expect(get('r1').activity).toBe('offstage');
       land('r1', 'active', 'active');
-      finish('station-r1');
+      finish('slide-r1'); // the missed cue (Task 21)
       stopWorkLoop();
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     });
@@ -2642,15 +2648,16 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
       expect(rowScale(first.row)).toBeCloseTo(BACK_LAYER_SCALE, 6);
     });
 
-    it('no body: the layer is written and the arc runs at once', () => {
+    it("no body, 'active' on it: the missed cue's slide out in its front site's row, no arc and no back row (roadmap 107 Task 21)", () => {
       registerLocale([frontSite().actor], []);
       const s = stations()[0];
       setRobots([robot('r1', s.port, { stationId: s.id, activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       onLifecycleChange(LOCALE, 'r1', 'active');
       expect(get('r1').activity).toBe('emerging');
-      expect(get('r1').layer).toBe('background');
-      expect(getTimeline('station-r1')).toBeDefined();
+      expect(get('r1').layer).toBe('foreground');
+      expect(getTimeline('slide-r1')).toBeDefined();
+      expect(getTimeline('station-r1')).toBeUndefined();
     });
 
     it('turn-back at the end of the slide: a hiding robot that went Active again slides back out in its own row, no exit arc (roadmap 107 Task 14)', () => {
@@ -4716,6 +4723,108 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       land('r1', 'active', 'active');
       finish('swim-r1');
       expect(get('r1').activity).toBe('waiting');
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      for (const spy of spies) spy.mockRestore();
+    });
+  });
+
+  describe("the missed cue: 'active' finds it 'offstage' (roadmap 107 Task 21, spec §1.6, §7.1 A14)", () => {
+    /** Half a bar at `bpm`: eight sixteenths. */
+    const halfBar = (bpm: number) => (8 * 60) / bpm / 4;
+
+    it("'active' on an 'offstage' robot: shown at hidden, its first site held, a slide of half a bar hidden → short on sine.out, then the swim to its site and work", () => {
+      const { host, spot, el } = frontOffstage();
+      const deco = decorate('r1');
+      land('r1', 'active', 'active');
+
+      const slide = getTimeline('slide-r1')!;
+      expect(slide).toBeDefined();
+      expect(getTimelineScope('slide-r1')).toBe('world');
+      expect(slide.duration()).toBeCloseTo(halfBar(BPM), 6);
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').position).toEqual(spot.hidden);
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+      expect(isShown(el!)).toBe(true); // not left hidden
+      expect(xy(el!).x).toBeCloseTo(spot.hidden.x, 3);
+      slide.progress(0.5);
+      expect(xy(el!).x).toBeCloseTo(spot.hidden.x + (spot.short.x - spot.hidden.x) * sineOut(0.5), 2);
+      expect(xy(el!).y).toBeCloseTo(spot.hidden.y + (spot.short.y - spot.hidden.y) * sineOut(0.5), 2);
+      expect(getTimeline('swim-r1')).toBeUndefined(); // not to work until the slide ends
+
+      slide.progress(1);
+      expect(getHeldSpot('r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('transit');
+      expect(distance(get('r1').position, spot.short)).toBeLessThan(1e-6);
+      finish('swim-r1');
+      expect(get('r1').position).toEqual(parkOf(host));
+      expect(get('r1').activity).toBe('working');
+      // No station arc and no halo ripple on the way.
+      expect(getTimeline('station-r1')).toBeUndefined();
+      expect(deco).not.toHaveBeenCalled();
+    });
+
+    it.each([60, 73, 200])('at %s BPM the slide is half a bar at that tempo', (bpm) => {
+      frontOffstage();
+      useAudioStore.setState({ bpm }); // the live tempo, read at the seam, not at the loop's start
+      land('r1', 'active', 'active');
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(halfBar(bpm), 6);
+    });
+
+    it("next() on an Active 'offstage' robot: the same half-bar slide out, no station arc", () => {
+      const { host, spot } = frontOffstage({ over: { docking: 'active' } });
+      next('r1');
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(halfBar(BPM), 6);
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').position).toEqual(spot.hidden);
+      expect(getTimeline('station-r1')).toBeUndefined();
+      finish('slide-r1');
+      expect(get('r1').activity).toBe('transit');
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+    });
+
+    it("next() on an Undocking 'offstage' robot: nothing (the cue tick's slide out is its own)", () => {
+      const { el } = frontOffstage();
+      next('r1');
+      expect(getTimeline('slide-r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('offstage');
+      expect(isHidden(el!)).toBe(true);
+    });
+
+    it("with no ready site: half a bar out toward the nearest site's park, then the swim there, holding nothing", () => {
+      const { host, actors } = siteIn('foreground');
+      const park = siteOf(host).park;
+      offstage(actors, { others: [robot('r2', { x: park.x + 40, y: park.y }, { activity: 'waiting', layer: 'foreground' })] });
+      next('r2'); // r2 takes the one site
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r2');
+
+      land('r1', 'active', 'active');
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(halfBar(BPM), 6);
+      expect(get('r1').activity).toBe('emerging');
+      expect(get('r1').siteId).toBeUndefined();
+      finish('slide-r1');
+      expect(get('r1').activity).toBe('transit');
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r2');
+    });
+
+    it("an 'active' mid-slide out from the cue tick is not a missed cue: the slide keeps its seconds", () => {
+      frontOffstage();
+      emergeOnBar('r1', SECONDS);
+      const slide = getTimeline('slide-r1')!;
+      land('r1', 'active', 'active');
+      expect(getTimeline('slide-r1')).toBe(slide);
+      expect(slide.duration()).toBeCloseTo(SECONDS, 6);
+    });
+
+    it('the missed cue, its slide and the swim to work touch no AudioEngine function (Strict Separation)', () => {
+      frontOffstage();
+      const spies = Object.entries(AudioEngine)
+        .filter(([, v]) => typeof v === 'function')
+        .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+      land('r1', 'active', 'active');
+      finish('slide-r1');
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('working');
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
       for (const spy of spies) spy.mockRestore();
     });

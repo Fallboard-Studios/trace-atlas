@@ -18,9 +18,10 @@
 // hold taken; a cover spot held from the decision, the edge never; one swim to the spot's `short`,
 // no row switch) → 'hiding' (it holds at `short`, visible and playing, until the cue tick calls
 // hideOnBar: the slide `short` → `hidden` over the seconds until the fade is heard to end, no fade
-// and no scale, Task 14) → 'offstage' (autoAlpha 0 at `hidden`, its spot let go). Going Active
-// again, it exits — 'emerging' (still the station arc, until Task 18) → next(). Each arc carries the
-// robot's halo ripple (its registered decorateArc) and, from a station, the station's own (stationRipple.ts).
+// and no scale, Task 14) → 'offstage' (autoAlpha 0 at `hidden`, its spot let go). Coming back, it
+// slides out — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage',
+// the missed cue at once over half a bar, Task 21) → its site. Only adopt still plays the station
+// arc (until Task 23), with the robot's halo ripple and the station's own (stationRipple.ts).
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -89,6 +90,7 @@ import {
   BACK_HOSTS_ENABLED,
   BACK_LAYER_SCALE,
   BOB_PX,
+  EXIT_FADE_MIN_STEPS,
   LAYER_DISSOLVE_SECONDS,
   STATION_ARC_SECONDS,
   STATION_PORT_SCALE,
@@ -929,6 +931,14 @@ function setOff(loop: LoopRun, robot: Robot, site: WorkSite): void {
   legTo(loop, robot, park, layerOf(site), () => next(robot.id));
 }
 
+/** The missed cue (spec §1.6, §7.1 A14): Active and still 'offstage' (a re-mount mid-bar, or an Undocking bar shorter
+ *  than the slide could use). It slides out at once over half a bar — EXIT_FADE_MIN_STEPS sixteenths at the live tempo
+ *  — then, Active at the slide's end, goes to work. Heard as it comes out: the engine's, not the loop's. A world with
+ *  no site at all (a test fixture: jobCoverage.ts gives every real world sites) leaves it hidden, as slideOut does. */
+function missedCue(loop: LoopRun, robot: Robot): void {
+  slideOut(loop, robot, (EXIT_FADE_MIN_STEPS * 60) / useAudioStore.getState().bpm / 4);
+}
+
 /** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
  *  headed for a site or holding its first: off now (setOff). Out of a station by the arc (the old path, until Task 23):
  *  nothing, the arc's end decides. */
@@ -1180,7 +1190,7 @@ export function resumeWorkLoop(): void {
 
 /**
  * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
- * in flight decides, so nothing. Offstage: exit if it's Active again. Otherwise, if it isn't
+ * in flight decides, so nothing. Offstage: the missed cue if it's Active again. Otherwise, if it isn't
  * Active, leave or wait (goOrWait), else a ready site (`chooseNextSite`) or a wait.
  */
 export function next(robotId: string): void {
@@ -1190,7 +1200,7 @@ export function next(robotId: string): void {
   if (!robot) return;
   if (robot.activity === 'leaving' || robot.activity === 'hiding') return;
   if (robot.activity === 'offstage') {
-    if (robot.docking === DockingState.Active) exitStation(loop, robot);
+    if (robot.docking === DockingState.Active) missedCue(loop, robot);
     return;
   }
   resume(loop, robot);
@@ -1214,7 +1224,7 @@ export function hideOnBar(robotId: string, seconds: number): void {
  * The slide out (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6), with the seconds until the robot's entrance is heard: its first
  * site held, shown at `hidden` behind cover or past the edge, `hidden` → `short` over `seconds`, then to work once it is
  * Active. A no-op unless the loop is running, the robot is one of its locale's, Undocking and `'offstage'` (so not
- * already emerging). No caller yet but the tests (the cue: Task 20).
+ * already emerging). Called by the stage cue tick (stageCues.ts, Task 20).
  */
 export function emergeOnBar(robotId: string, seconds: number): void {
   const loop = run;
@@ -1250,9 +1260,9 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
 /**
  * The lifecycle tick's visual seam (spec §1.7), called after the tick's own store writes.
  * `'recalled'`: nothing on the spot (spec §1.4, §7.1 A18) — a swim swims on, a job, a bob or an
- * exit finishes, and the next decision (goOrWait) waits or leaves. `'active'`: offstage, it exits;
- * leaving, it turns back (its spot let go) and goes to work; hiding, it turns back where it holds —
- * at once while it holds there, else the slide reverses and it resumes at the reverse's end
+ * exit finishes, and the next decision (goOrWait) waits or leaves. `'active'`: offstage, the missed cue (missedCue);
+ * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; hiding, it turns back
+ * where it holds — at once while it holds there, else the slide reverses and it resumes at the reverse's end
  * (turnBackAtCover); bobbing, swimming to a job or working, its planned spot is let go and the leg goes on.
  * `'docked'`: nothing — the slide ends in 'offstage' on its own.
  */
@@ -1265,7 +1275,7 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
   if (to === 'active') {
     loop.lastBarAt.delete(robotId);
     if (robot.activity === 'offstage') {
-      exitStation(loop, robot);
+      missedCue(loop, robot);
     } else if (robot.activity === 'leaving') {
       dropLeg(robotId);
       loop.spots.delete(robotId);
