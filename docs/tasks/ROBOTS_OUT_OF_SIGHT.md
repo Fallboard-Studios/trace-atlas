@@ -2054,7 +2054,7 @@ nits worth fixing (2026-12-26: "take care of the consider item and any nits you 
 24f. The other nit, splitting `workLoop.test.ts` (4,769 lines) as Task 24a split the source, is left: it is churn in a
 file Slice C rewrites in part.
 
-- [ ] **Task 24e: `siteChoice.ts` — a robot coming out holds its job**
+- [x] **Task 24e: `siteChoice.ts` — a robot coming out holds its job**
 
   **Description:** `heldJobs` counts the jobs of other Active robots that are `'emerging'`, `'transit'`, `'working'` or
   `'waiting'`. `'emerging'` stood for the station arc, which ran once the robot was Active. The slide out runs in the
@@ -2078,9 +2078,9 @@ file Slice C rewrites in part.
     first takes the shared job, the second the other job, though the shared job still has a free site.
 
   **Acceptance criteria:**
-  - [ ] A group cued on one tick spreads its jobs while a job with a free site is unheld.
-  - [ ] Spec §1.6 step 1 names an Undocking `'emerging'` robot's job among the held jobs.
-  - [ ] `lifecycleSim.test.ts` passes unmodified.
+  - [x] A group cued on one tick spreads its jobs while a job with a free site is unheld.
+  - [x] Spec §1.6 step 1 names an Undocking `'emerging'` robot's job among the held jobs.
+  - [x] `lifecycleSim.test.ts` passes unmodified.
 
   **Mutants:** the Undocking branch removed; every Undocking robot counted, whatever its activity; `'emerging'` counted
   whatever the docking.
@@ -2094,6 +2094,21 @@ file Slice C rewrites in part.
   `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-26):** `heldJobs` reads a private `holdsJob`: Active in a holding activity as before, or Undocking and
+  `'emerging'`. RED first: the "not Active" test re-pinned to Docked and Recalled (two `'emerging'` cases added, its
+  Undocking `'emerging'` case moved out); "collects the job of an Undocking robot coming out" (failing); "ignores an
+  Undocking robot in any other activity", `'offstage'`, `'leaving'`, `'hiding'`, and the late `'transit'`, `'working'` and
+  `'waiting'` (added from the review); and in the emergeOnBar suite "a group cued on one tick spreads its jobs" (failing:
+  r2 took r1's `structuralInspection` though `salvage` had a free site). With two jobs and r1 holding one, r2's unheld
+  list is the other whatever the site order or `rand`, so the test cannot pass by coincidence. The sim sets `'emerging'`
+  only on Active robots (`exitStation`), so it never meets the new branch. Mutants, all killed: the Undocking branch
+  removed (2 tests), every Undocking robot counted (1), `'emerging'` counted whatever the docking (1), and the review's
+  Undocking in any holding activity (1, once the late cases were added). Verification: the five files 471 passed;
+  `npx vitest related src/systems/siteChoice.ts --run` 72 files, 4,837 passed; no `vi.mock` of `siteChoice`;
+  `build:types` clean; lint 0 errors, the 4 known warnings. Reviewer, APPROVE; nits acted on: the late cases pinned,
+  `holdsJob`'s comment names the job it last worked for a robot coming out with no ready site. Left for Task 32:
+  `siteChoice.test.ts`'s "charging, returning and entering" title and `Robot.ts`'s "stale while charging".
 
 - [ ] **Task 24f: `workLoop.ts` — `nearestSite`'s comment**
 

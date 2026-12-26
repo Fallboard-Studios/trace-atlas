@@ -4306,6 +4306,25 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
     expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
   });
 
+  // Roadmap 107 Task 24e (spec §1.6 step 1): a robot coming out holds its job from the slide's start, so the next robot
+  // cued on the same tick reads it among the held jobs and the variety rule spreads the group's jobs.
+  it("a group cued on one tick spreads its jobs: the second robot takes a job the first does not hold, while one has a free site", () => {
+    const { a, c, b, job, other } = sitesForSwitch();
+    // a and c host `job`, b `other`; listed in that order, so with rand 0 a free choice draws `job` first.
+    const actors = [...WORLD.filter((actor) => !hosts().includes(actor)), a, c, b];
+    const hid = (id: string): Robot => ({ ...robot(id, { x: 0, y: 0 }, { docking: 'undocking', activity: 'offstage' }), position: HID_AT });
+    registerLocale(actors, [hid('r1'), hid('r2')]);
+    startWorkLoop(LOCALE, { now, rand: () => 0, backHosts: true });
+
+    emergeOnBar('r1', SECONDS);
+    emergeOnBar('r2', SECONDS);
+
+    expect(get('r1').job).toBe(job);
+    expect([siteOf(a).id, siteOf(c).id]).toContain(get('r1').siteId); // `job` still has a free site
+    expect(get('r2').job).toBe(other);
+    expect(get('r2').siteId).toBe(siteOf(b).id);
+  });
+
   it("a back-row robot coming out to a front site is written to the front row, its row at 1, before it shows", () => {
     const { host, spot, el, row } = frontOffstage({ from: 'background' });
     emergeOnBar('r1', SECONDS);

@@ -271,7 +271,9 @@ the loop still never calls the engine. Per tick, with `at = positionAt(time)` an
 Undocking, `'offstage'` and not emerging:
 1. Its first site, now: `chooseNextSite` from its hidden position, held (`siteState`) and its job written, as `transit`
    does. No ready site: it emerges toward the nearest site's park instead and decides on arrival, as a robot with no
-   ready site does.
+   ready site does. From the slide's start its job counts among the jobs the others hold (`heldJobs` counts an
+   Undocking `'emerging'` robot as it does an Active one out at work), so a group cued on one tick spreads its jobs as
+   the world's first bar does (amended 2026-12-26, Task 24e).
 2. Its spot: `findHideSpot` from that site's park, in the site's row, `taken` as in §1.4; held until the slide ends.
 3. Placed at `H` in that row (its `layer` written, its row's scale set), shown (`autoAlpha: 1`, behind cover or past
    the edge), `'emerging'`; `H → S` over `seconds` on `sine.out` (it ends at rest in view), keyed `slide-${robotId}`.

@@ -241,11 +241,31 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       expect(heldJobs([other('me', Salvage, 'working'), other('b', Maintenance, 'working')], 'me')).toEqual(new Set([Maintenance]));
     });
 
-    it('ignores robots that are not Active, whatever their activity says', () => {
+    it('ignores Docked and Recalled robots, whatever their activity says', () => {
       const robots = [
         other('a', Salvage, 'working', DockingState.Recalled),
         other('b', Maintenance, 'transit', DockingState.Docked),
-        other('c', VentExtraction, 'emerging', DockingState.Undocking),
+        other('c', VentExtraction, 'emerging', DockingState.Docked),
+        other('d', AcousticSurvey, 'emerging', DockingState.Recalled),
+      ];
+      expect(heldJobs(robots, 'me')).toEqual(new Set());
+    });
+
+    // Roadmap 107 Task 24e: the slide out runs in the Undocking bar and holds its first site and job from its start
+    // (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 step 1, §7.1 A15), so a group cued on one tick spreads its jobs.
+    it("collects the job of an Undocking robot coming out ('emerging')", () => {
+      expect(heldJobs([other('a', VentExtraction, 'emerging', DockingState.Undocking)], 'me')).toEqual(new Set([VentExtraction]));
+    });
+
+    it("ignores an Undocking robot in any other activity, a late one still in view included", () => {
+      const robots = [
+        other('a', Salvage, 'offstage', DockingState.Undocking),
+        other('b', Maintenance, 'leaving', DockingState.Undocking),
+        other('c', VentExtraction, 'hiding', DockingState.Undocking),
+        // Late: it leaves at its next decision (goOrWait), so the job it is on is not held.
+        other('d', AcousticSurvey, 'transit', DockingState.Undocking),
+        other('e', Salvage, 'working', DockingState.Undocking),
+        other('f', Maintenance, 'waiting', DockingState.Undocking),
       ];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });

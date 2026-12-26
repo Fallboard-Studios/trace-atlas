@@ -14,7 +14,7 @@ export interface SiteChoiceInput {
   robot: { id: string; job?: JobType; centre: Vec2 };
   /** Each eligible site; `ready` = not held and its cooldown has run out (the loop decides). */
   sites: readonly { id: string; jobs: readonly JobType[]; park: Vec2; ready: boolean }[];
-  /** Jobs held right now by other Active robots — the variety rule's input (`heldJobs`). */
+  /** Jobs held right now by other robots out or coming out — the variety rule's input (`heldJobs`). */
   heldJobs: ReadonlySet<JobType>;
   /** A uniform [0, 1) draw. */
   rand: () => number;
@@ -107,16 +107,26 @@ export function siteCooldown(eligibleSiteCount: number): number {
   return Math.min(Math.max(eligibleSiteCount * COOLDOWN_PER_SITE, COOLDOWN_MIN), COOLDOWN_MAX);
 }
 
+/** Whether `r` holds its job now: Active and out (HOLDING_ACTIVITIES), or Undocking and coming out ('emerging'): the
+ *  slide out runs in the Undocking bar, and from its start the robot holds the job of its first site, or with no ready
+ *  site the job it last worked (roadmap 107 Task 24e; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 step 1). Undocking in any
+ *  other activity, it is late and leaves at its next decision. */
+function holdsJob(r: HeldJobsRobot): boolean {
+  if (!r.activity) return false;
+  if (r.docking === DockingState.Active) return HOLDING_ACTIVITIES.has(r.activity);
+  return r.docking === DockingState.Undocking && r.activity === 'emerging';
+}
+
 /**
  * The jobs other robots hold right now (plan correction 4): every other Active robot whose
- * activity is emerging, transit, working or waiting. Offstage, leaving and hiding robots
- * hold nothing — their `job` is stale.
+ * activity is emerging, transit, working or waiting, and every other Undocking robot coming out
+ * (emerging), so a group cued on one tick spreads its jobs. Offstage, leaving and hiding robots
+ * hold nothing — their `job` is stale — and neither does a Docked or Recalled one.
  */
 export function heldJobs(robots: readonly HeldJobsRobot[], selfId: string): Set<JobType> {
   const held = new Set<JobType>();
   for (const r of robots) {
-    if (r.id === selfId || r.docking !== DockingState.Active || !r.job) continue;
-    if (r.activity && HOLDING_ACTIVITIES.has(r.activity)) held.add(r.job);
+    if (r.id !== selfId && r.job && holdsJob(r)) held.add(r.job);
   }
   return held;
 }
