@@ -147,6 +147,9 @@ interface LoopRun {
    *  row is not yet in. A cover spot carries its box at `hidden` in scene units and is held: the box is what the search
    *  takes for the other robots in the same row (spec §7.1 A13). The edge carries none: never held. */
   spots: Map<string, { spot: HideSpot; row: RobotLayer; box?: Box }>;
+  /** The site each robot that came out with none ready is headed for, by robot id (spec §1.6 step 1, §7.2 Q4): the
+   *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
+  headedFor: Map<string, WorkSite>;
 }
 
 type RobotLayer = NonNullable<Robot['layer']>;
@@ -872,20 +875,23 @@ function slideBack(loop: LoopRun, robotId: string, slide: gsap.core.Timeline): v
  * here (§7.1 A15) and its job written, as transit does; its spot is the one from that site's park, in that row, with the
  * others' spots taken, held until the slide ends. The row is written and set, then the body is placed at `hidden` and
  * shown (§7.1 A8: only where it is covered), 'emerging', and slides `hidden` → `short` over `seconds` on sine.out (it
- * comes to rest in view). With no body, the same time on a stand-in. Its end is endSlideOut. No ready site: nothing yet
- * (Task 19).
+ * comes to rest in view). With no body, the same time on a stand-in. Its end is endSlideOut. No ready site (§7.2 Q4):
+ * the same toward the nearest site's park, ready or not, with nothing held and no job written; the robot is headed for
+ * that site (`headedFor`). A world with no site at all: nothing.
  */
 function slideOut(loop: LoopRun, robot: Robot, seconds: number): void {
   const t = loop.now();
   const choice = chooseAmong(loop, robot, [...loop.sites.values()], (s) => isReady(loop, s.id, t));
-  if (!choice) return;
-  const site = loop.sites.get(choice.siteId)!;
+  const site = choice ? loop.sites.get(choice.siteId)! : nearestSite(loop, robot);
+  if (!site) return;
   const row = layerOf(site);
   const found = planFromPark(loop, robot, site);
   const { hidden, short } = found.spot;
-  loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
+  if (choice) loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
+  else loop.headedFor.set(robot.id, site);
   hold(loop, robot.id, found, row);
-  write(loop, robot.id, { activity: 'emerging', siteId: site.id, job: choice.job, layer: row, position: hidden });
+  const given = choice ? { siteId: site.id, job: choice.job } : {};
+  write(loop, robot.id, { activity: 'emerging', ...given, layer: row, position: hidden });
   placeRow(robot, rowScale(row));
   const done = live(loop, () => endSlideOut(loop, robot.id, site, short));
   const el = bodyOf(robot.id);
@@ -901,22 +907,41 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number): void {
   tl.play();
 }
 
-/** The slide out's end: at rest at `short`, the spot let go. Active by then, it swims to its site (transit's leg, the
- *  site already held); still Undocking, it waits there, 'emerging', and the 'active' seam sends it (sendOut). */
+/** The slide out's end: at rest at `short`, the spot let go. Active by then, it sets off (setOff); still Undocking, it
+ *  waits there, 'emerging', and the 'active' seam sends it (sendOut). */
 function endSlideOut(loop: LoopRun, robotId: string, site: WorkSite, short: Vec2): void {
   loop.spots.delete(robotId);
   write(loop, robotId, { position: short });
   const robot = robotOf(loop, robotId);
-  if (robot?.docking === DockingState.Active) transit(loop, robot, site, robot.job);
+  if (robot?.docking === DockingState.Active) setOff(loop, robot, site);
+}
+
+/** Off from a slide out to `site`: headed for it with nothing held (`headedFor`), a swim to its park in its row,
+ *  'transit' with no site, and the decision there (a site come ready, else a wait: §1.6 step 1); else to its held site
+ *  (transit's leg). */
+function setOff(loop: LoopRun, robot: Robot, site: WorkSite): void {
+  if (!loop.headedFor.delete(robot.id)) {
+    transit(loop, robot, site, robot.job);
+    return;
+  }
+  write(loop, robot.id, { activity: 'transit' });
+  const park = positionForCentre(site.park, getRobotGem(robot.gemSeed));
+  legTo(loop, robot, park, layerOf(site), () => next(robot.id));
 }
 
 /** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
- *  holding its first site: off to it now. Out of a station by the arc (the old path, until Task 23): nothing, the arc's
- *  end decides. */
+ *  headed for a site or holding its first: off now (setOff). Out of a station by the arc (the old path, until Task 23):
+ *  nothing, the arc's end decides. */
 function sendOut(loop: LoopRun, robot: Robot): void {
-  if (slideRunning(robot.id) || !robot.siteId) return;
+  if (slideRunning(robot.id)) return;
+  const headed = loop.headedFor.get(robot.id);
+  if (headed) {
+    setOff(loop, settle(loop, robot), headed);
+    return;
+  }
+  if (!robot.siteId) return;
   const site = loop.sites.get(robot.siteId);
-  if (site && loop.siteState.get(site.id)?.heldBy === robot.id) transit(loop, settle(loop, robot), site, robot.job);
+  if (site && loop.siteState.get(site.id)?.heldBy === robot.id) setOff(loop, settle(loop, robot), site);
 }
 
 /** Docked or Undocking: hidden at its station's port (the nearest free one if it has none), offstage. */
@@ -951,6 +976,22 @@ function chooseAmong(loop: LoopRun, robot: Robot, sites: WorkSite[], ready: (sit
     heldJobs: heldJobs(robotsOf(loop.localeId), robot.id),
     rand: loop.rand,
   });
+}
+
+/** The site whose park is nearest the robot's centre, ready or not (ties to the earlier, as chooseNextSite's nearest).
+ *  Null in a world with no site. */
+function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
+  const centre = robotCentre(robot, getRobotGem(robot.gemSeed));
+  let best: WorkSite | null = null;
+  let bestDistance = Infinity;
+  for (const site of loop.sites.values()) {
+    const d = Math.hypot(site.park.x - centre.x, site.park.y - centre.y);
+    if (d < bestDistance) {
+      best = site;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 /** A ready site among those the robot can reach (an Active robot's choice: no fit, no search). Null when none is. */
@@ -1038,14 +1079,15 @@ function resume(loop: LoopRun, robot: Robot): void {
 }
 
 /**
- * Take over a mounted robot from scratch: its legs are dropped and its site given up, then it is
- * hidden in its station (Docked/Undocking), exits it ('emerging', or 'offstage' but Active), or is
+ * Take over a mounted robot from scratch: its legs are dropped and its site, its spot and the site it was headed for
+ * given up, then it is hidden in its station (Docked/Undocking), exits it ('emerging', or 'offstage' but Active), or is
  * shown at full size and decides from where its body is.
  */
 function adopt(loop: LoopRun, robot: Robot): void {
   killLegs(robot.id);
   abandonSites(loop, robot.id);
   loop.spots.delete(robot.id);
+  loop.headedFor.delete(robot.id);
   const current = robotOf(loop, robot.id) ?? robot;
   if (isDockedOrUndocking(current)) {
     hideAtStation(loop.localeId, current, loop.stations);
@@ -1087,6 +1129,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     lastBarAt: new Map(),
     cover: { foreground: getRowCover(localeId, 'foreground'), background: getRowCover(localeId, 'background') },
     spots: new Map(),
+    headedFor: new Map(),
   };
   run = loop;
   for (const robot of robotsOf(localeId)) {

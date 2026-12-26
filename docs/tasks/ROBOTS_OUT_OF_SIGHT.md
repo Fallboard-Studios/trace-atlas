@@ -1457,7 +1457,7 @@ are not taken up here.
   Crawford, not acted on (outside this task's files): `heldJobs` (`siteChoice.ts`) counts only Active robots, so a
   robot coming out with its job held does not count toward the others' variety through the Undocking bar.
 
-- [ ] **Task 19: `workLoop.ts` — the slide out with no ready site**
+- [x] **Task 19: `workLoop.ts` — the slide out with no ready site**
 
   **Description:** With no ready site at its cue, the robot emerges toward the nearest site's park (ready or not):
   the spot is found from that park in that site's row, nothing is held and no job is written; at `'active'` it swims
@@ -1468,8 +1468,8 @@ are not taken up here.
   or takes a site that has come ready.
 
   **Acceptance criteria:**
-  - [ ] The robot never emerges next to where it hid when its sites are elsewhere (§7.2 Q4).
-  - [ ] No site is held by a robot that was given none.
+  - [x] The robot never emerges next to where it hid when its sites are elsewhere (§7.2 Q4).
+  - [x] No site is held by a robot that was given none.
 
   **Mutants:** the robot left `'offstage'` when nothing is ready; the nearest ready-or-not site held; the spot
   searched from the hidden position.
@@ -1481,6 +1481,28 @@ are not taken up here.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `slideOut` with no ready site falls back to `nearestSite`
+  (the site whose park is nearest the robot's centre, ready or not, ties to the earlier; null in a world with no site,
+  when nothing happens and the robot stays `'offstage'`). The spot is `planFromPark` from that site, in its row, held
+  until the slide ends as in Task 18; no `siteState`, no `siteId`, no job; the site goes in the loop's new `headedFor`
+  map. `setOff` (the slide's end when Active, and `sendOut` at `'active'` once it waits at `short`): headed, the entry is
+  dropped and it swims to the park in the site's row, `'transit'` with no site, then `next` (a site come ready, else a
+  wait); else `transit` to its held site as before. `adopt` drops the entry with the spot. RED first: a nested describe
+  of 9 (7 failing on nothing happening; the no-site world passing, as pinned): beside the park in its row, `'emerging'`,
+  nothing held, no job; a front-row robot toward a resting back-row site comes out in the back row at its scale; at
+  short, `'active'` swims it to the park holding nothing and it waits there; the site come ready by its arrival is
+  taken; `'active'` mid-slide; of several held sites the nearest, not the first; re-mounted mid-slide, the next slide
+  out to the ready site works it (added from the review); no site at all; Strict Separation. Mutants, all killed: left
+  `'offstage'` (7 tests), the nearest site held (4), the spot searched from where it hid (5), and two more: the first
+  site, not the nearest (1), `setOff` ignoring `headedFor` (4). Verification: `workLoop.test.ts` 274 passed;
+  `build:types` clean; lint 0 errors, the 4 known warnings. Reviewer, first pass CHANGES NEEDED: a must fix (a re-mount
+  left `headedFor` behind, so a later slide out to a ready site swam on the headed path and the site stayed held by the
+  robot), RED then fixed in `adopt`; a local `work` that shadowed `work()` renamed. Second pass CHANGES NEEDED: its must
+  fix (the back-row fixture would throw) did not hold, the test ran green, but the fixture leaned on the switch point's
+  place, so r2 now starts in the site's row (Crawford's call); the `adopt` comment reflowed. For Crawford, not acted on:
+  a robot waiting at `short` that goes back to Docked without turning Active keeps its `headedFor` entry, as Task 18's
+  keeps its held site.
 
 - [ ] **Task 20: `stageCues.ts` — the slide out's cue**
 
