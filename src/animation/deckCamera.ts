@@ -7,7 +7,7 @@
 // pointer) on the deck scroller freezes the camera and kills any float in flight; letting go starts
 // the cooldown clock; a wheel does both at once. It also holds the pick algorithm (which robot to
 // follow) and the one gsap.ticker handler that runs the loop: float to the pick, follow it up to
-// DECK_CAMERA_FOLLOW_MS or until it slips behind cover, rest DECK_CAMERA_COOLDOWN_MS, pick again.
+// DECK_CAMERA_FOLLOW_MS or until it powers down to go home, rest DECK_CAMERA_COOLDOWN_MS, pick again.
 // The scroller's dimensions are measured at registration and on resize, never per frame, and with
 // nothing to scroll the camera stands down (backlog item 26, candidate 2). Nothing here reads audio
 // state or calls AudioEngine (CLAUDE.md "Strict Separation").
@@ -223,21 +223,27 @@ function currentRobots(): Robot[] {
   return (localeId && useLocaleStore.getState().getLocaleById(localeId)?.robots) || [];
 }
 
-/** A robot slipping behind cover, behind it, or coming out from behind it: one the camera does not
- *  pick and lets go of (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.8). */
-function isSlippingBehind(robot: Robot): boolean {
-  return robot.activity === 'hiding' || robot.activity === 'offstage';
+/** A robot going out of sight (powering down, then leaving) or gone: one the camera does not pick
+ *  and lets go of (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 8). A robot still finishing its
+ *  job after its dock is none of these. */
+function isOutOfSight(robot: Robot): boolean {
+  return (
+    robot.activity === 'powering-down' ||
+    robot.activity === 'leaving' ||
+    robot.activity === 'offstage'
+  );
 }
 
 /** The ids of the current locale's robots that are out and about (`Active` or `Recalled`, and in
- *  view: not hiding, hidden or emerging), the pool the camera picks from (spec §1.3;
- *  docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.8). Reads the locale the way OceanScene does. */
+ *  view: not powering down, leaving, hidden or emerging), the pool the camera picks from (spec
+ *  §1.3; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 8). Reads the locale the way OceanScene
+ *  does. */
 export function undockedRobotIds(): string[] {
   return currentRobots()
     .filter(
       (r) =>
         (r.docking === DockingState.Active || r.docking === DockingState.Recalled) &&
-        !isSlippingBehind(r) &&
+        !isOutOfSight(r) &&
         r.activity !== 'emerging',
     )
     .map((r) => r.id);
@@ -342,12 +348,13 @@ function endFollow(now: number): void {
   cooldownStartedAt = now;
 }
 
-/** While following: tracks the subject's live position, until it starts to slip behind cover
- *  (`'hiding'` or `'offstage'`; a late robot still swimming while Docked stays followed), leaves
- *  the locale or its follow time is up (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.8). */
+/** While following: tracks the subject's live position, until it powers down to go home
+ *  (`'powering-down'`, `'leaving'` or `'offstage'`; a Docked robot still finishing its job stays
+ *  followed), leaves the locale or its follow time is up (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13
+ *  step 8). */
 function followSubject(el: HTMLElement, id: string, now: number): void {
   const robot = currentRobots().find((r) => r.id === id);
-  if (!robot || isSlippingBehind(robot) || now - followStartedAt >= DECK_CAMERA_FOLLOW_MS) {
+  if (!robot || isOutOfSight(robot) || now - followStartedAt >= DECK_CAMERA_FOLLOW_MS) {
     endFollow(now);
     return;
   }

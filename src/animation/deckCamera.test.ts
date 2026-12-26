@@ -586,18 +586,20 @@ describe('deckCamera', () => {
         expect(undockedRobotIds()).toEqual(['active', 'recalled']);
       });
 
-      // Spec §1.8: a robot slipping behind cover, behind it, or coming out from behind it is not
-      // out for the camera; a Recalled robot still swimming home is.
-      it('leaves out hiding, offstage and emerging robots, and keeps a Recalled leaving one', () => {
+      // Spec §1.13 step 8: a robot going home (powering down or leaving), gone, or coming out is
+      // not out for the camera; a Recalled robot still at work is.
+      it('leaves out powering-down, leaving, offstage and emerging robots, and keeps a Recalled working one', () => {
         seedLocale([
-          ['hiding', DockingState.Recalled, 11, 'hiding'],
+          ['powering', DockingState.Recalled, 11, 'powering-down'],
           ['offstage', DockingState.Recalled, 22, 'offstage'],
           ['emerging', DockingState.Active, 33, 'emerging'],
           ['leaving', DockingState.Recalled, 44, 'leaving'],
           ['working', DockingState.Active, 55, 'working'],
+          ['recalledWorking', DockingState.Recalled, 66, 'working'],
+          ['leavingActive', DockingState.Active, 77, 'leaving'],
         ]);
 
-        expect(undockedRobotIds()).toEqual(['leaving', 'working']);
+        expect(undockedRobotIds()).toEqual(['working', 'recalledWorking']);
       });
 
       it('is empty when the current locale has no robots or does not exist', () => {
@@ -941,8 +943,8 @@ describe('deckCamera', () => {
         expect(fake.scrollLeft).toBe(412.5);
       });
 
-      // Spec §1.8: the camera lets go as the robot starts to slip behind cover, not when it docks.
-      it.each<RobotActivity>(['hiding', 'offstage'])(
+      // Spec §1.13 step 8: the camera lets go as the robot powers down, not when it docks.
+      it.each<RobotActivity>(['powering-down', 'leaving', 'offstage'])(
         'ends the follow on the tick after its subject turns %s, however briefly it was followed',
         (activity) => {
           startFollowingBeta();
@@ -958,9 +960,9 @@ describe('deckCamera', () => {
         },
       );
 
-      it('keeps following a late subject still leaving when it lands Docked', () => {
+      it('keeps following a subject still working (finishing its job) when it lands Docked', () => {
         startFollowingBeta();
-        setActivity('beta', 'leaving');
+        setActivity('beta', 'working');
         setDocking('beta', DockingState.Docked);
         now.mockReturnValue(1001);
         fake.scrollLeft = -1;
@@ -1065,9 +1067,9 @@ describe('deckCamera', () => {
         expect(getFollowedRobotId()).toBeNull();
       });
 
-      it('clears when the subject turns hiding', () => {
+      it('clears when the subject turns powering-down', () => {
         startFollowingBeta();
-        setActivity('beta', 'hiding');
+        setActivity('beta', 'powering-down');
 
         tick();
 

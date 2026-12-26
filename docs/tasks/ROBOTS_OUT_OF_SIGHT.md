@@ -2561,7 +2561,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - `up(0)` (a cue with no seconds left) shows on the next GSAP tick, as 24h noted. The cue's seconds include the
     lead, so this does not arise in practice.
 
-- [ ] **Task 24l: `deckCamera.ts` — the camera lets go as the robot powers down**
+- [x] **Task 24l: `deckCamera.ts` — the camera lets go as the robot powers down**
 
   **Description:** Spec §1.13 step 8. `followSubject` ends the follow when its subject is `'powering-down'`,
   `'leaving'` or `'offstage'`, or gone, in place of `'hiding'`. The pool keeps Active or Recalled robots that are none
@@ -2571,7 +2571,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   `'working'` (finishing its job) stays followed; the pool leaves out the four activities.
 
   **Acceptance criteria:**
-  - [ ] `isOutOfSight` in `deckCamera.ts` names the new set.
+  - [x] `isOutOfSight` in `deckCamera.ts` names the new set.
 
   **Mutants:** `'powering-down'` left out of the follow's end; `'leaving'` left in the pool.
 
@@ -2582,6 +2582,16 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   **Files:** `src/animation/deckCamera.ts`, `src/animation/deckCamera.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-26):** `isSlippingBehind` is renamed `isOutOfSight`. It names `'powering-down'`, `'leaving'` and
+  `'offstage'`, in place of `'hiding'` and `'offstage'`. The follow ends at any of the three, or when the robot is gone.
+  The pool leaves them out, and `'emerging'`. The tests change to match. The follow's end is an `it.each` over the three. The
+  clear on the indicator is now at `'powering-down'`. The late-robot test becomes a Docked robot still `'working'` (its
+  job's end), which stays followed. The pool test now covers the new set in both docking states, `'leaving'` Recalled and
+  Active, plus a Recalled robot still working, which is kept. Mutants: `'powering-down'` left out of the follow's end
+  (3 tests fail, the pool's too, as the two share the check); `'leaving'` left in the pool (1 fails). Each was put
+  back. Ran: the Verification file, 145 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Both files
+  were off Prettier at HEAD already, so only the new line is wrapped. Review: APPROVE, no findings.
 
 - [ ] **Task 24m: `workLoop.ts` — adopt a robot that was going home**
 
