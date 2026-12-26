@@ -28,7 +28,7 @@ import { useLocaleStore } from '../stores/localeStore';
 import { useUIStore } from '../stores/uiStore';
 import { goHome, selectEntity } from '../components/panels/screen/nav/navActions';
 import { useAttenuationStyleStore } from '../stores/attenuationStyleStore';
-import { DockingState, type Robot } from '../types/Robot';
+import { DockingState, type Robot, type RobotActivity } from '../types/Robot';
 import * as deckCameraModule from './deckCamera';
 import { setWorldState } from '../systems/worldState';
 
@@ -130,14 +130,19 @@ function makeRobotRef(id: string, x: number): SVGGElement {
 
 const LOCALE = 'deck-camera-test';
 
-/** Distinct battery, docking and (via makeRobotRef) position on every robot. */
-function seedLocale(robots: Array<[id: string, docking: DockingState, battery: number]>): void {
+/** Distinct battery, docking and (via makeRobotRef) position on every robot. Its activity is
+ *  `'transit'` (out and swimming) unless one is given. */
+function seedLocale(
+  robots: Array<[id: string, docking: DockingState, battery: number, activity?: RobotActivity]>,
+): void {
   useLocaleStore.setState({
     locales: {
       [LOCALE]: {
         id: LOCALE, attenuationStyleId: 'pelagos', name: LOCALE, coordinates: { x: 3, y: 7 },
         dayStartTimestamp: 0, createdAtMeasure: 0, companies: [], actors: [],
-        robots: robots.map(([id, docking, batteryLevel]) => ({ id, docking, batteryLevel }) as Robot),
+        robots: robots.map(
+          ([id, docking, batteryLevel, activity = 'transit']) => ({ id, docking, batteryLevel, activity }) as Robot,
+        ),
       },
     },
   });
@@ -147,6 +152,11 @@ function seedLocale(robots: Array<[id: string, docking: DockingState, battery: n
 /** Changes one seeded robot's docking state, the way the lifecycle does. */
 function setDocking(id: string, docking: DockingState): void {
   useLocaleStore.getState().updateRobot(LOCALE, id, { docking });
+}
+
+/** Changes one seeded robot's activity, the way the work loop does. */
+function setActivity(id: string, activity: RobotActivity): void {
+  useLocaleStore.getState().updateRobot(LOCALE, id, { activity });
 }
 
 /** Runs one frame of the fake ticker. */
@@ -576,6 +586,20 @@ describe('deckCamera', () => {
         expect(undockedRobotIds()).toEqual(['active', 'recalled']);
       });
 
+      // Spec §1.8: a robot slipping behind cover, behind it, or coming out from behind it is not
+      // out for the camera; a Recalled robot still swimming home is.
+      it('leaves out hiding, offstage and emerging robots, and keeps a Recalled leaving one', () => {
+        seedLocale([
+          ['hiding', DockingState.Recalled, 11, 'hiding'],
+          ['offstage', DockingState.Recalled, 22, 'offstage'],
+          ['emerging', DockingState.Active, 33, 'emerging'],
+          ['leaving', DockingState.Recalled, 44, 'leaving'],
+          ['working', DockingState.Active, 55, 'working'],
+        ]);
+
+        expect(undockedRobotIds()).toEqual(['leaving', 'working']);
+      });
+
       it('is empty when the current locale has no robots or does not exist', () => {
         seedLocale([]);
         expect(undockedRobotIds()).toEqual([]);
@@ -917,17 +941,34 @@ describe('deckCamera', () => {
         expect(fake.scrollLeft).toBe(412.5);
       });
 
-      it('ends the follow on the next tick when the subject docks, however briefly it was followed', () => {
+      // Spec §1.8: the camera lets go as the robot starts to slip behind cover, not when it docks.
+      it.each<RobotActivity>(['hiding', 'offstage'])(
+        'ends the follow on the tick after its subject turns %s, however briefly it was followed',
+        (activity) => {
+          startFollowingBeta();
+          tick();
+          setActivity('beta', activity);
+          now.mockReturnValue(1001);
+          fake.scrollLeft = -1;
+
+          tick();
+
+          expect(fake.scrollLeft).toBe(-1);
+          expect(__deckCameraStateForTest().cooldownStartedAt).toBe(1001);
+        },
+      );
+
+      it('keeps following a late subject still leaving when it lands Docked', () => {
         startFollowingBeta();
-        tick();
+        setActivity('beta', 'leaving');
         setDocking('beta', DockingState.Docked);
         now.mockReturnValue(1001);
         fake.scrollLeft = -1;
 
         tick();
 
-        expect(fake.scrollLeft).toBe(-1);
-        expect(__deckCameraStateForTest().cooldownStartedAt).toBe(1001);
+        expect(fake.scrollLeft).toBe(412.5);
+        expect(getFollowedRobotId()).toBe('beta');
       });
 
       it('keeps following a subject that is recalled', () => {
@@ -1024,9 +1065,9 @@ describe('deckCamera', () => {
         expect(getFollowedRobotId()).toBeNull();
       });
 
-      it('clears when the subject docks', () => {
+      it('clears when the subject turns hiding', () => {
         startFollowingBeta();
-        setDocking('beta', DockingState.Docked);
+        setActivity('beta', 'hiding');
 
         tick();
 

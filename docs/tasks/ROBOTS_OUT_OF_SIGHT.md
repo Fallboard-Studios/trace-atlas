@@ -1719,7 +1719,7 @@ are not taken up here.
   — late, it swims back toward cover, then turns round at `'active'`; the spec's slide out instead has a still-Undocking
   robot wait in view for `'active'`. Built to the literal "decides"; hold in view instead?
 
-- [ ] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
+- [x] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
 
   **Description:** `followSubject` ends the follow when its subject is `'hiding'` or `'offstage'` (or gone), in
   place of "Docked". `undockedRobotIds` keeps Active or Recalled robots that are not `'hiding'`, `'offstage'` or
@@ -1730,8 +1730,8 @@ are not taken up here.
   and `'emerging'` robots and keeps a Recalled `'leaving'` one.
 
   **Acceptance criteria:**
-  - [ ] The two rules of spec §1.8 (§7.1 A9).
-  - [ ] The follow's time limit, the touch and the edit-return overrides are unchanged.
+  - [x] The two rules of spec §1.8 (§7.1 A9).
+  - [x] The follow's time limit, the touch and the edit-return overrides are unchanged.
 
   **Mutants:** the follow ended at Docked; an `'emerging'` robot in the pool; a `'leaving'` robot dropped from the
   pool.
@@ -1743,6 +1743,20 @@ are not taken up here.
   **Files:** `src/animation/deckCamera.ts`, `src/animation/deckCamera.test.ts`
 
   **Estimated scope:** S
+
+  **Done:** `followSubject` ends the follow when its subject is `'hiding'` or `'offstage'` (or gone), in place of
+  Docked, through a small `isOutOfSight`; `undockedRobotIds` keeps Active or Recalled robots that are neither out of
+  sight nor `'emerging'`. The header and both docblocks say "slips behind cover" for "docks". RED first: the test
+  fixture's robots carry an `activity` (`'transit'` unless given) and a `setActivity` helper; the follow ends on the
+  tick after its subject turns `'hiding'` or `'offstage'` (an `it.each`, re-pinning the old "subject docks" test); a
+  `'leaving'` subject that lands Docked stays followed; the pool leaves out `'hiding'`, `'offstage'` and `'emerging'`
+  and keeps a Recalled `'leaving'` one; the indicator's "clears when the subject docks" re-pinned to `'hiding'`; 5
+  failing before the change. The time limit, touch and edit-return tests pass untouched. Mutants, all killed: the follow
+  ended at Docked (1), an `'emerging'` robot in the pool (1), a `'leaving'` robot dropped from the pool (1).
+  Verification: 144 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Reviewer, APPROVE; two nits,
+  left: edit-return's narrower pool (a selected robot that is `'hiding'` or `'emerging'` gets no float) is right by
+  §1.8 but unpinned, and the indicator's hiding test overlaps the follow's `it.each` (kept as the indicator's own pin).
+  `docs/ANIMATION_SYSTEM.md`'s "until it docks" is Task 35's.
 
 - [ ] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (Crawford's call at Checkpoint B)**
 
