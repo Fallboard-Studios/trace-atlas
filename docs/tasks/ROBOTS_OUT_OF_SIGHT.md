@@ -2133,7 +2133,11 @@ file Slice C rewrites in part.
   errors, the 4 known warnings.
 
 ### Checkpoint B: the moves
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. **Done (2026-12-26), at
+      `bc5644a4`:** `build:types` clean; lint 0 errors, the same 4 `react-refresh/only-export-components` warnings in
+      `Scenery.tsx` and `gemShape.tsx`; `build` clean (the standing chunk-size and dynamic-import notes). `npm test`:
+      412 files, 17,880 passed, 1 skipped, 0 failed, in 326 s; exit 1 from one unhandled error, the known
+      `onTaskUpdate` worker timeout (backlog 66), the same in a JSON-reporter run and a default-reporter run.
 - [ ] In the dev server with `?debug`: a fresh page shows the robots that are out at their sites under the veil; a
       song ending and a song start watched in the console's robot lines (`docking/activity`); no robot visible while
       `'offstage'`; an Undocking robot silent (the Deck's "n of m", its mode light dark) until its entrance (spec
