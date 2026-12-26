@@ -34,6 +34,12 @@
 // slides out — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage',
 // the missed cue at once over half a bar, Task 21) → its site.
 //
+// Going home (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3, Task 24i; replaces the leave above once the cue tick calls
+// it, Task 24j): goHome — a working robot finishes its job, one moving stands where it is → 'powering-down' (lit, until
+// the later of its bar line as heard and its job's end, then its seeded pause; then the body's power handle takes it
+// dark over POWER_DOWN_SECONDS) → 'leaving' (one swim straight to findHideSpot's `hidden` in its own row, the spot
+// held) → 'offstage'. The pause and the power-down are `home-` steps.
+//
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
 // clear of every midground silhouette (layerSwitch.ts, spec §1.10); with none it sits out that
@@ -98,7 +104,7 @@ import {
 } from './recallDecision';
 import { createSwimTimeline } from '../animation/swimAnimation';
 import { getTimeline, killTimeline, setTimeline, timelineMap } from '../animation/timelineMap';
-import { getOrbiterWork } from '../animation/robotMotionRegistry';
+import { getOrbiterWork, getPowerHandle } from '../animation/robotMotionRegistry';
 import { buildJobTimeline } from '../animation/jobMoves/buildJobTimeline';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { decorTier } from '../animation/jobMoves/decor/decorTier';
@@ -114,6 +120,7 @@ import {
   BOB_PX,
   EXIT_FADE_MIN_STEPS,
   LAYER_DISSOLVE_SECONDS,
+  POWER_DOWN_SECONDS,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
 } from '../constants';
@@ -167,17 +174,26 @@ interface LoopRun {
   /** The site each robot that came out with none ready is headed for, by robot id (spec §1.6 step 1, §7.2 Q4): the
    *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
   headedFor: Map<string, WorkSite>;
+  /** Each robot going home (goHome, spec §1.13 step 3), by robot id: kept from the call until 'offstage', and dropped by
+   *  an adopt. One finishing its job is still 'working', so this, not the activity, says it is going home. */
+  homeward: Map<string, Homeward>;
+}
+
+/** A robot going home: when, on the loop's clock, its hold's bar line is heard, and its own pause after that. */
+interface Homeward {
+  at: number;
+  pause: number;
 }
 
 // ========================================
 // CONSTANTS
 // ========================================
 /** The timeline keys this loop owns. `slide-` covers each robot's slide behind cover and out from it; `dissolve-` a
- *  layer switch's copy fade. */
-const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'dissolve-'] as const;
+ *  layer switch's copy fade; `home-` a robot going home's pause and then its power-down. */
+const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'home-', 'dissolve-'] as const;
 
 /** A robot's own legs other than its job and its dissolve, by key prefix. */
-const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'slide-'] as const;
+const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'slide-', 'home-'] as const;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -792,6 +808,66 @@ function sendOut(loop: LoopRun, robot: Robot): void {
 }
 
 // ========================================
+// LEGS — GOING HOME (spec §1.13 step 3)
+// ========================================
+/** One step of going home, keyed `home-${robotId}` in the `'world'` scope: a target-less wait of `seconds`, then `then`.
+ *  The same with a body or without: the pause moves nothing, and the power-down is the body's own tween. */
+function homeStep(loop: LoopRun, robotId: string, seconds: number, then: () => void): void {
+  const tl = timed(seconds, live(loop, then));
+  setTimeline(`home-${robotId}`, tl, 'world');
+  tl.play();
+}
+
+/** Stopped where it is, for going home: its swim, bob or slide dropped (it stands where its body is, written there), any
+ *  site it holds or is headed for given up with no cooldown (it never worked there). */
+function standStill(loop: LoopRun, robot: Robot): void {
+  killLegs(robot.id);
+  abandonSites(loop, robot.id);
+  loop.headedFor.delete(robot.id);
+  settle(loop, robot);
+}
+
+/** The pause: 'powering-down', lit, until the later of its bar line as heard and now (its job's end, or the call), then
+ *  its own pause more; then the power-down, at once when there is nothing to wait. */
+function pauseHome(loop: LoopRun, robotId: string, home: Homeward): void {
+  write(loop, robotId, { activity: 'powering-down' });
+  const seconds = Math.max(0, home.at - loop.now()) + home.pause;
+  if (seconds > 0) homeStep(loop, robotId, seconds, () => powerDown(loop, robotId));
+  else powerDown(loop, robotId);
+}
+
+/** The power-down: the body's power handle (usePowerMotion) tweens it to the battery dim's floor over POWER_DOWN_SECONDS,
+ *  and the loop waits as long. With no world body there is no handle: the wait alone. Then the swim off. */
+function powerDown(loop: LoopRun, robotId: string): void {
+  getPowerHandle(robotId)?.down(POWER_DOWN_SECONDS);
+  homeStep(loop, robotId, POWER_DOWN_SECONDS, () => swimOff(loop, robotId));
+}
+
+/** The swim off: findHideSpot in its own row from where its body is, the others' spots taken; the spot held; 'leaving',
+ *  and one swim straight to `hidden`, no stop at `short` and no row switch. Its end is endHome. */
+function swimOff(loop: LoopRun, robotId: string): void {
+  killTimeline(`home-${robotId}`);
+  const current = robotOf(loop, robotId);
+  if (!current) return;
+  const robot = settle(loop, current);
+  const row = rowOfRobot(robot);
+  const found = searchFrom(groundOf(loop), robot);
+  hold(loop, robotId, found, row);
+  write(loop, robotId, { activity: 'leaving' });
+  const { hidden } = found.spot;
+  swimTo(loop, robot, hidden, rowScale(row), () => endHome(loop, robotId, hidden));
+}
+
+/** Home: `autoAlpha` 0 at `hidden` (swimTo wrote the position), the spot let go, no longer going home, 'offstage'. */
+function endHome(loop: LoopRun, robotId: string, hidden: Vec2): void {
+  const el = bodyOf(robotId);
+  if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 0 });
+  loop.spots.delete(robotId);
+  loop.homeward.delete(robotId);
+  write(loop, robotId, { activity: 'offstage' });
+}
+
+// ========================================
 // DECISIONS
 // ========================================
 /** The site whose park is nearest the robot's centre, ready or not: siteChoice.ts's `nearest` over the run's sites.
@@ -848,6 +924,7 @@ function adopt(loop: LoopRun, robot: Robot): void {
   abandonSites(loop, robot.id);
   loop.spots.delete(robot.id);
   loop.headedFor.delete(robot.id);
+  loop.homeward.delete(robot.id);
   const current = robotOf(loop, robot.id) ?? robot;
   if (current.activity === 'offstage') {
     if (current.docking === DockingState.Active) {
@@ -891,6 +968,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     cover: { foreground: getRowCover(localeId, 'foreground'), background: getRowCover(localeId, 'background') },
     spots: new Map(),
     headedFor: new Map(),
+    homeward: new Map(),
   };
   run = loop;
   for (const robot of robotsOf(localeId)) {
@@ -899,8 +977,8 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
 }
 
 /**
- * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `slide-*` and `dissolve-*` timeline
- * is killed and the site state, spots and last-bar deadlines cleared (they go with the run). A job in
+ * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `slide-*`, `home-*` and `dissolve-*` timeline
+ * is killed and the site state, spots, last-bar deadlines and robots going home cleared (they go with the run). A job in
  * progress is first run to its end without its callback, so the orbiters are back on their docks
  * and the bob at rest before they're unlocked.
  * Every dissolve copy goes. A robot written to the other row stays there (a slot is not undone).
@@ -941,7 +1019,8 @@ export function resumeWorkLoop(): void {
 
 /**
  * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
- * in flight decides, so nothing. Offstage: the missed cue if it's Active again. Otherwise, if it isn't
+ * in flight decides, so nothing. Offstage: the missed cue if it's Active again. Going home (goHome): its job's end
+ * starts the pause; once it is 'powering-down' the step in flight decides. Otherwise, if it isn't
  * Active, leave or wait (goOrWait), else a ready site (`chooseNextSite`) or a wait.
  */
 export function next(robotId: string): void {
@@ -954,7 +1033,35 @@ export function next(robotId: string): void {
     if (robot.docking === DockingState.Active) missedCue(loop, robot);
     return;
   }
+  const home = loop.homeward.get(robotId);
+  if (home) {
+    if (robot.activity !== 'powering-down') pauseHome(loop, robotId, home);
+    return;
+  }
   resume(loop, robot);
+}
+
+/**
+ * Going home (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3), called by the stage cue tick for a Docked robot in view,
+ * with `seconds` until its hold's bar line is heard and its own seeded `pause`. It stops taking work: a robot working
+ * finishes its job (its orbiters fly home as ever); one in transit or bobbing stands where it is, its site released with
+ * no cooldown. It waits, lit and 'powering-down', until the later of `seconds` and its job's end, then `pause` more;
+ * powers down over POWER_DOWN_SECONDS (the body's power handle); then swims off, 'leaving', straight to its spot's
+ * `hidden` in its own row, the spot held until 'offstage'. The loop reads no transport: the music's time reaches it only
+ * through `seconds`. A no-op unless the loop is running and the robot is one of its locale's, Docked, not 'offstage'
+ * and not already going home.
+ */
+export function goHome(robotId: string, seconds: number, pause: number): void {
+  const loop = run;
+  if (!loop) return;
+  const robot = robotOf(loop, robotId);
+  if (!robot || robot.docking !== DockingState.Docked || robot.activity === 'offstage' || loop.homeward.has(robotId)) return;
+  const home: Homeward = { at: loop.now() + seconds, pause };
+  loop.homeward.set(robotId, home);
+  loop.spots.delete(robotId); // a planned spot (spec §1.4) is not where it goes: it searches when it swims off
+  if (robot.activity === 'working' && getTimeline(`work-${robotId}`)) return; // the job's end calls next(): the pause
+  standStill(loop, robot);
+  pauseHome(loop, robotId, home);
 }
 
 /**

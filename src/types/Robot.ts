@@ -39,9 +39,11 @@ export type JobType = (typeof JobType)[keyof typeof JobType];
 /**
  * The work loop's live visual state (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.2). Never replayed. The dock's silence
  * does not read it: it begins at the Docked landing (roadmap 107, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2,
- * robotAudibility.ts's isDockMuted). The docking machine never reads it. Stored on `Robot.activity`.
+ * robotAudibility.ts's isDockMuted). The docking machine never reads it. Stored on `Robot.activity`. `'powering-down'`
+ * is a robot going home that has stopped working or moving: its pause, then its power-down (§1.13 step 3).
  */
-export type RobotActivity = 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'leaving' | 'hiding';
+export type RobotActivity =
+  | 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'powering-down' | 'leaving' | 'hiding';
 
 /**
  * Oscillator waveform shapes for timbral variety

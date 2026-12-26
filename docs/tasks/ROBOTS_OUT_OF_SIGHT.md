@@ -2289,7 +2289,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - `down(0)` and `up(0)` show on the next GSAP tick, not at once. `set` is the immediate path, which Task 24j should
     note.
 
-- [ ] **Task 24i: `workLoop.ts` — `goHome`: finish, pause, power down, swim off**
+- [x] **Task 24i: `workLoop.ts` — `goHome`: finish, pause, power down, swim off**
 
   **Description:** A new export, `goHome(robotId, seconds, pause)` (spec §1.13 step 3). It is a no-op unless the loop
   is live for the robot, which must be Docked, in view and not already going home. A working robot finishes its job.
@@ -2314,8 +2314,8 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
     the leg and clears the spot.
 
   **Acceptance criteria:**
-  - [ ] `goHome` reads no transport; its timelines call no engine.
-  - [ ] `content.test.ts` passes with the new word.
+  - [x] `goHome` reads no transport; its timelines call no engine.
+  - [x] `content.test.ts` passes with the new word.
 
   **Mutants:** the pause counted from `seconds` alone, ignoring the job; the swim stopping at `short`; the spot not
   held; a transit robot starting its job.
@@ -2330,6 +2330,30 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   (`GO_HOME_PAUSE_MAX_SECONDS`)
 
   **Estimated scope:** M
+
+  **Done (2026-12-26):** `goHome(robotId, seconds, pause)` is exported. The loop keeps a runtime `homeward` map (the
+  heard bar line on the loop's clock, and the pause), because a robot finishing its job is still `'working'`, so its
+  activity can't say it is going home. A working robot keeps its job: the job's end releases the site with its usual
+  cooldown and calls `next()`, which sees `homeward` and starts the pause. Any other robot stands still at once
+  (`standStill`: its legs killed, its site given up with no cooldown, written where its body is). The pause is
+  `'powering-down'`, `max(0, at − now) + pause` long. A wait of 0 powers down at once, not on a zero-length step, since
+  GSAP completes one the moment it plays. The power-down calls `getPowerHandle(id)?.down(POWER_DOWN_SECONDS)` and waits
+  as long. Both steps are `home-${id}` (a `'world'` `timed`, with a body or without), in the loop's and the legs' key
+  prefixes, so stop and adopt kill them. The swim off is `searchFrom` in its own row, the spot held, `'leaving'`, one
+  `swimTo` to `hidden`. At its end: `autoAlpha` 0, the spot and `homeward` let go, `'offstage'`. Adopt drops `homeward`.
+  `'powering-down'` joins `RobotActivity`, with Powering down / POWERING DOWN in `probe.ts`.
+  `GO_HOME_PAUSE_MAX_SECONDS` (2) is in the constants, unused until 24j. `robotSelectionConfig.test.ts` (not on the
+  Files line) now pins eight activities. The full-cycle Strict Separation pin ends with a going home. Mutants: the pause
+  counted from `seconds` alone (2 tests fail), and the job ignored altogether (6 fail); the swim stopping at `short`
+  (7 fail); the spot not held (2 fail); a transit robot let swim on to its job (7 fail). Each was put back. Ran: the
+  Verification files plus `robotSelectionConfig.test.ts`, 504 passed; RobotScreen, RosterTile, lifecycleSim,
+  deckCamera and stageCues, 639 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Review: APPROVE
+  twice, nits only. The first review's stale `stopWorkLoop` docblock is fixed. Left for later tasks:
+  - An `'active'` landing on a robot going home leaves its `homeward` entry, so it would pause at its job's end. Task
+    24k (called back mid-leave) must clear it.
+  - Adopting a `'powering-down'` robot still decides by the old `goOrWait`. That is Task 24m's.
+  - `endHome` does not drop `lastBarAt`, which `lastBarIn`'s docblock says goes at `'offstage'`. Nothing reaches this
+    before 24j, and 24n deletes `lastBarAt`.
 
 - [ ] **Task 24j: `stageCues.ts`, `workLoop.ts` — the switch: the exit's roll and going home**
 

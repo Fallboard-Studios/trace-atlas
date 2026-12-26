@@ -742,6 +742,11 @@ export const SWIM_SPEED = 120;
 export const POWER_DOWN_SECONDS = 1;
 export const POWER_UP_SECONDS = 1;
 
+/** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
+ *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
+ *  leaving together leaves one by one. Tuned at Gate 1. */
+export const GO_HOME_PAUSE_MAX_SECONDS = 2;
+
 /** 4/4 throughout (beatClock.ts); one measure lasts BEATS_PER_MEASURE × 60 / BPM seconds. */
 export const BEATS_PER_MEASURE = 4;
 

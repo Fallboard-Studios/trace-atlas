@@ -13,7 +13,9 @@ import { CONTENT } from '@/content';
 import { JobType, DockingState, type RobotActivity } from '@/types/Robot';
 
 // RobotActivity is a type-only union (types/Robot.ts) — the seven spelled out, in lifecycle order.
-const ACTIVITIES = ['offstage', 'emerging', 'transit', 'working', 'waiting', 'leaving', 'hiding'] as const satisfies readonly RobotActivity[];
+const ACTIVITIES = [
+  'offstage', 'emerging', 'transit', 'working', 'waiting', 'powering-down', 'leaving', 'hiding',
+] as const satisfies readonly RobotActivity[];
 
 describe('robotSelectionConfig', () => {
   describe('ROBOT_SELECTION_ROW_SCHEMAS', () => {
@@ -109,17 +111,17 @@ describe('robotSelectionConfig', () => {
   });
 
   describe('ACTIVITY_LABELS (Phase 43 Task 25, spec §1.11)', () => {
-    it('labels exactly the seven activities, in lifecycle order, with the spec\'s human words', () => {
+    it('labels exactly the eight activities, in lifecycle order, with the spec\'s human words', () => {
       expect(Object.keys(ACTIVITY_LABELS)).toEqual([...ACTIVITIES]);
       expect(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].humanLabel)).toEqual([
-        'Charging', 'Exiting', 'In transit', 'Working', 'Waiting', 'Returning', 'Entering',
+        'Charging', 'Exiting', 'In transit', 'Working', 'Waiting', 'Powering down', 'Returning', 'Entering',
       ]);
     });
 
     it('gives every activity a lore line, and no two activities share a human or lore word', () => {
       for (const a of ACTIVITIES) expect(ACTIVITY_LABELS[a].loreLabel).toBeTruthy();
-      expect(new Set(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].humanLabel)).size).toBe(7);
-      expect(new Set(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].loreLabel)).size).toBe(7);
+      expect(new Set(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].humanLabel)).size).toBe(8);
+      expect(new Set(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].loreLabel)).size).toBe(8);
     });
 
     it('is the probe.status.activity options record, and its row schema carries the field label', () => {

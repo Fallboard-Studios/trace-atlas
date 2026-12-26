@@ -30,6 +30,7 @@ import {
   lastBarIn,
   getLastBarAt,
   getHeldSpot,
+  goHome,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
 import { placeDistrict } from './districts';
@@ -41,7 +42,9 @@ import { findHideSpot, getRowCover } from './cover';
 import {
   getTimeline, getTimelineScope, killAllTimelines, pauseWorldTimelines, resumeWorldTimelines, timelineMap,
 } from '../animation/timelineMap';
-import { registerOrbiterWork, registerArcDecorator, clearRobotMotionRegistry } from '../animation/robotMotionRegistry';
+import {
+  registerOrbiterWork, registerArcDecorator, registerPowerHandle, clearRobotMotionRegistry,
+} from '../animation/robotMotionRegistry';
 import * as buildJobTimelineModule from '../animation/jobMoves/buildJobTimeline';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
 import { stationRippleKey } from '../animation/stationRipple';
@@ -57,7 +60,8 @@ import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
 import { AudioEngine } from '../engine/AudioEngine';
 import {
-  AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, LAYER_DISSOLVE_SECONDS, STATION_ARC_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS,
+  AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, LAYER_DISSOLVE_SECONDS, POWER_DOWN_SECONDS, STATION_ARC_SECONDS,
+  SWIM_SPEED, WAIT_RETRY_SECONDS,
 } from '../constants';
 import type { Actor } from '../types/Actor';
 import type { Box } from '../types/Box';
@@ -1386,7 +1390,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     });
   });
 
-  it('never touches AudioEngine through a full cycle: spawn at a site, work, recall, a fitting job, a bob, leave, hide, offstage, the slide out, active and a turn-back (Strict Separation, Task 23)', () => {
+  it('never touches AudioEngine through a full cycle: spawn at a site, work, recall, a fitting job, a bob, leave, hide, offstage, the slide out, active, a turn-back and going home (Strict Separation, Tasks 23, 24i)', () => {
     const spies = Object.entries(AudioEngine)
       .filter(([, v]) => typeof v === 'function')
       .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
@@ -1434,6 +1438,13 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     expect(get('r1').activity).toBe('hiding');
     land('r1', 'active', 'active'); // the turn-back where it holds
     expect(get('r1').activity).toMatch(/^(transit|waiting)$/);
+
+    land('r1', 'docked', 'docked');
+    goHome('r1', 1, 0.5); // going home (Task 24i): it stops, pauses, powers down and swims off
+    finish('home-r1');
+    finish('home-r1');
+    finish('swim-r1');
+    expect(get('r1').activity).toBe('offstage');
     stopWorkLoop();
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
@@ -4781,6 +4792,357 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       finish('slide-r1');
       finish('swim-r1');
       expect(get('r1').activity).toBe('working');
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      for (const spy of spies) spy.mockRestore();
+    });
+  });
+});
+
+// ========================================
+// ROADMAP 107 TASK 24i — GOING HOME
+// ========================================
+describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 Task 24i, spec §1.13 step 3)', () => {
+  const placed = (box: Box, p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
+  const dockedAt = (id: string, position: Vec2, over: Partial<Robot> = {}) =>
+    ({ ...robot(id, { x: 0, y: 0 }, { docking: 'docked', activity: 'waiting', ...over }), position });
+
+  /** A spy power handle, registered for `id` as the world body registers its own (usePowerMotion). */
+  function powerOf(id: string) {
+    const power = { down: vi.fn(), up: vi.fn(), set: vi.fn() };
+    registerPowerHandle(id, power);
+    return power;
+  }
+
+  /** r1 spawned at a site's park in the whole world, working it, then Docked: it is due to go home. */
+  function dockedAtWork() {
+    const { actor, site } = singleJob()[0];
+    registerLocale(WORLD, [robot('r1', site.park, { activity: 'transit', siteId: actor.id, job: site.jobs[0] })]);
+    const m = mount('r1');
+    const power = powerOf('r1');
+    startWorkLoop(LOCALE, { now, backHosts: false });
+    if (get('r1').activity === 'transit') finish('swim-r1');
+    expect(get('r1').activity).toBe('working');
+    land('r1', 'docked', 'docked');
+    return { ...m, power, siteId: actor.id };
+  }
+
+  /** r1 Active, half-way through its swim to a site from a start whose spot is cover, then Docked. */
+  function dockedInTransit() {
+    registerLocale(WORLD, []);
+    const from = startFor('foreground', 'cover');
+    const [m] = world([{ ...robot('r1', { x: 0, y: 0 }, { activity: 'waiting' }), position: from }]);
+    const power = powerOf('r1');
+    next('r1');
+    expect(get('r1').activity).toBe('transit');
+    const siteId = get('r1').siteId!;
+    getTimeline('swim-r1')!.progress(0.5);
+    land('r1', 'docked', 'docked');
+    return { ...m, power, siteId, from };
+  }
+
+  /** The pause and the power-down, run to their ends: the robot is swimming off. */
+  function throughPowerDown(id: string) {
+    finish(`home-${id}`);
+    finish(`home-${id}`);
+    expect(get(id).activity).toBe('leaving');
+  }
+
+  describe('stops taking work', () => {
+    it("a working robot is 'working' until its job ends, then 'powering-down'", () => {
+      const { control } = dockedAtWork();
+      goHome('r1', 0, 0.5);
+      expect(get('r1').activity).toBe('working');
+      expect(getTimeline('work-r1')).toBeDefined();
+      expect(getTimeline('home-r1')).toBeUndefined();
+      finish('work-r1');
+      expect(get('r1').activity).toBe('powering-down');
+      expect(control.unlock).toHaveBeenCalled(); // its orbiters flew home with the job's end
+      expect(getTimeline('home-r1')).toBeDefined();
+    });
+
+    it('a working robot releases its site with the usual cooldown: it worked there', () => {
+      const { siteId } = dockedAtWork();
+      goHome('r1', 0, 0.5);
+      finish('work-r1');
+      expect(getSiteState(siteId)).toEqual({ heldBy: undefined, readyAt: clock + siteCooldown(SITES.length) });
+      expect(get('r1').siteId).toBeUndefined();
+    });
+
+    it('a robot in transit stops where its body is and releases its site with no cooldown', () => {
+      const { el, siteId, from } = dockedInTransit();
+      const at = xy(el);
+      goHome('r1', 3, 0.5);
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('powering-down');
+      expect(getSiteState(siteId)).toEqual({ heldBy: undefined, readyAt: clock });
+      expect(get('r1').siteId).toBeUndefined();
+      expect(distance(get('r1').position, at)).toBeLessThan(0.01); // where the body stood, not the park
+      expect(get('r1').position).not.toEqual(from);
+    });
+
+    it('a robot in transit never starts its job', () => {
+      dockedInTransit();
+      goHome('r1', 0, 0.25);
+      finish('home-r1');
+      finish('home-r1');
+      expect(getTimeline('work-r1')).toBeUndefined();
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('offstage');
+      expect(getTimeline('work-r1')).toBeUndefined();
+    });
+
+    it('a bobbing robot drops the bob at once', () => {
+      registerLocale([], [robot('r1', { x: 400, y: 400 })]); // no site anywhere: it bobs
+      startWorkLoop(LOCALE, { now, backHosts: false });
+      mount('r1');
+      next('r1');
+      expect(get('r1').activity).toBe('waiting');
+      getTimeline('bob-wait-r1')!.progress(0.25);
+      land('r1', 'docked', 'docked');
+      goHome('r1', 1, 0);
+      expect(getTimeline('bob-wait-r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('powering-down');
+    });
+  });
+
+  describe('pauses', () => {
+    it('a robot not working waits `seconds` then `pause` more, lit', () => {
+      const { power } = dockedInTransit();
+      goHome('r1', 3, 0.7);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(3.7, 6);
+      getTimeline('home-r1')!.progress(0.99);
+      expect(power.down).not.toHaveBeenCalled();
+    });
+
+    it("the pause runs from `seconds` when the job ends first", () => {
+      dockedAtWork();
+      goHome('r1', 50, 0.7);
+      clock += 10; // the job ends 10 s on, 40 s before the bar line is heard
+      finish('work-r1');
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(40.7, 6);
+    });
+
+    it("the pause runs from the job's end when it ends after `seconds`", () => {
+      dockedAtWork();
+      goHome('r1', 2, 0.7);
+      clock += 10;
+      finish('work-r1');
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(0.7, 6);
+    });
+
+    it('a negative `seconds` counts as none', () => {
+      dockedInTransit();
+      goHome('r1', -4, 0.7);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(0.7, 6);
+    });
+
+    it('with nothing to wait it powers down at once', () => {
+      const { power } = dockedInTransit();
+      goHome('r1', 0, 0);
+      expect(get('r1').activity).toBe('powering-down');
+      expect(power.down).toHaveBeenCalledTimes(1);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(POWER_DOWN_SECONDS, 6);
+    });
+  });
+
+  describe('powers down', () => {
+    it("calls the power handle's down once, over POWER_DOWN_SECONDS, before the swim", () => {
+      const { power } = dockedInTransit();
+      goHome('r1', 1, 0.5);
+      expect(power.down).not.toHaveBeenCalled();
+      finish('home-r1');
+      expect(power.down).toHaveBeenCalledTimes(1);
+      expect(power.down).toHaveBeenCalledWith(POWER_DOWN_SECONDS);
+      expect(get('r1').activity).toBe('powering-down');
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(POWER_DOWN_SECONDS, 6);
+      finish('home-r1');
+      expect(get('r1').activity).toBe('leaving');
+      expect(getTimeline('swim-r1')).toBeDefined();
+      finish('swim-r1');
+      expect(power.down).toHaveBeenCalledTimes(1);
+      expect(power.up).not.toHaveBeenCalled();
+      expect(power.set).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('swims off', () => {
+    it("swims once straight to findHideSpot's hidden in its own row, with no stop at short, and ends 'offstage'", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const expected = spotFor('foreground', from);
+      expect(distance(expected.short, expected.hidden)).toBeGreaterThan(1);
+      const [{ el }] = world([dockedAt('r1', from)]);
+      const switchSpy = vi.spyOn(layerSwitchModule, 'findLayerSwitchPoint');
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(expected.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('offstage');
+      expect(get('r1').position).toEqual(expected.hidden);
+      expect(get('r1').layer ?? 'foreground').toBe('foreground');
+      expect(xy(el)).toEqual(expected.hidden);
+      expect(switchSpy).not.toHaveBeenCalled();
+      switchSpy.mockRestore();
+    });
+
+    it("a back-row robot searches its own row's cover and stays in the back row", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('background', 'cover');
+      const expected = spotFor('background', from);
+      world([dockedAt('r1', from, { layer: 'background' })]);
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      finish('swim-r1');
+      expect(get('r1').position).toEqual(expected.hidden);
+      expect(get('r1').layer).toBe('background');
+    });
+
+    it("the spot is held from the swim's start until 'offstage', so a second robot going home gets another", () => {
+      registerLocale(WORLD, []);
+      const heldAt = (p: Vec2) => placed(boxIn('foreground'), spotFor('foreground', p).hidden);
+      const from = startFor('foreground', 'cover', (p) => spotFor('foreground', p, [heldAt(p)]).kind === 'cover');
+      const first = spotFor('foreground', from);
+      world([dockedAt('r1', from), dockedAt('r2', from)]);
+      goHome('r1', 0, 0.25);
+      goHome('r2', 0, 0.25);
+      expect(getHeldSpot('r1')).toBeUndefined(); // nothing searched before the swim
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toEqual(first);
+      throughPowerDown('r2');
+      const second = spotFor('foreground', from, [heldAt(from)]);
+      expect(getHeldSpot('r2')).toEqual(second);
+      expect(second.hidden).not.toEqual(first.hidden);
+      finish('swim-r1');
+      expect(getHeldSpot('r1')).toBeUndefined(); // let go at 'offstage'
+      finish('swim-r2');
+      expect(get('r2').position).toEqual(second.hidden);
+    });
+
+    it('the end sets autoAlpha 0 at hidden and writes offstage', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const expected = spotFor('foreground', from);
+      const [{ el }] = world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      expect(isShown(el)).toBe(true);
+      finish('swim-r1');
+      expect(isHidden(el)).toBe(true);
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: expected.hidden });
+    });
+
+    it('headless, each step is timed: the pause, the power-down and the swim', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const expected = spotFor('foreground', from);
+      world([dockedAt('r1', from)], { body: false });
+      goHome('r1', 1, 0.5);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(1.5, 6);
+      finish('home-r1');
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(POWER_DOWN_SECONDS, 6);
+      finish('home-r1');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(expected.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: expected.hidden });
+    });
+  });
+
+  describe('no-ops', () => {
+    it.each(['active', 'recalled', 'undocking'] as const)('a %s robot', (docking) => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      world([dockedAt('r1', from, { docking })], { due: false });
+      goHome('r1', 0, 0);
+      expect(get('r1').activity).toBe('waiting');
+      expect(getTimeline('home-r1')).toBeUndefined();
+    });
+
+    it("a Docked 'offstage' robot", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      world([dockedAt('r1', from, { activity: 'offstage' })]);
+      goHome('r1', 0, 0);
+      expect(get('r1').activity).toBe('offstage');
+      expect(getTimeline('home-r1')).toBeUndefined();
+    });
+
+    it('a robot already going home: the first call stands, at every step', () => {
+      const { power } = dockedAtWork();
+      goHome('r1', 0, 0.5);
+      goHome('r1', 30, 0); // finishing its job
+      finish('work-r1');
+      const pause = getTimeline('home-r1')!;
+      expect(pause.duration()).toBeCloseTo(0.5, 6);
+      goHome('r1', 30, 0); // pausing
+      expect(getTimeline('home-r1')).toBe(pause);
+      finish('home-r1');
+      goHome('r1', 30, 0); // powering down
+      finish('home-r1');
+      goHome('r1', 30, 0); // swimming off
+      expect(get('r1').activity).toBe('leaving');
+      expect(getTimeline('home-r1')).toBeUndefined();
+      expect(power.down).toHaveBeenCalledTimes(1);
+    });
+
+    it('with no loop running, or for a robot not in the roster', () => {
+      registerLocale(WORLD, [dockedAt('r1', { x: 400, y: 400 })]);
+      expect(() => goHome('r1', 0, 0)).not.toThrow();
+      expect(getTimeline('home-r1')).toBeUndefined();
+      startWorkLoop(LOCALE, { now, backHosts: false });
+      expect(() => goHome('nobody', 0, 0)).not.toThrow();
+    });
+  });
+
+  describe('the run', () => {
+    it('stopWorkLoop kills the pause and the swim, and clears the spot', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      world([dockedAt('r1', from), dockedAt('r2', from)]);
+      goHome('r1', 0, 0.25);
+      goHome('r2', 5, 0);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toBeDefined();
+      stopWorkLoop();
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(getTimeline('home-r2')).toBeUndefined();
+      expect(getHeldSpot('r1')).toBeUndefined();
+    });
+
+    it('a restarted run, or an adopt, starts afresh: going home is not carried over', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      world([dockedAt('r1', from)]);
+      const power = powerOf('r1');
+      goHome('r1', 5, 0);
+      stopWorkLoop();
+      clearRefs(); // a mounted robot would be adopted on the restart
+      startWorkLoop(LOCALE, { now, backHosts: false });
+      goHome('r1', 1, 0);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(1, 6);
+
+      mount('r1');
+      onRobotMounted(LOCALE, 'r1'); // adopt drops the leg in flight and the going home with it
+      expect(getTimeline('home-r1')).toBeUndefined();
+      killAllTimelines();
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { activity: 'waiting' });
+      goHome('r1', 2, 0);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(2, 6);
+      finish('home-r1');
+      expect(power.down).toHaveBeenCalledTimes(1);
+    });
+
+    it('a going home from work to offstage touches no AudioEngine function (Strict Separation)', () => {
+      const spies = Object.entries(AudioEngine)
+        .filter(([, v]) => typeof v === 'function')
+        .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
+      expect(spies.length).toBeGreaterThan(10);
+      dockedAtWork();
+      goHome('r1', 1, 0.5);
+      finish('work-r1');
+      throughPowerDown('r1');
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('offstage');
       for (const spy of spies) expect(spy).not.toHaveBeenCalled();
       for (const spy of spies) spy.mockRestore();
     });
