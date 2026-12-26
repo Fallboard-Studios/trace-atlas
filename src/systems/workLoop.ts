@@ -65,8 +65,7 @@ import gsap from 'gsap';
 import Alea from 'alea';
 
 import { chooseNextSite, heldJobs, siteCooldown } from './siteChoice';
-import { isWorkSiteEligible } from './jobHosts';
-import { getWorkSite, type WorkSite } from './workSites';
+import { eligibleWorkSites, layerOf, type WorkSite } from './workSites';
 import { getStations, nearestFreeStation, type Station } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { findHideSpot, getRowCover, type HideSpot, type RowCover } from './cover';
@@ -242,20 +241,6 @@ function isReady(loop: LoopRun, siteId: string, t: number): boolean {
 }
 
 const actorsOf = (localeId: string) => useLocaleStore.getState().getLocaleById(localeId)?.actors ?? [];
-
-/** The world's eligible work sites (spec §1.3/§1.5), by actor id. */
-function eligibleSites(localeId: string, backHosts: boolean): Map<string, WorkSite> {
-  const sites = new Map<string, WorkSite>();
-  for (const actor of actorsOf(localeId)) {
-    if (!isWorkSiteEligible(actor, { backHosts })) continue;
-    const site = getWorkSite(actor);
-    if (site) sites.set(site.id, site);
-  }
-  return sites;
-}
-
-/** The robot layer a site is worked from: background sites from the back row, the rest the front. */
-const layerOf = (site: WorkSite): RobotLayer => (site.depth === 'background' ? 'background' : 'foreground');
 
 /** The robot row a robot is drawn in (OceanScene), unset meaning the front. */
 const rowOfRobot = (robot: Robot): RobotLayer => robot.layer ?? 'foreground';
@@ -1128,7 +1113,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
   const baseNow = options.now ?? (() => gsap.ticker.time);
   const loop: LoopRun = {
     localeId,
-    sites: eligibleSites(localeId, options.backHosts ?? BACK_HOSTS_ENABLED),
+    sites: eligibleWorkSites(actorsOf(localeId), { backHosts: options.backHosts ?? BACK_HOSTS_ENABLED }),
     midground: getMidgroundSilhouettes(localeId),
     siteState: new Map(),
     stations: getStations(localeId),

@@ -120,27 +120,21 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
     expect(l3).toEqual(expect.arrayContaining([gemMidLitFace(ACCENT_COLORS.red), gemMidLitFace(ACCENT_COLORS.indigo)]));
   });
 
-  it('a freshly spawned roster lights exactly its Docked robots, each at its own station (Task 21)', () => {
+  // Roadmap 107 Task 22: the roster starts at sites and offstage, never at a station (placeRosterAtStart), so a fresh
+  // world's stations are drawn with no robot lit. The stations themselves go in Task 29.
+  it('a freshly spawned roster lights no station: no robot is given one (roadmap 107 Task 22)', () => {
     useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots: [], actors: [] } } });
-    // At 85 BPM: at 60, the start's own, the default locale's intro has all three of its groups out and every robot
-    // starts Active (HOW_BUSY Task 13), so nothing would be lit; at 100 too since the catalogue's deal (THE_CATALOGUE
-    // Task 2).
+    // At 85 BPM, so the roster has Docked robots (at 60 and 100 the default locale's intro has every robot out).
     spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 85 });
     const robots = useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots;
-    const docked = robots.filter((r) => r.docking === 'docked');
-    expect(docked.length).toBeGreaterThan(0);
-    let litTotal = 0;
+    expect(robots.some((r) => r.docking === 'docked')).toBe(true);
+    for (const r of robots) expect(r.stationId, r.id).toBeUndefined();
     for (const station of getStations(DEFAULT_LOCALE_ID)) {
-      const here = docked.filter((r) => r.stationId === station.id).map((r) => r.identityColor);
       const roll = getStationRoll(station.gemSeed);
       const { container, unmount } = renderAll(station);
-      expect(drawn(container).length, station.id).toBe(stationShapeCount(stationPaint(stationGeometry(roll, STATION_REFERENCE_DIALS), roll.accent, here)));
-      const fills = drawn(container).map((el) => el.getAttribute('fill'));
-      for (const c of here) expect(fills).toContain(gemMidLitFace(c));
-      litTotal += here.length;
+      expect(drawn(container).length, station.id).toBe(stationShapeCount(stationPaint(stationGeometry(roll, STATION_REFERENCE_DIALS), roll.accent, [])));
       unmount();
     }
-    expect(litTotal).toBe(docked.length);
   });
 
   it('chargingColorsKey: identity colours of the robots charging at one station, in roster order', () => {

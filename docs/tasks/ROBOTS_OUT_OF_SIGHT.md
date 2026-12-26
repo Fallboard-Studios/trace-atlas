@@ -1590,7 +1590,7 @@ are not taken up here.
 
 ### Phase 7: The world's first bar, mounts and the camera
 
-- [ ] **Task 22: `spawnSystem.ts`, `workSites.ts` — `placeRosterAtStart`**
+- [x] **Task 22: `spawnSystem.ts`, `workSites.ts` — `placeRosterAtStart`**
 
   **Description:** `eligibleSites` moves from `workLoop.ts` to `workSites.ts` as `eligibleWorkSites(actors,
   { backHosts })`; the loop calls it. `placeRosterAtStations` becomes `placeRosterAtStart`: in roster order each
@@ -1607,9 +1607,9 @@ are not taken up here.
   Active robots than sites leaves the extra `'waiting'` at its spawn point.
 
   **Acceptance criteria:**
-  - [ ] The placement of spec §1.6 "The world's first bar" (intent Q5; §7.1 A10).
-  - [ ] Deterministic per world.
-  - [ ] `spawnSystem.songStart.test.ts` passes with only the activity names and positions changed.
+  - [x] The placement of spec §1.6 "The world's first bar" (intent Q5; §7.1 A10).
+  - [x] Deterministic per world.
+  - [x] `spawnSystem.songStart.test.ts` passes with only the activity names and positions changed.
 
   **Mutants:** two Active robots on one site; an unseeded `rand`; a back-row site's robot left in the front row; a
   Docked robot placed at a site.
@@ -1623,6 +1623,29 @@ are not taken up here.
   `src/systems/spawnSystem.songStart.test.ts`, `src/systems/workSites.ts`, `src/systems/workLoop.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** `eligibleWorkSites(actors, { backHosts })` and `layerOf`
+  moved from `workLoop.ts` to `workSites.ts`; the loop calls both. `placeRosterAtStart`: in roster order each Active
+  robot runs `chooseNextSite` from its centre at its seeded spawn point (`robotCentre`) over the world's eligible sites
+  (`BACK_HOSTS_ENABLED`), those already taken not ready, `rand` = `alea(\`${localeId}:first-sites\`)`, and as
+  `heldJobs` the jobs earlier robots took (not named in the task or spec; they hold them as `'transit'`, and it stays
+  seeded); written at the site's park, `layer` its row, its job and `siteId`, `'transit'`. No site free: `'waiting'`
+  where it spawned. Docked: `'offstage'` at its spawn point. No `stationId`; `stations.ts` is no longer imported.
+  `spawnRobot` defaults Active → `'waiting'`. RED first: a describe of 9, replacing the station describe (8 failing,
+  plus the lone-spawn assertion; the one-write and unknown-locale tests kept): each Active robot at a distinct
+  eligible site's park, in its row, with a job it hosts, `'transit'`, over 8 grid worlds (some in the back row);
+  Docked `'offstage'` at `generateSpawnPosition(noiseMap, i)` below the world, no site or job; no `stationId`; two
+  sites kept, so the later Active robots in roster order wait at their spawn points; the same three worlds placed the
+  same twice across `vi.resetModules`; the JSON round trip; a lone spawn `'waiting'` / `'offstage'`.
+  `spawnSystem.songStart.test.ts`: `'emerging'` → `'waiting'` and the title (those worlds have no actors). **Beyond the
+  Files line**, forced by the change: `worldTransition.test.ts`'s "assigns no job at load" re-pinned to a job only with
+  a first site, and `ChargingStation.test.tsx`'s fresh-roster test re-pinned to no station lit and no robot given one
+  (that file goes in Task 29). Mutants, all killed: two robots on one site (2 tests), `Math.random` for `rand` (1), a
+  back-row site's robot in the front row (1), a Docked robot placed at a site (2). Verification: 621 passed; the 15
+  other roster-spawning test files plus `workLoop.integration` and `stageCues` green; `build:types` clean; lint 0
+  errors, the 4 known warnings. Reviewer, APPROVE; its two nits (the two files beyond the Files line, the `heldJobs`
+  input) recorded here. For Task 23: until then `onRobotMounted` with no loop still runs `hideAtStation` on a Docked
+  robot, which writes a `stationId` and moves it to a port.
 
 - [ ] **Task 23: `workLoop.ts` — adopt and mount with no station**
 

@@ -27,6 +27,7 @@ import {
   INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX,
   ENVELOPE_ATTACK_MIN_SECONDS, ENVELOPE_RELEASE_MIN_SECONDS,
   FREELANCERS_MIN, SINGERS_MAX,
+  BACK_HOSTS_ENABLED, WORLD_HEIGHT,
 } from '../constants';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { ACCENT_COLORS, ROBOT_IDENTITY_COLOR_NAMES } from '../constants/accentColors';
@@ -40,9 +41,11 @@ import type { RobotAudioBaseline } from './spawnSystem';
 import { buildSeededComposition, buildSeededRhythm, buildSeededPerformance, applyPerformanceMarks, generateMelodyForRobot, DEFAULT_RHYTHMIC_DENSITY, DEFAULT_RHYTHMIC_MOTIF_LENGTH, DEFAULT_NOTE_VARIANCE, DEFAULT_PITCH_REPEAT, DEFAULT_DYNAMICS, DEFAULT_RESTS, DEFAULT_ACCENTS } from '../engine/melodyGenerator';
 import * as robotLfoLinks from './robotLfoLinks';
 import { cancelSwellForRobotAttribute } from './audioSwells';
-import { getStations, type Station } from './stations';
-import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
-import { chargingColorsKey, parseColorsKey } from '../components/stations/stationOccupancy';
+import { placeDistrict } from './districts';
+import { isWorkSiteEligible } from './jobHosts';
+import { getWorkSite, type WorkSite } from './workSites';
+import type { Actor } from '../types/Actor';
+import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { constantNoiseMap, noiseMapForDataIds } from '../testUtils/seededDraws';
 
 /** Each motif-active robot whose first motif window opens on a plain note (no mark, no rest), with that step: where the
@@ -79,12 +82,6 @@ vi.mock('../utils/getSeededVal', async (importOriginal) => {
 });
 
 import { getSeededVal, getUniformSeededVal } from '../utils/getSeededVal';
-
-// Real stations by default; the port-vs-centre and overfill tests swap in their own.
-vi.mock('./stations', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./stations')>();
-  return { ...actual, getStations: vi.fn(actual.getStations) };
-});
 
 // band-table T21: every robot band is read from the loading context at the draw (docs/specs/OFF_SCREEN.md assumption
 // 15). A column that moves EVERY robot band is injected under the Shatter id (Perilous when this was written), so the
@@ -1187,7 +1184,7 @@ describe('spawnSystem', () => {
       expect(robot).not.toHaveProperty('direction');
       // `activity` is required (spec §1.2): a lone spawn already has the loop's starting state.
       expect(robot.docking).toBe('active');
-      expect(robot.activity).toBe('emerging');
+      expect(robot.activity).toBe('waiting');
       spawnRobot(DEFAULT_LOCALE_ID, { docking: DockingState.Docked, batteryLevel: 40 });
       expect(useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots[1].activity).toBe('offstage');
       expect(robot.melody).toBeDefined();
@@ -2460,72 +2457,144 @@ describe('spawnSystem', () => {
     });
   });
 
-  describe('spawnInitialRoster — stations (Phase 43 Task 21, spec §1.6)', () => {
+  // Roadmap 107 Task 22 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 "The world's first bar", §7.1 A10): no stations. Each
+  // Active robot, in roster order, takes a first site and is written at its park; each Docked robot is offstage at its
+  // seeded spawn point below the world.
+  describe("spawnInitialRoster — the world's first bar (roadmap 107 Task 22, spec §1.6)", () => {
     const roster = () => useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)?.robots ?? [];
+    // Placed worlds of the sim's grid; at 85 BPM they open with robots both out and home.
+    const WORLDS = SIM_SEED_COORDS.slice(0, 8);
+    const keyOf = (c: { x: number; y: number }) => `${c.x},${c.y}`;
+    let worldCount = 0;
+
+    /** The world's eligible work sites by id, as the loop lists them (`BACK_HOSTS_ENABLED`), read here independently. */
+    function eligibleSitesOf(actors: readonly Actor[]): Map<string, WorkSite> {
+      const sites = new Map<string, WorkSite>();
+      for (const actor of actors) {
+        if (!isWorkSiteEligible(actor, { backHosts: BACK_HOSTS_ENABLED })) continue;
+        const site = getWorkSite(actor);
+        if (site) sites.set(site.id, site);
+      }
+      return sites;
+    }
+
+    /** Every actor that is not an eligible site, and the first two that are. */
+    function keepTwoSites(actors: Actor[]): Actor[] {
+      let kept = 0;
+      return actors.filter((a) => !eligibleSitesOf([a]).size || kept++ < 2);
+    }
+
+    /** A fresh locale at `c`: its district placed (then `trim`med), its roster spawned at `bpm`. */
+    function firstBar(c: { x: number; y: number }, { bpm = 85, trim }: { bpm?: number; trim?: (actors: Actor[]) => Actor[] } = {}) {
+      const id = `first-bar-${worldCount++}`;
+      useLocaleStore.getState().addLocale('pelagos', {
+        id, attenuationStyleId: 'pelagos', name: id, coordinates: c, dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
+      });
+      const actors = placeDistrict(id);
+      if (trim) useLocaleStore.getState().setLocaleData(id, { actors: trim(actors) });
+      spawnInitialRoster(id, { bpm });
+      const locale = useLocaleStore.getState().getLocaleById(id)!;
+      return { robots: locale.robots, sites: eligibleSitesOf(locale.actors), noiseMap: getLocaleNoiseMap(id, c.x, c.y) };
+    }
+
+    const siteRow = (site: WorkSite) => (site.depth === 'background' ? 'background' : 'foreground');
 
     beforeEach(() => {
       useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: DEFAULT_LOCALE } });
     });
 
-    it('assigns every robot a station by roster index modulo station count, within capacity', () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
-      const stations = getStations(DEFAULT_LOCALE_ID);
-      expect(stations.length).toBeGreaterThanOrEqual(2);
-      const robots = roster();
-      robots.forEach((r, i) => expect(r.stationId, r.id).toBe(stations[i % stations.length].id));
-      for (const s of stations) {
-        expect(robots.filter((r) => r.stationId === s.id).length).toBeLessThanOrEqual(s.capacity);
+    it("puts every Active robot at the park of a distinct eligible site, in that site's row, with a job it hosts, 'transit'", () => {
+      let placed = 0;
+      let back = 0;
+      for (const c of WORLDS) {
+        const { robots, sites } = firstBar(c);
+        const active = robots.filter((r) => r.docking === DockingState.Active);
+        const atSites = active.filter((r) => r.activity === 'transit');
+        expect(atSites.length, keyOf(c)).toBe(Math.min(active.length, sites.size));
+        expect(new Set(atSites.map((r) => r.siteId)).size, keyOf(c)).toBe(atSites.length);
+        for (const r of active) if (r.activity !== 'transit') expect(r.activity, `${keyOf(c)} ${r.id}`).toBe('waiting');
+        for (const r of atSites) {
+          const site = sites.get(r.siteId!);
+          expect(site, `${keyOf(c)} ${r.id}`).toBeDefined();
+          expect(r.position, r.id).toEqual(positionForCentre(site!.park, getRobotGem(r.gemSeed)));
+          expect(r.layer ?? 'foreground', r.id).toBe(siteRow(site!));
+          expect(site!.jobs, r.id).toContain(r.job);
+          if (r.layer === 'background') back++;
+        }
+        placed += atSites.length;
+      }
+      // Not vacuous: robots placed in every world on the whole, and some in the back row.
+      expect(placed).toBeGreaterThan(WORLDS.length * 2);
+      expect(back).toBeGreaterThan(0);
+    });
+
+    it("leaves every Docked robot 'offstage' at its seeded spawn point below the world, with no site or job", () => {
+      let docked = 0;
+      for (const c of WORLDS) {
+        const { robots, noiseMap } = firstBar(c);
+        robots.forEach((r, i) => {
+          if (r.docking !== DockingState.Docked) return;
+          docked++;
+          expect(r.activity, `${keyOf(c)} ${r.id}`).toBe('offstage');
+          expect(r.position, r.id).toEqual(generateSpawnPosition(noiseMap, i));
+          expect(r.position.y, r.id).toBeGreaterThan(WORLD_HEIGHT);
+          expect(r.siteId, r.id).toBeUndefined();
+          expect(r.job, r.id).toBeUndefined();
+        });
+      }
+      expect(docked).toBeGreaterThan(WORLDS.length);
+    });
+
+    it('writes no stationId on any robot', () => {
+      for (const c of WORLDS.slice(0, 3)) {
+        for (const r of firstBar(c).robots) expect(r.stationId, `${keyOf(c)} ${r.id}`).toBeUndefined();
       }
     });
 
-    it("puts every robot's centre on its station's port", () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
-      const byId = new Map(getStations(DEFAULT_LOCALE_ID).map((s) => [s.id, s]));
-      for (const r of roster()) {
-        const gem = getRobotGem(r.gemSeed);
-        expect(r.position, r.id).toEqual(positionForCentre(byId.get(r.stationId!)!.port, gem));
-        expect(robotCentre(r, gem)).toEqual(byId.get(r.stationId!)!.port);
+    it("with more Active robots than sites, the later ones in roster order are 'waiting' at their spawn points", () => {
+      let waiting = 0;
+      for (const c of WORLDS) {
+        const { robots, sites, noiseMap } = firstBar(c, { trim: keepTwoSites });
+        expect(sites.size, keyOf(c)).toBe(2);
+        const active = robots.map((r, i) => ({ r, i })).filter(({ r }) => r.docking === DockingState.Active);
+        if (active.length <= 2) continue;
+        active.forEach(({ r, i }, k) => {
+          if (k < 2) {
+            expect(r.activity, `${keyOf(c)} ${r.id}`).toBe('transit');
+            expect(sites.has(r.siteId!), r.id).toBe(true);
+            return;
+          }
+          waiting++;
+          expect(r.activity, `${keyOf(c)} ${r.id}`).toBe('waiting');
+          expect(r.position, r.id).toEqual(generateSpawnPosition(noiseMap, i));
+          expect(r.siteId, r.id).toBeUndefined();
+          expect(r.job, r.id).toBeUndefined();
+        });
+        expect(active[0].r.siteId, keyOf(c)).not.toBe(active[1].r.siteId);
       }
+      expect(waiting).toBeGreaterThan(WORLDS.length);
     });
 
-    it("Docked robots start 'offstage', Active robots 'emerging' (correction 2); nobody holds a site", () => {
-      // At 85 BPM: at 60 every robot of the default locale starts Active (HOW_BUSY Task 13), and at 100 too since the
-      // catalogue's deal (THE_CATALOGUE Task 2).
-      spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 85 });
-      const robots = roster();
-      // The seeded split must include both, or this test proves only one branch.
-      expect(robots.some((r) => r.docking === DockingState.Docked)).toBe(true);
-      expect(robots.some((r) => r.docking === DockingState.Active)).toBe(true);
-      for (const r of robots) {
-        expect(r.activity, r.id).toBe(r.docking === DockingState.Docked ? 'offstage' : 'emerging');
-        expect(r.siteId).toBeUndefined();
-      }
-    });
-
-    it('uses the port, not the centre, when the two differ', () => {
-      // Real stations have port === center (spec §1.6, still open in the sketch), so only a
-      // distinguishing fixture proves which one spawn reads.
-      const stations: Station[] = [
-        { id: 'station-0', center: { x: 500, y: 300 }, port: { x: 520, y: 340 }, capacity: 6, gemSeed: 1 },
-        { id: 'station-1', center: { x: 1200, y: 400 }, port: { x: 1180, y: 430 }, capacity: 6, gemSeed: 2 },
-      ];
-      vi.mocked(getStations).mockReturnValueOnce(stations);
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
-      roster().forEach((r, i) => expect(robotCentre(r, getRobotGem(r.gemSeed))).toEqual(stations[i % 2].port));
-    });
-
-    it('refuses to overfill: a roster that cannot fit throws (assignStationsAtLoad), never stacks a seventh robot', () => {
-      vi.mocked(getStations).mockReturnValueOnce([
-        { id: 'station-0', center: { x: 500, y: 300 }, port: { x: 500, y: 300 }, capacity: 6, gemSeed: 1 },
-      ]);
-      expect(() => spawnInitialRoster(DEFAULT_LOCALE_ID)).toThrow(/do not fit/);
-    });
-
-    it('the initial Docked count lights exactly that many slots across the stations', () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
-      const robots = roster();
-      const lit = getStations(DEFAULT_LOCALE_ID).reduce((n, s) => n + parseColorsKey(chargingColorsKey(robots, s.id)).length, 0);
-      expect(lit).toBe(robots.filter((r) => r.docking === DockingState.Docked).length);
+    it('places the same world the same way twice', async () => {
+      const snapshot = async () => {
+        vi.resetModules();
+        const spawn = await import('./spawnSystem');
+        const districts = await import('./districts');
+        const store = await import('../stores/localeStore');
+        return WORLDS.slice(0, 3).flatMap((c, w) => {
+          const id = `first-bar-twice-${w}`;
+          store.useLocaleStore.getState().addLocale('pelagos', {
+            id, attenuationStyleId: 'pelagos', name: id, coordinates: c, dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
+          });
+          districts.placeDistrict(id);
+          spawn.spawnInitialRoster(id, { bpm: 85 });
+          return (store.useLocaleStore.getState().getLocaleById(id)?.robots ?? [])
+            .map((r) => ({ docking: r.docking, activity: r.activity, position: r.position, layer: r.layer, siteId: r.siteId, job: r.job }));
+        });
+      };
+      const first = await snapshot();
+      expect(first.filter((r) => r.siteId).length).toBeGreaterThan(3);
+      expect(await snapshot()).toEqual(first);
     });
 
     it('writes the roster in one store update after the last spawn, not one per robot', () => {
@@ -2533,30 +2602,17 @@ describe('spawnSystem', () => {
       const unsubscribe = useLocaleStore.subscribe(() => { writes++; });
       spawnInitialRoster(DEFAULT_LOCALE_ID);
       unsubscribe();
-      // One addRobot per robot, then exactly one station write for the whole roster.
+      // One addRobot per robot, then exactly one placement write for the whole roster.
       expect(writes).toBe(MAX_ROBOTS + 1);
     });
 
-    it('the new fields survive a JSON round trip unchanged', () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
+    it('the placement fields survive a JSON round trip unchanged', () => {
+      const { robots } = firstBar(WORLDS[0]);
       // Only the fields this task writes: an unrelated `audioAttributes.detune` can be -0, which
       // JSON turns into 0 (toEqual tells them apart).
-      const fields = roster().map((r) => ({ stationId: r.stationId, activity: r.activity, position: r.position }));
+      const fields = robots.map((r) => ({ activity: r.activity, position: r.position, layer: r.layer, siteId: r.siteId, job: r.job }));
+      expect(fields.some((f) => f.siteId)).toBe(true);
       expect(JSON.parse(JSON.stringify(fields))).toEqual(fields);
-    });
-
-    it('is deterministic — same coordinates, same stations, positions and activities', async () => {
-      const snapshot = async () => {
-        vi.resetModules();
-        const spawn = await import('./spawnSystem');
-        const store = await import('../stores/localeStore');
-        const style = await import('../stores/attenuationStyleStore');
-        store.useLocaleStore.setState({ locales: { [style.DEFAULT_LOCALE_ID]: store.DEFAULT_LOCALE } });
-        spawn.spawnInitialRoster(style.DEFAULT_LOCALE_ID);
-        return (store.useLocaleStore.getState().getLocaleById(style.DEFAULT_LOCALE_ID)?.robots ?? [])
-          .map((r) => ({ stationId: r.stationId, position: r.position, activity: r.activity }));
-      };
-      expect(await snapshot()).toEqual(await snapshot());
     });
 
     it('an unknown locale spawns nothing and does not throw', () => {
@@ -2564,12 +2620,15 @@ describe('spawnSystem', () => {
       expect(useLocaleStore.getState().getLocaleById('no-such-locale')).toBeUndefined();
     });
 
-    it('spawnRobot alone (no roster) leaves stationId and siteId unset; activity is its docking\'s starting state (Task 24: required)', () => {
+    it("spawnRobot alone (no roster) leaves stationId and siteId unset; Active starts 'waiting', Docked 'offstage'", () => {
       spawnRobot(DEFAULT_LOCALE_ID);
-      const [r] = roster();
-      expect(r.stationId).toBeUndefined();
-      expect(r.activity).toBe('emerging');
-      expect(r.siteId).toBeUndefined();
+      spawnRobot(DEFAULT_LOCALE_ID, { docking: DockingState.Docked, batteryLevel: 40 });
+      const [active, docked] = roster();
+      expect(active.stationId).toBeUndefined();
+      expect(active.activity).toBe('waiting');
+      expect(active.siteId).toBeUndefined();
+      expect(docked.activity).toBe('offstage');
+      expect(docked.siteId).toBeUndefined();
     });
   });
 

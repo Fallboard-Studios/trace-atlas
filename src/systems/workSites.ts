@@ -4,10 +4,10 @@
 import Alea from 'alea';
 
 import { ActorType, type Actor } from '../types/Actor';
-import type { JobType } from '../types/Robot';
+import type { JobType, Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 import type { DistrictRow } from './districtRecipes';
-import { hostJobs } from './jobHosts';
+import { hostJobs, isWorkSiteEligible } from './jobHosts';
 import { getRecipeRow, DEFAULT_FACTORY_ROW } from './factoryPlacementSystem';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
 import { factoryVentFraction } from '../components/actors/factoryBubbleProps';
@@ -167,3 +167,21 @@ export function getWorkSite(actor: Actor): WorkSite | null {
   siteCache.set(actor, site);
   return site;
 }
+
+/**
+ * A world's eligible work sites (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.3/§1.5), by actor id, in `actors` order.
+ * Background buildings count only with `backHosts` (BACK_HOSTS_ENABLED). Read by the work loop at its start and by
+ * the world's first bar (spawnSystem.ts's placeRosterAtStart).
+ */
+export function eligibleWorkSites(actors: readonly Actor[], { backHosts }: { backHosts: boolean }): Map<string, WorkSite> {
+  const sites = new Map<string, WorkSite>();
+  for (const actor of actors) {
+    if (!isWorkSiteEligible(actor, { backHosts })) continue;
+    const site = getWorkSite(actor);
+    if (site) sites.set(site.id, site);
+  }
+  return sites;
+}
+
+/** The robot row a site is worked from: background sites from the back row, the rest the front. */
+export const layerOf = (site: WorkSite): NonNullable<Robot['layer']> => (site.depth === 'background' ? 'background' : 'foreground');

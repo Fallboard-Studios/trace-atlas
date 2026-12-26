@@ -4,7 +4,7 @@
 import alea from 'alea';
 import type { NoiseFunction2D } from 'simplex-noise';
 import type { Vec2 } from '../types/Vec2';
-import type { AudioAttributes, Robot, RobotFilterType } from '../types/Robot';
+import type { AudioAttributes, JobType, Robot, RobotFilterType } from '../types/Robot';
 import { DockingState } from '../types/Robot';
 import {
   DEFAULT_RHYTHMIC_DENSITY,
@@ -23,7 +23,7 @@ import type { Company } from '../types/Company';
 import {
   DEV_TUNING, MAX_ROBOTS,
   INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN, SINGERS_MAX,
-  DEFAULT_JOURNEY_MAX_INTENSITY,
+  DEFAULT_JOURNEY_MAX_INTENSITY, BACK_HOSTS_ENABLED,
 } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
 import { entranceOf, forecast, laySongAt, openingPlace, pinFaults, runEnd, type SongEnv } from '../engine/songForm';
@@ -67,8 +67,9 @@ import { quantizeToStep } from '../utils/math';
 import { ACCENT_COLORS, ROBOT_IDENTITY_COLOR_NAMES } from '../constants/accentColors';
 import type { RobotLfoTargetId, LfoLaneId, LfoLink } from '../types/lfo';
 import { tallyLanes } from '../utils/lfoLaneDraw';
-import { assignStationsAtLoad, getStations } from './stations';
-import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { eligibleWorkSites, layerOf } from './workSites';
+import { chooseNextSite } from './siteChoice';
+import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 
 // ========================================
@@ -269,9 +270,10 @@ function getAndIncrementSpawnCount(localeId: string): number {
 // ========================================
 
 /**
- * A seeded spawn position just outside the visible SVG viewBox, below the bottom edge. Only a
- * lone spawnRobot keeps it: spawnInitialRoster moves the whole roster to its station ports
- * (placeRosterAtStations), and the work loop owns every position after that (Phase 43).
+ * A seeded spawn position just outside the visible SVG viewBox, below the bottom edge. A Docked
+ * robot keeps it, and an Active one with no site free at the world's first bar; spawnInitialRoster
+ * moves every other Active robot to its first site's park (placeRosterAtStart), and the work loop
+ * owns every position after that (Phase 43).
  */
 export function generateSpawnPosition(noiseMap: NoiseFunction2D, offset: number): Vec2 {
   return {
@@ -784,8 +786,9 @@ export function spawnRobot(
       ? recordByField(({ field }) => founder[field])
       : noiseMap ? generateRobotSends(noiseMap, spawnCount) : generateRobotSendsFallback(localeId, spawnCount)),
     docking,
-    // The work loop's starting state (spec §1.2); placeRosterAtStations sets it again at the port.
-    activity: docking === DockingState.Active ? 'emerging' : 'offstage',
+    // The work loop's starting state: out and waiting where it spawned, or offstage (docs/specs/ROBOTS_OUT_OF_SIGHT.md
+    // §1.6); placeRosterAtStart sends a roster's Active robots to their first sites.
+    activity: docking === DockingState.Active ? 'waiting' : 'offstage',
     batteryLevel,
     // Members only (spec §1.11): the founder the deal derives it from. Kept when it is moved by hand (B15).
     ...(founder && founderIndex !== undefined ? { lineage: { founderIndex } } : {}),
@@ -973,15 +976,13 @@ export function songStartState(section: StartSection, ids: readonly string[], so
  * The world starts on its opener (generateSongStart, roadmap 97): the opener's
  * first section laid out on the locale's createdAtMeasure, the robots its
  * groups have out on that bar Active and everyone else home (HOW_BUSY §1.11),
- * each robot with the moves the song step writes. Then every robot is placed
- * at its station's port (placeRosterAtStations), and `Locale.song` is written
+ * each robot with the moves the song step writes. Then each Active robot is placed
+ * at its first site (placeRosterAtStart), and `Locale.song` is written
  * with its groups' roster indices named by the real ids
  * (songStartState). spawnInitialCompanies runs after and makes the same
- * companies from the same membership, so the groups match the store. Does
- * NOT assign jobs — worldTransition.ts's initializeLocale does that for the
- * initially-Active robots immediately after this returns (see
- * docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md's Architecture Decisions on why job
- * assignment isn't done here: avoids an import cycle with robotSystems.ts).
+ * companies from the same membership, so the groups match the store. An
+ * Active robot's first job comes with its first site; every later one is the
+ * work loop's (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6).
  */
 export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }: { bpm?: number } = {}): void {
   const locale = useLocaleStore.getState().getLocaleById(localeId);
@@ -1023,34 +1024,53 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
     });
   }
 
-  placeRosterAtStations(localeId, start);
+  placeRosterAtStart(localeId, start);
 }
 
 /**
- * Phase 43 (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6, correction 2): every robot starts at its
- * station's port — assigned by roster index modulo station count — Docked ones 'offstage', Active
- * ones 'emerging'. With a start (roadmap 97), each robot carries its two moves too, and the locale its
- * song, its groups' roster indices named by the spawned robots' ids (songStartState). One store
- * write for the whole roster and the song, after the last spawn.
+ * The world's first bar (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6, §7.1 A10): placed at spawn, so the still world under
+ * the off screen's veil already shows the robots that are out. In roster order each Active robot takes a first site
+ * with `chooseNextSite` from where it spawned (the world's eligible sites, those already taken not ready, the jobs
+ * already taken held, a seeded `rand`), and is written at that site's park, in its row, with its job, 'transit'; with
+ * no site left it waits where it spawned. A Docked robot stays 'offstage' at its seeded spawn point below the world.
+ * No station. With a start (roadmap 97), each robot carries its two moves too, and the locale its song, its groups'
+ * roster indices named by the spawned robots' ids (songStartState). One store write for the whole roster and the
+ * song, after the last spawn.
  */
-function placeRosterAtStations(
+function placeRosterAtStart(
   localeId: string,
   start?: { entries: readonly SongStartEntry[]; section: StartSection; songIndex: number },
 ): void {
-  const robots = useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
-  const stations = getStations(localeId);
-  const stationById = new Map(stations.map((s) => [s.id, s]));
-  const assigned = assignStationsAtLoad(robots.map((r) => r.id), stations);
+  const locale = useLocaleStore.getState().getLocaleById(localeId);
+  const robots = locale?.robots ?? [];
+  const sites = eligibleWorkSites(locale?.actors ?? [], { backHosts: BACK_HOSTS_ENABLED });
+  const rand = alea(`${localeId}:first-sites`);
+  const taken = new Set<string>();
+  const heldJobs = new Set<JobType>();
+
+  /** An Active robot's first place: a free site's park, or a wait where it spawned. */
+  const firstPlace = (r: Robot): Partial<Robot> => {
+    const gem = getRobotGem(r.gemSeed);
+    const choice = chooseNextSite({
+      robot: { id: r.id, job: r.job, centre: robotCentre(r, gem) },
+      sites: [...sites.values()].map((s) => ({ id: s.id, jobs: s.jobs, park: s.park, ready: !taken.has(s.id) })),
+      heldJobs,
+      rand,
+    });
+    if (!choice) return { activity: 'waiting' };
+    const site = sites.get(choice.siteId)!;
+    taken.add(site.id);
+    heldJobs.add(choice.job);
+    return { position: positionForCentre(site.park, gem), layer: layerOf(site), job: choice.job, siteId: site.id, activity: 'transit' };
+  };
+
   useLocaleStore.getState().setLocaleData(localeId, {
     ...(start ? { song: songStartState(start.section, robots.map((r) => r.id), start.songIndex) } : {}),
     robots: robots.map((r, i) => {
-      const station = stationById.get(assigned[r.id])!;
       const move = start?.entries[i];
       return {
         ...r,
-        stationId: station.id,
-        position: positionForCentre(station.port, getRobotGem(r.gemSeed)),
-        activity: r.docking === DockingState.Docked ? 'offstage' : 'emerging',
+        ...(r.docking === DockingState.Active ? firstPlace(r) : { activity: 'offstage' as const }),
         ...(move
           ? {
               ...(move.entersAtMeasure !== undefined ? { entersAtMeasure: move.entersAtMeasure } : {}),

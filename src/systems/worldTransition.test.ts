@@ -152,11 +152,16 @@ describe('worldTransition', () => {
       expect(locale.robots).toHaveLength(MAX_ROBOTS);
     });
 
-    it('assigns no job at load — the work loop picks each robot\'s first job at its first site (Phase 43 Task 23)', () => {
+    // Roadmap 107 Task 22: an Active robot's first job comes with its first site at spawn (placeRosterAtStart); a robot
+    // with no site (Docked, or no site free) has none until the work loop gives it one.
+    it('gives a job at load only with a first site: a robot at a site has one, any other none (roadmap 107 Task 22)', () => {
       initializeLocale(DEFAULT_LOCALE_ID);
       const locale = useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!;
-      expect(locale.robots.some((r) => r.docking === DockingState.Active)).toBe(true);
-      for (const r of locale.robots) expect(r.job).toBeUndefined();
+      expect(locale.robots.some((r) => r.siteId)).toBe(true);
+      for (const r of locale.robots) {
+        if (r.siteId) expect(r.job, r.id).toBeDefined();
+        else expect(r.job, r.id).toBeUndefined();
+      }
     });
 
     it('calls stopWorkLoop then startWorkLoop(localeId), after the world and roster exist (Phase 43 Task 23)', () => {
