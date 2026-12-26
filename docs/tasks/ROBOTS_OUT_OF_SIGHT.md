@@ -2437,6 +2437,46 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - An `'active'` landing on a robot going home still leaves its `homeward` entry (24k).
   - Undocking robots in view, and adopting a `'powering-down'` or `'leaving'` robot, are 24k's and 24m's.
 
+- [ ] **Task 24j1: `robotSystems.ts`, `stageCues.ts` — a Docked robot keeps its hold, so going home follows the spec
+  (ruled 2026-12-26)**
+
+  **Description:** Crawford's ruling on Task 24j's open ask: "keep the hold after docking so the code follows the
+  spec". Today the lifecycle clears `dockingHoldUntilMeasure` on the Docked landing (`stepSongDocking`'s Recalled case
+  and `landOnDocked`), so 24j timed going home from the bar line of the tick's measure. From here a Docked robot keeps
+  its hold: the bar line it docked on. The Docked → Undocking turn overwrites it with the entrance, as today. The
+  Undocking → Active landing still clears it. Every other reader of the hold checks for Recalled or Undocking first
+  (`boardWorld.ts`, `lifecycleSim.ts`, the cue's roll and slide out), so none changes. The cue then computes spec §1.13
+  step 3 as written: `seconds = max(0, (hold × 16 − at.sixteenth) × tick + lead)`, and `pause` keyed
+  `${localeId}:go-home:${id}:${hold}`. A Docked robot with no hold (one built by hand, or placed Docked at the start and
+  shown) is timed from the tick's measure, as 24j does, so it is never left standing in view.
+
+  **Proof:** RED test —
+  - `src/systems/robotSystems.test.ts`: a Recalled robot landing Docked on its hold keeps that hold, by the tick and
+    by `landOnDocked`. The multi-measure cycle's Docked landing on 144 keeps 144. The next Undocking writes the
+    entrance over it. The Active landing still clears it (unchanged).
+  - `src/systems/stageCues.test.ts`: a Docked robot first seen a bar or more after its hold gets `seconds` 0 and the
+    pause keyed by its hold, not by the later measure. One seen on its docking bar is unchanged. One with no hold is
+    timed from the tick's measure.
+
+  **Acceptance criteria:**
+  - [ ] No reader of `dockingHoldUntilMeasure` treats a Docked robot's hold as a deadline: the blast-radius files pass
+        unmodified except the tests that pinned the clearing.
+  - [ ] `docs/ROBOT_LIFECYCLE.md`'s `landOnDocked` step and `Robot.ts`'s docblock say the hold is kept.
+
+  **Mutants:** the tick's Docked landing still clearing the hold; `landOnDocked` still clearing it; the cue's pause
+  keyed by the tick's measure; the no-hold fallback dropped (the robot never sent home).
+
+  **Verification:** `npx vitest run src/systems/robotSystems.test.ts src/systems/stageCues.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/lifecycleSim.test.ts src/board/boardWorld.test.ts`
+
+  **Dependencies:** Task 24j.
+
+  **Files:** `src/systems/robotSystems.ts`, `src/systems/robotSystems.test.ts`, `src/systems/stageCues.ts`,
+  `src/systems/stageCues.test.ts`, `src/types/Robot.ts` (docblock), `docs/ROBOT_LIFECYCLE.md` (the `landOnDocked`
+  step)
+
+  **Estimated scope:** S
+
 - [ ] **Task 24k: `workLoop.ts`, `stageCues.ts` — coming back powered down, and called back mid-leave**
 
   **Description:** Spec §1.13 steps 5 and 6.
@@ -2463,7 +2503,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/stageCues.test.ts
   src/systems/workLoop.integration.test.ts`
 
-  **Dependencies:** Task 24j.
+  **Dependencies:** Task 24j1.
 
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/stageCues.ts`,
   `src/systems/stageCues.test.ts`
