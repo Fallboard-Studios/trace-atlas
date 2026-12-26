@@ -295,10 +295,14 @@ world under the veil already has them; `adopt` at power-on finds each at its par
 (`chooseNextSite` keeps a job at the nearest ready site hosting it, here distance 0) and works. No slide, no lead-in
 bar.
 
-**Adopt** (a power-on or a real re-mount): Docked or Undocking and `'offstage'` → hidden where it is. Active or
-Recalled → shown and decides from where its body is. `'emerging'` and `'hiding'` → treated as their nearest settled
-state (`'emerging'`: shown at its position and decides; `'hiding'`: decides, which for a Recalled robot is a fresh
-leave). `hideAtStation`, `exitStation` and the forced front row go.
+**Adopt** (a power-on or a real re-mount): `'offstage'` and Docked, Undocking or Recalled (between its slide's end and
+its dock) → hidden where it is; shown, it would come out from behind cover only to hide again (amended 2026-12-25,
+Crawford's ruling). `'offstage'` and Active → the missed cue. Active or Recalled → shown and decides from where its
+body is. `'emerging'` and `'hiding'` → treated as their nearest settled state (`'emerging'` and still Undocking: shown
+at its position and waits there for the `'active'` seam, as at the end of a slide out, which then decides from where
+it is (amended 2026-12-25, Crawford's ruling: held in view, not sent back toward cover); `'emerging'` otherwise: shown
+at its position and decides; `'hiding'`: decides, which for a Recalled robot is a fresh leave). `hideAtStation`,
+`exitStation` and the forced front row go.
 
 ### 1.7 The sound (`robotAudibility.ts`, `AudioEngine.ts`, `audioBudgetSystem.ts`)
 
@@ -562,8 +566,9 @@ bar's end not the entrance.
 - Coming back: `emergeOnBar(id, s)` holds a first site, writes its job and row, places the body at `hidden` shown,
   tweens to `short` over `s`, then at `'active'` swims to the site; at `'active'` with the slide done first it goes at
   once; `'active'` on an `'offstage'` robot emerges over half a bar.
-- Adopt and mount: an `'offstage'` robot is hidden where it is; an Active `'transit'` robot at a park is shown and
-  keeps its job there; no station code runs.
+- Adopt and mount: an `'offstage'` robot is hidden where it is (Active: the missed cue); an Active `'transit'` robot
+  at a park is shown and keeps its job there; an Undocking `'emerging'` robot is shown where it is and holds there
+  until `'active'`, then decides; no station code runs.
 - The "never touches AudioEngine through a full cycle" pin passes with all of the above in the cycle; `stopWorkLoop`
   kills `slide-*` and clears the held spots and deadlines.
 

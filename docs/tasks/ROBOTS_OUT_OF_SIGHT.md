@@ -1718,6 +1718,49 @@ are not taken up here.
   **Open for Crawford:** an Undocking robot re-mounted mid-slide out is `'emerging'`, so adopt shows it and it decides
   — late, it swims back toward cover, then turns round at `'active'`; the spec's slide out instead has a still-Undocking
   robot wait in view for `'active'`. Built to the literal "decides"; hold in view instead?
+  **Ruled 2026-12-25:** the Recalled `'offstage'` adopt stays hidden ("keep it hidden"; spec §1.6 Adopt amended to
+  match); the Undocking re-mount mid-slide out holds in view ("hold in view": Task 23a).
+
+- [ ] **Task 23a: `workLoop.ts` — an Undocking robot adopted mid-slide out holds in view (ruled 2026-12-25)**
+
+  **Description:** Crawford's ruling on Task 23's second open ask; spec §1.6 "Adopt" is amended to match. `adopt` takes
+  an `'emerging'` robot that is still Undocking as the slide out's end would leave it: its legs dropped and its site,
+  spot and `headedFor` given up (as today), its row's scale set, shown where its body is, its position written
+  (`settle`), `'emerging'` kept, and no decision: it waits in view for the `'active'` seam. Re-mounted partway through
+  the slide it holds wherever the slide was cut, partly behind cover or not; it stays silent until its entrance either
+  way (§1.7). At `'active'`, `sendOut` finds no slide running, nothing headed for and no site held (adopt gave them
+  up), and decides from where it is (`resume(loop, settle(loop, robot))`): a ready site, a swim to the nearest site's
+  park, or a wait, as any Active decision. An `'emerging'` robot that is Docked or Recalled at adopt (its Undocking cut
+  short) still decides, which for it is a fresh leave, as today. The slide out's own end (`endSlideOut`) and `sendOut`
+  after a slide that ran to its end are unchanged.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`:
+  - An Undocking robot re-mounted mid-slide out is shown where its body is, `'emerging'`, with no leg started and no
+    site or spot held; nothing moves it on later ticks, however long it waits.
+  - Then `'active'`: it decides from where it is and swims to a ready site (`'transit'`, its site held).
+  - The same with no ready site: at `'active'` it heads for the nearest site's park (`headedFor`), as Task 19's robot
+    does.
+  - A Docked `'emerging'` robot at adopt still leaves, from where it is.
+  - Task 23's "re-mounted mid-slide toward a resting site" test (`workLoop.test.ts:4547`) re-pinned: Undocking, it holds
+    in view (not "it leaves, late"); Active, unchanged.
+
+  **Acceptance criteria:**
+  - [ ] Spec §1.6 "Adopt" as amended 2026-12-25: an Undocking `'emerging'` robot is shown where it is and waits for
+        `'active'`, which decides from where it is.
+  - [ ] An adopted Active `'emerging'` robot still decides at once (Task 23's test passes unmodified).
+  - [ ] A slide out that ran to its end still sends its robot to the site it held at `'active'` (Tasks 18 and 19's
+        tests pass unmodified).
+
+  **Mutants:** the held robot decides at adopt (it swims off before `'active'`); `sendOut` returns with nothing held
+  (the robot stands in view for ever after `'active'`); a Docked `'emerging'` robot held in view.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 23.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
 
 - [x] **Task 24: `deckCamera.ts` — the camera lets go as the robot slips behind**
 
@@ -1758,14 +1801,15 @@ are not taken up here.
   §1.8 but unpinned, and the indicator's hiding test overlaps the follow's `it.each` (kept as the indicator's own pin).
   `docs/ANIMATION_SYSTEM.md`'s "until it docks" is Task 35's.
 
-- [ ] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (Crawford's call at Checkpoint B)**
+- [ ] **Task 24a: `workLoop.ts` — the recalled robot's decision in a module of its own (ruled 2026-12-25: "split the file")**
 
   **Description:** The leaving checkpoint's review (Consider 4): `workLoop.ts` passed 1,200 lines with Task 17, and the
   recalled robot's decision is a block of its own (`swimSeconds`, `takenIn`, `searchAt`, `planFromPark`, `hold`,
   `planOnArrival`, `takeJobThatFits`, `goOrWait`; Task 17d takes the park-trip cache out). Once Tasks 18 to 23 have
   changed the loop around it, weigh moving it to a module of its own beside `siteChoice.ts`, pure over what the loop
-  hands it (the run's cover, spots, clock and sites), with the loop keeping the legs it starts. Written here so it is
-  not lost; built only if Crawford says so at Checkpoint B.
+  hands it (the run's cover, spots, clock and sites), with the loop keeping the legs it starts. Crawford said so
+  2026-12-25 ("split the file"), before Checkpoint B, so the checkpoint's review reads the split; built after Task 23a,
+  so the split moves the loop as it stands.
 
   **Proof:** Read — a refactor; the loop's tests pass unmodified. No new test.
 
@@ -1775,7 +1819,7 @@ are not taken up here.
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts`
 
-  **Dependencies:** Task 23; Crawford's word.
+  **Dependencies:** Task 23a; Crawford's word (given 2026-12-25).
 
   **Files:** `src/systems/workLoop.ts`, a new module in `src/systems/`
 
@@ -1787,7 +1831,7 @@ are not taken up here.
       song ending and a song start watched in the console's robot lines (`docking/activity`); no robot visible while
       `'offstage'`; an Undocking robot silent (the Deck's "n of m", its mode light dark) until its entrance (spec
       §5.3).
-- [ ] `/checkpoint-review` of Tasks 18 to 24 in a fresh session.
+- [ ] `/checkpoint-review` of Tasks 18 to 24a (23a included) in a fresh session.
 
 ### GATE 1: a first look — STOP, Crawford's eye
 The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
