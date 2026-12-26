@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startStageCues, stopStageCues } from './stageCues';
-import { slideRunning, hideOnBar, lastBarIn } from './workLoop';
+import { slideRunning, hideOnBar, lastBarIn, emergeOnBar } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { DEFAULT_LOCALE_ID } from '../stores/attenuationStyleStore';
@@ -27,8 +27,9 @@ vi.mock('../engine/beatClock', () => ({
 }));
 
 // The loop's side is its own suite's (workLoop.test.ts); here hideOnBar's call is read, and slideRunning answers from
-// `slides` (below), which hideOnBar fills and a test empties when the slide ends.
-vi.mock('./workLoop', () => ({ hideOnBar: vi.fn(), slideRunning: vi.fn(), lastBarIn: vi.fn() }));
+// `slides` (below), which hideOnBar fills and a test empties when the slide ends. emergeOnBar's call is read too; its
+// default is a no-op, and the slide out's tests give it the loop's write of 'emerging'.
+vi.mock('./workLoop', () => ({ hideOnBar: vi.fn(), slideRunning: vi.fn(), lastBarIn: vi.fn(), emergeOnBar: vi.fn() }));
 
 // ========================================
 // HELPERS
@@ -515,5 +516,140 @@ describe('stageCues — the last bar\'s time reaches the loop (roadmap 107 Tasks
     vi.mocked(positionAt).mockReturnValue(undefined);
     vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](10);
     expect(lastBarIn).not.toHaveBeenCalled();
+  });
+});
+
+// Roadmap 107 Task 20 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.5 step 3, §1.6): each Undocking robot still 'offstage' is
+// told the seconds until its entrance is heard, (hold × 16 − at.sixteenth) × tick plus the lead to the speakers, and the
+// loop slides it out over them. A hold of H enters on bar line H, so the Undocking bar is measure H − 1. Seen on that
+// bar's own tick or the one after (§1.1): the seconds count from the tick that sees it, so the slide ends on the
+// entrance as heard either way.
+describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
+  const tickIn = (measure: number, step: number, time = 100 + measure * SIXTEENTHS * TICK + step * TICK): number => {
+    vi.mocked(positionAt).mockReturnValue({ step, sixteenth: measure * SIXTEENTHS + step - 1, measure });
+    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](time);
+    return time;
+  };
+  const undocking = (id: string, hold: number | undefined, overrides: Partial<Robot> = {}) =>
+    makeRobot(id, { docking: DockingState.Undocking, dockingHoldUntilMeasure: hold, activity: 'offstage', ...overrides });
+
+  // The loop's side of the cue: the slide starts at once and writes 'emerging' (workLoop.slideOut).
+  beforeEach(() => {
+    vi.mocked(emergeOnBar).mockImplementation((id) => activity(id, 'emerging'));
+    heard.mockReturnValue(0.09);
+  });
+
+  it('on the Undocking bar\'s own tick it is told the whole bar plus the lead to the speakers', () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    const time = tickIn(11, 1);
+    expect(heard).toHaveBeenCalledWith(time);
+    expect(emergeOnBar).toHaveBeenCalledTimes(1);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK + 0.09);
+  });
+
+  it('first seen a tick late it is told one tick less, so the slide still ends as the entrance is heard', () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 2);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', (SIXTEENTHS - 1) * TICK + 0.09);
+  });
+
+  it('a hold set further ahead counts to its own bar line', () => {
+    setRoster([undocking('r1', 13)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', 2 * SIXTEENTHS * TICK + 0.09);
+  });
+
+  it('once it is emerging it is told nothing more', () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (let step = 1; step <= SIXTEENTHS; step++) tickIn(11, step);
+    expect(emergeOnBar).toHaveBeenCalledTimes(1);
+  });
+
+  it('an emerging robot is told nothing', () => {
+    setRoster([undocking('r1', 12, { activity: 'emerging' })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(emergeOnBar).not.toHaveBeenCalled();
+  });
+
+  it('the seconds are the tick\'s own length: a tempo change reaches the cue', () => {
+    vi.mocked(getTickSeconds).mockReturnValue(0.2);
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    const time = tickIn(11, 3);
+    expect(getTickSeconds).toHaveBeenCalledWith(time);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', (SIXTEENTHS - 2) * 0.2 + 0.09);
+  });
+
+  it.each([
+    ['Docked', DockingState.Docked],
+    ['Active', DockingState.Active],
+    ['Recalled', DockingState.Recalled],
+  ] as const)('a %s robot that is offstage is told nothing', (_name, docking) => {
+    setRoster([undocking('r1', 12, { docking })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(emergeOnBar).not.toHaveBeenCalled();
+  });
+
+  it.each<RobotActivity>(['leaving', 'hiding', 'transit', 'working', 'waiting'])('an Undocking robot that is %s is told nothing', (a) => {
+    setRoster([undocking('r1', 12, { activity: a })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(emergeOnBar).not.toHaveBeenCalled();
+  });
+
+  it('an Undocking robot with no hold is told nothing', () => {
+    setRoster([undocking('r1', undefined)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(emergeOnBar).not.toHaveBeenCalled();
+  });
+
+  it('each Undocking robot is told its own', () => {
+    setRoster([undocking('r1', 12), undocking('r2', 13), undocking('r3', 12, { docking: DockingState.Docked })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    expect(vi.mocked(emergeOnBar).mock.calls).toEqual([
+      ['r1', SIXTEENTHS * TICK + 0.09],
+      ['r2', 2 * SIXTEENTHS * TICK + 0.09],
+    ]);
+  });
+
+  it('the system keeps no record of its own: a robot the loop left offstage (no site in the world) is told again on the next tick', () => {
+    vi.mocked(emergeOnBar).mockImplementation(() => {});
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    tickIn(11, 2);
+    expect(vi.mocked(emergeOnBar).mock.calls).toEqual([
+      ['r1', SIXTEENTHS * TICK + 0.09],
+      ['r1', (SIXTEENTHS - 1) * TICK + 0.09],
+    ]);
+  });
+
+  it('it is silent: nothing here fades, cancels or slides it in', () => {
+    setRoster([undocking('r1', 12), undocking('r2', 12, { audioMode: 'solo' })]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    for (let step = 1; step <= SIXTEENTHS; step++) tickIn(11, step);
+    expect(emergeOnBar).toHaveBeenCalledTimes(2);
+    expect(fade).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(hideOnBar).not.toHaveBeenCalled();
+  });
+
+  it('with no position or no tick length nobody is told', () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    vi.mocked(getTickSeconds).mockReturnValue(undefined);
+    tickIn(11, 1);
+    vi.mocked(getTickSeconds).mockReturnValue(TICK);
+    vi.mocked(positionAt).mockReturnValue(undefined);
+    vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](10);
+    expect(emergeOnBar).not.toHaveBeenCalled();
   });
 });

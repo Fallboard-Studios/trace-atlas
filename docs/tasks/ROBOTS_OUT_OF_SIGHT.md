@@ -1504,7 +1504,7 @@ are not taken up here.
   a robot waiting at `short` that goes back to Docked without turning Active keeps its `headedFor` entry, as Task 18's
   keeps its held site.
 
-- [ ] **Task 20: `stageCues.ts` — the slide out's cue**
+- [x] **Task 20: `stageCues.ts` — the slide out's cue**
 
   **Description:** Per tick, for each Undocking robot that is `'offstage'`: `emergeOnBar(id, (hold × 16 −
   at.sixteenth) × tick + AudioEngine.secondsUntilHeard(time))`, the seconds until its entrance is heard (spec §1.5
@@ -1515,8 +1515,8 @@ are not taken up here.
   one tick less; an `'emerging'` robot gets none; a Docked `'offstage'` robot gets none.
 
   **Acceptance criteria:**
-  - [ ] The slide ends when the entrance is heard, whichever tick sees the robot (spec §1.5, §1.1).
-  - [ ] The robot is silent throughout: nothing here schedules a sound for it (spec §3 "Never").
+  - [x] The slide ends when the entrance is heard, whichever tick sees the robot (spec §1.5, §1.1).
+  - [x] The robot is silent throughout: nothing here schedules a sound for it (spec §3 "Never").
 
   **Mutants:** the slide out timed to the Undocking bar's end as scheduled, not the entrance as heard
   (`secondsUntilHeard` dropped); the cue sent every tick; the cue sent to a Docked robot.
@@ -1528,6 +1528,20 @@ are not taken up here.
   **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-25), on `feature/robots-out-of-sight`:** each tick, an Undocking robot that is `'offstage'` with a
+  hold gets `emergeOnBar(id, (hold × 16 − at.sixteenth) × tick + lead)`, the lead the tick's `secondsUntilHeard` already
+  read for the hide. Once, because the loop writes `'emerging'` as the slide starts; no record of its own, so a robot the
+  loop leaves `'offstage'` (no site in the world) is told again next tick. Nothing for it sounds here. RED first: a
+  describe of 21 (8 failing on no cue; the 13 told-nothing guards passing, as pinned): the Undocking bar's own tick, the
+  whole bar plus the lead; a tick late, one tick less; a hold a bar further on; once only; `'emerging'` told nothing; the
+  tick's own length at another tempo; Docked, Active and Recalled `'offstage'` told nothing; Undocking but `'leaving'`,
+  `'hiding'`, `'transit'`, `'working'` or `'waiting'` told nothing; no hold told nothing; each its own; told again when
+  left `'offstage'`; silent (no fade, cancel or slide in, soloed too); no position or tick length. Mutants, all killed:
+  `secondsUntilHeard` dropped (6 tests), the cue every tick (8), the cue to a Docked robot (1; the each-its-own test's
+  Docked robot then given a hold so it catches it too). Verification: `stageCues.test.ts` 73 passed; `build:types`
+  clean; lint 0 errors, the 4 known warnings. Reviewer, first pass APPROVE; its one nit (a long line) is the file's
+  existing Prettier state, which failed before the change too, so not acted on.
 
 - [ ] **Task 21: `workLoop.ts` — the missed cue**
 

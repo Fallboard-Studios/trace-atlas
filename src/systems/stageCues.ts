@@ -8,7 +8,8 @@
 // engine's ramp (AudioEngine.scheduleExitFade) and the loop's slide behind cover (workLoop.hideOnBar) run over the same
 // seconds and end on the bar line, where the slide's end writes 'offstage'. Each tick it also tells the loop when the
 // tick before every Recalled robot's last bar runs, its deadline to be 'hiding' (workLoop.lastBarIn;
-// docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5).
+// docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5), and cues every Undocking robot still 'offstage' to slide out by the
+// time its entrance is heard (workLoop.emergeOnBar; §1.5 step 3, §1.6).
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). No record of its own beyond the repeat's
@@ -17,7 +18,7 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { hideOnBar, lastBarIn, slideRunning } from './workLoop';
+import { emergeOnBar, hideOnBar, lastBarIn, slideRunning } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
@@ -52,6 +53,13 @@ function onTick(localeId: string, time: number): void {
     // the tick of margin covers a frame's jitter between the loop's clock and the transport's.
     if (robot.docking === DockingState.Recalled && robot.dockingHoldUntilMeasure !== undefined) {
       lastBarIn(robot.id, ((robot.dockingHoldUntilMeasure - 1) * SIXTEENTHS_PER_MEASURE - 1 - at.sixteenth) * tick);
+    }
+    // The slide out (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.5 step 3, §1.6): an Undocking robot still 'offstage' is told
+    // the seconds until its entrance, the hold's bar line, is heard. Seen on the Undocking bar's own tick or the one
+    // after (§1.1), the seconds count from the tick that sees it, so the slide ends on the entrance as heard either way.
+    // The loop writes 'emerging' as the slide starts, so the cue is sent once; nothing here sounds for the robot.
+    if (robot.docking === DockingState.Undocking && robot.activity === 'offstage' && robot.dockingHoldUntilMeasure !== undefined) {
+      emergeOnBar(robot.id, (robot.dockingHoldUntilMeasure * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
     }
     if (robot.activity !== 'hiding') continue;
     const soloed = robot.audioMode === 'solo';
