@@ -3128,7 +3128,8 @@ of both.
   Caveats:
   - The task's two starts are what was timed. A robot stopped in open water far from cover would walk farther. Near
     the world's middle in x, the edge's bound is past every side of the world, so there the world caps the walk: square
-    rings out to the farthest side, about 960 to 1,080 units (`lastRingInWorld`). No start of that kind was timed.
+    rings out to the farthest side, about 960 to 1,080 units (`lastRingInWorld`). The task's starts did not time
+    that, so Crawford ruled it timed too (below).
   - A sparse world has 17 or 18 sites, so it gives one group of 12 per row, its other 5 or 6 sites not searched in a
     group; a dense world's last 1 or 2 are dropped the same way.
   - Mid-leg pairs only sites in the same row. The group, like Task 24q, searches every site's park in each row.
@@ -3150,6 +3151,22 @@ of both.
     `trace-atlas-perf-` Chrome before or after.
   - **The machine.** Crawford's dev server was running on 5173, so the machine was not confirmed idle. At 4× the two
     runs' means agree within 5%, and their worsts within a third.
+
+  **Open water (Crawford's ruling, 2026-12-27: "time open water too"):** **no search passed 100 ms at 4× in either
+  run** (Results, "Open water").
+  - **The worst.** 51.8 ms, in run 2: a back-row search with the flag in the sparse world at (160, −200), nothing
+    taken, cover 698 units off (6.0 ms without the flag). Run 1 timed the same search at 28.1 ms, and its own worst
+    was 41.9 ms (an edge 922 units off, 11 held, timed at 16.5 ms in run 2). These are single spikes: the search does
+    the same work each run. The 51.8 ms is still the first search in this work past Task 24q's 49.3 ms.
+  - **The cost.** With the flag at 4×, run 1, the means are 8.1 to 14.8 ms, against 4.0 to 12.1 ms for the task's two
+    starts.
+  - **The probe** (`openwater-probe.mjs` and `openwater-stats.mjs`, the session scratchpad, not kept). It is the swim
+    off probe's setup with other starts:
+    - In each row, a grid 60 units apart over that row's parks' bounding box.
+    - Each start searched with nothing taken, then with the spots of the first 11 parks' searches (in site order,
+      untimed) held. Each of those passes is timed flag off then on.
+    - One `Runtime.evaluate` per world and row. At 4× a run took about 300 s.
+    - The same machine state as above. At 4× the two runs' means agree within 3%.
 
 - [ ] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (Crawford's word, 2026-12-26:
   "delete the dead branch")**
@@ -3910,11 +3927,67 @@ Both starts came out under Task 24q's worst (49.3 ms, from a park with nothing t
   search goes to the edge. Without the flag the walk stops at the bound. With the flag it can go on to
   `LEAVE_OTHER_WAY_REACH` (2) times it, looking for the other way. Either way the world caps it. Task 24q's worst
   start (`scenery-8-5pxpvqlh`'s park, front row, the sparse world at (−40, 120)) took the edge here with one spot
-  taken: 22.2 ms with the flag, against 49.3 ms with nothing taken in Task 24q. More spots taken send more searches to the edge: run 1 at 1×, flag off, 220 of 1560 dense searches and 157
-  of 312 sparse ones.
+  taken: 22.2 ms with the flag, against 49.3 ms with nothing taken in Task 24q. More spots taken send more searches to
+  the edge: run 1 at 1×, flag off, 220 of 1560 dense searches and 157 of 312 sparse ones.
 - **By place in the group** (4×, run 1, flag on, mean / worst). In a sparse world the mean climbs from 4.3 ms for the
   first search to 18.0 ms for the twelfth, and no place is worse than 25.7 ms. In a dense world it stays between 5.5
   and 8.3 ms. The 41.7 ms search stands alone: no other dense group search with the flag passed 25.8 ms in run 1.
+
+**Open water (Crawford's ruling, 2026-12-27: "time open water too").** Run 2026-12-27 at `e4d6b547`, the same worlds,
+robot, server, browser and throttle, two runs at each rate.
+- **The starts.** In each row, a grid 60 units apart over the bounding box of that row's parks. The box holds every
+  stop on a leg between parks, and open water no leg crosses, which errs on the dear side.
+  - It does not hold every stop. A robot called back on its swim off or slide (`giveUpHome` → `standStill`) stops on
+    a leg to or from a cover spot or the world's edge, and that can be outside the box.
+  - Read from the code, not timed, such a stop is no dearer. Outside the box in x, it is nearer an edge, and the
+    search's bound is twice the horizontal run to the nearer edge (`nearestEdge`). Outside it in y, it is on a leg to
+    or from cover, so cover is near.
+  - A dense world has 145 to 174 front starts and 261 to 319 back ones; a sparse world has 84 to 145 and 54 to 150.
+- **Nothing taken.** Each start searched with nothing taken.
+- **11 held.** Each start searched again with 11 spots taken, as a whole roster's last robot finds them: the first 11
+  parks in site order searched in turn, untimed, each cover spot held (up to 11; fewer where a park went to the edge).
+  Those searches ran with the flag off, and the same held set is used for both timed passes. In the app each robot
+  holds what its own draw found, so the flag-on rows only approximate that.
+- Each start is timed with the flag off and then on, back to back.
+
+| Case (n) | Rate | Mean | Median | p90 | Worst | Over 50 ms | Over 100 ms |
+|---|---|---|---|---|---|---|---|
+| Nothing taken, dense, flag off (5887) | 1× | 0.4 / 0.4 | 0.3 / 0.3 | 1.1 / 1.1 | 2.9 / 2.6 | 0 / 0 | 0 / 0 |
+| Nothing taken, dense, flag off (5887) | 4× | 2.2 / 2.2 | 1.5 / 1.5 | 5.4 / 5.4 | 9.8 / 13.7 | 0 / 0 | 0 / 0 |
+| Nothing taken, dense, flag on (5887) | 1× | 1.7 / 1.7 | 1.2 / 1.2 | 3.9 / 3.9 | 9.0 / 8.6 | 0 / 0 | 0 / 0 |
+| Nothing taken, dense, flag on (5887) | 4× | 8.1 / 8.1 | 5.8 / 5.7 | 18.6 / 18.6 | 32.1 / 45.8 | 0 / 0 | 0 / 0 |
+| Nothing taken, sparse, flag off (2668) | 1× | 1.0 / 1.0 | 0.5 / 0.5 | 3.0 / 3.0 | 5.4 / 5.3 | 0 / 0 | 0 / 0 |
+| Nothing taken, sparse, flag off (2668) | 4× | 5.2 / 5.2 | 2.7 / 2.7 | 15.1 / 14.9 | 22.7 / 23.0 | 0 / 0 | 0 / 0 |
+| Nothing taken, sparse, flag on (2668) | 1× | 2.1 / 2.1 | 1.8 / 1.7 | 4.2 / 4.1 | 7.0 / 7.9 | 0 / 0 | 0 / 0 |
+| Nothing taken, sparse, flag on (2668) | 4× | 10.3 / 10.1 | 8.9 / 8.5 | 20.3 / 19.9 | 35.8 / 51.8 | 0 / 1 | 0 / 0 |
+| 11 held, dense, flag off (5887) | 1× | 1.3 / 1.3 | 0.9 / 0.9 | 3.1 / 3.1 | 7.5 / 5.4 | 0 / 0 | 0 / 0 |
+| 11 held, dense, flag off (5887) | 4× | 6.5 / 6.5 | 4.7 / 4.7 | 15.6 / 15.8 | 28.7 / 39.5 | 0 / 0 | 0 / 0 |
+| 11 held, dense, flag on (5887) | 1× | 2.7 / 2.7 | 2.8 / 2.8 | 4.8 / 4.7 | 8.9 / 8.3 | 0 / 0 | 0 / 0 |
+| 11 held, dense, flag on (5887) | 4× | 13.4 / 13.4 | 13.8 / 13.8 | 23.1 / 23.0 | 41.9 / 36.4 | 0 / 0 | 0 / 0 |
+| 11 held, sparse, flag off (2668) | 1× | 2.3 / 2.3 | 2.4 / 2.4 | 3.8 / 3.8 | 7.7 / 5.8 | 0 / 0 | 0 / 0 |
+| 11 held, sparse, flag off (2668) | 4× | 11.4 / 11.3 | 12.3 / 12.0 | 19.0 / 18.8 | 25.5 / 24.6 | 0 / 0 | 0 / 0 |
+| 11 held, sparse, flag on (2668) | 1× | 3.0 / 3.0 | 3.1 / 3.1 | 4.6 / 4.6 | 8.6 / 6.7 | 0 / 0 | 0 / 0 |
+| 11 held, sparse, flag on (2668) | 4× | 14.8 / 14.5 | 15.5 / 15.1 | 22.8 / 22.1 | 33.1 / 27.1 | 0 / 0 | 0 / 0 |
+
+**No open-water search passed 100 ms at 4× in either run.** The worst was 51.8 ms in run 2, the only one over 50 ms:
+- It was in the sparse world at (160, −200), back row, from (260, 291), nothing taken, with the flag. Cover was 698
+  units away, and the same search took 6.0 ms without the flag.
+- Run 1 timed the same search at 28.1 ms. The search does the same work in every run, so the gap is the machine.
+- Run 1's worst was 41.9 ms: the dense world at (−40, −80), front row, from (740, 630), 11 held, with the flag, going
+  to the edge 922 units off (14.1 ms without the flag). Run 2 timed it at 16.5 ms.
+
+What open water changes, run 1 at 1×:
+- **Cover or the edge.** The counts are the same with the flag off and on, since the choice rests on the nearest
+  cover either way.
+- **Nothing taken.** Most starts still found cover: dense 5661 of 5887, sparse 1931 of 2668. The median run to cover
+  was 306 units dense and 340 sparse with the flag off, and 322 and 369 with it on. The longest was 1396, with the
+  flag. That is past the world cap's 1,080 because the rings are square: a ring's corner is farther than its side.
+- **11 held.** The held spots send many more starts to the edge: 2044 of 5887 dense and 2104 of 2668 sparse. The
+  median run to cover grew to 480 dense and 594 sparse with the flag off, and 500 and 639 with it on.
+- **The cost.** With the flag at 4×, run 1, the means run 8.1 to 14.8 ms, against 4.0 to 12.1 ms for Task 24u's two
+  starts (run 2: 8.1 to 14.5, against 4.0 to 12.2).
+  Run 1's worst (41.9 ms) is about Task 24u's (41.7 ms). Run 2's 51.8 ms is past Task 24q's 49.3 ms, the first search
+  in this work to pass it; run 1 timed that search at 28.1 ms.
 
 ### Results: the sim (Task 27)
 
