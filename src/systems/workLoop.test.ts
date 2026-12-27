@@ -1175,7 +1175,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       startWorkLoop(LOCALE, { now, backHosts: false });
       expect(get('r2').activity).toBe('working'); // r2, adopted first, holds a
       expect(get('r1').siteId).toBeUndefined();
-      expect(get('r1').activity).toBe('waiting'); // no site ready for it; going home is the cue tick's (Task 24j)
+      expect(get('r1').activity).toBe('powering-down'); // it was leaving: home at once, taking no site (Task 24m)
       expect(getSiteState(a.id)?.heldBy).toBe('r2');
     });
 
@@ -3659,6 +3659,236 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
     });
   });
 
+  // Roadmap 107 Task 24m (spec §1.13 step 9): adopt (a real re-mount, or the run's start) finds a robot going home.
+  describe('adopted while going home (roadmap 107 Task 24m, spec §1.13 step 9)', () => {
+    /** A real re-mount: a fresh body (shown hidden, so its showing can be seen) and a fresh power handle, whose `set`
+     *  records whether the body was shown when it was called; then the mount's hand-over to the loop. */
+    function remount(id: string) {
+      const m = mount(id);
+      gsap.set(m.el, { autoAlpha: 0, immediateRender: true });
+      const power = powerOf(id);
+      const shownAtSet: boolean[] = [];
+      power.set.mockImplementation(() => shownAtSet.push(isShown(m.el)));
+      onRobotMounted(LOCALE, id);
+      return { ...m, power, shownAtSet };
+    }
+
+    /** Shown dark where the store has it: `set(0)` once, before the body is shown, and no power-up. */
+    function shownDark(el: HTMLElement, power: ReturnType<typeof powerOf>, shownAtSet: boolean[]) {
+      expect(power.set.mock.calls).toEqual([[0]]);
+      expect(shownAtSet).toEqual([false]);
+      expect(isShown(el)).toBe(true);
+      expect(distance(xy(el), get('r1').position)).toBeLessThan(0.01);
+      expect(power.up).not.toHaveBeenCalled();
+    }
+
+    /** Going home at once, with `seconds` and `pause` 0: 'powering-down' with only the power-down's step to run, then
+     *  'leaving' toward a fresh spot from where it stands, held from the swim's start. */
+    function goesHomeAtOnce(row: Row = 'foreground') {
+      expect(goingHome('r1')).toBe(true);
+      expect(get('r1').activity).toBe('powering-down');
+      expect(getHeldSpot('r1')).toBeUndefined();
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(POWER_DOWN_SECONDS, 6);
+      const at = get('r1').position;
+      finish('home-r1');
+      expect(get('r1').activity).toBe('leaving');
+      const fresh = spotFor(row, at);
+      if (fresh.kind === 'cover') expect(getHeldSpot('r1')).toEqual(fresh);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(fresh.hidden, at) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: fresh.hidden });
+    }
+
+    describe('Docked: shown dark where it is, and home at once', () => {
+      it("in its pause (still lit before the re-mount): dark, no pause, and 'leaving' after the power-down", () => {
+        registerLocale(WORLD, []);
+        const from = startFor('foreground', 'cover');
+        world([dockedAt('r1', from)], { body: false });
+        goHome('r1', 3, 1.5);
+        expect(get('r1').activity).toBe('powering-down');
+        const { el, power, shownAtSet } = remount('r1');
+        shownDark(el, power, shownAtSet);
+        goesHomeAtOnce();
+      });
+
+      it('powering down: dark, and the power-down run afresh from the floor', () => {
+        registerLocale(WORLD, []);
+        const from = startFor('foreground', 'cover');
+        world([dockedAt('r1', from)], { body: false });
+        goHome('r1', 0, 0.25);
+        finish('home-r1'); // the pause: now powering down
+        const { el, power, shownAtSet } = remount('r1');
+        shownDark(el, power, shownAtSet);
+        goesHomeAtOnce();
+      });
+
+      it("swimming off: the swim is killed, its spot let go, dark where the store has it, and 'leaving' toward a fresh spot", () => {
+        registerLocale(WORLD, []);
+        const from = startFor('foreground', 'cover');
+        world([dockedAt('r1', from)]);
+        powerOf('r1');
+        goHome('r1', 0, 0.25);
+        throughPowerDown('r1');
+        expect(getHeldSpot('r1')).toBeDefined();
+        getTimeline('swim-r1')!.progress(0.5);
+        const { el, power, shownAtSet } = remount('r1');
+        expect(getTimeline('swim-r1')).toBeUndefined();
+        shownDark(el, power, shownAtSet);
+        goesHomeAtOnce();
+      });
+
+      it("finishing its job: the job is cut (its orbiters home), dark, and home at once", () => {
+        dockedAtWork();
+        goHome('r1', 0, 0.5);
+        expect(get('r1').activity).toBe('working');
+        const { el, power, shownAtSet, control } = remount('r1');
+        expect(control.unlock).toHaveBeenCalled(); // the control registered now: the re-mount's
+        expect(getTimeline('work-r1')).toBeUndefined();
+        shownDark(el, power, shownAtSet);
+        goesHomeAtOnce();
+      });
+
+      it("a back-row robot goes home in its own row", () => {
+        registerLocale(WORLD, []);
+        const from = startFor('background', 'cover');
+        world([dockedAt('r1', from, { layer: 'background' })], { body: false });
+        goHome('r1', 3, 0.5);
+        const { el, power, shownAtSet } = remount('r1');
+        shownDark(el, power, shownAtSet);
+        goesHomeAtOnce('background');
+        expect(get('r1').layer).toBe('background');
+      });
+
+      it.each(['powering-down', 'leaving'] as const)("at the run's start, a mounted Docked %s robot (nothing remembered): dark and home at once", (activity) => {
+        registerLocale(WORLD, [dockedAt('r1', startFor('foreground', 'cover'), { activity })]);
+        const { el } = mount('r1');
+        gsap.set(el, { autoAlpha: 0, immediateRender: true });
+        const power = powerOf('r1');
+        const shownAtSet: boolean[] = [];
+        power.set.mockImplementation(() => shownAtSet.push(isShown(el)));
+        startWorkLoop(LOCALE, { now, backHosts: false });
+        shownDark(el, power, shownAtSet);
+        goesHomeAtOnce();
+      });
+
+      it('the old spot is let go at the adopt, so another robot going home may take it', () => {
+        registerLocale(WORLD, []);
+        const from = startFor('foreground', 'cover');
+        const first = spotFor('foreground', from);
+        world([dockedAt('r1', from), dockedAt('r2', from)]);
+        goHome('r1', 0, 0.25);
+        throughPowerDown('r1');
+        expect(getHeldSpot('r1')).toEqual(first);
+        remount('r1');
+        goHome('r2', 0, 0.25);
+        throughPowerDown('r2');
+        expect(getHeldSpot('r2')).toEqual(first);
+      });
+
+      it('it counts as going home, so a second goHome (the cue\'s) is refused; a call back finds it dark and powers it up to end on its entrance', () => {
+        registerLocale(WORLD, []);
+        world([dockedAt('r1', startFor('foreground', 'cover'))], { body: false });
+        goHome('r1', 3, 1.5);
+        const { power } = remount('r1');
+        expect(goingHome('r1')).toBe(true); // what the stage cues read before they call goHome
+        goHome('r1', 30, 0);
+        expect(getTimeline('home-r1')!.duration()).toBeCloseTo(POWER_DOWN_SECONDS, 6);
+        useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'undocking' });
+        emergeOnBar('r1', 2.6);
+        expect(get('r1').activity).toBe('emerging');
+        expect(getTimeline('wake-r1')!.duration()).toBeCloseTo(2.6 - POWER_UP_SECONDS, 6);
+        finish('wake-r1');
+        expect(power.up.mock.calls).toEqual([[POWER_UP_SECONDS]]);
+      });
+    });
+
+    describe('Undocking (called back, the cue not yet seen): it stops and waits for its entrance', () => {
+      const undock = (id: string) => useLocaleStore.getState().updateRobot(LOCALE, id, { docking: 'undocking' });
+
+      it("swimming off: the swim is killed, its spot let go, 'emerging' where the store has it, lit by its entrance; the cue leaves it, 'active' sends it from there", () => {
+        registerLocale(WORLD, []);
+        const from = startFor('foreground', 'cover');
+        world([dockedAt('r1', from)]);
+        powerOf('r1');
+        goHome('r1', 0, 0.25);
+        throughPowerDown('r1');
+        getTimeline('swim-r1')!.progress(0.5);
+        undock('r1');
+        const { el, power } = remount('r1');
+        expect(getTimeline('swim-r1')).toBeUndefined();
+        expect(getTimeline('home-r1')).toBeUndefined();
+        expect(getHeldSpot('r1')).toBeUndefined();
+        expect(goingHome('r1')).toBe(false);
+        expect(get('r1').activity).toBe('emerging');
+        expect(isShown(el)).toBe(true);
+        const at = get('r1').position;
+        expect(distance(xy(el), at)).toBeLessThan(0.01);
+        expect(power.set).not.toHaveBeenCalled();
+        expect(power.down).not.toHaveBeenCalled();
+        expect(power.up.mock.calls).toEqual([[POWER_UP_SECONDS]]);
+
+        emergeOnBar('r1', 2.6); // the cue: not 'offstage', not going home
+        expect(getTimeline('slide-r1')).toBeUndefined();
+        expect(get('r1').activity).toBe('emerging');
+        expect(get('r1').position).toEqual(at);
+
+        land('r1', 'active', 'active');
+        expect(get('r1').activity).toBe('transit');
+        getTimeline('swim-r1')!.progress(0);
+        expect(distance(xy(el), at)).toBeLessThan(0.01);
+      });
+
+      it.each([
+        ['in its pause', () => { goHome('r1', 3, 0.5); }],
+        ['powering down', () => { goHome('r1', 0, 0.25); finish('home-r1'); }],
+      ] as const)("%s: it stands 'emerging' where it is, never set dark", (_, toStep) => {
+        registerLocale(WORLD, []);
+        world([dockedAt('r1', startFor('foreground', 'cover'))], { body: false });
+        toStep();
+        undock('r1');
+        const { el, power } = remount('r1');
+        expect(get('r1').activity).toBe('emerging');
+        expect(goingHome('r1')).toBe(false);
+        expect(getTimeline('home-r1')).toBeUndefined();
+        expect(isShown(el)).toBe(true);
+        expect(power.set).not.toHaveBeenCalled();
+        expect(power.down).not.toHaveBeenCalled();
+      });
+
+      it("finishing its job: the job is cut, and it stands 'emerging' where it is, lit, not off to more work", () => {
+        dockedAtWork();
+        goHome('r1', 0, 0.5);
+        undock('r1');
+        const at = get('r1').position;
+        const { el, power, control } = remount('r1');
+        expect(control.unlock).toHaveBeenCalled();
+        expect(getTimeline('work-r1')).toBeUndefined();
+        expect(get('r1').activity).toBe('emerging');
+        expect(get('r1').siteId).toBeUndefined();
+        expect(distance(get('r1').position, at)).toBeLessThan(0.01);
+        expect(goingHome('r1')).toBe(false);
+        expect(getTimeline('bob-wait-r1')).toBeUndefined();
+        expect(isShown(el)).toBe(true);
+        expect(power.set).not.toHaveBeenCalled();
+        land('r1', 'active', 'active'); // it decides from there: still at its site's park, it takes it again
+        expect(get('r1').activity).toBe('working');
+        expect(getSiteState(get('r1').siteId!)!.heldBy).toBe('r1');
+      });
+    });
+
+    it("a Docked robot never sent home (in transit) is not taken home by the adopt: going home is the cue's", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      world([{ ...robot('r1', { x: 0, y: 0 }, { activity: 'waiting' }), position: from }], { body: false });
+      next('r1');
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'docked' });
+      const { power } = remount('r1');
+      expect(goingHome('r1')).toBe(false);
+      expect(get('r1').activity).toBe('transit');
+      expect(power.set).not.toHaveBeenCalled();
+    });
+  });
+
   describe('the run', () => {
     it('stopWorkLoop kills the pause and the swim, and clears the spot', () => {
       registerLocale(WORLD, []);
@@ -3674,7 +3904,7 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
       expect(getHeldSpot('r1')).toBeUndefined();
     });
 
-    it('a restarted run, or an adopt, starts afresh: going home is not carried over', () => {
+    it('a restarted run starts afresh: going home is not carried over (an adopt is Task 24m\'s, above)', () => {
       registerLocale(WORLD, []);
       const from = startFor('foreground', 'cover');
       world([dockedAt('r1', from)]);
@@ -3685,14 +3915,6 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
       startWorkLoop(LOCALE, { now, backHosts: false });
       goHome('r1', 1, 0);
       expect(getTimeline('home-r1')!.duration()).toBeCloseTo(1, 6);
-
-      mount('r1');
-      onRobotMounted(LOCALE, 'r1'); // adopt drops the leg in flight and the going home with it
-      expect(getTimeline('home-r1')).toBeUndefined();
-      killAllTimelines();
-      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { activity: 'waiting' });
-      goHome('r1', 2, 0);
-      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(2, 6);
       finish('home-r1');
       expect(power.down).toHaveBeenCalledTimes(1);
     });

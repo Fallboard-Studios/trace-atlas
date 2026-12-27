@@ -508,8 +508,10 @@ mirror: a robot slides out dark in its Undocking bar, and its lights are full as
    `EXIT_FADE_MIN_STEPS`) stays, called by the roll.
 8. **The camera** (amends §1.8). The follow ends when its subject is `'powering-down'`, `'leaving'` or `'offstage'`,
    or gone. The pool keeps Active or Recalled robots that are none of those and not `'emerging'`.
-9. **Adopt** (amends §1.6's adopt). A Docked robot that is not `'offstage'` (it was going home) is shown powered down
-   where it is and goes home at once, with `seconds` and `pause` 0. An Undocking robot in view: step 6.
+9. **Adopt** (amends §1.6's adopt). A Docked robot that was going home (the loop had it going home, or it is
+   `'powering-down'` or `'leaving'`) is shown powered down where it is and goes home at once, with `seconds` and
+   `pause` 0. A Docked robot in view that the cue has not yet sent home decides as any other, and the cue sends it
+   (ruled 2026-12-26 at Task 24m). An Undocking robot that was going home: step 6, standing `'emerging'` where it is.
 10. **The words** (amends §1.10). Activity `powering-down`: Powering down / POWERING DOWN (a placeholder until UI
     Phase B). `hiding` and its word go.
 11. **The sim** (replaces §1.11 and amends §5.3). `runLoopSim` leaves by step 3 and comes back by §1.6. Late members

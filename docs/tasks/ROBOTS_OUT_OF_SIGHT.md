@@ -2593,17 +2593,21 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   back. Ran: the Verification file, 145 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Both files
   were off Prettier at HEAD already, so only the new line is wrapped. Review: APPROVE, no findings.
 
-- [ ] **Task 24m: `workLoop.ts` — adopt a robot that was going home**
+- [x] **Task 24m: `workLoop.ts` — adopt a robot that was going home**
 
   **Description:** Spec §1.13 step 9. Adopt (a power-on or a real re-mount) finds a Docked robot that is
   `'powering-down'` or `'leaving'`. It is shown powered down (`set(0)`) where it is and goes home at once, with
   `seconds` and `pause` 0. An Undocking robot in view is handled as in Task 24k.
 
+  **Amended 2026-12-26 (Crawford's ruling at the review, spec §1.13 step 9 reworded to match):** "going home" is the
+  loop's own record of it (`homeward`) or the activity `'powering-down'` or `'leaving'`. A Docked robot in view that
+  the cue has not yet sent home decides as any other, and the cue sends it home, lit until its power-down.
+
   **Proof:** RED test — `src/systems/workLoop.test.ts`, the adopt suite: each case above, the robot shown dark and
   `'leaving'` toward a fresh spot; an Undocking `'leaving'` robot stops and waits for its entrance.
 
   **Acceptance criteria:**
-  - [ ] No adopt case shows a lit body that then goes dark.
+  - [x] No adopt case shows a lit body that then goes dark.
 
   **Mutants:** an adopted robot going home lit; the pause kept on adopt.
 
@@ -2614,6 +2618,30 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-26):** `adopt` reads whether the robot was going home before it clears it (`wasGoingHome`: the loop
+  had it `homeward`, or it stands `'powering-down'` or `'leaving'`, which a run's start can only tell by). **Docked:**
+  the power handle's `set(0)` runs before the body is shown where it is. Then `homeNow` writes a `Homeward` with `at`
+  now, `pause` 0 and `dark` true, and runs `pauseHome`. That skips the pause, runs the power-down step (dark to dark,
+  so nothing shows), and swims off to a fresh spot from where it stands. It counts as going home, so the cue sends no
+  second `goHome`, and a call back finds it dark and wakes it to its entrance. **Undocking:** it is written
+  `'emerging'` where it stands, never set dark, for the `'active'` seam. Its power handle's `up(POWER_UP_SECONDS)`
+  lights a body a restart left dark. That is early, not ending on the entrance (adopt has no seconds), and is a no-op
+  on a fresh body, which starts at level 1 (`usePowerMotion`). So a body re-mounted mid-`wake` (24k's left-over) shows
+  lit. **The ruling:** a Docked robot in view that the cue has not yet sent home decides as any other, as Task 24j
+  pinned, and the cue sends it. Spec §1.13 step 9 (not on the Files line) is reworded to record it. Re-pinned: the edge
+  test's Docked `'leaving'` robot at the run's start is now `'powering-down'`, and the "restart or adopt starts afresh"
+  test keeps only its restart half. Added: 14 tests in the goHome suite's new adopt describe. The Docked cases are the
+  pause, the power-down, mid-swim, finishing its job, the back row, the run's start (`'powering-down'` and
+  `'leaving'`), the spot let go, and still going home for the cue. The Undocking cases are mid-swim, the pause, the
+  power-down and finishing its job. One more checks that a Docked robot never sent home is left to the cue. Mutants:
+  going home lit (7 tests fail); the old pause kept (6 fail); the Undocking branch dropped (3 fail). Each was put
+  back. Ran: the Verification files, 256 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Review:
+  CHANGES NEEDED, because the task and the spec disagreed. Crawford ruled for the build and the spec was reworded.
+  The nits were taken up: two comments narrowed to a Docked robot that was going home, the cue-guard test retitled,
+  and the Undocking finishing-its-job case added. Second review: APPROVE, nits only. Left: `goesHomeAtOnce` checks the
+  held spot only when the fresh spot is cover (the edge is never held), so with these fixtures the edge path may go
+  unchecked.
 
 - [ ] **Task 24n: the deadline's code — deleted**
 

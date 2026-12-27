@@ -164,8 +164,9 @@ interface LoopRun {
   /** The site each robot that came out with none ready is headed for, by robot id (spec §1.6 step 1, §7.2 Q4): the
    *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
   headedFor: Map<string, WorkSite>;
-  /** Each robot going home (goHome, spec §1.13 step 3), by robot id: kept from the call until 'offstage', and dropped by
-   *  an adopt. One finishing its job is still 'working', so this, not the activity, says it is going home. */
+  /** Each robot going home (goHome, spec §1.13 step 3), by robot id: kept from the call until 'offstage'. An adopt drops
+   *  it, and the adopt of a Docked robot that was going home starts it afresh (homeNow). One finishing its job is still
+   *  'working', so this, not the activity, says it is going home. */
   homeward: Map<string, Homeward>;
 }
 
@@ -940,8 +941,15 @@ function resume(loop: LoopRun, robot: Robot): void {
  * ruled 2026-12-25). Otherwise it decides from where its body is, whatever its docking (spec §1.13: a Docked one goes
  * home when the stage cues call goHome). A 'transit' robot at its park keeps its job there: chooseNextSite
  * keeps a job at the nearest ready site hosting it, here distance 0, so the swim is zero-length and it works.
+ *
+ * A robot that was going home (spec §1.13 step 9, Task 24m; wasGoingHome): Docked, it is set dark before it is shown
+ * where it is and goes home at once, with no wait for its bar line and no pause (homeNow). Undocking (called back, the
+ * cue's call not yet seen), it is 'emerging' where it is and waits for the 'active' seam, as a called-back robot does;
+ * its fresh body is lit, and one left dark (a restart) powers up over POWER_UP_SECONDS. Neither is shown lit and then
+ * taken dark.
  */
 function adopt(loop: LoopRun, robot: Robot): void {
+  const wasHome = loop.homeward.has(robot.id);
   killLegs(robot.id);
   abandonSites(loop, robot.id);
   loop.spots.delete(robot.id);
@@ -957,12 +965,38 @@ function adopt(loop: LoopRun, robot: Robot): void {
     hideWhereItIs(current);
     return;
   }
+  const homeward = wasGoingHome(current, wasHome);
+  const goesHome = homeward && current.docking === DockingState.Docked;
+  if (goesHome) getPowerHandle(current.id)?.set(0);
   placeRow(current, rowScale(rowOfRobot(current)));
   const el = bodyOf(current.id);
   if (el) place(el, { autoAlpha: 1 });
   const here = settle(loop, current);
+  if (goesHome) {
+    homeNow(loop, here.id);
+    return;
+  }
+  if (homeward && here.docking === DockingState.Undocking) {
+    write(loop, here.id, { activity: 'emerging' });
+    getPowerHandle(here.id)?.up(POWER_UP_SECONDS);
+    return;
+  }
   if (here.activity === 'emerging' && here.docking === DockingState.Undocking) return;
   resume(loop, here);
+}
+
+/** Whether an adopted robot was going home (spec §1.13 step 9): the run had it going home (a re-mount), or it stands
+ *  'powering-down' or 'leaving' (a run's start, which remembers nothing). */
+function wasGoingHome(robot: Robot, wasHome: boolean): boolean {
+  return wasHome || robot.activity === 'powering-down' || robot.activity === 'leaving';
+}
+
+/** Home at once for an adopted Docked robot, already set dark (spec §1.13 step 9): going home with `seconds` and `pause`
+ *  0, so the pause is skipped and the power-down's step (from the floor, so nothing shows) leads to the swim off. */
+function homeNow(loop: LoopRun, robotId: string): void {
+  const home: Homeward = { at: loop.now(), pause: 0, dark: true };
+  loop.homeward.set(robotId, home);
+  pauseHome(loop, robotId, home);
 }
 
 // ========================================
@@ -1092,8 +1126,9 @@ export function goHome(robotId: string, seconds: number, pause: number): void {
   pauseHome(loop, robotId, home);
 }
 
-/** Whether the robot is going home (goHome called, not yet 'offstage' nor adopted): the stage cues read it so the cue is
- *  sent once, since a robot finishing its job is still 'working'. False with no loop running. */
+/** Whether the robot is going home (goHome called, or adopted Docked while going home; not yet 'offstage'): the stage
+ *  cues read it so the cue is sent once, since a robot finishing its job is still 'working'. False with no loop
+ *  running. */
 export function goingHome(robotId: string): boolean {
   return run?.homeward.has(robotId) ?? false;
 }
