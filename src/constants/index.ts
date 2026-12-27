@@ -757,6 +757,11 @@ export const GO_HOME_PAUSE_MAX_SECONDS = 2;
  *  from just clear of its cover toward its first site's park it slides (its `reach` draw times this). Tuned at Gate 1. */
 export const SLIDE_OUT_WAIT_SHARE = 0.5;
 export const SLIDE_OUT_REACH_MAX = 0.6;
+/** The leave's other way (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14 step 4): the odds a leaving robot's cue sends it to
+ *  cover the other way from the nearest (stageCues.ts), and how far it looks for it, as a multiple of the nearest
+ *  cover's distance (cover.ts's findHideSpot). Tuned at Gate 1. */
+export const LEAVE_OTHER_WAY_ODDS = 0.3;
+export const LEAVE_OTHER_WAY_REACH = 2;
 
 /** 4/4 throughout (beatClock.ts); one measure lasts BEATS_PER_MEASURE × 60 / BPM seconds. */
 export const BEATS_PER_MEASURE = 4;

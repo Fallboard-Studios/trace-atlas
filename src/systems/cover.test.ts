@@ -32,7 +32,7 @@ import { useAttenuationStyleStore } from '../stores/attenuationStyleStore';
 import { useLocaleStore } from '../stores/localeStore';
 import { getLocaleNoiseMap } from '../utils/noiseMaps';
 import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
-import { COVER_CELL, EDGE_PREFERENCE, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
+import { COVER_CELL, COVER_STEP, EDGE_PREFERENCE, LEAVE_OTHER_WAY_REACH, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
 import { ActorType, type Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
 
@@ -463,6 +463,77 @@ describe('findHideSpot: the nearest cover, or the nearer edge when there is none
     it('is from, and hidden is too, for a robot already in cover', () => {
       const from = { x: 1100, y: 500 };
       expect(findHideSpot(wide, box, from, [])).toEqual({ kind: 'cover', hidden: from, short: from });
+    });
+  });
+
+  describe('the other way: with the flag, the nearest cover the other way from the nearest, within the reach', () => {
+    // From the middle of the world, so both edges are far and cover wins. The nearest block fits the box 64 to the
+    // right; a block the other way, to the left, is taken when it lies within LEAVE_OTHER_WAY_REACH times that.
+    const from = { x: 960, y: 500 };
+    const nearest = { x: 1024, y: 500 };
+    const nearestDistance = nearest.x - from.x;
+    // The farthest grid position within the reach, and the first past it.
+    const withinReach = Math.floor((LEAVE_OTHER_WAY_REACH * nearestDistance) / COVER_STEP) * COVER_STEP;
+    const pastReach = withinReach + COVER_STEP;
+    const left = (distance: number) => ({ x: from.x - distance, y: 500 });
+    /** The spot a world holding only the block at `p` gives: the cover at `p`, with its own short. */
+    const alone = (p: Vec2) => findHideSpot(coverFromShapes([blockFor(p)]), box, from, []);
+
+    it('takes the far side when there is cover on both sides, with its own short; without the flag, the nearest', () => {
+      const far = left(withinReach);
+      const cover = coverFromShapes([blockFor(nearest), blockFor(far)]);
+      expect(findHideSpot(cover, box, from, [], true)).toEqual(alone(far));
+      expect(findHideSpot(cover, box, from, [], false)).toEqual(alone(nearest));
+      expect(findHideSpot(cover, box, from, [])).toEqual(alone(nearest));
+    });
+
+    it('takes the nearest when the far side lies past the reach', () => {
+      const cover = coverFromShapes([blockFor(nearest), blockFor(left(pastReach))]);
+      expect(findHideSpot(cover, box, from, [], true)).toEqual(alone(nearest));
+    });
+
+    it('takes the nearest when nothing lies the other way: only farther the same way, or square to it', () => {
+      const sameWay = coverFromShapes([blockFor(nearest), blockFor({ x: 1080, y: 500 })]);
+      expect(findHideSpot(sameWay, box, from, [], true)).toEqual(alone(nearest));
+      // Straight down from the robot: square to the nearest's way (no dot product under 0), and within the reach.
+      const square = coverFromShapes([blockFor(nearest), blockFor({ x: 960, y: 580 })]);
+      expect(findHideSpot(square, box, from, [], true)).toEqual(alone(nearest));
+    });
+
+    it('passes over the other way spot when it is taken, to the next clear one the other way, then the nearest', () => {
+      // Both the other way and within the reach: a block 80 to the left, and one 80 left and 80 up (113 away).
+      const first = { x: 880, y: 500 };
+      const second = { x: 880, y: 420 };
+      const cover = coverFromShapes([blockFor(nearest), blockFor(first), blockFor(second)]);
+      expect(findHideSpot(cover, box, from, [], true).hidden).toEqual(first);
+      expect(findHideSpot(cover, box, from, [at(first)], true).hidden).toEqual(second);
+      expect(findHideSpot(cover, box, from, [at(first), at(second)], true).hidden).toEqual(nearest);
+    });
+
+    it('judges the other way from the nearest as finally found, not from the first hit the walk met', () => {
+      // A straight block 48 to the right (ring 6) is nearer than two diagonals 56.6 away (ring 5), met first: one down
+      // and to the left, the other way from it; one down and to the right, not.
+      const straight = { x: 1008, y: 500 };
+      const downLeft = { x: 920, y: 540 };
+      const downRight = { x: 1000, y: 540 };
+      const cover = coverFromShapes([blockFor(straight), blockFor(downLeft), blockFor(downRight)]);
+      expect(findHideSpot(cover, box, from, []).hidden).toEqual(straight);
+      expect(findHideSpot(cover, box, from, [], true).hidden).toEqual(downLeft);
+    });
+
+    it('leaves the edge the spot when it wins, with or without the flag', () => {
+      // Cover 160 to the right of a robot near the left edge, just under the ratio: the edge wins.
+      const fromX = EDGE_PREFERENCE * 160 - box.x1 - 0.5;
+      const nearEdge = { x: fromX, y: 500 };
+      const cover = coverFromShapes([blockFor({ x: fromX + 160, y: 500 })]);
+      expect(findHideSpot(cover, box, nearEdge, [], true)).toEqual(leftEdge(500));
+      expect(findHideSpot(coverFromShapes([]), box, { x: 400, y: 500 }, [], true)).toEqual(leftEdge(500));
+    });
+
+    it('takes the nearest, where the robot stands, when it is already hidden: the nearest has no way', () => {
+      const inCover = { x: 1100, y: 500 };
+      const cover = coverFromShapes([rect(1016, 480, 1200, 520), blockFor({ x: 1060, y: 440 })]);
+      expect(findHideSpot(cover, box, inCover, [], true)).toEqual({ kind: 'cover', hidden: inCover, short: inCover });
     });
   });
 

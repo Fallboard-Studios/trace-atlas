@@ -20,7 +20,7 @@ import type { Robot } from '../types/Robot';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
 import type { BridgeRect } from '../components/actors/scenery/pipeBridgeLayout';
 import { svgElementSolid, type SolidShape } from '../utils/svgElementSolid';
-import { COVER_CELL, COVER_STEP, EDGE_PREFERENCE, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
+import { COVER_CELL, COVER_STEP, EDGE_PREFERENCE, LEAVE_OTHER_WAY_REACH, WORLD_HEIGHT, WORLD_WIDTH } from '../constants';
 import { ActorType, type Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
 
@@ -299,6 +299,65 @@ export function nearestCover(
 const boxAt = (box: Box, p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
 
 /**
+ * The nearest cover as `nearestCover` finds it, and in the same walk the nearest hit clear of `taken`, no farther than
+ * `reach` times the nearest's distance, whose offset from `from` points the other way from the nearest's (their dot
+ * product under 0): spec §1.14 step 4. The walk goes on past `maxDistance` only for that second hit, so a hit there is
+ * never the nearest. Until the nearest is final (a ring starts past it) the hits met are kept and judged once it is,
+ * since a later ring can still hold a nearer hit with another way. Equal distances keep the first found. `other` is
+ * null with none in reach, or with the nearest at distance 0 (no way to point). Null when there is no nearest. Pure.
+ */
+function nearestEitherWay(
+  cover: RowCover,
+  box: Box,
+  from: Vec2,
+  taken: readonly Box[],
+  maxDistance: number,
+  reach: number,
+): { nearest: CoverHit; other: CoverHit | null } | null {
+  const lastRing = Math.min(Math.floor((reach * maxDistance) / COVER_STEP), lastRingInWorld(box, from));
+  let nearest: CoverHit | null = null;
+  let other: CoverHit | null = null;
+  let unjudged: CoverHit[] | null = [];
+
+  const isOtherWay = (hit: CoverHit, to: CoverHit) =>
+    (hit.position.x - from.x) * (to.position.x - from.x) + (hit.position.y - from.y) * (to.position.y - from.y) < 0;
+  const judge = (hit: CoverHit, to: CoverHit) => {
+    if (hit.distance <= reach * to.distance && (!other || hit.distance < other.distance) && isOtherWay(hit, to)) {
+      other = hit;
+    }
+  };
+
+  for (let ring = 0; ring <= lastRing; ring++) {
+    const start = ring * COVER_STEP;
+    if (!nearest && start > maxDistance) break;
+    if (nearest && start > reach * nearest.distance) break;
+    if (nearest && unjudged && start > nearest.distance) {
+      for (const hit of unjudged) judge(hit, nearest);
+      unjudged = null;
+    }
+    for (const [i, j] of ringOffsets(ring)) {
+      const dx = i * COVER_STEP;
+      const dy = j * COVER_STEP;
+      const distance = Math.hypot(dx, dy);
+      if (distance > reach * (nearest ? nearest.distance : maxDistance)) continue;
+      const position = { x: from.x + dx, y: from.y + dy };
+      const at = boxAt(box, position);
+      if (!isAllSolid(cover, at) || taken.some((t) => overlaps(at, t))) continue;
+      const hit = { position, distance };
+      if (unjudged) {
+        if (distance <= maxDistance && (!nearest || distance < nearest.distance)) nearest = hit;
+        unjudged.push(hit);
+      } else if (nearest) {
+        judge(hit, nearest);
+      }
+    }
+  }
+  if (!nearest) return null;
+  for (const hit of unjudged ?? []) judge(hit, nearest);
+  return { nearest, other };
+}
+
+/**
  * The nearer of the world's left and right edges at the robot's own height (spec §1.3 step 2): `hidden` the box wholly
  * past it (its near side on the edge), `short` the box wholly inside it (its far side on the edge), or `from` when
  * `from` lies between the two. Its distance is the horizontal run from `from` to `hidden`.
@@ -334,13 +393,19 @@ function shortOf(cover: RowCover, box: Box, from: Vec2, hidden: Vec2): Vec2 {
  * the nearer edge when there is no cover or the edge's run is under EDGE_PREFERENCE times the distance to cover. The
  * cover search stops at the edge's run over EDGE_PREFERENCE, since nothing farther can win. `box` is the robot's
  * drawn box relative to its position, at its row's scale; `from`, `hidden` and `short` are robot positions. The edge
- * is never taken. Pure.
+ * is never taken. With `otherWay` (a leave's draw, spec §1.14 step 4) and cover winning, the nearest cover the other
+ * way from the nearest within LEAVE_OTHER_WAY_REACH times its distance, found in the same walk, when there is one;
+ * the choice between the edge and cover is the nearest's either way. Pure.
  */
-export function findHideSpot(cover: RowCover, box: Box, from: Vec2, taken: readonly Box[]): HideSpot {
+export function findHideSpot(cover: RowCover, box: Box, from: Vec2, taken: readonly Box[], otherWay = false): HideSpot {
   const edge = nearestEdge(box, from);
-  const hit = nearestCover(cover, box, from, taken, edge.distance / EDGE_PREFERENCE);
+  const maxDistance = edge.distance / EDGE_PREFERENCE;
+  const found = otherWay
+    ? nearestEitherWay(cover, box, from, taken, maxDistance, LEAVE_OTHER_WAY_REACH)
+    : { nearest: nearestCover(cover, box, from, taken, maxDistance), other: null };
   // The bound already keeps out any cover the edge beats; the comparison is the rule as written, a guard against the
   // bound's rounding when EDGE_PREFERENCE is not a power of two.
-  if (!hit || edge.distance < EDGE_PREFERENCE * hit.distance) return edge.spot;
-  return { kind: 'cover', hidden: hit.position, short: shortOf(cover, box, from, hit.position) };
+  if (!found?.nearest || edge.distance < EDGE_PREFERENCE * found.nearest.distance) return edge.spot;
+  const spot = found.other ?? found.nearest;
+  return { kind: 'cover', hidden: spot.position, short: shortOf(cover, box, from, spot.position) };
 }

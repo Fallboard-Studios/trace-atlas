@@ -2807,7 +2807,7 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   warnings. Review: APPROVE twice, nits only (the constant's pin dropped, an import moved, the no-site case's check
   made a held-site check).
 
-- [ ] **Task 24q: `cover.ts` — `findHideSpot`'s other way, and its cost at 4× CPU throttle**
+- [x] **Task 24q: `cover.ts` — `findHideSpot`'s other way, and its cost at 4× CPU throttle**
 
   **Description:** Spec §1.14 steps 4 and 5. `findHideSpot` takes an optional `otherWay` (default false). With it set
   and cover winning over the edge as today, one ring walk goes on to `LEAVE_OTHER_WAY_REACH` × the nearest hit's
@@ -2825,8 +2825,8 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   hidden, the nearest; without the flag, the same result as today on every existing case.
 
   **Acceptance criteria:**
-  - [ ] One walk, not two searches.
-  - [ ] The 4× numbers recorded, with the worst search named.
+  - [x] One walk, not two searches.
+  - [x] The 4× numbers recorded, with the worst search named.
 
   **Mutants:** the dot product's sign flipped (the same way, farther); the reach not applied; the flag swapping the
   edge for cover.
@@ -2838,6 +2838,75 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`, this file's Results
 
   **Estimated scope:** M
+
+  **Done (2026-12-26):** `findHideSpot` takes `otherWay` (default false). Unset, it calls `nearestCover` as before.
+  Set, it calls a private `nearestEitherWay`, one ring walk that does two jobs:
+  - It keeps the nearest exactly as `nearestCover` does: the same `maxDistance` bound, the first found on a tie.
+  - It goes on to `LEAVE_OTHER_WAY_REACH` × the nearest's distance. Hits met before the nearest is final are held back
+    and judged once it is, since a later ring can still hold a nearer hit pointing another way. The nearest hit whose
+    offset has a negative dot product with the nearest's is `other`.
+
+  The edge or cover is chosen on the nearest; when cover wins, `other` is taken with its own `short`, else the nearest.
+  `LEAVE_OTHER_WAY_ODDS` (unused until Task 24r) and `LEAVE_OTHER_WAY_REACH` are in `constants/index.ts`.
+
+  RED first: a new describe of seven cases, on one-position blocks:
+  - cover on both sides, at the reach's last grid step (the far side, as a world of it alone gives it; without the flag,
+    the nearest);
+  - one step past the reach;
+  - only farther the same way, or square to it;
+  - the other way's spot taken, then both taken;
+  - a nearer straight hit in a later ring than two diagonals met first;
+  - the edge winning;
+  - `from` already hidden.
+
+  Three failed before the change. The other four passed on the old code and stay as pins. Every existing case passes
+  unchanged.
+
+  Mutants:
+  - Named: the dot product's sign flipped (3 failed); the reach not applied, passed as `Infinity` (1 failed); the flag
+    swapping the edge for cover, with both the bound and the comparison dropped under the flag (1 failed).
+  - Not named: judging each hit against the nearest found so far (1 failed).
+  - Each was put back.
+  - Two forms survive because they change nothing that can be seen:
+    - Skipping only the edge comparison under the flag: the walk's `maxDistance` bound already keeps out cover the edge
+      beats.
+    - Dropping only the judge's reach check: a held-back hit lies in a ring starting inside the nearest's distance `d`,
+      so it is at most √2·`d` away. That is inside a reach of 2. The check is kept for a reach tuned under √2 at
+      Gate 1.
+
+  Ran: `cover.test.ts`, 57 passed; `build:types` clean; lint 0 errors, the 4 known warnings. **The probe: no search
+  passed 100 ms at 4× in either run** (Results). The worst with the flag was 49.3 ms: the sparse world (−40, 120),
+  from `scenery-8-5pxpvqlh`'s park, front row (16.1 ms without the flag). At 4× the flag costs about 3.2× the plain
+  search on the dense worlds and 1.8× on the sparse ones. It moved 12% of the dense searches and 14% of the sparse
+  cover searches to the other way. The rest had nothing the other way within the reach.
+
+  **For Gate 1:**
+  - If the leave still reads as all making for one building, that 12–14% is the first thing to look at (the odds and
+    the reach multiply it).
+  - **Caveat:** every search was timed with nothing taken. In the app the swim off searches with the group's other
+    spots taken, which pushes the nearest out. The flag's walk grows with the square of that distance, so a group's
+    last robot can cost more than 49 ms. It runs in the power-down's GSAP callback, one robot at a time.
+  - The task's text says 17c timed dense and sparse worlds. 17c timed only the 13 densest, so the 13 sparsest were
+    added here.
+
+  Review: APPROVE, nits only. One redundant fixture check was dropped; the caveat and the sparse worlds are noted
+  above.
+
+  **The probe** (`otherway-probe.mjs` and `otherway-stats.mjs`, the session scratchpad, not kept), rebuilt from Task
+  17d's, with the same server, browser and throttle:
+  - **Setup.** `npx vite --port 5199 --strictPort`; `withChrome` (port 9333, `--mute-audio`), a fresh browser per
+    run, the page loaded and left 6 s. At rate 1, the app's modules were imported from `/trace-atlas/src/…`. The 121
+    `SIM_SEED_COORDS` worlds were added (`addLocale`, `placeDistrict`) and their sites counted (`eligibleWorkSites`
+    with `BACK_HOSTS_ENABLED`). The 13 with the most sites and the 13 with the fewest were kept, and both rows' cover
+    masks built (`getRowCover`), untimed.
+  - **What was timed.** One minimal `Robot`, as `workLoop.test.ts`'s `robot()` builds it, with gem seed 20261004. Its
+    box was worked out as `hideBoxOf` does (`robotBoxAt` at `bodyScaleOf` × `rowScale`). For each site, from
+    `parkOf(robot, site)` in each row, `performance.now()` was taken around `findHideSpot(cover, box, park, [], false)`,
+    then the same with `true`. One `Runtime.evaluate` per world.
+  - **Rates and runs.** Rates 1 then 4 in one browser, twice, one run at a time in the foreground. No orphaned
+    `trace-atlas-perf-` Chrome before or after.
+  - **The machine.** Crawford's dev server was running on 5173, so the machine was not confirmed idle. The two runs'
+    means agree within 5%.
 
 - [ ] **Task 24r: `stageCues.ts`, `workLoop.ts`, `siteAndSpot.ts` — a leaving robot sometimes goes the other way**
 
@@ -3470,6 +3539,35 @@ Method and caveats in Task 24b's Done note.
 | Held, N = 8 (39) | 4× | 9.6 / 9.3 | 7.6 / 7.7 | 19.1 / 17.0 | 37.0 / 35.6 | 1.2 / 1.2 | 0 / 0 |
 | Held, N = 12 (39) | 1× | 4.7 / 4.8 | 4.4 / 4.0 | 9.6 / 9.6 | 13.8 / 14.2 | 0.4 / 0.4 | 0 / 0 |
 | Held, N = 12 (39) | 4× | 25.2 / 25.1 | 22.2 / 23.6 | 50.9 / 48.9 | 69.0 / 69.1 | 2.1 / 2.1 | 0 / 0 |
+
+### Results: the leave's other way at 4× CPU throttle (Task 24q)
+
+Run 2026-12-26 on Task 24q's change (uncommitted, on `d64d71b0`), headless Chrome, in milliseconds; two runs at each
+rate, given as run 1 / run 2.
+- **The worlds.** The 13 densest grid worlds (61 or 62 sites each) and the 13 sparsest (17 or 18 sites each), by
+  eligible sites.
+- **A search.** One `findHideSpot` call from a work site's park, in each row, for every site, nothing taken. It is
+  timed with the flag off and then on, back to back.
+- **The robot.** One robot box (gem seed 20261004, octaves 2 to 4), at each row's scale.
+
+Method and caveats in Task 24q's Done note.
+
+| Case (n) | Rate | Mean | Median | p90 | Worst | Over 100 ms |
+|---|---|---|---|---|---|---|
+| Dense, flag off (1596) | 1× | 0.4 / 0.4 | 0.2 / 0.2 | 1.1 / 1.1 | 10.0 / 14.9 | 0 / 0 |
+| Dense, flag off (1596) | 4× | 2.5 / 2.5 | 1.2 / 1.2 | 7.2 / 7.3 | 21.9 / 23.4 | 0 / 0 |
+| Dense, flag on (1596) | 1× | 1.3 / 1.2 | 0.7 / 0.7 | 3.7 / 3.6 | 24.7 / 21.2 | 0 / 0 |
+| Dense, flag on (1596) | 4× | 8.2 / 8.1 | 4.8 / 4.7 | 24.4 / 24.0 | 46.0 / 43.1 | 0 / 0 |
+| Sparse, flag off (446) | 1× | 1.1 / 1.2 | 0.4 / 0.5 | 3.8 / 4.1 | 7.1 / 6.2 | 0 / 0 |
+| Sparse, flag off (446) | 4× | 7.4 / 7.6 | 3.3 / 3.5 | 25.8 / 26.9 | 40.6 / 35.4 | 0 / 0 |
+| Sparse, flag on (446) | 1× | 1.9 / 2.1 | 1.3 / 1.4 | 4.9 / 5.4 | 7.2 / 7.8 | 0 / 0 |
+| Sparse, flag on (446) | 4× | 13.3 / 13.6 | 9.4 / 9.2 | 33.9 / 34.6 | 49.3 / 42.9 | 0 / 0 |
+
+The worst search with the flag at 4× was 49.3 ms: the sparse world at (−40, 120), from site `scenery-8-5pxpvqlh`'s park
+in the front row, cover won (16.1 ms with the flag off). At 4× the flag costs about 3.2 times the plain search on the
+dense worlds and 1.8 times on the sparse ones, by total time. What the flag changed, run 1 at 1×:
+- **Dense:** all 1596 searches took cover, and the flag moved 191 of them (12%) to the other way.
+- **Sparse:** 311 of 446 took cover and 135 the edge; the flag moved 44 of the 311 (14%).
 
 ### Results: the sim (Task 27)
 
