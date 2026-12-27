@@ -2973,11 +2973,12 @@ the slide's wait, then its length, then the other way's search on its own (pure,
 The review read Tasks 24g to 24r as one diff (`9868e628..bfd3eace`) and found two things required:
 - a Task 24r test that times out when the suite runs in parallel (Task 24s);
 - the variety rule, still blind to a Recalled robot's job, though spec §1.13 has the loop treat a Recalled robot as an
-  Active one (Task 24t).
+  Active one (Task 24t; Crawford ruled a Docked robot finishing its job counts too).
 
 Its two Considers are Task 24u (the swim off's search timed at its worst) and Task 24v (the `'active'` seam's dead
-`'leaving'` branch, built only on Crawford's word since it only deletes). Two comment nits are Task 24w. The file-size
-nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpoint B: Slice C rewrites part of both.
+`'leaving'` branch; it only deletes, and Crawford gave his word, 2026-12-26). Two comment nits are Task 24w. The
+file-size nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpoint B: Slice C rewrites part
+of both.
 
 - [ ] **Task 24s: `workLoop.test.ts` — the other way's start found once, outside a test's time**
 
@@ -3010,43 +3011,55 @@ nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpo
 
   **Estimated scope:** XS
 
-- [ ] **Task 24t: `siteChoice.ts` — a Recalled robot holds its job**
+- [ ] **Task 24t: `siteChoice.ts` — a Recalled robot, and a Docked one finishing its job, holds its job (ruled
+  2026-12-26)**
 
   **Description:** Since Task 24j a Recalled robot is decided as an Active one (spec §1.13: "Recalled changes nothing
-  the loop does"). It works, takes its next site and holds it until it is Docked. `heldJobs` still counts only Active
-  robots and an Undocking `'emerging'` one (`holdsJob`, Task 24e). That rule dates from Phase 43, when a Recalled robot
-  was already on its way home. So in every recall window, a bar or more for each robot of a leaving group, the variety
-  rule cannot see the jobs the Recalled robots hold. A robot choosing its next site may take a job a Recalled robot is
-  doing while another job has a free site.
+  the loop does"). It works, takes its next site and holds it until it is Docked. A Docked robot then finishes the job
+  it is doing before it pauses and powers down (§1.13 step 3). `heldJobs` still counts only Active robots and an
+  Undocking `'emerging'` one (`holdsJob`, Task 24e). That rule dates from Phase 43, when a Recalled or Docked robot was
+  already on its way home. So in every recall window, a bar or more for each robot of a leaving group, and while a
+  Docked robot finishes its job, the variety rule cannot see the jobs those robots hold. A robot choosing its next site
+  may take a job one of them is doing while another job has a free site.
 
-  The change: `holdsJob` counts a Recalled robot as it counts an Active one, in `HOLDING_ACTIVITIES`. Its docblock and
-  `heldJobs`' drop "Recalled" from the robots that hold nothing. `holdsJob`'s stale line from before Task 24k goes too:
-  "Undocking in any other activity, it is late and leaves at its next decision" (since 24k it stands `'emerging'`
-  there). Spec §1.6 step 1 (the held jobs) names a Recalled robot's job.
+  **Crawford's ruling (2026-12-26, on the review's open ask): "count the Docked robot too".** So the change is:
+  - `holdsJob` counts a Recalled or Docked robot as it counts an Active one: in `HOLDING_ACTIVITIES` (`'emerging'`,
+    `'transit'`, `'working'`, `'waiting'`).
+  - An Undocking robot still holds its job only while `'emerging'`, as Task 24e pinned.
+  - For a Docked robot this is a robot finishing its job (`'working'`), or one the cue has not yet sent home, `'transit'`
+    or `'waiting'` for the tick before it does (spec §1.13 step 9). `'powering-down'`, `'leaving'` and `'offstage'` are
+    outside the set, so a robot going home holds nothing from the moment it stops working.
 
-  **Open ask (Crawford's, before this is built):** a Docked robot finishing its job (still `'working'`, going home)
-  holds nothing under this task. Should its job count too while it works?
+  `holdsJob`'s and `heldJobs`' docblocks say so, and drop "a Docked or Recalled one" from the robots that hold nothing.
+  `holdsJob`'s stale line from before Task 24k goes: "Undocking in any other activity, it is late and leaves at its next
+  decision" (since 24k it stands `'emerging'` there). Spec §1.6 step 1 (the held jobs) names a Recalled robot's job and
+  a Docked robot's while it finishes it.
 
   **Proof:** RED test —
-  - `src/systems/siteChoice.test.ts`: `heldJobs` collects the job of a Recalled robot that is `'emerging'`,
-    `'transit'`, `'working'` or `'waiting'`. A Recalled `'offstage'` robot holds nothing. "ignores Docked and Recalled
-    robots, whatever their activity says" is re-pinned to Docked alone.
-  - `src/systems/workLoop.test.ts`: a Recalled robot works job A. An Active robot chooses between a free site with A
-    and a free site with B, with a `rand` that picks A when A is unheld. It takes B.
+  - `src/systems/siteChoice.test.ts`:
+    - `heldJobs` collects the job of a Recalled robot and of a Docked robot that is `'transit'`, `'working'` or
+      `'waiting'`, and of a Recalled one that is `'emerging'`.
+    - A Recalled or Docked robot that is `'powering-down'`, `'leaving'` or `'offstage'` holds nothing.
+    - "ignores Docked and Recalled robots, whatever their activity says" (line 244) is rewritten to these cases.
+  - `src/systems/workLoop.test.ts`: a Recalled robot works job A; an Active robot chooses between a free site with A and
+    a free site with B, with a `rand` that picks A when A is unheld, and takes B. The same with the robot working A
+    Docked, going home and finishing its job.
 
   **Acceptance criteria:**
-  - [ ] A robot choosing a site sees a Recalled robot's job as held.
+  - [ ] A robot choosing a site sees as held the job of a Recalled robot, and of a Docked robot finishing it.
+  - [ ] A robot going home holds nothing from its `'powering-down'` on.
   - [ ] `lifecycleSim.test.ts` and `spawnSystem.test.ts` pass. If the sim's numbers move (its Recalled robots may work
         before their station arc), the Done note says how.
-  - [ ] Spec §1.6 step 1 names a Recalled robot's job among the held jobs.
+  - [ ] Spec §1.6 step 1 names the two.
 
-  **Mutants:** the Recalled branch removed; a Recalled robot counted whatever its activity; a Docked robot counted with
-  it.
+  **Mutants:** the Recalled case removed; the Docked case removed; a Recalled or Docked robot counted whatever its
+  activity (a `'powering-down'` one holding its job); every Undocking robot counted in a holding activity (Task 24e's
+  late cases).
 
   **Verification:** `npx vitest run src/systems/siteChoice.test.ts src/systems/workLoop.test.ts
   src/systems/workLoop.integration.test.ts src/systems/spawnSystem.test.ts src/systems/lifecycleSim.test.ts`
 
-  **Dependencies:** Task 24s; the open ask ruled.
+  **Dependencies:** Task 24s.
 
   **Files:** `src/systems/siteChoice.ts`, `src/systems/siteChoice.test.ts`, `src/systems/workLoop.test.ts`,
   `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
@@ -3086,7 +3099,8 @@ nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpo
 
   **Estimated scope:** S
 
-- [ ] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (on Crawford's word)**
+- [ ] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (Crawford's word, 2026-12-26:
+  "delete the dead branch")**
 
   **Description:** Since Task 24j every `'leaving'` robot has a `homeward` entry:
   - `swimOff` runs only after `powerDown`.
@@ -3100,8 +3114,8 @@ nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpo
   - `giveUpHome`'s `|| robot.activity === 'leaving'`, since `dark` is already true by the swim off (`powerDown` sets
     it, `homeNow` writes it).
 
-  `onLifecycleChange`'s docblock drops "leaving, it turns back (its spot let go) and goes to work". Built only on
-  Crawford's word: it only deletes.
+  `onLifecycleChange`'s docblock drops "leaving, it turns back (its spot let go) and goes to work". It only deletes,
+  so it waited for Crawford's word, given 2026-12-26.
 
   **Proof:** No test (it only deletes). The suites pass unmodified; `build:types` and lint clean; a search for
   `dropLeg` finds nothing.
@@ -3112,7 +3126,7 @@ nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpo
   **Verification:** `npm run build:types`, `npm run lint`, `npx vitest run src/systems/workLoop.test.ts
   src/systems/workLoop.integration.test.ts src/systems/stageCues.test.ts`
 
-  **Dependencies:** Crawford's word.
+  **Dependencies:** Task 24t.
 
   **Files:** `src/systems/workLoop.ts`
 
@@ -3153,10 +3167,12 @@ nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpo
       - Required: a Task 24r test times out in a parallel run (the 20-file run below; 3.8 s alone, under a 5 s
         timeout), so `npm test` would fail on it (Task 24s). `heldJobs` still counts no Recalled robot's job, though
         since Task 24j a Recalled robot works as an Active one (spec §1.13), so the variety rule is blind in every
-        recall window (Task 24t; whether a Docked robot finishing its job counts is Crawford's open ask).
+        recall window (Task 24t). Crawford's ruling on the review's open ask: "count the Docked robot too" (a Docked
+        robot finishing its job).
       - Considers: the swim off's search was timed only from parks with nothing taken; from mid-swim with a group's
         spots taken, with the flag, it is untimed (Task 24u). The `'active'` seam's `'leaving'` branch, `dropLeg` and
-        `giveUpHome`'s `'leaving'` check are unreachable since Task 24j (Task 24v, on his word).
+        `giveUpHome`'s `'leaving'` check are unreachable since Task 24j (Task 24v; his word: "delete the dead
+        branch").
       - Nits: the header's §1.4 and `stopWorkLoop`'s prefix list without `wake-` (Task 24w); the file sizes (left).
       - FYI: CLAUDE.md's Visual Mapping guardrail does not name the power dim yet (Task 37). `stopWorkLoop` leaves the
         body's `power-` tween and `adopt` kills `wake-`, so a restart on the same mounted body mid-slide out would leave
