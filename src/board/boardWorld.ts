@@ -189,9 +189,9 @@ function reportLine(measure: number): string {
   const robots = useLocaleStore.getState().getLocaleById(getActiveLocaleId())?.robots ?? [];
   const sounding = useAudioStore.getState().soundingRobotIds;
   const parts = robots.map((robot, i) => {
-    const mark = isDockMuted(robot.docking, robot.activity)
+    const mark = isDockMuted(robot.docking)
       ? ' muted'
-      : AudioEngine.hasStationFade(robot.id)
+      : AudioEngine.hasExitFade(robot.id)
         ? ' faded'
         : isRobotSounding(sounding, robot.id)
           ? ''
@@ -211,12 +211,10 @@ const STEPS_PER_BAR = BEATS_PER_MEASURE * 4;
  * it; only what would ring past the line is cut (Crawford's ruling, 2026-12-22: "short, at the bar line"). A robot
  * first seen past that sixteenth, still Recalled on its hold's measure or later, is faded at once over one tick: a
  * guard, since a recall lands on a measure tick a bar before its hold at the least, so this tick sees the last
- * sixteenth first. With no scene nobody reaches 'entering', so the station fade system, which waits for it, fades
- * nobody here, and the body's trip plays no part.
- * The fade stays until the robot's next `Active` landing cancels it, as in the app. The station fade system runs beside
- * this tick, and the recorded-fade guard means a robot that does reach 'entering' is faded once; faded here first, it is
- * skipped by that system, whose entry arc then never runs, which would leave a scene's robot at its port (silent) but
- * touches nothing here, as the board mounts no scene (the review of plan Task 7e). A transport callback,
+ * sixteenth first. The body's trip plays no part, as the board mounts no scene.
+ * The fade stays until the robot's next `Active` landing cancels it, as in the app. The stage cues run beside this tick
+ * (startLocaleSystems) and roll each exit on its last bar (stageCues.ts); the recorded-fade guard means a robot they
+ * fade is faded once, and one faded here first is not faded again by them. A transport callback,
  * so it may call the engine (Strict Separation); no solo is read, as the board sets no audioMode.
  */
 function fadeHome(time: number): void {
@@ -228,8 +226,8 @@ function fadeHome(time: number): void {
     const hold = robot.dockingHoldUntilMeasure;
     if (robot.docking !== DockingState.Recalled || hold === undefined) continue;
     const due = at.measure >= hold || (at.measure === hold - 1 && at.step === STEPS_PER_BAR);
-    if (!due || AudioEngine.hasStationFade(robot.id)) continue;
-    AudioEngine.scheduleStationFade(robot.id, time, tick);
+    if (!due || AudioEngine.hasExitFade(robot.id)) continue;
+    AudioEngine.scheduleExitFade(robot.id, time, tick);
   }
 }
 

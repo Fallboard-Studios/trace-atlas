@@ -4,19 +4,24 @@
 import Alea from 'alea';
 
 import { ActorType, type Actor } from '../types/Actor';
-import type { JobType } from '../types/Robot';
+import type { JobType, Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 import type { DistrictRow } from './districtRecipes';
-import { hostJobs } from './jobHosts';
+import { hostJobs, isWorkSiteEligible } from './jobHosts';
 import { getRecipeRow, DEFAULT_FACTORY_ROW } from './factoryPlacementSystem';
 import { factoryGeometry } from '../components/actors/factoryGeometry';
 import { factoryVentFraction } from '../components/actors/factoryBubbleProps';
 import { sceneryWorkAnchors } from '../components/actors/scenery/sceneryWorkAnchors';
-import { PARK_CLEARANCE, WORLD_MARGIN, WORLD_WIDTH, WORLD_HEIGHT } from '../constants';
+import { getRobotGem } from '../components/robot/gem/polygon';
+import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { BACK_LAYER_SCALE, PARK_CLEARANCE, WORLD_MARGIN, WORLD_WIDTH, WORLD_HEIGHT } from '../constants';
 
 // ========================================
 // TYPES
 // ========================================
+
+/** A robot row: the front (`'foreground'`) or the back (`'background'`). */
+export type RobotLayer = NonNullable<Robot['layer']>;
 
 /**
  * Where a robot works at one host, in scene units (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.5).
@@ -167,3 +172,30 @@ export function getWorkSite(actor: Actor): WorkSite | null {
   siteCache.set(actor, site);
   return site;
 }
+
+/**
+ * A world's eligible work sites (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.3/§1.5), by actor id, in `actors` order.
+ * Background buildings count only with `backHosts` (BACK_HOSTS_ENABLED). Read by the work loop at its start and by
+ * the world's first bar (spawnSystem.ts's placeRosterAtStart).
+ */
+export function eligibleWorkSites(actors: readonly Actor[], { backHosts }: { backHosts: boolean }): Map<string, WorkSite> {
+  const sites = new Map<string, WorkSite>();
+  for (const actor of actors) {
+    if (!isWorkSiteEligible(actor, { backHosts })) continue;
+    const site = getWorkSite(actor);
+    if (site) sites.set(site.id, site);
+  }
+  return sites;
+}
+
+/** The robot row a site is worked from: background sites from the back row, the rest the front. */
+export const layerOf = (site: WorkSite): RobotLayer => (site.depth === 'background' ? 'background' : 'foreground');
+
+/** The robot row a robot is drawn in (OceanScene), unset meaning the front. */
+export const rowOfRobot = (robot: Robot): RobotLayer => robot.layer ?? 'foreground';
+
+/** A robot row's scale: the back row is drawn BACK_LAYER_SCALE smaller. */
+export const rowScale = (layer: RobotLayer) => (layer === 'background' ? BACK_LAYER_SCALE : 1);
+
+/** The robot's park at `site`: the robot position that centres it on the site's park. */
+export const parkOf = (robot: Robot, site: WorkSite): Vec2 => positionForCentre(site.park, getRobotGem(robot.gemSeed));

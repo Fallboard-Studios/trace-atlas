@@ -1,0 +1,196 @@
+// ========================================
+// siteAndSpot (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6, §1.13; roadmap 107 Task 24a, cut to this in Task 24n)
+// ========================================
+// The work loop's two choices, worked out from what it hands them (its Ground: the run's sites and their state, the
+// cover, the held spots, the clock and the roster): where a robot works next, and where it goes out of sight.
+//
+// The site (chooseSite, chooseAmong: chooseNextSite over the sites that are ready, isReady), with a site's reach
+// (switchPointFor: a layer switch point, layerSwitch.ts). The spot (searchFrom for the swim off, planFromPark for the
+// slide out, heldSpot for what the loop keeps) over the robot's box at its body scale (bodyScaleOf), and where the slide
+// out comes to rest (slideRest, §1.14 step 3). The robot's row and its park at a site are workSites.ts's (rowOfRobot,
+// rowScale, parkOf).
+//
+// It reads only its Ground and draws from `ground.rand` (chooseNextSite's seeded stream); nothing here starts a leg,
+// writes the store or reads the scene: it answers, and workLoop.ts holds the spot and starts the leg. It imports nothing
+// from workLoop.ts.
+
+// ========================================
+// IMPORTS
+// ========================================
+import { chooseNextSite, heldJobs } from './siteChoice';
+import { layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
+import { findHideSpot, type HideSpot, type RowCover } from './cover';
+import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
+import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { getRobotGem } from '../components/robot/gem/polygon';
+import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
+import { SLIDE_OUT_REACH_MAX, SWIM_SPEED } from '../constants';
+import type { Box } from '../types/Box';
+import type { Robot } from '../types/Robot';
+import type { Vec2 } from '../types/Vec2';
+
+// ========================================
+// TYPES
+// ========================================
+/** A site's runtime state: who holds it, and when its rest runs out. */
+export interface SiteSlot {
+  heldBy?: string;
+  readyAt: number;
+}
+
+/** A robot's kept spot and the row it is in. A cover spot carries its box at `hidden` in scene units and is held: the
+ *  box is what the search takes for the other robots in the same row (spec §7.1 A13). The edge carries none. */
+export interface HeldSpot {
+  spot: HideSpot;
+  row: RobotLayer;
+  box?: Box;
+}
+
+/** A spot search's answer and the box (relative to the robot's position) it placed. */
+export interface Found {
+  spot: HideSpot;
+  box: Box;
+}
+
+/** A site chosen: the site, its job, and the switch point of the leg to it when it is in the other row. */
+export interface Choice {
+  site: WorkSite;
+  job: Robot['job'];
+  point?: Vec2;
+}
+
+/** What the loop hands a choice: read only, read at the moment it is made. */
+export interface Ground {
+  /** Every eligible work site in the world, by actor id. */
+  sites: ReadonlyMap<string, WorkSite>;
+  siteState: ReadonlyMap<string, SiteSlot>;
+  /** Everything solid between the robot layers — what a layer switch must stay clear of. */
+  midground: readonly Box[];
+  /** What is solid in front of each robot row (cover.ts). */
+  cover: Readonly<Record<RobotLayer, RowCover>>;
+  /** Each robot's kept spot, by robot id. */
+  spots: ReadonlyMap<string, HeldSpot>;
+  /** The loop's clock, in seconds. */
+  now: () => number;
+  /** A uniform [0, 1) draw for chooseNextSite. */
+  rand: () => number;
+  /** The world's roster. */
+  robots: readonly Robot[];
+}
+
+// ========================================
+// THE ROBOT'S BOX
+// ========================================
+/** The body-scale dial RobotBody's audio memo computes. */
+export function bodyScaleOf(robot: Robot): number {
+  const octaveRange = robot.audioAttributes.octaveRange ?? robot.octaveRange;
+  return calculateBodyScale(octaveRange, bodyShapeFromAdsr(robot.audioAttributes.adsr).scale);
+}
+
+/** The robot's drawn box relative to its position, at its body scale and row `row`'s (its own by default; spec §1.3):
+ *  what the spot search places. Read when the spot is chosen (spec §7.1 A11). */
+function hideBoxOf(robot: Robot, row: RobotLayer = rowOfRobot(robot)): Box {
+  return robotBoxAt(getRobotGem(robot.gemSeed), bodyScaleOf(robot) * rowScale(row));
+}
+
+// ========================================
+// SITES
+// ========================================
+/** Whether the site is free at `t`: held by nobody, and its rest run out (a site never held is ready). */
+export function isReady(ground: Ground, siteId: string, t: number): boolean {
+  const slot = ground.siteState.get(siteId);
+  return !slot || (!slot.heldBy && t >= slot.readyAt);
+}
+
+/** The robot's switch point toward `destination` (a robot position), clear of `midground`, or null (layerSwitch.ts). */
+export function switchPointFor(robot: Robot, destination: Vec2, midground: readonly Box[]): Vec2 | null {
+  const gem = getRobotGem(robot.gemSeed);
+  return findLayerSwitchPoint(robot.position, destination, robotBoxAt(gem, bodyScaleOf(robot)), midground);
+}
+
+/**
+ * Whether the robot can reach the site: in its own layer always; in the other only when the leg
+ * to its park has a layer switch point (spec §1.10) — none, and the site is skipped this decision.
+ * A found point goes in `points`, so the leg uses the decision's answer.
+ */
+function reachable(ground: Ground, robot: Robot, site: WorkSite, points: Map<string, Vec2>): boolean {
+  if (layerOf(site) === rowOfRobot(robot)) return true;
+  const point = switchPointFor(robot, parkOf(robot, site), ground.midground);
+  if (point) points.set(site.id, point);
+  return point !== null;
+}
+
+/** `chooseNextSite` (its variety and keep-your-job rules) among `sites`, those `ready` accepts offered as ready. */
+export function chooseAmong(ground: Ground, robot: Robot, sites: WorkSite[], ready: (site: WorkSite) => boolean) {
+  return chooseNextSite({
+    robot: { id: robot.id, job: robot.job, centre: robotCentre(robot, getRobotGem(robot.gemSeed)) },
+    sites: sites.map((s) => ({ id: s.id, jobs: s.jobs, park: s.park, ready: ready(s) })),
+    heldJobs: heldJobs(ground.robots, robot.id),
+    rand: ground.rand,
+  });
+}
+
+/** A ready site among those the robot can reach (an Active robot's choice: no fit, no search). Null when none is. */
+export function chooseSite(ground: Ground, robot: Robot): Choice | null {
+  const t = ground.now();
+  const points = new Map<string, Vec2>();
+  const choice = chooseAmong(ground, robot, [...ground.sites.values()], (s) => isReady(ground, s.id, t) && reachable(ground, robot, s, points));
+  return choice && { site: ground.sites.get(choice.siteId)!, job: choice.job, point: points.get(choice.siteId) };
+}
+
+// ========================================
+// SPOTS
+// ========================================
+/** The boxes the spots held by robots other than `selfId` in row `row` cover (spec §1.4: the search's `taken`). Each
+ *  held spot's own row counts, not the row its robot is in now (one swimming to a site in the other row holds its
+ *  spot there). A robot gone from the roster holds nothing. */
+function takenIn(ground: Ground, row: RobotLayer, selfId: string): Box[] {
+  const taken: Box[] = [];
+  for (const [id, held] of ground.spots) {
+    if (id !== selfId && held.box && held.row === row && ground.robots.some((r) => r.id === id)) taken.push(held.box);
+  }
+  return taken;
+}
+
+/** The spot findHideSpot gives the robot in row `row` from `from` (a robot position), the other robots' spots in that row
+ *  taken (its own, if any, is not); with `otherWay`, the nearest cover the other way when there is one (spec §1.14). */
+function searchAt(ground: Ground, robot: Robot, from: Vec2, row: RobotLayer, otherWay = false): Found {
+  const box = hideBoxOf(robot, row);
+  return { spot: findHideSpot(ground.cover[row], box, from, takenIn(ground, row, robot.id), otherWay), box };
+}
+
+/** The spot the robot leaves for from where it is, in its own row: the swim off's (spec §1.13 step 3). `otherWay` is
+ *  the cue's draw, handed on by goHome (spec §1.14 step 4). */
+export const searchFrom = (ground: Ground, robot: Robot, otherWay = false): Found =>
+  searchAt(ground, robot, robot.position, rowOfRobot(robot), otherWay);
+
+/** The spot from `site`'s park, in the site's row, with the others' spots taken: where the slide out to that site starts
+ *  and ends (spec §1.6). */
+export const planFromPark = (ground: Ground, robot: Robot, site: WorkSite): Found =>
+  searchAt(ground, robot, parkOf(robot, site), layerOf(site));
+
+/** Where a slide out comes to rest (spec §1.14 step 3): `reach × SLIDE_OUT_REACH_MAX` of the way from `spot.short`
+ *  toward `park` (the site's park, planFromPark's `from`), pulled back along that line so the run past `short` is at
+ *  most `max(0, runSeconds × SWIM_SPEED − |short − hidden|)`: the slide `hidden` → rest over `runSeconds` is never
+ *  faster than a swim, unless `hidden` → `short` already was (it keeps `short`). `short` at the park gives `short`. The
+ *  line is not checked against cover past `short`, as no swim is. Pure: the loop and the sim share it. */
+export function slideRest(spot: Pick<HideSpot, 'hidden' | 'short'>, park: Vec2, reach: number, runSeconds: number): Vec2 {
+  const { hidden, short } = spot;
+  const dx = park.x - short.x;
+  const dy = park.y - short.y;
+  const length = Math.hypot(dx, dy);
+  const cap = Math.max(0, runSeconds * SWIM_SPEED - Math.hypot(short.x - hidden.x, short.y - hidden.y));
+  const past = Math.min(reach * SLIDE_OUT_REACH_MAX * length, cap);
+  if (past === 0) return { x: short.x, y: short.y };
+  return { x: short.x + (dx / length) * past, y: short.y + (dy / length) * past };
+}
+
+/** `found` as the robot's kept spot in row `row`: a cover one with its box at `hidden` (taken by the others' searches;
+ *  spec §7.1 A13), the edge with none, never held. */
+export function heldSpot(found: Found, row: RobotLayer): HeldSpot {
+  const { spot, box } = found;
+  const { hidden } = spot;
+  return spot.kind === 'cover'
+    ? { spot, row, box: { x0: hidden.x + box.x0, y0: hidden.y + box.y0, x1: hidden.x + box.x1, y1: hidden.y + box.y1 } }
+    : { spot, row };
+}

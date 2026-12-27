@@ -65,7 +65,7 @@ function makeRobot(id: string, overrides: Partial<Robot> = {}): Robot {
     shimmerSend: 0,
     doubleSend: 0,
     docking: DockingState.Active,
-    activity: 'exiting',
+    activity: 'emerging',
     batteryLevel: 100,
     audioMode: 'none',
     ...overrides,
@@ -337,18 +337,10 @@ describe('audioBudgetSystem', () => {
         batteries.map((batteryLevel, i) =>
           i < 4
             ? makeRobot(`r${i + 1}`, { batteryLevel })
-            : makeRobot(`r${i + 1}`, { batteryLevel, docking: DockingState.Docked, activity: 'charging', audioMode: 'mute' }),
+            : makeRobot(`r${i + 1}`, { batteryLevel, docking: DockingState.Docked, activity: 'offstage', audioMode: 'mute' }),
         ),
       );
       startAudioBudget();
-      // The work loop's part, which this test does not run (backlog 84: the dock mutes at 'charging', not at the
-      // Docked landing): a robot that lands Docked is put in its station, and one that lands Active leaves it.
-      const arriveAndLeave = (): void => {
-        for (const r of useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots) {
-          if (r.docking === DockingState.Docked && r.activity !== 'charging') update(r.id, { activity: 'charging' });
-          if (r.docking === DockingState.Active && r.activity === 'charging') update(r.id, { activity: 'exiting' });
-        }
-      };
 
       const writes: string[][] = [];
       let localeNotifications = 0;
@@ -360,7 +352,6 @@ describe('audioBudgetSystem', () => {
 
       for (let measure = 1; measure <= 200; measure++) {
         tickRobotLifecycle(DEFAULT_LOCALE_ID, measure);
-        arriveAndLeave();
       }
 
       unsubscribeAudio();
@@ -379,7 +370,7 @@ describe('audioBudgetSystem', () => {
       const finalRobots = useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots;
       sounding().forEach((id) => {
         const robot = finalRobots.find((r) => r.id === id)!;
-        expect(isRobotAudible(robot.audioMode, false, robot.docking, robot.activity)).toBe(true);
+        expect(isRobotAudible(robot.audioMode, false, robot.docking)).toBe(true);
       });
     });
   });
@@ -511,13 +502,12 @@ describe('audioBudgetSystem', () => {
     });
 
     it('at Full, docking a robot names it on the next reconcile where nothing stood by before', () => {
-      setRoster(roster(12));
+      // r4 is out at work when it docks ('transit'): the dock's silence begins at the dock (roadmap 107, §1.13).
+      setRoster(roster(12).map((r) => (r.id === 'r4' ? { ...r, activity: 'transit' as const } : r)));
       startAudioBudget();
       expect(engineStandBy).toHaveBeenLastCalledWith([]);
 
       landOnDocked(DEFAULT_LOCALE_ID, 'r4');
-      expect(engineStandBy).toHaveBeenLastCalledWith([]); // still swimming home (backlog 84)
-      update('r4', { activity: 'charging' }); // the work loop puts it in its station
 
       expect(engineStandBy).toHaveBeenLastCalledWith(['r4']);
       expect(engineSet).toHaveBeenLastCalledWith(ids12.filter((id) => id !== 'r4'));
@@ -527,7 +517,6 @@ describe('audioBudgetSystem', () => {
       setRoster(roster(12));
       startAudioBudget();
       landOnDocked(DEFAULT_LOCALE_ID, 'r4');
-      update('r4', { activity: 'charging' }); // in its station (backlog 84)
       engineSet.mockClear();
 
       landOnActive(DEFAULT_LOCALE_ID, 'r4');
@@ -572,9 +561,9 @@ describe('audioBudgetSystem', () => {
       setRoster(
         roster(12).map((r, i) =>
           i === 0
-            ? { ...r, docking: DockingState.Docked, activity: 'charging' as const }
+            ? { ...r, docking: DockingState.Docked, activity: 'offstage' as const }
             : i === 1
-              ? { ...r, docking: DockingState.Undocking, activity: 'charging' as const }
+              ? { ...r, docking: DockingState.Undocking, activity: 'offstage' as const }
               : r,
         ),
       );
@@ -586,7 +575,7 @@ describe('audioBudgetSystem', () => {
     });
 
     it('a soloed robot in the station sounds alone; the other docked robots are named, the solo-silenced ones are not', () => {
-      setRoster(roster(12).map((r, i) => (i < 3 ? { ...r, docking: DockingState.Docked, activity: 'charging' as const } : r)));
+      setRoster(roster(12).map((r, i) => (i < 3 ? { ...r, docking: DockingState.Docked, activity: 'offstage' as const } : r)));
       startAudioBudget();
 
       update('r2', { audioMode: 'solo' });
@@ -655,56 +644,67 @@ describe('audioBudgetSystem', () => {
     });
   });
 
-  // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the battery lands a robot on Docked while it is still
-  // swimming home; the dock's silence begins when it is in its station ('charging'). The key reads one bit of activity.
-  describe('a homebound Docked robot sounds until it is in its station (backlog 84)', () => {
-    const homebound = (activity: Robot['activity']): Robot[] =>
-      roster(12).map((r) => (r.id === 'r4' ? { ...r, docking: DockingState.Docked, activity } : r));
+  // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock. A Docked or
+  // Undocking robot is muted whatever it is doing, and the key reads no activity, so an activity move alone recomputes
+  // nothing.
+  describe("the dock's silence begins at the dock (roadmap 107, spec §1.13 step 2)", () => {
+    const ACTIVITIES = ['offstage', 'emerging', 'transit', 'working', 'waiting', 'powering-down', 'leaving'] as const;
+    const withR4 = (patch: Partial<Robot>): Robot[] => roster(12).map((r) => (r.id === 'r4' ? { ...r, ...patch } : r));
 
-    it('a Docked robot that is returning or entering is in the sounding set and not stood by', () => {
-      for (const activity of ['returning', 'entering'] as const) {
-        stopAudioBudget();
-        setRoster(homebound(activity));
-        startAudioBudget();
+    it('a Docked or Undocking robot is muted and out of the sounding set in every activity', () => {
+      for (const docking of [DockingState.Docked, DockingState.Undocking]) {
+        for (const activity of ACTIVITIES) {
+          stopAudioBudget();
+          setRoster(withR4({ docking, activity }));
+          startAudioBudget();
 
-        expect(sounding(), activity).toContain('r4');
-        expect(engineStandBy, activity).toHaveBeenLastCalledWith([]);
+          expect(engineStandBy, `${docking}/${activity}`).toHaveBeenLastCalledWith(['r4']);
+          expect(sounding(), `${docking}/${activity}`).not.toContain('r4');
+        }
       }
     });
 
-    it('its charging write stands it by and takes it out of the sounding set', () => {
-      setRoster(homebound('returning'));
+    it('a Docked robot still leaving is in mutedIds (stood by)', () => {
+      setRoster(withR4({ docking: DockingState.Docked, activity: 'leaving' }));
       startAudioBudget();
-      update('r4', { activity: 'entering' });
-      expect(sounding()).toContain('r4');
-
-      update('r4', { activity: 'charging' });
 
       expect(engineStandBy).toHaveBeenLastCalledWith(['r4']);
-      expect(sounding()).not.toContain('r4');
     });
 
-    it('leaving charging recomputes too: the robot sounds again', () => {
-      setRoster(homebound('charging'));
-      startAudioBudget();
-      expect(engineStandBy).toHaveBeenLastCalledWith(['r4']);
+    it('an Active or Recalled robot is heard in every activity, an Active one emerging (a missed cue) included', () => {
+      for (const docking of [DockingState.Active, DockingState.Recalled]) {
+        for (const activity of ACTIVITIES) {
+          stopAudioBudget();
+          setRoster(withR4({ docking, activity }));
+          startAudioBudget();
 
-      update('r4', { activity: 'exiting' });
-
-      expect(engineStandBy).toHaveBeenLastCalledWith([]);
-      expect(sounding()).toContain('r4');
+          expect(engineStandBy, `${docking}/${activity}`).toHaveBeenLastCalledWith([]);
+          expect(sounding(), `${docking}/${activity}`).toContain('r4');
+        }
+      }
     });
 
-    it('a change of activity that is not in or out of the station does not re-evaluate (transit to working)', () => {
-      setRoster(roster(12).map((r) => ({ ...r, activity: 'transit' as const })));
+    it('a soloed Docked robot sounds alone, whatever it is doing', () => {
+      for (const activity of ACTIVITIES) {
+        stopAudioBudget();
+        setRoster(withR4({ docking: DockingState.Docked, activity, audioMode: 'solo' }));
+        startAudioBudget();
+
+        expect(sounding(), activity).toEqual(['r4']);
+      }
+    });
+
+    it('the key does not change on an activity move alone, docked or out', () => {
+      setRoster(withR4({ docking: DockingState.Docked, activity: 'working' }));
       startAudioBudget();
       vi.mocked(isRobotAudible).mockClear();
       engineSet.mockClear();
       engineStandBy.mockClear();
 
+      for (const activity of ['powering-down', 'leaving', 'offstage', 'emerging', 'transit'] as const) update('r4', { activity });
       update('r1', { activity: 'working' });
-      update('r2', { activity: 'waiting' });
-      update('r1', { activity: 'returning' });
+      update('r2', { activity: 'emerging' });
+      update('r1', { activity: 'offstage' });
 
       expect(isRobotAudible).not.toHaveBeenCalled();
       expect(engineSet).not.toHaveBeenCalled();
@@ -732,7 +732,7 @@ describe('audioBudgetSystem', () => {
     });
 
     it('does not push a highlighted robot in its station', () => {
-      setRoster([makeRobot('a'), makeRobot('h', { audioMode: 'highlight', docking: DockingState.Docked, activity: 'charging' })]);
+      setRoster([makeRobot('a'), makeRobot('h', { audioMode: 'highlight', docking: DockingState.Docked, activity: 'offstage' })]);
       startAudioBudget();
 
       expect(lastHighlight()).toEqual([]);
@@ -742,7 +742,7 @@ describe('audioBudgetSystem', () => {
       setRoster([makeRobot('a'), makeRobot('h', { audioMode: 'highlight' })]);
       startAudioBudget();
 
-      update('h', { docking: DockingState.Docked, activity: 'charging' });
+      update('h', { docking: DockingState.Docked, activity: 'offstage' });
       expect(lastHighlight()).toEqual([]);
 
       update('h', { docking: DockingState.Active });
@@ -872,7 +872,7 @@ describe('audioBudgetSystem', () => {
     const setWorld = (robots: Robot[], song?: SongState): void =>
       useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots, ...(song ? { song } : {}) } } });
     const setSong = (song: SongState): void => useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, { song });
-    const HOME = { docking: DockingState.Docked, activity: 'charging' as const };
+    const HOME = { docking: DockingState.Docked, activity: 'offstage' as const };
 
     beforeEach(() => {
       useAudioStore.setState({ robotLoad: 0.2 }); // 4 slots
@@ -888,7 +888,7 @@ describe('audioBudgetSystem', () => {
       // The bar line as the tick writes it: the new section, then the group in front landing Active and leaving its
       // stations, one robot at a time.
       setSong(sectionOf(front, behind));
-      for (const id of front) update(id, { docking: DockingState.Active, activity: 'exiting' });
+      for (const id of front) update(id, { docking: DockingState.Active, activity: 'emerging' });
 
       expect(sounding()).toEqual(['b1', ...front]);
       expect(engineStandBy).toHaveBeenLastCalledWith(['b2', 'b3', 'b4']);
@@ -965,7 +965,7 @@ describe('audioBudgetSystem', () => {
     const setWorld = (robots: Robot[], song?: SongState): void =>
       useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots, ...(song ? { song } : {}) } } });
     const setSong = (song: SongState): void => useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, { song });
-    const HOME = { docking: DockingState.Docked, activity: 'charging' as const };
+    const HOME = { docking: DockingState.Docked, activity: 'offstage' as const };
 
     beforeEach(() => {
       useAudioStore.setState({ robotLoad: 0.2 }); // 4 slots
@@ -988,7 +988,7 @@ describe('audioBudgetSystem', () => {
       startAudioBudget();
       expect(sounding()).toEqual(auto);
 
-      update('t', { docking: DockingState.Active, activity: 'exiting' });
+      update('t', { docking: DockingState.Active, activity: 'emerging' });
 
       expect(sounding()).toEqual(['a1', 'a2', 'a3', 't']);
     });

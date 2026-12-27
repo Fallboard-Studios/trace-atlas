@@ -8,6 +8,7 @@ import { GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalett
 import { facetPaths, linesPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
+import { POWER_FACET_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 
 // ========================================
 // TYPES
@@ -50,6 +51,10 @@ interface RobotGemProps {
   orbiters: RobotGemOrbiters;
   /** The gradient halo behind the Mids (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.4). */
   halo: RobotGemHalo;
+  /** The world body, which has a power handle (usePowerMotion, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4): each
+   *  bevelled part draws a flat underlay beneath its facets, the facets read the facet power level and the lights the
+   *  light power level. Cards and the avatar leave it off and draw as before. */
+  power?: boolean;
   /** Forwarded to the root `g.gem` — the `useOrbiterMotion` hook's GSAP scope (Task 8). */
   ref?: Ref<SVGGElement>;
 }
@@ -67,7 +72,11 @@ const r2 = (n: number) => Number(n.toFixed(2));
 const points = (pts: readonly GemPoint[]) => pts.map(([x, y]) => `${r2(x)},${r2(y)}`).join(' ');
 const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 
-function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWidth, strip }: {
+/** A power body's facets and lights read the power tween's two levels (usePowerMotion), 1 when it has written none. */
+const FACET_POWER_STYLE = { opacity: `var(${POWER_FACET_VAR}, 1)` };
+const LIGHT_POWER_STYLE = { opacity: `var(${POWER_LIGHT_VAR}, 1)` };
+
+function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWidth, strip, power }: {
   part: GemPart;
   paint: GemPartPaint;
   className: string;
@@ -76,13 +85,24 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
   lineWidth: number;
   /** The lit centre stroke in `palette.light`, ⅓ of the line's width. */
   strip?: { opacity: number; color: string };
+  /** The world body (it has a power handle): a flat underlay beneath the facets, and the power levels read. */
+  power?: boolean;
 }) {
   const { pts, inner } = part;
   const lines = linesPath(part.lines);
+  const lights = part.lights.map(([x, y], i) => (
+    <g key={i} className="gem__light" opacity={lightOpacity}>
+      <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R} fill={lightColor} opacity={LIGHT_HALO_OPACITY} />
+      <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R} fill={lightColor} />
+    </g>
+  ));
   // Merged paths, not one element per facet/line: the moving robot layer re-rasterizes every
   // child each frame, so its cost tracks element count (docs/PERFORMANCE.md, Phase 39 Task 9).
   return (
     <g className={`gem__part ${className}`.trim()} transform={`translate(${r2(part.x)} ${r2(part.y)})`}>
+      {/* The power body's underlay (Task 24h): the outline in the face colour, hidden while the facets are opaque.
+          As the power tween lowers their opacity each facet blends toward it, which flattens the bevel. */}
+      {power && <polygon className="gem__underlay" points={points(pts)} fill={paint.face} />}
       {facetPaths(pts, inner, paint.facets).map(({ fill, d }) => (
         <path
           key={fill}
@@ -92,6 +112,7 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
           stroke={paint.stroke}
           strokeWidth={FACET_STROKE_WIDTH}
           strokeLinejoin="round"
+          style={power ? FACET_POWER_STYLE : undefined}
         />
       ))}
       <polygon className="gem__face" points={points(inner)} fill={paint.face} />
@@ -118,12 +139,13 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
           strokeLinejoin="round"
         />
       )}
-      {part.lights.map(([x, y], i) => (
-        <g key={i} className="gem__light" opacity={lightOpacity}>
-          <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R} fill={lightColor} opacity={LIGHT_HALO_OPACITY} />
-          <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R} fill={lightColor} />
+      {power && lights.length > 0 ? (
+        <g className="gem__lights" style={LIGHT_POWER_STYLE}>
+          {lights}
         </g>
-      ))}
+      ) : (
+        lights
+      )}
     </g>
   );
 }
@@ -134,12 +156,13 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
  * `useOrbiterMotion`'s GSAP `gsap.set` is the only writer of position, scale, opacity and display
  * (the attach/detach flight).
  */
-function OrbiterCopy({ gem, palette, orbiters, corner, motion }: {
+function OrbiterCopy({ gem, palette, orbiters, corner, motion, power }: {
   gem: RobotGemGeometry;
   palette: GemPalette;
   orbiters: RobotGemOrbiters;
   corner: number;
   motion: boolean;
+  power?: boolean;
 }) {
   const part = gem.orbiters[corner];
   const cx = r2(part.x + part.w / 2);
@@ -154,6 +177,7 @@ function OrbiterCopy({ gem, palette, orbiters, corner, motion }: {
           className=""
           lineWidth={ORBITER_LINE_WIDTH}
           strip={{ opacity: ORBITER_STRIP_OPACITY, color: palette.light }}
+          power={power}
         />
       </g>
     </g>
@@ -218,7 +242,7 @@ function HaloLayer({ cx, cy, halo }: { cx: number; cy: number; halo: RobotGemHal
  * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). No SVG
  * filter anywhere: the trails are plain linear gradients (spec Assumption 5).
  */
-export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, ref }: RobotGemProps) {
+export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, power, ref }: RobotGemProps) {
   const cx = gemWidth(gem) / 2;
   const cy = GEM_CANVAS_H / 2;
   const { backing } = gem;
@@ -242,6 +266,7 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
         className="gem__mid gem__mid--left"
         lineWidth={BODY_LINE_WIDTH}
         strip={{ opacity: BODY_STRIP_OPACITY, color: palette.light }}
+        power={power}
       />
       <BevelledPart
         part={gem.midRight}
@@ -249,13 +274,14 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
         className="gem__mid gem__mid--right"
         lineWidth={BODY_LINE_WIDTH}
         strip={{ opacity: BODY_STRIP_OPACITY, color: palette.light }}
+        power={power}
       />
       {orbiters.motion
         ? ALL_CORNERS.map((corner) => (
-            <OrbiterCopy key={ORBITER_CORNERS[corner]} gem={gem} palette={palette} orbiters={orbiters} corner={corner} motion />
+            <OrbiterCopy key={ORBITER_CORNERS[corner]} gem={gem} palette={palette} orbiters={orbiters} corner={corner} motion power={power} />
           ))
         : shownCorners.map((corner) => (
-            <OrbiterCopy key={ORBITER_CORNERS[corner]} gem={gem} palette={palette} orbiters={orbiters} corner={corner} motion={false} />
+            <OrbiterCopy key={ORBITER_CORNERS[corner]} gem={gem} palette={palette} orbiters={orbiters} corner={corner} motion={false} power={power} />
           ))}
       <BevelledPart
         part={gem.top}
@@ -265,6 +291,7 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
         lightColor={palette.light}
         lineWidth={BODY_LINE_WIDTH}
         strip={{ opacity: BODY_STRIP_OPACITY, color: palette.light }}
+        power={power}
       />
     </g>
   );

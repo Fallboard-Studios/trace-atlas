@@ -877,8 +877,8 @@ describe('buildHudLines — the song in the theme s bands (CHORD_GRAMMAR Task 32
 describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
   const at00 = { seed: 'bravo', x: 0, y: 0 };
   const OUT = { docking: 'active', activity: 'working' } as const;
-  const HOME = { docking: 'docked', activity: 'charging' } as const;
-  type Row = { id: string; name: string; companyId?: string; docking: 'active' | 'docked'; activity: 'working' | 'charging' };
+  const HOME = { docking: 'docked', activity: 'offstage' } as const;
+  type Row = { id: string; name: string; companyId?: string; docking: 'active' | 'docked'; activity: 'working' | 'offstage' };
   const robot = (name: string, companyId: string | undefined, state: typeof OUT | typeof HOME = OUT): Row =>
     ({ id: `id-${name}`, name, companyId, ...state });
   const seatsOf = (robots: Row[] | undefined) =>

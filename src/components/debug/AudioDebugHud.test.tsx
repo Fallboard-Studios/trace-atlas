@@ -257,7 +257,7 @@ describe('AudioDebugHud', () => {
     const seatsText = (container: HTMLElement) =>
       [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('seats'));
     const member = (id: string, name: string, docking: 'active' | 'docked' = 'active') =>
-      ({ id, name, companyId: 'c1', docking, activity: docking === 'active' ? 'working' : 'charging' });
+      ({ id, name, companyId: 'c1', docking, activity: docking === 'active' ? 'working' : 'offstage' });
 
     beforeEach(() => {
       useAttenuationStyleStore.setState({ attenuationStyles: [{ ...DEFAULT_PELAGOS }], currentAttenuationStyleId: DEFAULT_PELAGOS.id });
@@ -275,7 +275,7 @@ describe('AudioDebugHud', () => {
       const { container } = render(<AudioDebugHud />);
       expect(seatsText(container)).toBe('seats Solar Seeker L · Glass Pilot 2');
       act(() => {
-        useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'r1', { docking: 'docked', activity: 'charging' });
+        useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'r1', { docking: 'docked', activity: 'offstage' });
       });
       expect(seatsText(container)).toBe('seats Glass Pilot L');
     });

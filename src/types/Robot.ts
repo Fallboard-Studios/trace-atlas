@@ -37,12 +37,13 @@ export const JobType = {
 export type JobType = (typeof JobType)[keyof typeof JobType];
 
 /**
- * The work loop's live visual state (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.2). Never replayed. Audio reads one
- * thing from it, whether the robot is in its station (`'charging'`): the dock's silence begins there, not at the
- * Docked landing (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3, robotAudibility.ts's isDockMuted). The docking
- * machine never reads it. Stored on `Robot.activity`.
+ * The work loop's live visual state (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.2). Never replayed. The dock's silence
+ * does not read it: it begins at the Docked landing (roadmap 107, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2,
+ * robotAudibility.ts's isDockMuted). The docking machine never reads it. Stored on `Robot.activity`. `'powering-down'`
+ * is a robot going home that has stopped working or moving: its pause, then its power-down (§1.13 step 3).
  */
-export type RobotActivity = 'charging' | 'exiting' | 'transit' | 'working' | 'waiting' | 'returning' | 'entering';
+export type RobotActivity =
+  | 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'powering-down' | 'leaving';
 
 /**
  * Oscillator waveform shapes for timbral variety
@@ -248,8 +249,10 @@ export interface Robot {
   docking: DockingState;
   /**
    * Measure at which an Undocking/Recalled hold ends and the robot lands on
-   * Active/Docked. Undefined when docking is Docked or Active (no hold in
-   * progress). Set by robotSystems.ts's song step when the robot begins undocking or is recalled.
+   * Active/Docked. Undefined when docking is Active (no hold in progress). Docked,
+   * it is kept: the bar line the robot was due to dock on, which the stage cues time its
+   * going home from (roadmap 107 Task 24j1); no deadline, written over when it
+   * begins undocking. Set by robotSystems.ts's song step when the robot begins undocking or is recalled.
    */
   dockingHoldUntilMeasure?: number;
   /** 0-100, fractional. A gauge (docs/specs/SONG_FORM.md §1.11): falls while out, toward 10 on the bar line after
@@ -271,10 +274,9 @@ export interface Robot {
    *  hosts it. Undefined until the first site. Not cleared on the way home — stale while charging,
    *  and heldJobs ignores it there. */
   job?: JobType;
-  /** The work loop's visual state (spec §1.2). Set at spawn from `docking` (Docked → 'charging',
-   *  Active → 'exiting'), the work loop's from then on. Live only — never replayed. Audibility reads
-   *  whether it is `'charging'` (in the station, where the dock's silence begins; isDockMuted); the
-   *  docking machine never reads it. */
+  /** The work loop's visual state (spec §1.2). Set at spawn from `docking` (Docked → 'offstage',
+   *  Active → 'emerging'), the work loop's from then on. Live only — never replayed. Neither
+   *  audibility (isDockMuted reads the docking alone) nor the docking machine reads it. */
   activity: RobotActivity;
   /** The station the robot is in, heading to, or last left (spec §1.6). Assigned at locale load. */
   stationId?: string;

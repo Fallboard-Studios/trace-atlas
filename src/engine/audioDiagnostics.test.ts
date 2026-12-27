@@ -97,7 +97,7 @@ type FakeRobot = {
   id: string;
   audioMode?: 'none' | 'solo' | 'mute' | 'highlight';
   docking?: 'active' | 'recalled' | 'docked' | 'undocking';
-  activity?: 'charging' | 'exiting' | 'transit' | 'working' | 'waiting' | 'returning' | 'entering';
+  activity?: 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'powering-down' | 'leaving';
   /** docs/tasks/LFO_BANK.md Task 8 — Robot.lfoLinks itself arrives in Task 9; until then this is a
    *  test-only shape, read defensively by readLfoLinkCounts the same way it will once the real field exists. */
   lfoLinks?: Record<string, { lane: string | null; depth: number }>;
@@ -291,20 +291,21 @@ describe('audioDiagnostics runtime', () => {
       expect(audible()).toEqual({ audibleRobots: 2, totalRobots: 5 });
     });
 
-    // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins at 'charging'.
-    it('counts a Docked robot on its way home, and not one charging in its station', () => {
+    // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock.
+    it('counts a Recalled robot on its way home, and not a Docked or Undocking one whatever it is doing', () => {
       fakeLocales = {
         L1: {
           robots: [
-            { id: 'r', audioMode: 'none', docking: 'docked', activity: 'returning' },
-            { id: 'e', audioMode: 'none', docking: 'docked', activity: 'entering' },
-            { id: 'c', audioMode: 'none', docking: 'docked', activity: 'charging' },
-            { id: 'u', audioMode: 'none', docking: 'undocking', activity: 'charging' },
+            { id: 'r', audioMode: 'none', docking: 'recalled', activity: 'leaving' },
+            { id: 'l', audioMode: 'none', docking: 'docked', activity: 'leaving' },
+            { id: 'e', audioMode: 'none', docking: 'docked', activity: 'powering-down' },
+            { id: 'c', audioMode: 'none', docking: 'docked', activity: 'offstage' },
+            { id: 'u', audioMode: 'none', docking: 'undocking', activity: 'emerging' },
             { id: 'a', audioMode: 'none', docking: 'active', activity: 'transit' },
           ],
         },
       };
-      expect(audible()).toEqual({ audibleRobots: 3, totalRobots: 5 });
+      expect(audible()).toEqual({ audibleRobots: 2, totalRobots: 6 });
     });
 
     it('reads 0 of the roster when every robot is muted', () => {

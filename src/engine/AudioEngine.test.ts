@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, MAX_POLYPHONY, MIN_LEAD, MIN_SOUNDING_SECONDS, STATION_FADE_RECOVER_SECONDS } from '../constants';
+import { JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, MAX_POLYPHONY, MIN_LEAD, MIN_SOUNDING_SECONDS, EXIT_FADE_RECOVER_SECONDS } from '../constants';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
 
@@ -342,9 +342,10 @@ import { spellOf } from './songForm';
  * reserveVoice's adsr parameter is required (Roadmap Phase 9), so every call needs one. */
 const TEST_ADSR = { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 };
 
-/** The activity a test robot rests in for its docking state: in its station ('charging') when Docked or Undocking, out
- *  at work otherwise. The dock's silence begins in the station (backlog 84), so a fixture names where the robot is. */
-const restingActivity = (docking: string): string => (docking === 'docked' || docking === 'undocking' ? 'charging' : 'transit');
+/** The activity a test robot rests in for its docking state: in its station ('offstage') when Docked or Undocking, out
+ *  at work otherwise. The dock's silence reads the docking alone (roadmap 107, §1.13 step 2); the fixture keeps a
+ *  robot whole. */
+const restingActivity = (docking: string): string => (docking === 'docked' || docking === 'undocking' ? 'offstage' : 'transit');
 
 describe('AudioEngine.reReserveVoice', () => {
   afterEach(() => {
@@ -1500,18 +1501,17 @@ describe('AudioEngine - audioMode enforcement (solo/mute/highlight)', () => {
       expect(recalled).toBeDefined();
     });
 
-    // Backlog 84 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.3): the dock's silence begins when the robot is in its
-    // station ('charging'), not at the battery's Docked landing, which comes while it is still swimming home.
-    it('a Docked robot on its way home triggers; a Docked or Undocking one that is charging does not', async () => {
+    // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock.
+    it('a Recalled robot on its way home triggers; a Docked or Undocking one does not, whatever it is doing', async () => {
       const at = (id: string, docking: string, activity: string) => ({ ...robotAt(id, 'none', docking), activity });
-      const [returning, entering, charging, undockingCharging, active] = await velocities(
-        [at('r', 'docked', 'returning'), at('e', 'docked', 'entering'), at('c', 'docked', 'charging'), at('u', 'undocking', 'charging'), at('a', 'active', 'transit')],
-        [{ robotId: 'r', note: 'C9' }, { robotId: 'e', note: 'D9' }, { robotId: 'c', note: 'E9' }, { robotId: 'u', note: 'F9' }, { robotId: 'a', note: 'G9' }],
+      const [recalled, dockedLeaving, charging, undockingEmerging, active] = await velocities(
+        [at('r', 'recalled', 'leaving'), at('l', 'docked', 'leaving'), at('c', 'docked', 'offstage'), at('u', 'undocking', 'emerging'), at('a', 'active', 'transit')],
+        [{ robotId: 'r', note: 'C9' }, { robotId: 'l', note: 'D9' }, { robotId: 'c', note: 'E9' }, { robotId: 'u', note: 'F9' }, { robotId: 'a', note: 'G9' }],
       );
-      expect(returning).toBe(0.8);
-      expect(entering).toBe(0.8);
+      expect(recalled).toBe(0.8);
+      expect(dockedLeaving).toBeUndefined();
       expect(charging).toBeUndefined();
-      expect(undockingCharging).toBeUndefined();
+      expect(undockingEmerging).toBeUndefined();
       expect(active).toBe(0.8);
     });
 
@@ -1807,7 +1807,7 @@ describe('AudioEngine - Motif Group Accent', () => {
       state: 'idle' as const,
       direction: 'right' as const,
       docking: 'active' as const,
-      activity: 'exiting' as const,
+      activity: 'emerging' as const,
       batteryLevel: 100,
     };
   }
@@ -2049,7 +2049,7 @@ describe('AudioEngine.registerRobotMelody — Click Track override', () => {
       state: 'idle' as const,
       direction: 'right' as const,
       docking: 'active' as const,
-      activity: 'exiting' as const,
+      activity: 'emerging' as const,
       batteryLevel: 100,
     };
   }
@@ -2519,7 +2519,7 @@ describe('AudioEngine.setHighlightedRobots — the Highlight dip is one bus-gain
 // Play until in the Station T7 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): a homebound robot's bus ramps to silence
 // over the fade it was given, and stays silent once the fade has run its course (the fade factor in busGainTarget). The
 // Tone mock's now() is 0, so a fade ending at or before 0 has completed and one ending after 0 is live.
-describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fade', () => {
+describe('AudioEngine.scheduleExitFade / cancelExitFade — the station fade', () => {
   type BusGain = { gain: { value: number; rampTo?: ReturnType<typeof vi.fn> } };
   const layered: any[] = [{ type: 'sine', gain: 0.8, detune: 0, phase: 0 }];
 
@@ -2549,7 +2549,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
 
     tick.seconds = 0.137;
     try {
-      AudioEngine.scheduleStationFade('home', 3.25, 1.5);
+      AudioEngine.scheduleExitFade('home', 3.25, 1.5);
     } finally {
       tick.seconds = undefined;
     }
@@ -2564,7 +2564,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     await reserveWithBus(AudioEngine, 'home', 0.55);
     other.gain.rampTo = vi.fn();
 
-    AudioEngine.scheduleStationFade('home', 3.25, 1.5);
+    AudioEngine.scheduleExitFade('home', 3.25, 1.5);
 
     expect(other.gain.rampTo).not.toHaveBeenCalled();
   });
@@ -2573,7 +2573,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
 
-    expect(() => AudioEngine.scheduleStationFade('voiceless', -2, 1)).not.toThrow();
+    expect(() => AudioEngine.scheduleExitFade('voiceless', -2, 1)).not.toThrow();
     AudioEngine.reserveVoice('voiceless', layered as any, TEST_ADSR, undefined, undefined, undefined, 0.8);
 
     expect(await lastBuiltBusGain()).toBe(0);
@@ -2585,7 +2585,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
     const other = await reserveWithBus(AudioEngine, 'other', 0.55);
 
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
     AudioEngine.updateRobotMasterVolume('home', 0.4);
     AudioEngine.updateRobotMasterVolume('other', 0.4);
 
@@ -2596,7 +2596,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
   it('the fade has completed at its end exactly (inclusive)', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
-    AudioEngine.scheduleStationFade('home', -1, 1); // end = 0 = now
+    AudioEngine.scheduleExitFade('home', -1, 1); // end = 0 = now
 
     AudioEngine.reserveVoice('home', layered as any, TEST_ADSR, undefined, undefined, undefined, 0.8);
 
@@ -2670,7 +2670,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     it('half-way through: built at half its Volume, ramping to 0 from now by the same end', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
-      AudioEngine.scheduleStationFade('home', -1, 2); // start -1, end 1; Tone.now() is 0
+      AudioEngine.scheduleExitFade('home', -1, 2); // start -1, end 1; Tone.now() is 0
 
       const bus = await reserveRamping(AudioEngine, 'home', 0.8);
 
@@ -2681,7 +2681,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     it('a quarter of the way: built at three quarters', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
-      AudioEngine.scheduleStationFade('home', -0.5, 2); // end 1.5
+      AudioEngine.scheduleExitFade('home', -0.5, 2); // end 1.5
 
       const bus = await reserveRamping(AudioEngine, 'home', 0.8);
 
@@ -2692,7 +2692,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     it('before the ramp starts (a fade scheduled ahead, inside the lookahead): built at its Volume, ramping from the start', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
-      AudioEngine.scheduleStationFade('home', 0.25, 2); // start 0.25, after now
+      AudioEngine.scheduleExitFade('home', 0.25, 2); // start 0.25, after now
 
       const bus = await reserveRamping(AudioEngine, 'home', 0.8);
 
@@ -2703,7 +2703,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     it('after the end: built at 0, with no ramp', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
-      AudioEngine.scheduleStationFade('home', -2, 1);
+      AudioEngine.scheduleExitFade('home', -2, 1);
 
       const bus = await reserveRamping(AudioEngine, 'home', 0.8);
 
@@ -2718,8 +2718,8 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       expect(await lastBuiltBusGain()).toBe(robotBusGain(0.8));
       expect(plain.gain.rampTo).not.toHaveBeenCalled();
 
-      AudioEngine.scheduleStationFade('home', -1, 2);
-      AudioEngine.cancelStationFade('home');
+      AudioEngine.scheduleExitFade('home', -1, 2);
+      AudioEngine.cancelExitFade('home');
       const home = await reserveRamping(AudioEngine, 'home', 0.8);
       expect(await lastBuiltBusGain()).toBe(robotBusGain(0.8));
       expect(home.gain.rampTo).not.toHaveBeenCalled();
@@ -2728,7 +2728,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     it('a bus that cannot ramp (the shared stub) is left at its built level, never cut to 0', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
-      AudioEngine.scheduleStationFade('home', -1, 2);
+      AudioEngine.scheduleExitFade('home', -1, 2);
 
       const bus = await reserveWithBus(AudioEngine, 'home', 0.8);
 
@@ -2739,15 +2739,15 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     it('a Volume write after the rebuild leaves the continued ramp alone, and the cancel returns to that Volume', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
-      AudioEngine.scheduleStationFade('home', -1, 2);
+      AudioEngine.scheduleExitFade('home', -1, 2);
       const bus = await reserveRamping(AudioEngine, 'home', 0.8);
       bus.gain.rampTo.mockClear();
 
       AudioEngine.updateRobotMasterVolume('home', 0.4);
       expect(bus.gain.rampTo).not.toHaveBeenCalled();
 
-      AudioEngine.cancelStationFade('home');
-      expect(bus.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.4), STATION_FADE_RECOVER_SECONDS, 0]]);
+      AudioEngine.cancelExitFade('home');
+      expect(bus.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.4), EXIT_FADE_RECOVER_SECONDS, 0]]);
     });
   });
 
@@ -2755,7 +2755,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
     await reserveWithBus(AudioEngine, 'home', 0.55);
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
 
     AudioEngine.releaseVoice('home');
     AudioEngine.reserveVoice('home', layered as any, TEST_ADSR, undefined, undefined, undefined, 0.8);
@@ -2769,42 +2769,42 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
     AudioEngine.setHighlightedRobots(['h']);
 
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
     AudioEngine.updateRobotMasterVolume('home', 0.4);
 
     expect(home.gain.value).toBe(0);
   });
 
-  it('cancelStationFade ramps the bus back to its target over STATION_FADE_RECOVER_SECONDS, from now', async () => {
+  it('cancelExitFade ramps the bus back to its target over EXIT_FADE_RECOVER_SECONDS, from now', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
     AudioEngine.updateRobotMasterVolume('home', 0.4); // at 0 under the completed fade; the cancel returns to 0.4
     home.gain.rampTo = vi.fn();
 
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
 
     // Timed at now, explicitly (the mocked Tone.now() is 0): an untimed ramp inside a Transport callback is what Tone
     // warns about, and landOnActive's tick stays on "now" by decision (robotSystems.ts startRobotLifecycle).
-    expect(home.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.4), STATION_FADE_RECOVER_SECONDS, 0]]);
+    expect(home.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.4), EXIT_FADE_RECOVER_SECONDS, 0]]);
   });
 
-  it('cancelStationFade given a time (a Transport tick\'s) ramps back from that time, over the whole recovery', async () => {
+  it('cancelExitFade given a time (a Transport tick\'s) ramps back from that time, over the whole recovery', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
     home.gain.rampTo = vi.fn();
 
-    tick.seconds = 0.137; // a tick length is known: the ramp still lasts STATION_FADE_RECOVER_SECONDS, not one tick
+    tick.seconds = 0.137; // a tick length is known: the ramp still lasts EXIT_FADE_RECOVER_SECONDS, not one tick
     try {
-      AudioEngine.cancelStationFade('home', 3.5);
+      AudioEngine.cancelExitFade('home', 3.5);
     } finally {
       tick.seconds = undefined;
     }
 
-    expect(home.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.55), STATION_FADE_RECOVER_SECONDS, 3.5]]);
+    expect(home.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.55), EXIT_FADE_RECOVER_SECONDS, 3.5]]);
   });
 
   it('the cancel\'s target keeps the Highlight dip on a robot outside the live set', async () => {
@@ -2812,23 +2812,23 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
     AudioEngine.setHighlightedRobots(['h']);
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
     home.gain.rampTo = vi.fn();
 
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
 
     expect(home.gain.rampTo.mock.calls).toHaveLength(1);
     expect(home.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.55) * HIGHLIGHT_DIP_GAIN, 12);
-    expect(home.gain.rampTo.mock.calls[0].slice(1)).toEqual([STATION_FADE_RECOVER_SECONDS, 0]);
+    expect(home.gain.rampTo.mock.calls[0].slice(1)).toEqual([EXIT_FADE_RECOVER_SECONDS, 0]);
   });
 
   it('after a cancel the fade is gone: a Volume write and a rebuilt voice are at their Volume again', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
 
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
     AudioEngine.updateRobotMasterVolume('home', 0.4);
     expect(home.gain.value).toBe(robotBusGain(0.4));
 
@@ -2837,28 +2837,28 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     expect(await lastBuiltBusGain()).toBe(robotBusGain(0.8));
   });
 
-  it('cancelStationFade with no fade live writes nothing, and a second cancel writes nothing', async () => {
+  it('cancelExitFade with no fade live writes nothing, and a second cancel writes nothing', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
     home.gain.rampTo = vi.fn();
 
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
     expect(home.gain.rampTo).not.toHaveBeenCalled();
 
-    AudioEngine.scheduleStationFade('home', -2, 1);
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.scheduleExitFade('home', -2, 1);
+    AudioEngine.cancelExitFade('home');
     home.gain.rampTo.mockClear();
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
     expect(home.gain.rampTo).not.toHaveBeenCalled();
   });
 
-  it('cancelStationFade on a robot with no voice forgets the fade without throwing', async () => {
+  it('cancelExitFade on a robot with no voice forgets the fade without throwing', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
-    AudioEngine.scheduleStationFade('voiceless', -2, 1);
+    AudioEngine.scheduleExitFade('voiceless', -2, 1);
 
-    expect(() => AudioEngine.cancelStationFade('voiceless')).not.toThrow();
+    expect(() => AudioEngine.cancelExitFade('voiceless')).not.toThrow();
     AudioEngine.reserveVoice('voiceless', layered as any, TEST_ADSR, undefined, undefined, undefined, 0.8);
     expect(await lastBuiltBusGain()).toBe(robotBusGain(0.8));
   });
@@ -2867,13 +2867,13 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-    AudioEngine.scheduleStationFade('home', -2, 1);
-    AudioEngine.scheduleStationFade('other', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('other', -2, 1);
 
     AudioEngine.killAll();
 
     home.gain.rampTo = vi.fn();
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
     expect(home.gain.rampTo).not.toHaveBeenCalled();
     AudioEngine.reserveVoice('other', layered as any, TEST_ADSR, undefined, undefined, undefined, 0.8);
     expect(await lastBuiltBusGain()).toBe(robotBusGain(0.8));
@@ -2881,23 +2881,23 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
 
   // Task 8 (§1.5): a bus-gain write that lands during the ramp re-issues it from the write's time to the same end, so
   // no Volume or Highlight write mid-fade raises the bus; the write's Volume is still kept for the cancel.
-  it('hasStationFade reads the record: set by the schedule (voice or none), kept through a released voice, gone at the cancel and at killAll', async () => {
+  it('hasExitFade reads the record: set by the schedule (voice or none), kept through a released voice, gone at the cancel and at killAll', async () => {
     const { AudioEngine } = await import('./AudioEngine');
     await AudioEngine.start();
-    expect(AudioEngine.hasStationFade('home')).toBe(false);
+    expect(AudioEngine.hasExitFade('home')).toBe(false);
 
-    AudioEngine.scheduleStationFade('home', 0, 2); // no voice: recorded only
-    expect(AudioEngine.hasStationFade('home')).toBe(true);
-    expect(AudioEngine.hasStationFade('other')).toBe(false);
-    AudioEngine.cancelStationFade('home');
-    expect(AudioEngine.hasStationFade('home')).toBe(false);
+    AudioEngine.scheduleExitFade('home', 0, 2); // no voice: recorded only
+    expect(AudioEngine.hasExitFade('home')).toBe(true);
+    expect(AudioEngine.hasExitFade('other')).toBe(false);
+    AudioEngine.cancelExitFade('home');
+    expect(AudioEngine.hasExitFade('home')).toBe(false);
 
     await reserveWithBus(AudioEngine, 'home', 0.55);
-    AudioEngine.scheduleStationFade('home', -2, 1); // completed
+    AudioEngine.scheduleExitFade('home', -2, 1); // completed
     AudioEngine.releaseVoice('home');
-    expect(AudioEngine.hasStationFade('home')).toBe(true);
+    expect(AudioEngine.hasExitFade('home')).toBe(true);
     AudioEngine.killAll();
-    expect(AudioEngine.hasStationFade('home')).toBe(false);
+    expect(AudioEngine.hasExitFade('home')).toBe(false);
   });
 
   describe('a bus-gain write during the fade leaves the bus to its ramp (review F1: no ramp point per swell tick)', () => {
@@ -2905,7 +2905,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
       const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-      AudioEngine.scheduleStationFade('home', 0, 2);
+      AudioEngine.scheduleExitFade('home', 0, 2);
       home.gain.rampTo = vi.fn();
 
       AudioEngine.updateRobotMasterVolume('home', 0.4);
@@ -2919,7 +2919,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       await AudioEngine.start();
       const home = await reserveWithBus(AudioEngine, 'home', 0.55);
       const other = await reserveWithBus(AudioEngine, 'other', 0.7);
-      AudioEngine.scheduleStationFade('home', -1, 3); // end 2
+      AudioEngine.scheduleExitFade('home', -1, 3); // end 2
       home.gain.rampTo = vi.fn();
       other.gain.rampTo = vi.fn();
 
@@ -2935,7 +2935,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
       const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-      AudioEngine.scheduleStationFade('home', 0, 2);
+      AudioEngine.scheduleExitFade('home', 0, 2);
       home.gain.rampTo = vi.fn();
 
       AudioEngine.updateRobotMasterVolume('home', 0.4, 2);
@@ -2948,7 +2948,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
       const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-      AudioEngine.scheduleStationFade('home', -2, 1);
+      AudioEngine.scheduleExitFade('home', -2, 1);
       home.gain.rampTo = vi.fn();
 
       AudioEngine.updateRobotMasterVolume('home', 0.4);
@@ -2961,13 +2961,13 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
       const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-      AudioEngine.scheduleStationFade('home', 0, 2);
+      AudioEngine.scheduleExitFade('home', 0, 2);
       AudioEngine.updateRobotMasterVolume('home', 0.3);
       home.gain.rampTo = vi.fn();
 
-      AudioEngine.cancelStationFade('home');
+      AudioEngine.cancelExitFade('home');
 
-      expect(home.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.3), STATION_FADE_RECOVER_SECONDS, 0]]);
+      expect(home.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.3), EXIT_FADE_RECOVER_SECONDS, 0]]);
     });
 
     it('a robot with no fade is written as before, beside a fading one', async () => {
@@ -2975,7 +2975,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       await AudioEngine.start();
       await reserveWithBus(AudioEngine, 'home', 0.55);
       const other = await reserveWithBus(AudioEngine, 'other', 0.55);
-      AudioEngine.scheduleStationFade('home', 0, 2);
+      AudioEngine.scheduleExitFade('home', 0, 2);
       other.gain.rampTo = vi.fn();
 
       AudioEngine.updateRobotMasterVolume('other', 0.4, 0.5);
@@ -2987,7 +2987,7 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
       const { AudioEngine } = await import('./AudioEngine');
       await AudioEngine.start();
       const home = await reserveWithBus(AudioEngine, 'home', 0.55);
-      AudioEngine.scheduleStationFade('home', 0, 2);
+      AudioEngine.scheduleExitFade('home', 0, 2);
       expect(home.gain.value).toBe(0);
 
       AudioEngine.updateRobotMasterVolume('home', 0.4);
@@ -3001,10 +3001,10 @@ describe('AudioEngine.scheduleStationFade / cancelStationFade — the station fa
     await AudioEngine.start();
     const home = await reserveWithBus(AudioEngine, 'home', 0.55);
 
-    AudioEngine.scheduleStationFade('home', -2, 1);
+    AudioEngine.scheduleExitFade('home', -2, 1);
     expect(home.gain.value).toBe(0);
 
-    AudioEngine.cancelStationFade('home');
+    AudioEngine.cancelExitFade('home');
     expect(home.gain.value).toBe(robotBusGain(0.55));
   });
 });
@@ -3117,7 +3117,7 @@ describe('AudioEngine - Composite Voices (Layered)', () => {
         // x: 0 maps to pan -0.5 (calculatePanFromPosition) — clearly distinct from the
         // Panner mock's own default pan.value of 0, so an unwanted write is detectable.
         position: { x: 0, y: 0 }, name: '',
-        docking: 'active' as const, activity: 'exiting' as const, batteryLevel: 100,
+        docking: 'active' as const, activity: 'emerging' as const, batteryLevel: 100,
       }],
     });
     const layered: any[] = [{ type: 'sine', gain: 0.8, detune: 0, phase: 0 }];
@@ -8351,7 +8351,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
 
     it('a company of one out plays its own melody; a docked member beside it has no seat and plays its own', async () => {
-      const robots = [member('a', 'co', { docking: 'docked', activity: 'charging' }), member('b', 'co')];
+      const robots = [member('a', 'co', { docking: 'docked', activity: 'offstage' }), member('b', 'co')];
       const { AudioEngine, stepNotes, ownNote, of } = await setupSeats(robots);
       AudioEngine.registerRobotMelody('a', OWN_BAR('a') as never);
       AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
@@ -8463,11 +8463,11 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
       it('at a handover each company has its own lead, lifted over its own chairs, and a docked first member leaves the lead to the next out', async () => {
         // The leaving company on its way home (Active, returning); the arriving one out, its first member still charging.
-        const RETURNING = { docking: 'active', activity: 'returning' };
+        const RETURNING = { docking: 'active', activity: 'leaving' };
         const robots = [
           voiced(member('l1', 'leaving', RETURNING), LOUD),
           voiced(member('l2', 'leaving', RETURNING), LOUD),
-          voiced(member('a1', 'arriving', { docking: 'docked', activity: 'charging' }), LOUD),
+          voiced(member('a1', 'arriving', { docking: 'docked', activity: 'offstage' }), LOUD),
           voiced(member('a2', 'arriving'), saws(0.2)),
           voiced(member('a3', 'arriving'), saws(0.25)),
         ];
@@ -9398,7 +9398,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           masterVolume: VOLUME,
           batteryLevel: 100,
           audioAttributes: { adsr: TEST_ADSR, waveform: 'sawtooth', filterFreq: 0, filterType: 'lowpass', layers: LOUD },
-          ...(COMPANY_OF[id] ? { docking: 'docked', activity: 'charging' } : { docking: 'active', activity: 'working' }),
+          ...(COMPANY_OF[id] ? { docking: 'docked', activity: 'offstage' } : { docking: 'active', activity: 'working' }),
         }),
       );
 

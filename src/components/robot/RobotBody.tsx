@@ -19,6 +19,7 @@ import { useActiveLocaleId } from '../../utils/localeHelpers';
 import { RobotGem, type RobotGemOrbiters, type RobotGemHalo } from './gem/RobotGem';
 import { useOrbiterMotion } from './gem/useOrbiterMotion';
 import { useHaloMotion } from './gem/useHaloMotion';
+import { usePowerMotion } from './gem/usePowerMotion';
 import { getRobotGem } from './gem/polygon';
 import { gemPalette } from './gem/gemPalette';
 import { batteryFacetContrast } from './gem/gemShading';
@@ -169,6 +170,12 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
     enabled: motionEnabled,
   });
 
+  // The power handle (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4), world only: a robot going home powers down to
+  // the battery dim's deepest look before it swims off, and one sliding out powers up. Its tween writes on the root,
+  // never React or the store; the battery dim drawn here is what it combines with, the deeper of the two showing.
+  const powered = motion === 'world';
+  usePowerMotion({ root: gemRef, robotId: robot.id, context: motion ?? 'world', dimOpacity, enabled: powered });
+
   // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md §1.3–§1.8), on the desk avatar alone: never in the world (§8.4,
   // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Its colour is the
   // company's, else the identity hue's complement. It places every note at the peak strength (the hook's), and its
@@ -192,6 +199,7 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
       scale={ignoreScale ? 1 : audio.scale}
       orbiters={orbiters}
       halo={halo}
+      power={powered}
     />
   );
 });

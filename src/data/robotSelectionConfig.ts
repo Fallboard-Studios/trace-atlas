@@ -72,7 +72,8 @@ export const UNASSIGNED_JOB_LABEL: ValueLabel = labels('probe.job.unassigned');
 
 export const DOCKING_STATE_LABELS: Record<DockingState, ValueLabel> = optionsRecord('probe.status.docking');
 
-/** The work loop's seven activities (Phase 43 spec §1.11), keyed by `Robot.activity`. */
+/** The work loop's eight activities (Phase 43 spec §1.11; `'powering-down'` from roadmap 107 §1.13), keyed by
+ *  `Robot.activity`. */
 export const ACTIVITY_LABELS: Record<RobotActivity, ValueLabel> = optionsRecord('probe.status.activity');
 
 /**

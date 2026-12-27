@@ -224,7 +224,7 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
   describe('heldJobs (plan correction 4)', () => {
     it('collects the jobs of other Active robots that are exiting, in transit, working or waiting', () => {
       const robots = [
-        other('a', Salvage, 'exiting'),
+        other('a', Salvage, 'emerging'),
         other('b', Maintenance, 'transit'),
         other('c', VentExtraction, 'working'),
         other('d', AcousticSurvey, 'waiting'),
@@ -232,8 +232,8 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       expect(heldJobs(robots, 'me')).toEqual(new Set([Salvage, Maintenance, VentExtraction, AcousticSurvey]));
     });
 
-    it('ignores charging, returning and entering robots — their job is stale', () => {
-      const robots = [other('a', Salvage, 'charging'), other('b', Maintenance, 'returning'), other('c', VentExtraction, 'entering')];
+    it('ignores charging, returning and powering-down robots — their job is stale', () => {
+      const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'leaving'), other('c', VentExtraction, 'powering-down')];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });
 
@@ -241,11 +241,48 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       expect(heldJobs([other('me', Salvage, 'working'), other('b', Maintenance, 'working')], 'me')).toEqual(new Set([Maintenance]));
     });
 
-    it('ignores robots that are not Active, whatever their activity says', () => {
+    // Roadmap 107 Task 24t (spec §1.6 step 1, §1.13): a Recalled robot works on as an Active one, and a Docked one
+    // finishes the job it is doing before it powers down, so each holds its job as an Active robot does.
+    it.each([
+      ['emerging', DockingState.Recalled],
+      ['transit', DockingState.Recalled],
+      ['working', DockingState.Recalled],
+      ['waiting', DockingState.Recalled],
+      ['emerging', DockingState.Docked],
+      ['transit', DockingState.Docked],
+      ['working', DockingState.Docked],
+      ['waiting', DockingState.Docked],
+    ] as const)("collects the job of a robot %s while %s", (activity, docking) => {
+      expect(heldJobs([other('a', Salvage, activity, docking)], 'me')).toEqual(new Set([Salvage]));
+    });
+
+    it('ignores a Recalled or Docked robot going home: powering down, leaving or offstage', () => {
       const robots = [
-        other('a', Salvage, 'working', DockingState.Recalled),
-        other('b', Maintenance, 'transit', DockingState.Docked),
-        other('c', VentExtraction, 'exiting', DockingState.Undocking),
+        other('a', Salvage, 'powering-down', DockingState.Recalled),
+        other('b', Maintenance, 'leaving', DockingState.Recalled),
+        other('c', VentExtraction, 'offstage', DockingState.Recalled),
+        other('d', AcousticSurvey, 'powering-down', DockingState.Docked),
+        other('e', Salvage, 'leaving', DockingState.Docked),
+        other('f', Maintenance, 'offstage', DockingState.Docked),
+      ];
+      expect(heldJobs(robots, 'me')).toEqual(new Set());
+    });
+
+    // Roadmap 107 Task 24e: the slide out runs in the Undocking bar and holds its first site and job from its start
+    // (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 step 1, §7.1 A15), so a group cued on one tick spreads its jobs.
+    it("collects the job of an Undocking robot coming out ('emerging')", () => {
+      expect(heldJobs([other('a', VentExtraction, 'emerging', DockingState.Undocking)], 'me')).toEqual(new Set([VentExtraction]));
+    });
+
+    it("ignores an Undocking robot in any other activity, a late one still in view included", () => {
+      const robots = [
+        other('a', Salvage, 'offstage', DockingState.Undocking),
+        other('b', Maintenance, 'leaving', DockingState.Undocking),
+        other('c', VentExtraction, 'powering-down', DockingState.Undocking),
+        // Still in view in its Undocking bar, not coming out: the job it is on is not held.
+        other('d', AcousticSurvey, 'transit', DockingState.Undocking),
+        other('e', Salvage, 'working', DockingState.Undocking),
+        other('f', Maintenance, 'waiting', DockingState.Undocking),
       ];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });

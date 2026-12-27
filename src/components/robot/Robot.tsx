@@ -53,7 +53,7 @@ interface RobotProps {
  * A robot is a mover (docs/specs/PER_MOVER_COMPOSITOR_LAYERS.md §1.3, §1.4; roadmap Phase 53): a
  * small positioned `div` that is a compositor layer of its own, holding an `<svg>` the size of the
  * robot's gem canvas, holding the robot group. The wrapper is the robot's body as far as the rest of
- * the app goes — `getRef('robot-<id>')` returns it, and the swim, the job's bob, the station arc, the
+ * the app goes — `getRef('robot-<id>')` returns it, and the swim, the job's bob, the slides behind cover, the
  * deck camera and the marker all read and write its x/y in scene units. Its `data-scene-slot` is the
  * robot's row (sceneStack.ts `slotForLayer`), which OceanScene.css turns into a z-index, so a robot
  * changing rows is this attribute changing, not a re-mount.
@@ -121,8 +121,8 @@ export const Robot = memo(function Robot({ robotId }: RobotProps) {
         y: robot.position.y,
         transformOrigin: '50% 50%',
       });
-      // The work loop takes it from here (Phase 43, spec §1.7): hidden in its station if Docked,
-      // out of it if 'exiting', else on to work — also the whole power-on story.
+      // The work loop takes it from here (roadmap 107, spec §1.6): hidden where it is if 'offstage',
+      // else shown where it stands; once the loop runs it decides from there — also the whole power-on story.
       onRobotMounted(localeId, robotId);
     }
     return () => deleteRef(`robot-${robotId}`);

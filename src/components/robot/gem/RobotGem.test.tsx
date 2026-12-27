@@ -11,6 +11,7 @@ import { getRobotGem, gemWidth, GEM_CANVAS_H, type GemPart } from './polygon';
 import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
+import { POWER_FACET_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 
 // ========================================
 // FIXTURES
@@ -499,5 +500,63 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
       'gem__orbiter gem__orbiter--br',
       'gem__part gem__top',
     ]);
+  });
+});
+
+// ========================================
+// POWER — the world body's flat underlay and the two power levels (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4)
+// ========================================
+// The power tween (usePowerMotion) writes two CSS custom properties on the root. The facets read one as their opacity
+// over a flat underlay in the face colour, so lowering it flattens the bevel toward the face (the contrast, without a
+// render); the lights read the other through one wrapper group. A body with no power handle (a card, the avatar) draws
+// neither.
+describe('RobotGem — power: the flat underlay and the power levels (Task 24h)', () => {
+  const bevelled = (c: HTMLElement) => [...c.querySelectorAll('.gem__mid, .gem__orbiter-local > .gem__part, .gem__top')];
+
+  function drawPowered(power: boolean) {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power={power} />
+      </svg>,
+    );
+    return container;
+  }
+
+  it('each bevelled part draws one underlay, its outline in the face colour, beneath its facets', () => {
+    const container = drawPowered(true);
+    const partsDrawn = bevelled(container);
+    expect(partsDrawn).toHaveLength(7);
+    for (const part of partsDrawn) {
+      const underlays = part.querySelectorAll(':scope > .gem__underlay');
+      expect(underlays).toHaveLength(1);
+      const underlay = underlays[0];
+      expect(underlay.getAttribute('fill')).toBe(part.querySelector(':scope > .gem__face')?.getAttribute('fill'));
+      expect(underlay.getAttribute('stroke')).toBeNull();
+      const facets = part.querySelector(':scope > .gem__facets');
+      expect(facets).not.toBeNull();
+      expect(underlay.compareDocumentPosition(facets!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    const top = container.querySelector('.gem__top > .gem__underlay');
+    expect(top?.getAttribute('points')).toBe(
+      gem.top.pts.map(([x, y]) => `${Number(x.toFixed(2))},${Number(y.toFixed(2))}`).join(' '),
+    );
+  });
+
+  it('the facets read the facet power level, and the lights sit in one group that reads the light power level', () => {
+    const container = drawPowered(true);
+    const facets = [...container.querySelectorAll<SVGPathElement>('.gem__facets')];
+    expect(facets.length).toBeGreaterThan(0);
+    for (const f of facets) expect(f.style.getPropertyValue('opacity')).toBe(`var(${POWER_FACET_VAR}, 1)`);
+    const group = container.querySelectorAll<SVGGElement>('.gem__lights');
+    expect(group).toHaveLength(1);
+    expect(group[0].style.getPropertyValue('opacity')).toBe(`var(${POWER_LIGHT_VAR}, 1)`);
+    expect(group[0].querySelectorAll('.gem__light')).toHaveLength(container.querySelectorAll('.gem__light').length);
+  });
+
+  it('without power: no underlay, no lights group, and the facets carry no power level', () => {
+    const container = drawPowered(false);
+    expect(container.querySelectorAll('.gem__underlay')).toHaveLength(0);
+    expect(container.querySelectorAll('.gem__lights')).toHaveLength(0);
+    for (const f of container.querySelectorAll<SVGPathElement>('.gem__facets')) expect(f.style.getPropertyValue('opacity')).toBe('');
   });
 });

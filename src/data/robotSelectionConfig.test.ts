@@ -13,7 +13,9 @@ import { CONTENT } from '@/content';
 import { JobType, DockingState, type RobotActivity } from '@/types/Robot';
 
 // RobotActivity is a type-only union (types/Robot.ts) — the seven spelled out, in lifecycle order.
-const ACTIVITIES = ['charging', 'exiting', 'transit', 'working', 'waiting', 'returning', 'entering'] as const satisfies readonly RobotActivity[];
+const ACTIVITIES = [
+  'offstage', 'emerging', 'transit', 'working', 'waiting', 'powering-down', 'leaving',
+] as const satisfies readonly RobotActivity[];
 
 describe('robotSelectionConfig', () => {
   describe('ROBOT_SELECTION_ROW_SCHEMAS', () => {
@@ -112,7 +114,7 @@ describe('robotSelectionConfig', () => {
     it('labels exactly the seven activities, in lifecycle order, with the spec\'s human words', () => {
       expect(Object.keys(ACTIVITY_LABELS)).toEqual([...ACTIVITIES]);
       expect(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].humanLabel)).toEqual([
-        'Charging', 'Exiting', 'In transit', 'Working', 'Waiting', 'Returning', 'Entering',
+        'Charging', 'Exiting', 'In transit', 'Working', 'Waiting', 'Powering down', 'Returning',
       ]);
     });
 

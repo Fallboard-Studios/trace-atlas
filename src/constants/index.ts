@@ -490,12 +490,17 @@ export const STATION_ARC_SECONDS = 1;
 /** How long a cancelled station fade takes to bring a robot's bus back to its regular volume, in seconds: a turn-back
  *  or an exit (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long enough to be a ramp, short enough
  *  that a robot swimming off is at full volume before it has left the port. The gate hears it. */
-export const STATION_FADE_RECOVER_SECONDS = 0.5;
+export const EXIT_FADE_RECOVER_SECONDS = 0.5;
 
 /** The fewest sixteenths left to the bar line for a homebound robot's station fade to start at once, inclusive: half
  *  a measure (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, assumption A3). With fewer left the robot holds at
  *  its port, still playing, and the bar-line tick starts it over the whole measure. The gate's to move. */
-export const STATION_FADE_MIN_STEPS = 8;
+export const EXIT_FADE_MIN_STEPS = 8;
+
+/** The odds that an exit fades over its last bar rather than playing to the end, rolled once per bar line from the seed
+ *  (stageCues.ts; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 1): robots leaving together fade or play out together.
+ *  Tuned at Gate 1. */
+export const EXIT_FADE_ODDS = 0.5;
 
 /** A robot's scale at the station port, where it vanishes on entry and appears on exit (spec §1.6,
  *  the station sketch's 0.15 — superseding §1.7's first-draft 0.4). */
@@ -736,6 +741,27 @@ export const MOVE_APPROACH_FRACTION = 0.25;
 
 /** Robot swim speed, scene units per second (swimAnimation.ts; the loop sim's swims). */
 export const SWIM_SPEED = 120;
+
+/** Seconds a robot going home takes to power down, and one sliding out to power up, through the world body's power
+ *  handle (usePowerMotion; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 steps 3 to 5). Tuned at Gate 1. */
+export const POWER_DOWN_SECONDS = 1;
+export const POWER_UP_SECONDS = 1;
+
+/** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
+ *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
+ *  leaving together leaves one by one. Tuned at Gate 1. */
+export const GO_HOME_PAUSE_MAX_SECONDS = 2;
+
+/** The slide out's spread (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14): the most of its bar a robot coming back waits,
+ *  hidden, before it slides (its `wait` draw times this share of the seconds to its entrance), and the most of the way
+ *  from just clear of its cover toward its first site's park it slides (its `reach` draw times this). Tuned at Gate 1. */
+export const SLIDE_OUT_WAIT_SHARE = 0.5;
+export const SLIDE_OUT_REACH_MAX = 0.6;
+/** The leave's other way (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14 step 4): the odds a leaving robot's cue sends it to
+ *  cover the other way from the nearest (stageCues.ts), and how far it looks for it, as a multiple of the nearest
+ *  cover's distance (cover.ts's findHideSpot). Tuned at Gate 1. */
+export const LEAVE_OTHER_WAY_ODDS = 0.3;
+export const LEAVE_OTHER_WAY_REACH = 2;
 
 /** 4/4 throughout (beatClock.ts); one measure lasts BEATS_PER_MEASURE × 60 / BPM seconds. */
 export const BEATS_PER_MEASURE = 4;

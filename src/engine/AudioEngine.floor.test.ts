@@ -376,13 +376,13 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     const quiet = robot('q', QUIET);
     const { AudioEngine, buses, step, put, writes } = await setUp([quiet]);
     step(1);
-    AudioEngine.scheduleStationFade('q', TIME + 0.1, 2);
+    AudioEngine.scheduleExitFade('q', TIME + 0.1, 2);
     const bus = buses.get('q')!;
     const before = writes(bus);
     put('q', (r) => ({ ...r, audioAttributes: { ...r.audioAttributes, layers: [sine(0.06)] } }));
     step(2, TIME + 0.25);
     expect(writes(bus)).toBe(before);
-    AudioEngine.cancelStationFade('q', TIME + 0.5);
+    AudioEngine.cancelExitFade('q', TIME + 0.5);
     const [target, , from] = bus.rampTo.mock.calls.at(-1)!;
     expect(target).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
     expect(from).toBe(TIME + 0.5);
@@ -390,12 +390,12 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
 
   it('takes no first lift for a robot under a station fade', async () => {
     const { AudioEngine, buses, step, writes } = await setUp([robot('b', BURIED)]);
-    AudioEngine.scheduleStationFade('b', TIME - 1, 2);
+    AudioEngine.scheduleExitFade('b', TIME - 1, 2);
     const bus = buses.get('b')!;
     const before = writes(bus);
     step(1);
     expect(writes(bus)).toBe(before);
-    AudioEngine.cancelStationFade('b', TIME + 0.5);
+    AudioEngine.cancelExitFade('b', TIME + 0.5);
     expect(bus.rampTo.mock.calls.at(-1)![0]).toBe(robotBusGain(VOLUME));
   });
 });
@@ -443,7 +443,7 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
   const member = (id: string, audio: Record<string, unknown> = LOUD, extra: Record<string, unknown> = {}) =>
     robot(id, audio, { companyId: 'co', ...extra });
   /** Home in its station: no seat. */
-  const HOME = { docking: 'docked', activity: 'charging' };
+  const HOME = { docking: 'docked', activity: 'offstage' };
   /** Louder than LOUD: three loud sawtooths. */
   const LOUDER = { layers: [saw(0.9), saw(0.9), saw(0.9)] };
   /** Far quieter than QUIET, so even lifted to the cap it is more than 3 dB under QUIET's own level. */
@@ -802,7 +802,7 @@ describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §
     const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
     const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
     bar(1, 1, 8);
-    AudioEngine.scheduleStationFade('b', timeOf(1, 9), 1);
+    AudioEngine.scheduleExitFade('b', timeOf(1, 9), 1);
     const afterFade = writes(buses.get('b')!);
     bar(1, 9);
     bar(2);
@@ -1003,7 +1003,7 @@ describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)'
   it('a robot with a station fade recorded is not written by the share', async () => {
     const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('x', LOUD)], FADE);
     bar(0, 1, 8);
-    AudioEngine.scheduleStationFade('x', timeOf(0, 9), 1);
+    AudioEngine.scheduleExitFade('x', timeOf(0, 9), 1);
     const afterFade = writes(buses.get('x')!);
     bar(0, 9);
     bar(1);

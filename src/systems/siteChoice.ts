@@ -14,7 +14,7 @@ export interface SiteChoiceInput {
   robot: { id: string; job?: JobType; centre: Vec2 };
   /** Each eligible site; `ready` = not held and its cooldown has run out (the loop decides). */
   sites: readonly { id: string; jobs: readonly JobType[]; park: Vec2; ready: boolean }[];
-  /** Jobs held right now by other Active robots — the variety rule's input (`heldJobs`). */
+  /** Jobs held right now by other robots out or coming out — the variety rule's input (`heldJobs`). */
   heldJobs: ReadonlySet<JobType>;
   /** A uniform [0, 1) draw. */
   rand: () => number;
@@ -32,8 +32,8 @@ export interface HeldJobsRobot {
 // CONSTANTS
 // ========================================
 
-/** The activities that hold a job (plan correction 4). Charging, returning and entering hold nothing. */
-const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['exiting', 'transit', 'working', 'waiting']);
+/** The activities that hold a job (plan correction 4). Offstage, powering down and leaving hold nothing. */
+const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['emerging', 'transit', 'working', 'waiting']);
 
 // ========================================
 // HELPERS
@@ -42,8 +42,8 @@ const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['
 type Site = SiteChoiceInput['sites'][number];
 
 /** The site whose park is nearest `centre`; ties go to the earlier site. Null for none. */
-function nearest(centre: Vec2, sites: readonly Site[]): Site | null {
-  let best: Site | null = null;
+export function nearest<S extends { park: Vec2 }>(centre: Vec2, sites: Iterable<S>): S | null {
+  let best: S | null = null;
   let bestDistance = Infinity;
   for (const s of sites) {
     const d = Math.hypot(s.park.x - centre.x, s.park.y - centre.y);
@@ -107,16 +107,28 @@ export function siteCooldown(eligibleSiteCount: number): number {
   return Math.min(Math.max(eligibleSiteCount * COOLDOWN_PER_SITE, COOLDOWN_MIN), COOLDOWN_MAX);
 }
 
+/** Whether `r` holds its job now (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 step 1):
+ *  - Active, Recalled or Docked, and out (HOLDING_ACTIVITIES). A Recalled robot works on as an Active one, and a Docked
+ *    one finishes the job it is doing before it powers down (spec §1.13; roadmap 107 Task 24t). Going home, from its
+ *    'powering-down' on, it holds nothing.
+ *  - Undocking and coming out ('emerging'): the slide out runs in the Undocking bar, and from its start the robot holds
+ *    the job of its first site, or with no ready site the job it last worked (roadmap 107 Task 24e). */
+function holdsJob(r: HeldJobsRobot): boolean {
+  if (!r.activity) return false;
+  if (r.docking === DockingState.Undocking) return r.activity === 'emerging';
+  return HOLDING_ACTIVITIES.has(r.activity);
+}
+
 /**
- * The jobs other robots hold right now (plan correction 4): every other Active robot whose
- * activity is exiting, transit, working or waiting. Charging, returning and entering robots
- * hold nothing — their `job` is stale.
+ * The jobs other robots hold right now (plan correction 4): every other Active, Recalled or Docked
+ * robot whose activity is emerging, transit, working or waiting (a Docked one finishing its job, or not
+ * yet sent home), and every other Undocking robot coming out (emerging), so a group cued on one tick
+ * spreads its jobs. Offstage, powering-down and leaving robots hold nothing — their `job` is stale.
  */
 export function heldJobs(robots: readonly HeldJobsRobot[], selfId: string): Set<JobType> {
   const held = new Set<JobType>();
   for (const r of robots) {
-    if (r.id === selfId || r.docking !== DockingState.Active || !r.job) continue;
-    if (r.activity && HOLDING_ACTIVITIES.has(r.activity)) held.add(r.job);
+    if (r.id !== selfId && r.job && holdsJob(r)) held.add(r.job);
   }
   return held;
 }

@@ -1584,7 +1584,7 @@ describe('RobotScreen — each section reaches the robot as before (moved from R
     describe('the chair (company melody Task 18)', () => {
       const chairOf = () => screen.getByTestId('composition-stub').getAttribute('data-chair');
       const OUT = { docking: 'active', activity: 'working' } as const;
-      const HOME = { docking: 'docked', activity: 'charging' } as const;
+      const HOME = { docking: 'docked', activity: 'offstage' } as const;
       /** A company of `size` members (m1, m2, ...) in roster order with the given states, plus a freelancer f1 out. */
       function seedCompany(states: readonly (typeof OUT | typeof HOME)[]) {
         states.forEach((state, i) => useLocaleStore.getState().addRobot(localeId, makeRobot(`m${i + 1}`, { companyId: 'c1', ...state })));
@@ -2332,7 +2332,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
     });
   });
 
-  it.each(['charging', 'exiting', 'transit', 'working', 'waiting', 'returning', 'entering'] as const satisfies readonly RobotActivity[])(
+  it.each(['offstage', 'emerging', 'transit', 'working', 'waiting', 'powering-down', 'leaving'] as const satisfies readonly RobotActivity[])(
     'reads the %s activity',
     (activity) => {
       selectRobot(makeRobot('r1', { activity }));
@@ -2342,10 +2342,10 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
   );
 
   it('follows a robot change in the store (a new activity)', () => {
-    selectRobot(makeRobot('r1', { activity: 'returning', docking: 'recalled' }));
+    selectRobot(makeRobot('r1', { activity: 'powering-down', docking: 'docked' }));
     const { container } = render(<RobotScreen />);
-    act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { activity: 'entering' }));
-    expect(metaValues(container)[3]).toBe(ACTIVITY_LABELS.entering.humanLabel);
+    act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { activity: 'leaving' }));
+    expect(metaValues(container)[3]).toBe(ACTIVITY_LABELS.leaving.humanLabel);
   });
 
   it('reads "Unassigned" with no job, and the Maintenance label for that job', () => {
@@ -2401,7 +2401,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
     });
 
     it('reads Auto for a robot in its station', () => {
-      selectRobot(makeRobot('r1', { docking: 'docked', activity: 'charging', audioMode: 'none' }));
+      selectRobot(makeRobot('r1', { docking: 'docked', activity: 'offstage', audioMode: 'none' }));
       const { container } = render(<RobotScreen />);
       expect(metaValues(container)[0]).toBe('Auto');
     });
@@ -2442,7 +2442,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
 
     it('is a dim green under another robot Solo, and dim in the station unless soloed there', () => {
       useLocaleStore.getState().addRobot(localeId, makeRobot('r2'));
-      selectRobot(makeRobot('r1', { docking: 'docked', activity: 'charging' }));
+      selectRobot(makeRobot('r1', { docking: 'docked', activity: 'offstage' }));
       const { container } = render(<RobotScreen />);
       expect(lightState(container)).toEqual(['none', 'false']);
       act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { docking: 'active', activity: 'working' }));
@@ -2450,7 +2450,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
       act(() => useLocaleStore.getState().updateRobot(localeId, 'r2', { audioMode: 'solo' }));
       expect(lightState(container)).toEqual(['none', 'false']);
       act(() => useLocaleStore.getState().updateRobot(localeId, 'r2', { audioMode: 'none' }));
-      act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { docking: 'docked', activity: 'charging', audioMode: 'solo' }));
+      act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { docking: 'docked', activity: 'offstage', audioMode: 'solo' }));
       expect(lightState(container)).toEqual(['solo', 'true']);
     });
   });
