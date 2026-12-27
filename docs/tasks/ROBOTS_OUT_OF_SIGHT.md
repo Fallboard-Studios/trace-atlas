@@ -3082,7 +3082,7 @@ of both.
   went 1.49 → 1.50 at 20 BPM and 1.45 → 1.44 at 200 BPM, and p95 waiting went 5.3 % → 5.2 % at 200 BPM. Charging
   while visible and turn-backs stay 0. Spec §1.6 step 1 names the two robots.
 
-- [ ] **Task 24u: the swim off's search at its worst, timed at 4× CPU throttle**
+- [x] **Task 24u: the swim off's search at its worst, timed at 4× CPU throttle**
 
   **Description:** Task 24q timed `findHideSpot` from every work site's park with nothing taken. Its worst with the
   flag was 49.3 ms at 4×. The app's swim off is worse in two ways:
@@ -3104,8 +3104,8 @@ of both.
   **Proof:** No test: it measures. The numbers under Results.
 
   **Acceptance criteria:**
-  - [ ] The 4× numbers recorded for both starts, with and without the flag, the worst search named.
-  - [ ] The machine's state noted, as Task 24q noted it.
+  - [x] The 4× numbers recorded for both starts, with and without the flag, the worst search named.
+  - [x] The machine's state noted, as Task 24q noted it.
 
   **Verification:** the probe.
 
@@ -3114,6 +3114,42 @@ of both.
   **Files:** this file's Results
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** **no search passed 100 ms at 4× in either run** (Results), so nothing stops before
+  Checkpoint B2. The worst was 41.7 ms (37.6 ms in run 2), the same search both times: a group search with the flag in
+  the dense world at (0, −40), front row, from `factory-27-wxf7le6u`'s park with 3 spots taken (10.4 ms without the
+  flag). Neither start reached Task 24q's 49.3 ms:
+  - **Mid-leg.** The midpoint between neighbouring parks lies among the buildings, so cover is near.
+  - **A group.** A taken spot pushes cover out, but the search has a bound: the edge's (twice the run to the nearer
+    edge). Cover pushed past it sends the search to the edge. Without the flag the walk stops at that bound. With the
+    flag it can go on to `LEAVE_OTHER_WAY_REACH` (2) times it, looking for the other way (`nearestEitherWay`). Either
+    way it never goes past the world.
+
+  Caveats:
+  - The task's two starts are what was timed. A robot stopped in open water far from cover would walk farther. Near
+    the world's middle in x, the edge's bound is past every side of the world, so there the world caps the walk: square
+    rings out to the farthest side, about 960 to 1,080 units (`lastRingInWorld`). No start of that kind was timed.
+  - A sparse world has 17 or 18 sites, so it gives one group of 12 per row, its other 5 or 6 sites not searched in a
+    group; a dense world's last 1 or 2 are dropped the same way.
+  - Mid-leg pairs only sites in the same row. The group, like Task 24q, searches every site's park in each row.
+
+  **The probe** (`swimoff-probe.mjs` and `swimoff-stats.mjs`, the session scratchpad, not kept), rebuilt from Task
+  24q's, with the same server, browser and throttle:
+  - **Setup.** `npx vite --port 5199 --strictPort`; `withChrome` (port 9333, `--mute-audio`), a fresh browser per
+    run, the page loaded and left 6 s. At rate 1, the app's modules were imported from `/trace-atlas/src/…`. The 121
+    `SIM_SEED_COORDS` worlds were added (`addLocale`, `placeDistrict`) and their sites counted (`eligibleWorkSites`
+    with `BACK_HOSTS_ENABLED`). The 13 with the most sites and the 13 with the fewest were kept, and both rows' cover
+    masks built (`getRowCover`), untimed. Each site's park is `parkOf(robot, site)`, and its row is `layerOf(site)`.
+  - **What was timed.** Task 24q's minimal `Robot` and box (`robotBoxAt` at `bodyScaleOf` × `rowScale`), with
+    `performance.now()` around each `findHideSpot` call.
+    - **Mid-leg:** `findHideSpot(cover, box, mid, [], false)`, then the same with `true`.
+    - **A group:** 12 calls in turn with `taken` growing. Each cover spot's box is placed at its `hidden`, as
+      `heldSpot` places it.
+    - One `Runtime.evaluate` per world.
+  - **Rates and runs.** Rates 1 then 4 in one browser, twice, one run at a time in the foreground. No orphaned
+    `trace-atlas-perf-` Chrome before or after.
+  - **The machine.** Crawford's dev server was running on 5173, so the machine was not confirmed idle. At 4× the two
+    runs' means agree within 5%, and their worsts within a third.
 
 - [ ] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (Crawford's word, 2026-12-26:
   "delete the dead branch")**
@@ -3827,7 +3863,58 @@ dense worlds and 1.8 times on the sparse ones, by total time. What the flag chan
 
 ### Results: the swim off's search at its worst at 4× CPU throttle (Task 24u)
 
-_Not yet run._
+Run 2026-12-27 at `d8c19eca`, headless Chrome, in milliseconds; two runs at each rate, given as run 1 / run 2.
+- **The worlds and the robot.** Task 24q's: the 13 densest grid worlds (61 or 62 sites each) and the 13 sparsest (17
+  or 18), and its robot box (gem seed 20261004, octaves 2 to 4) at each row's scale.
+- **Mid-leg.** In each row, one `findHideSpot` call from the midpoint between each site's park and the nearest park of
+  another site in that row, nothing taken. It is timed with the flag off and then on, back to back.
+- **A group leaving.** In each row, 12 parks in site order, one search after another, each cover spot taken for the
+  next. A park is searched in both rows whatever its site's row, as Task 24q searched every park in both rows. The site
+  list is cut into full blocks of 12 and the leftover sites dropped: five blocks in a dense world (60 of its 61 or 62
+  sites), one in a sparse world (its first 12 sites). Each block runs once with the flag off and once with it on, since
+  what is taken differs.
+
+Method and caveats in Task 24u's Done note.
+
+| Case (n) | Rate | Mean | Median | p90 | Worst | Over 100 ms |
+|---|---|---|---|---|---|---|
+| Mid-leg, dense, flag off (798) | 1× | 0.2 / 0.2 | 0.1 / 0.1 | 0.6 / 0.6 | 2.3 / 2.1 | 0 / 0 |
+| Mid-leg, dense, flag off (798) | 4× | 1.1 / 1.1 | 0.6 / 0.6 | 3.1 / 3.3 | 9.6 / 10.4 | 0 / 0 |
+| Mid-leg, dense, flag on (798) | 1× | 0.8 / 0.8 | 0.5 / 0.5 | 2.5 / 2.5 | 5.2 / 5.3 | 0 / 0 |
+| Mid-leg, dense, flag on (798) | 4× | 4.0 / 4.0 | 2.4 / 2.5 | 12.6 / 12.8 | 22.4 / 21.0 | 0 / 0 |
+| Mid-leg, sparse, flag off (223) | 1× | 1.0 / 1.0 | 0.4 / 0.4 | 3.5 / 3.6 | 5.1 / 5.5 | 0 / 0 |
+| Mid-leg, sparse, flag off (223) | 4× | 4.7 / 4.8 | 2.0 / 2.0 | 16.0 / 15.9 | 22.5 / 22.7 | 0 / 0 |
+| Mid-leg, sparse, flag on (223) | 1× | 1.9 / 1.9 | 1.1 / 1.1 | 4.7 / 4.6 | 10.2 / 7.9 | 0 / 0 |
+| Mid-leg, sparse, flag on (223) | 4× | 8.6 / 8.9 | 5.4 / 5.5 | 20.8 / 21.7 | 29.7 / 30.0 | 0 / 0 |
+| Group, dense, flag off (1560) | 1× | 0.6 / 0.6 | 0.3 / 0.3 | 1.5 / 1.5 | 4.7 / 4.1 | 0 / 0 |
+| Group, dense, flag off (1560) | 4× | 3.0 / 3.1 | 1.4 / 1.4 | 8.0 / 8.0 | 20.8 / 27.1 | 0 / 0 |
+| Group, dense, flag on (1560) | 1× | 1.4 / 1.4 | 0.9 / 0.9 | 3.5 / 3.5 | 6.6 / 6.8 | 0 / 0 |
+| Group, dense, flag on (1560) | 4× | 7.2 / 7.3 | 4.8 / 4.9 | 17.8 / 18.0 | 41.7 / 37.6 | 0 / 0 |
+| Group, sparse, flag off (312) | 1× | 1.8 / 1.8 | 0.9 / 0.8 | 4.3 / 4.2 | 6.7 / 5.9 | 0 / 0 |
+| Group, sparse, flag off (312) | 4× | 8.2 / 8.5 | 4.1 / 4.2 | 19.3 / 20.0 | 22.2 / 23.0 | 0 / 0 |
+| Group, sparse, flag on (312) | 1× | 2.6 / 2.6 | 2.6 / 2.7 | 5.1 / 5.0 | 6.5 / 6.7 | 0 / 0 |
+| Group, sparse, flag on (312) | 4× | 12.1 / 12.2 | 12.7 / 13.1 | 23.0 / 22.9 | 25.7 / 26.9 | 0 / 0 |
+
+**The worst search at 4× was 41.7 ms in run 1 (37.6 ms in run 2), the same search both times.** It was in the dense
+world at (0, −40), front row, the third block (sites 25 to 36). It was the block's fourth search, from site
+`factory-27-wxf7le6u`'s park, with the flag and 3 spots taken. Cover won; with the flag off the same search took
+10.4 ms. Without the flag, the worst was 22.5 ms in run 1 (a sparse mid-leg that went to the edge) and 27.1 ms in run
+2 (a dense group's twelfth search, 8 spots taken, the edge).
+
+Both starts came out under Task 24q's worst (49.3 ms, from a park with nothing taken):
+- **Mid-leg.** The midpoint between two nearby parks lies among the buildings, not in open water. All 798 dense
+  mid-leg searches took cover, and the flag moved 63 of them (8%). Of the 223 sparse ones, 155 took cover and 68 the
+  edge; the flag moved 35 of the 155 (23%). Run 1 at 1×.
+- **A group.** A taken spot pushes the nearest cover out, but the search has a bound: the edge's
+  (`edge.distance / EDGE_PREFERENCE`, twice the run to the nearer edge). When cover is pushed past that bound, the
+  search goes to the edge. Without the flag the walk stops at the bound. With the flag it can go on to
+  `LEAVE_OTHER_WAY_REACH` (2) times it, looking for the other way. Either way the world caps it. Task 24q's worst
+  start (`scenery-8-5pxpvqlh`'s park, front row, the sparse world at (−40, 120)) took the edge here with one spot
+  taken: 22.2 ms with the flag, against 49.3 ms with nothing taken in Task 24q. More spots taken send more searches to the edge: run 1 at 1×, flag off, 220 of 1560 dense searches and 157
+  of 312 sparse ones.
+- **By place in the group** (4×, run 1, flag on, mean / worst). In a sparse world the mean climbs from 4.3 ms for the
+  first search to 18.0 ms for the twelfth, and no place is worse than 25.7 ms. In a dense world it stays between 5.5
+  and 8.3 ms. The 41.7 ms search stands alone: no other dense group search with the flag passed 25.8 ms in run 1.
 
 ### Results: the sim (Task 27)
 
