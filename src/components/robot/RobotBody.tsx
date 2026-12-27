@@ -20,6 +20,7 @@ import { RobotGem, type RobotGemOrbiters, type RobotGemHalo, type RobotGemGlow }
 import { useOrbiterMotion } from './gem/useOrbiterMotion';
 import { useHaloMotion } from './gem/useHaloMotion';
 import { usePowerMotion } from './gem/usePowerMotion';
+import { useGlowPulse } from './gem/useGlowPulse';
 import { getRobotGem } from './gem/polygon';
 import { gemPalette } from './gem/gemPalette';
 import { batteryFacetContrast } from './gem/gemShading';
@@ -181,6 +182,8 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   const glow: RobotGemGlow | undefined = powered
     ? { color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY), dim: dimOpacity, filterId: `glow-${robot.id}` }
     : undefined;
+  // The glow's pulse (§1.15 step 4), world only: its strength swells with the robot's own notes, fed by note events.
+  useGlowPulse({ root: gemRef, robotId: robot.id, enabled: powered });
 
   // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md §1.3–§1.8), on the desk avatar alone: never in the world (§8.4,
   // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Its colour is the

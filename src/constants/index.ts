@@ -765,6 +765,14 @@ export const GLOW_FLICKERS = 3;
 export const GLOW_FLICKER_LOW = 0.3;
 export const GLOW_FLICKER_MIN_SECONDS = 0.12;
 
+/** The glow's pulse with the robot's own notes (useGlowPulse; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4): the
+ *  level the glow rests at between notes (the pulse's share of its strength, 1 at a note's peak); the seconds a note's
+ *  swell takes to rise to 1 from where the level stands, once the note leaves the speakers; and the seconds it then
+ *  takes to ease back to the floor. Tuned at Gate 2a. */
+export const GLOW_PULSE_FLOOR = 0.6;
+export const GLOW_PULSE_RISE_SECONDS = 0.08;
+export const GLOW_PULSE_FALL_SECONDS = 0.9;
+
 /** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
  *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
  *  leaving together leaves one by one. Tuned at Gate 1. */

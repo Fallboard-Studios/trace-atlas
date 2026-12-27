@@ -9,6 +9,7 @@ import { facetPaths, linesPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { GLOW_PULSE_VAR } from './useGlowPulse';
 import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
@@ -213,14 +214,14 @@ const bodyOutline = (gem: RobotGemGeometry) =>
  * by Crawford's ruling (2026-12-27: stepped strokes read as bands); its region is the whole canvas in user space, which
  * the body plus the spread and the blur fit inside, so the blur is never clipped. The group carries the colour as its
  * fill and stroke style with a transition, so a recolour eases. The group's opacity is the battery dim times the power
- * handle's glow level, 1 until it writes one.
+ * handle's glow level times the pulse's level (useGlowPulse, §1.15 step 4), each 1 until written.
  */
 function GlowLayer({ gem, glow }: { gem: RobotGemGeometry; glow: RobotGemGlow }) {
   return (
     <g
       className="gem__glow"
       style={{
-        opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1))`,
+        opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1) * var(${GLOW_PULSE_VAR}, 1))`,
         fill: glow.color,
         stroke: glow.color,
         transition: `fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`,

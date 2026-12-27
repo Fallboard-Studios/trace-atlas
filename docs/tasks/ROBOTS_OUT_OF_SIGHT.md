@@ -3660,7 +3660,7 @@ then his look.
   - Mutants, each caught: the dips drawn with `Math.random`; the last step before `seconds`; reduced motion ignored;
     four dips in one second; the flicker written on the body's light level.
 
-- [ ] **Task 27c: `useGlowPulse.ts` — the glow swells with the robot's own notes**
+- [x] **Task 27c: `useGlowPulse.ts` — the glow swells with the robot's own notes**
 
   **Description:** Spec §1.15 step 4 (ruled 2026-12-27: its own notes, not the song's beat). A new hook
   `useGlowPulse({ root, robotId, enabled })`, called by `RobotBody` for the world body alone, subscribes with
@@ -3686,10 +3686,10 @@ then his look.
     not.
 
   **Acceptance criteria:**
-  - [ ] Only the glow's strength follows the notes; its colour and shape, and the body's geometry, colour and dials,
+  - [x] Only the glow's strength follows the notes; its colour and shape, and the body's geometry, colour and dials,
         are untouched (the existing tests pass unmodified).
-  - [ ] A swell never pops: each note rises from where the level stands.
-  - [ ] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
+  - [x] A swell never pops: each note rises from where the level stands.
+  - [x] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
 
   **Mutants:** the swell started from the floor instead of where it stands; the note's `lead` ignored (the swell at
   the announcement); reduced motion ignored; the avatar listening; the pulse written on the power level; the timeline
@@ -3704,6 +3704,30 @@ then his look.
   `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** the world body's glow swells with its robot's own notes. `useGlowPulse({ root, robotId,
+  enabled })`, called by `RobotBody` for `motion === 'world'` alone, listens with `onRobotNote` and writes
+  `--gem-glow-pulse` (`GLOW_PULSE_VAR`) on `g.gem`: the floor on mount; for each note, from where the level stands at
+  the note's `lead` up to 1 over `GLOW_PULSE_RISE_SECONDS` (0.08, sine out), then back to `GLOW_PULSE_FLOOR` (0.6) over
+  `GLOW_PULSE_FALL_SECONDS` (0.9, sine in-out). `RobotGem`'s glow opacity is
+  `calc(dim * var(--gem-glow-power, 1) * var(--gem-glow-pulse, 1))`. Under reduced motion it writes 1 and does not
+  listen; unmount unsubscribes and kills `glow-pulse-${robotId}` (`'world'` scope, so a power-off pauses it).
+  - Built differently from the Description's "a note mid-swell replaces the rest of the last one": a note is told of
+    before it sounds (by the lead, about 0.15 to 0.25 s, more with the note cloud's preview), and a busy part has
+    several told of and not yet sounding, so replacing at the announcement would cut each swell before it began. A
+    note takes over when it lands, as spec §1.15 step 4's "a note that lands mid-swell" says: the hook keeps the swell
+    under way and the notes still to land (runtime only), a pure `pulseLevelAt` gives the level at any moment, and each
+    note rebuilds the one timeline, a clock from now to the last swell's end that writes that level. A test holds a
+    note told of before the last one lands from cancelling it.
+  - Two existing tests changed: the glow's opacity string (RobotGem, RobotBody), and the note-cloud case "a world body
+    draws no cloud" no longer asserts the world body has no note listener (it listens now, for the glow); it still
+    places no note.
+  - For Gate 2a: every world robot now listens, so the engine builds note events for the whole fleet, and each swell
+    writes a CSS variable every frame over a blurred group; the `perf:trace` A/B with and without the pulse should run
+    with busy parts. No test checks the level is continuous across a resume after a power-off (the logic rebases from
+    the level as it stands).
+  - Mutants, each caught: the swell from the floor; the `lead` ignored; reduced motion ignored; the avatar listening;
+    the pulse written on the power level; the timeline left alive on unmount.
 
 ### GATE 2a: the glow's look — STOP, Crawford's eye
 - [ ] `npm test` and `npm run build` pass.

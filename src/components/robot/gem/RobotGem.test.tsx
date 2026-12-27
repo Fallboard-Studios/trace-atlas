@@ -12,6 +12,7 @@ import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from 
 import { quadPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { GLOW_PULSE_VAR } from './useGlowPulse';
 import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
@@ -647,9 +648,9 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
     expect(group.style.getPropertyValue('transition')).toBe(`fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`);
   });
 
-  it("the group's opacity is the battery dim times the glow's power level", () => {
+  it("the group's opacity is the battery dim times the glow's power level times its pulse level (Task 27c)", () => {
     const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
-    expect(group.style.getPropertyValue('opacity')).toBe(`calc(0.5 * var(${POWER_GLOW_VAR}, 1))`);
+    expect(group.style.getPropertyValue('opacity')).toBe(`calc(0.5 * var(${POWER_GLOW_VAR}, 1) * var(${GLOW_PULSE_VAR}, 1))`);
   });
 
   it('a new colour re-renders the group', () => {
