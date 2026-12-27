@@ -3433,14 +3433,16 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
     /** The spot findHideSpot gives with `otherWay` set, as the swim off's search would. */
     const spotOtherWay = (row: Row, position: Vec2) =>
       findHideSpot(getRowCover(LOCALE, row), boxIn(row), position, [], true);
-    /** A front-row start with cover both ways: the other way's spot is not the nearest. Searched once (the grid walk with
-     *  the flag is slow); the world is the same for every test. */
-    let start: Vec2 | undefined;
-    function bothWays() {
+    /** A front-row start with cover both ways (the other way's spot is not the nearest), and its two spots. Found once,
+     *  before the tests run and outside any test's timeout: the grid walk with the flag takes about 4 s (Task 24s). The
+     *  world is the same for every test. */
+    let both: { from: Vec2; nearest: ReturnType<typeof spotFor>; far: ReturnType<typeof spotFor> };
+    beforeAll(() => {
       registerLocale(WORLD, []);
-      start ??= startFor('foreground', 'cover', (p) => distance(spotOtherWay('foreground', p).hidden, spotFor('foreground', p).hidden) > 1);
-      return { from: start, nearest: spotFor('foreground', start), far: spotOtherWay('foreground', start) };
-    }
+      const from = startFor('foreground', 'cover', (p) => distance(spotOtherWay('foreground', p).hidden, spotFor('foreground', p).hidden) > 1);
+      both = { from, nearest: spotFor('foreground', from), far: spotOtherWay('foreground', from) };
+    });
+    const bothWays = () => both;
 
     it("with `otherWay` it swims to the far side's spot and holds it until 'offstage'", () => {
       const { from, far } = bothWays();

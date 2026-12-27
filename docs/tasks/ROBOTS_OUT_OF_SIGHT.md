@@ -2980,7 +2980,7 @@ Its two Considers are Task 24u (the swim off's search timed at its worst) and Ta
 file-size nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpoint B: Slice C rewrites part
 of both.
 
-- [ ] **Task 24s: `workLoop.test.ts` — the other way's start found once, outside a test's time**
+- [x] **Task 24s: `workLoop.test.ts` — the other way's start found once, outside a test's time**
 
   **Description:** Task 24r's "the other way" describe finds its start inside its first test: `startFor` with the flag,
   a grid of searches, about 4 s, under Vitest's default 5 s timeout. Alone the test takes 3.8 s. In the review's run of
@@ -2993,8 +2993,8 @@ of both.
   **Proof:** No new test: it moves a test's setup, not what it checks. The 20-file run that failed passes.
 
   **Acceptance criteria:**
-  - [ ] The describe's three tests assert what they did.
-  - [ ] The review's 20-file run (Verification) passes with no timeout.
+  - [x] The describe's three tests assert what they did.
+  - [x] The review's 20-file run (Verification) passes with no timeout.
 
   **Verification:** `npx vitest run src/utils/robotAudibility.test.ts src/systems/audioBudgetSystem.test.ts
   src/engine/companySeats.test.ts src/board/boardWorld.test.ts src/systems/stageCues.test.ts
@@ -3010,6 +3010,11 @@ of both.
   **Files:** `src/systems/workLoop.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-26):** the describe's start and its two spots (`from`, `nearest`, `far`) are found in a `beforeAll`,
+  with the world registered there. `bothWays()` returns them, and the three test bodies are unchanged. The first test
+  went from about 3.8 s to 122 ms. The 20-file run passes with no timeout: 1,876 tests passed, 1 skipped (a skip
+  this task did not add). No explicit timeout was needed.
 
 - [ ] **Task 24t: `siteChoice.ts` — a Recalled robot, and a Docked one finishing its job, holds its job (ruled
   2026-12-26)**
