@@ -3208,7 +3208,7 @@ of both.
   traced every write of `'leaving'` and every delete of a `homeward` entry and found the branch unreachable: APPROVE,
   no findings.
 
-- [ ] **Task 24w: `workLoop.ts` — two comments**
+- [x] **Task 24w: `workLoop.ts` — two comments**
 
   **Description:** No behaviour.
   - The file header cites §1.4, which §1.13 replaced, as the loop's spec. It cites §1.6, §1.13 and §1.14.
@@ -3218,7 +3218,7 @@ of both.
   **Proof:** Read: comments. No test.
 
   **Acceptance criteria:**
-  - [ ] Only comments change.
+  - [x] Only comments change.
 
   **Verification:** `npm run build:types`, `npm run lint`.
 
@@ -3227,6 +3227,11 @@ of both.
   **Files:** `src/systems/workLoop.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-27):** the header now cites §1.6, §1.13 and §1.14, and `stopWorkLoop`'s docblock lists `wake-*`, in
+  `LOOP_KEY_PREFIXES`'s order. Only those two comment lines changed. `build:types` is clean; lint 0 errors, the 4 known
+  warnings. Prettier flags the file, but the file at `052df5e7` fails the same check, so that predates this task. The
+  reviewer checked the three sections exist and the list matches `LOOP_KEY_PREFIXES`: APPROVE, no findings.
 
 ### Checkpoint B2: leaving after the music
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

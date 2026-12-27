@@ -1,5 +1,5 @@
 // ========================================
-// workLoop (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4/§1.6, roadmap 107; the site cycle from Phase 43)
+// workLoop (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6/§1.13/§1.14, roadmap 107; the site cycle from Phase 43)
 // ========================================
 // The visual side of a robot's working life, on wall-clock time. There are no stations: a robot
 // leaves behind cover or past the edge of the world, and comes back out from there.
@@ -972,7 +972,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
 }
 
 /**
- * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `slide-*`, `home-*` and `dissolve-*` timeline
+ * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `slide-*`, `home-*`, `wake-*` and `dissolve-*` timeline
  * is killed and the site state, spots and robots going home cleared (they go with the run). A job in
  * progress is first run to its end without its callback, so the orbiters are back on their docks
  * and the bob at rest before they're unlocked.
