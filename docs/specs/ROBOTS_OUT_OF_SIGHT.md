@@ -610,25 +610,28 @@ and goes out as the body goes dark; when a robot sliding out powers up, the ligh
 full as the body lights. A robot joining or leaving a company, or a company's colour changing, re-colours the light
 over a moment, never at once.
 
-1. **The light** (`RobotGem.tsx`, `RobotBody.tsx`). **Amended 2026-12-27 (Crawford, at Task 27a, after three looks at
-   a radial gradient — a circle, then ellipses: "bright immediately around the robot and very quickly fade to
-   nothing", "the glow matches the contour of the robot"; exact contour, fixed body only):** the glow is the body's
-   own outline. A world body (`power` on) draws, as the first child of `g.gem` (behind the backing), `g.gem__glow`:
-   `GLOW_LAYERS` paths, each one path of the outlines of the four fixed parts (the backing, both Mids and the Top, in
-   canvas coordinates; never an orbiter, which flies), stroked with round joins and no fill. Layer `i` of `n` (from 1)
-   is `2 × GLOW_REACH × i / n` wide at stroke opacity `GLOW_LAYER_OPACITY`. The body hides the inner half of each
-   stroke, so what shows is a band `GLOW_REACH` canvas units deep that follows every bump of the contour, brightest at
-   the edge, where every layer overlaps, and stepping down to nothing. One path a layer, so where two parts' outlines
-   meet outside the body their strokes are one shape and never double. No gradient and no SVG filter (the gem's rule;
-   a blur would be the raster cost of `docs/PERFORMANCE.md`). It sits inside `g.gem`, so it takes the body's scale
-   dial with the body. Its reach may grow the mover's compositor layer (roadmap 53); the look checks the cost.
+1. **The light** (`RobotGem.tsx`, `RobotBody.tsx`). **Amended 2026-12-27 (Crawford, at Task 27a, after looking at a
+   radial gradient (a circle, then ellipses) and at the contour as stacked strokes (4, then 10 layers): "bright
+   immediately around the robot and very quickly fade to nothing", "the glow matches the contour of the robot"; exact
+   contour, fixed body only; the strokes "look like an outline", then "still banded"; "try the blur"):** the glow is
+   the body's own outline, blurred. A world body (`power` on) draws, as the first child of `g.gem` (behind the
+   backing), `g.gem__glow`: one path of the outlines of the four fixed parts (the backing, both Mids and the Top, in
+   canvas coordinates; never an orbiter, which flies), filled and stroked `2 × GLOW_SPREAD` wide with round joins at
+   opacity `GLOW_OPACITY`, and blurred by its own `<filter>` (an id per robot) holding one `feGaussianBlur` of
+   standard deviation `GLOW_BLUR`. The body hides the shape's inside, so what shows is a soft light that follows every
+   bump of the contour, brightest at the edge and falling off smoothly. The filter's region is the whole gem canvas in
+   user space; the body plus the spread and three blur widths fit inside it at every width factor, so the blur is
+   never clipped. **The gem's one filter**, by this ruling: the gem's no-filter rule stands for everything else, and
+   the blur's raster cost on moving robots (`docs/PERFORMANCE.md`) is what Gate 2a's `perf:trace` A/B measures; if it
+   costs too much, the gate decides. No gradient. It sits inside `g.gem`, so it takes the body's scale dial with the
+   body. Its reach may grow the mover's compositor layer (roadmap 53); the look checks the cost.
    Its group's opacity is the battery dim (`dimOpacity`, as the lights) times the power level
    `var(--gem-glow-power, 1)`. Day/night lightness does not reach it: it is a light, as the gem's lights are. Cards
    and the avatar draw no glow.
 2. **Its colour** (`RobotBody.tsx`). The company's colour (`Company.color`, the selector RobotBody already reads for
    the note cloud), else the robot's `identityColor`, else the fallback identity. The glow's group takes the colour as
-   its `stroke` style with a CSS transition of `GLOW_RECOLOUR_SECONDS`, and its paths inherit it, so a change eases.
-   The outline is seeded geometry and never changes; a company change moves only the colour.
+   its `fill` and `stroke` styles with a CSS transition of `GLOW_RECOLOUR_SECONDS`, and its path inherits them, so a
+   change eases. The outline is seeded geometry and never changes; a company change moves only the colour.
 3. **The flicker** (`usePowerMotion.ts`). The power handle writes a third level, `--gem-glow-power`, on the same root
    and in the same `power-${robotId}` timeline as the other two. `down(seconds)` takes it to 0 and `up(seconds)` to 1,
    both ending at `seconds`, as the body's tween does, through a flicker: a pure `glowFlicker(robotId, direction,
@@ -640,27 +643,48 @@ over a moment, never at once.
    same way each time; nothing else's draw moves. Under reduced motion there is no flicker: the glow tweens with the
    body. `set(level)` (adopt) sets the glow at once, no flicker. A new tween over an old one starts from where the old
    one stands, as the body's does.
+4. **The pulse** (`useGlowPulse.ts`, new; ruled 2026-12-27, Crawford at Task 27a: "can the glow slowly pulsate based on
+   the music the robot is playing?"; its own notes, not the song's beat). The world body listens to its own robot's
+   notes (`onRobotNote`, as the avatar's note cloud does; the engine then builds that robot's note events, which it
+   skips for a robot nobody listens to). Each note swells a fourth level, `--gem-glow-pulse`, written on the same root:
+   at the note's `lead` (when it leaves the speakers) the level rises to 1 over `GLOW_PULSE_RISE_SECONDS`, then eases
+   back to `GLOW_PULSE_FLOOR` over `GLOW_PULSE_FALL_SECONDS`, so a busy part keeps the glow breathing and a sparse one
+   pulses slowly. A note that lands mid-swell rises from where the level stands, never from the floor (no pop). The
+   motion is one GSAP timeline a robot, `glow-pulse-${robotId}` in `timelineMap`'s `'world'` scope (it pauses with the
+   world on power-off); nothing reaches React or the store. On mount the hook writes the floor; with no notes the glow
+   rests there. Under reduced motion it writes 1 and does not listen. Unmount unsubscribes and kills the timeline. The
+   glow's group opacity becomes the battery dim × `var(--gem-glow-power, 1)` × `var(--gem-glow-pulse, 1)`: the power
+   flicker (step 3) and the pulse multiply, so a robot powered down is dark whatever it plays. Cards and the avatar do
+   not pulse (the avatar's notes already feed its note cloud).
 
-**Boundaries.** The glow is identity (its company's colour or its own), not audio: no audio or composition setting
-reaches it, and it never changes the body's geometry, colour or dials. The flicker is GSAP, in the power handle's
-timeline; it calls no engine and reads no transport (Strict Separation). Nothing reaches React or the store per
-frame. The selection glow (`--halo` on `Robot.tsx`) is a different thing and stays. The halo waves (Task 30) go as
-planned; the glow is not drawn by them.
+**Boundaries.** The glow's colour and shape are identity (its company's colour or its own, its seeded contour): no
+audio or composition setting reaches them. Its strength alone follows the robot's own notes (step 4), and only
+through the engine's note events, so audio flows to the picture and never back; no setting (volume, envelope, a
+dial) reaches it. It never changes the body's geometry, colour or dials. The flicker is GSAP, in the power handle's
+timeline, and the pulse is GSAP, in its own; neither calls the engine, schedules a note or reads the transport
+(Strict Separation). Nothing reaches React or the store per frame. The selection glow (`--halo` on `Robot.tsx`) is a
+different thing and stays. The halo waves (Task 30) go as planned; the glow is not drawn by them.
 
 **CLAUDE.md.** The Visual Mapping guardrail names the glow, with §1.12's power-down wording, at the docs task.
-Proposed, added after the power-down sentence: "A soft glow behind the world body, in its company's colour or its own
-identity colour for a freelancer, is identity, not audio; it goes out and comes on with the power-down and the
-power-up, flickering, and re-colours by a tween, never a pop." Crawford approves the wording there.
+Proposed, added after the power-down sentence (amended 2026-12-27 for the pulse, step 4): "The glow is the fourth
+overlay: a soft light round the world body's contour, in its company's colour or its own identity colour for a
+freelancer. Its colour and shape are identity; its strength swells with the robot's own notes, fed only by the
+engine's note events, so audio flows to the picture and never back. It goes out and comes on with the power-down and
+the power-up, flickering, re-colours by a tween and swells without a pop, and never changes the body's geometry,
+colour or dials." Crawford approves the wording there.
 
-**First cuts, tuned at the glow's look:** `GLOW_LAYERS` 4, `GLOW_REACH` 4 (canvas units), `GLOW_LAYER_OPACITY` 0.3 (the
-contour of 2026-12-27 replaced `GLOW_OPACITY` and `GLOW_RADIUS_SHARE`), `GLOW_RECOLOUR_SECONDS` 0.6,
-`GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12.
+**First cuts, tuned at the glow's look:** `GLOW_BLUR` 3, `GLOW_SPREAD` 1.5 (canvas units), `GLOW_OPACITY` 0.8 (the blur of
+2026-12-27 replaced `GLOW_RADIUS_SHARE` and the strokes' layers, reach and layer opacity), `GLOW_RECOLOUR_SECONDS` 0.6,
+`GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12, `GLOW_PULSE_FLOOR` 0.6,
+`GLOW_PULSE_RISE_SECONDS` 0.08, `GLOW_PULSE_FALL_SECONDS` 0.9.
 
 **The look** (stop, Crawford's eye). In a dense world on desktop at about 40 and 160 BPM: is the glow little, and in
 the company's colour; does the flicker read as a light catching and dying, not a strobe; do the body's power-down and
 the glow's flicker sit together; does a selected company's halo over the glow read as too much; does a robot moved
-to another company re-colour without a pop. The seven constants are tuned here. Claude runs `npm run perf:trace` on a
-dense world with the glow and without it, and reports the raster time beside the look.
+to another company re-colour without a pop; does the pulse read as the robot breathing with its own part, slow and
+not a strobe, at both tempos. The ten constants are tuned here. Claude runs `npm run perf:trace` on a
+dense world with the glow and without it, and with the pulse and without it (the blur re-drawn each frame is the
+cost to watch), and reports the raster times beside the look.
 
 ---
 
@@ -694,7 +718,9 @@ src/animation/
 └── stationRipple.ts              # DELETED
 src/components/
 ├── stations/                     # DELETED
-├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; comments
+├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; the glow (§1.15); comments
+├── robot/gem/usePowerMotion.ts   # §1.13 step 4; the glow's flicker (§1.15 step 3)
+├── robot/gem/useGlowPulse.ts     # NEW (§1.15 step 4): the glow swells with the robot's own notes
 ├── robot/gem/haloWaves.ts, haloWavesMotion.ts, useHaloMotion.ts, haloRipple.ts   # DELETED
 └── panels/screen/worldView/OceanScene.tsx, OceanScene.css, sceneStack.ts      # the stations' layers and slot go
 src/board/boardWorld.ts           # the fade's renames only

@@ -12,7 +12,7 @@ import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from 
 import { quadPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
-import { GLOW_LAYERS, GLOW_LAYER_OPACITY, GLOW_REACH, GLOW_RECOLOUR_SECONDS } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
 // FIXTURES
@@ -563,7 +563,7 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
 });
 
 describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15, Task 27a)', () => {
-  const GLOW: RobotGemGlow = { color: '#ae5378', dim: 0.5 };
+  const GLOW: RobotGemGlow = { color: '#ae5378', dim: 0.5, filterId: 'glow-r1' };
 
   function drawGlow(glow?: RobotGemGlow, g = gem) {
     const { container } = render(
@@ -579,7 +579,8 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
   /** The closed subpaths of a path's d, each as its points. */
   const subpathPoints = (d: string) =>
     d.split('Z').map((s) => s.trim()).filter(Boolean).map((s) => s.replace(/[ML]/g, ' ').trim().split(/\s+/).map((pt) => pt.split(',').map(Number)));
-  const layers = (c: HTMLElement) => [...c.querySelectorAll<SVGPathElement>('g.gem__glow > path')];
+  const shapes = (c: HTMLElement) => [...c.querySelectorAll<SVGPathElement>('g.gem__glow > path')];
+  const blurOf = (c: HTMLElement) => c.querySelector('g.gem__glow feGaussianBlur, g.gem__glow fegaussianblur');
 
   it('with a glow, g.gem__glow is the first child of g.gem, before the backing', () => {
     const root = drawGlow(GLOW).querySelector('g.gem')!;
@@ -589,37 +590,61 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
     expect(root.querySelectorAll('.gem__glow')).toHaveLength(1);
   });
 
-  it('it is GLOW_LAYERS paths, each tracing the backing, both Mids and the Top in canvas coordinates, and no orbiter', () => {
-    const paths = layers(drawGlow(GLOW));
-    expect(paths).toHaveLength(GLOW_LAYERS);
-    const expected = [gem.backing, gem.midLeft, gem.midRight, gem.top].map(outline);
-    for (const p of paths) expect(subpathPoints(p.getAttribute('d')!)).toEqual(expected);
+  it('it is one path tracing the backing, both Mids and the Top in canvas coordinates, and no orbiter', () => {
+    const paths = shapes(drawGlow(GLOW));
+    expect(paths).toHaveLength(1);
+    expect(subpathPoints(paths[0].getAttribute('d')!)).toEqual([gem.backing, gem.midLeft, gem.midRight, gem.top].map(outline));
   });
 
   it('a different seed traces its own contour', () => {
     const other = getRobotGem(7);
-    const d = layers(drawGlow(GLOW, other))[0].getAttribute('d')!;
+    const d = shapes(drawGlow(GLOW, other))[0].getAttribute('d')!;
     expect(subpathPoints(d)).toEqual([other.backing, other.midLeft, other.midRight, other.top].map(outline));
-    expect(d).not.toBe(layers(drawGlow(GLOW))[0].getAttribute('d'));
+    expect(d).not.toBe(shapes(drawGlow(GLOW))[0].getAttribute('d'));
   });
 
-  it('layer i of n is 2 × GLOW_REACH × i / n wide at GLOW_LAYER_OPACITY, round-joined, unfilled', () => {
-    const paths = layers(drawGlow(GLOW));
-    const widths = paths.map((p) => Number(p.getAttribute('stroke-width')));
-    expect(widths).toEqual(Array.from({ length: GLOW_LAYERS }, (_, i) => fmt((2 * GLOW_REACH * (GLOW_LAYERS - i)) / GLOW_LAYERS)));
-    for (const p of paths) {
-      expect(Number(p.getAttribute('stroke-opacity'))).toBe(GLOW_LAYER_OPACITY);
-      expect(p.getAttribute('stroke-linejoin')).toBe('round');
-      expect(p.getAttribute('fill')).toBe('none');
-      expect(p.getAttribute('stroke')).toBeNull();
+  it('the path is filled and stroked GLOW_SPREAD out, round-joined, at GLOW_OPACITY, its paint inherited from the group', () => {
+    const path = shapes(drawGlow(GLOW))[0];
+    expect(Number(path.getAttribute('stroke-width'))).toBe(2 * GLOW_SPREAD);
+    expect(path.getAttribute('stroke-linejoin')).toBe('round');
+    expect(Number(path.getAttribute('opacity'))).toBe(GLOW_OPACITY);
+    expect(path.getAttribute('fill')).toBeNull();
+    expect(path.getAttribute('stroke')).toBeNull();
+  });
+
+  it('the path is blurred by its own Gaussian blur of GLOW_BLUR, over the whole canvas so the blur is never clipped', () => {
+    const container = drawGlow(GLOW);
+    const filter = container.querySelector('g.gem__glow filter')!;
+    expect(filter.getAttribute('id')).toBe('glow-r1');
+    expect(filter.getAttribute('filterUnits')).toBe('userSpaceOnUse');
+    expect([filter.getAttribute('x'), filter.getAttribute('y'), filter.getAttribute('width'), filter.getAttribute('height')].map(Number)).toEqual([
+      0,
+      0,
+      gemWidth(gem),
+      GEM_CANVAS_H,
+    ]);
+    const blur = blurOf(container)!;
+    expect(blur.parentElement).toBe(filter);
+    expect(Number(blur.getAttribute('stdDeviation'))).toBe(GLOW_BLUR);
+    expect(shapes(container)[0].getAttribute('filter')).toBe('url(#glow-r1)');
+  });
+
+  it('the blur stays inside the canvas: the body plus the spread and three blur widths fit', () => {
+    for (const g of [gem, getRobotGem(7)]) {
+      const parts = [g.backing, g.midLeft, g.midRight, g.top];
+      const margin = GLOW_SPREAD + 3 * GLOW_BLUR;
+      expect(Math.min(...parts.map((p) => p.y)) - margin).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...parts.map((p) => p.y + p.h)) + margin).toBeLessThanOrEqual(GEM_CANVAS_H);
+      expect(Math.min(...parts.map((p) => p.x)) - margin).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...parts.map((p) => p.x + p.w)) + margin).toBeLessThanOrEqual(gemWidth(g));
     }
   });
 
-  it('the group carries the colour as its stroke style, which eases', () => {
+  it('the group carries the colour as its fill and stroke style, which ease', () => {
     const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
-    expect(group.style.getPropertyValue('stroke')).toBe('rgb(174, 83, 120)'); // #ae5378, as the style reads it
-    expect(group.getAttribute('stroke')).toBeNull();
-    expect(group.style.getPropertyValue('transition')).toBe(`stroke ${GLOW_RECOLOUR_SECONDS}s`);
+    expect(group.style.getPropertyValue('fill')).toBe('rgb(174, 83, 120)'); // #ae5378, as the style reads it
+    expect(group.style.getPropertyValue('stroke')).toBe('rgb(174, 83, 120)');
+    expect(group.style.getPropertyValue('transition')).toBe(`fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`);
   });
 
   it("the group's opacity is the battery dim times the glow's power level", () => {
@@ -638,21 +663,26 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
         <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={{ ...GLOW, color: '#123456' }} />
       </svg>,
     );
-    expect(container.querySelector<SVGGElement>('g.gem__glow')!.style.getPropertyValue('stroke')).toBe('rgb(18, 52, 86)'); // #123456
+    const group = container.querySelector<SVGGElement>('g.gem__glow')!;
+    expect(group.style.getPropertyValue('fill')).toBe('rgb(18, 52, 86)'); // #123456
+    expect(group.style.getPropertyValue('stroke')).toBe('rgb(18, 52, 86)');
   });
 
-  it('without a glow, none is drawn and nothing comes before the backing', () => {
+  it('without a glow, none is drawn, no filter anywhere, and nothing comes before the backing', () => {
     const container = drawGlow(undefined);
     expect(container.querySelector('.gem__glow')).toBeNull();
+    expect(container.querySelector('filter')).toBeNull();
     expect(container.querySelector('g.gem')!.children[0].classList.contains('gem__backing')).toBe(true);
   });
 
-  it('no filter and no gradient anywhere in the glow', () => {
-    const group = drawGlow(GLOW).querySelector('g.gem__glow')!;
-    expect(group.querySelector('filter, radialGradient, linearGradient')).toBeNull();
-    for (const el of [group, ...group.querySelectorAll('*')]) {
+  it('the filter is the glow’s alone: nothing else in the gem carries one, and the glow has no gradient', () => {
+    const container = drawGlow(GLOW);
+    expect(container.querySelectorAll('filter')).toHaveLength(1);
+    for (const el of container.querySelectorAll('g.gem *')) {
+      if (el.closest('.gem__glow')) continue;
       expect(el.getAttribute('filter')).toBeNull();
-      expect((el as SVGElement).style.getPropertyValue('filter')).toBe('');
     }
+    expect(container.querySelector('g.gem__glow linearGradient, g.gem__glow radialGradient')).toBeNull();
+    expect(container.querySelectorAll('radialGradient')).toHaveLength(0);
   });
 });

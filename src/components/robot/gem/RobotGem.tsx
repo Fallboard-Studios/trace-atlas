@@ -9,7 +9,7 @@ import { facetPaths, linesPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
-import { GLOW_LAYERS, GLOW_LAYER_OPACITY, GLOW_REACH, GLOW_RECOLOUR_SECONDS } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
 // TYPES
@@ -41,10 +41,12 @@ export interface RobotGemHalo {
 
 /** The glow RobotBody computes for the world body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15): a soft light around the
  *  body's edge in its company's colour, else its identity colour. `dim` is the battery dim, which the group's opacity
- *  multiplies by the power handle's glow level. Identity, not audio: nothing audio reaches it. */
+ *  multiplies by the power handle's glow level; `filterId` names its blur, one per robot (the world draws each robot
+ *  once). Identity, not audio: nothing audio reaches it. */
 export interface RobotGemGlow {
   color: string;
   dim: number;
+  filterId: string;
 }
 
 interface RobotGemProps {
@@ -204,32 +206,36 @@ const bodyOutline = (gem: RobotGemGeometry) =>
     .map((p) => `M${p.pts.map(([x, y]) => `${r2(x + p.x)},${r2(y + p.y)}`).join(' L')} Z`)
     .join(' ');
 
-/** Each layer's stroke width, widest first: layer i of n is 2 × GLOW_REACH × i / n (half of it hides under the body). */
-const GLOW_LAYER_WIDTHS = Array.from({ length: GLOW_LAYERS }, (_, i) => r2((2 * GLOW_REACH * (GLOW_LAYERS - i)) / GLOW_LAYERS));
-
 /**
- * The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2): the fixed body's own outline, stroked GLOW_LAYERS
- * times behind the backing, each layer wider and as faint as the next. The body hides each stroke's inner half, so what
- * shows is a band GLOW_REACH deep that follows the contour, brightest at the edge where every layer stacks and stepping
- * down to nothing. One path a layer, so where two parts' outlines meet outside the body their strokes are one shape and
- * never double. The group carries the colour as its stroke style with a transition, so a recolour eases. No gradient,
- * no SVG filter (the gem's rule; a blur is a raster cost). The group's opacity is the battery dim times the power
+ * The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2): the fixed body's own outline as one path, filled and
+ * stroked GLOW_SPREAD past the edge, then blurred by a Gaussian blur of GLOW_BLUR behind the backing. The body hides the
+ * shape's inside, so what shows is a soft light that follows the contour and falls off smoothly. The gem's one filter,
+ * by Crawford's ruling (2026-12-27: stepped strokes read as bands); its region is the whole canvas in user space, which
+ * the body plus the spread and the blur fit inside, so the blur is never clipped. The group carries the colour as its
+ * fill and stroke style with a transition, so a recolour eases. The group's opacity is the battery dim times the power
  * handle's glow level, 1 until it writes one.
  */
 function GlowLayer({ gem, glow }: { gem: RobotGemGeometry; glow: RobotGemGlow }) {
-  const d = bodyOutline(gem);
   return (
     <g
       className="gem__glow"
       style={{
         opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1))`,
+        fill: glow.color,
         stroke: glow.color,
-        transition: `stroke ${GLOW_RECOLOUR_SECONDS}s`,
+        transition: `fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`,
       }}
     >
-      {GLOW_LAYER_WIDTHS.map((width) => (
-        <path key={width} d={d} fill="none" strokeWidth={width} strokeOpacity={GLOW_LAYER_OPACITY} strokeLinejoin="round" />
-      ))}
+      <filter id={glow.filterId} filterUnits="userSpaceOnUse" x={0} y={0} width={gemWidth(gem)} height={GEM_CANVAS_H}>
+        <feGaussianBlur stdDeviation={GLOW_BLUR} />
+      </filter>
+      <path
+        d={bodyOutline(gem)}
+        strokeWidth={2 * GLOW_SPREAD}
+        strokeLinejoin="round"
+        opacity={GLOW_OPACITY}
+        filter={`url(#${glow.filterId})`}
+      />
     </g>
   );
 }

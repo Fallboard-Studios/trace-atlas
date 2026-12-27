@@ -720,11 +720,12 @@ describe('RobotBody — the glow (the world body only)', () => {
   /** The glow's colour: its group's stroke, which every layer inherits (a list, so a missing glow reads as []). */
   const glowColors = (c: HTMLElement) => [...c.querySelectorAll<SVGGElement>('g.gem__glow')].map((g) => g.style.getPropertyValue('stroke'));
 
-  it("a company member's world body glows in the company's colour, behind the backing", () => {
+  it("a company member's world body glows in the company's colour, behind the backing, blurred by a filter named for the robot", () => {
     useLocaleStore.getState().addCompany(localeId, ACME);
     const { container } = draw(makeRobot({ companyId: 'c1', identityColor: '#428d95' }), false, 'world');
     expect(glowColors(container)).toEqual(['rgb(174, 83, 120)']); // #ae5378
     expect(container.querySelector('g.gem')!.children[0]).toBe(glowGroup(container));
+    expect(glowGroup(container)!.querySelector('filter')!.getAttribute('id')).toBe('glow-r1');
   });
 
   it("a freelancer's glows in its identityColor; one with none in the fallback", () => {

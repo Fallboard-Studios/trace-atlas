@@ -124,7 +124,7 @@ Slice B  Tasks 8, 9 (activity renames) ─ Task 10 (fade renames, stageCues)    
 
 Slice C  Task 25 (sim: leaving) ─ Task 26 (sim: coming back, the result) ─ Task 27 (harness + run) ─ GATE 2 (numbers)
               │
-         Task 27a (the glow drawn) ─ Task 27b (the flicker) ─ GATE 2a (the glow's look)   (ruled 2026-12-27, §1.15)
+         Task 27a (the glow drawn) ─ Task 27b (the flicker) ─ Task 27c (the pulse) ─ GATE 2a (the glow's look)   (§1.15)
               │
          Task 28 (scene) ─ Task 29 (stations deleted) ─ Task 30 (halo waves deleted) ─ Task 31 (perf scripts)
               │
@@ -3529,7 +3529,8 @@ in the break (the called back mid-leave column) and are not counted.
 At Gate 2 Crawford asked for a little glow behind each robot in its company's colour, flickering a few times as the
 robot powers up and down. His answers: build it now, before the stations go; a freelancer glows in its identity
 colour; only the glow flickers; the world body only. Spec §1.15 is the rule. The order: the light drawn and coloured,
-then the flicker in the power handle, then his look.
+then the flicker in the power handle, then the pulse with the robot's own notes (asked for at Task 27a, step 4),
+then his look.
 
 - [x] **Task 27a: `RobotGem.tsx`, `RobotBody.tsx` — the glow drawn, in its company's colour**
 
@@ -3595,6 +3596,14 @@ then the flicker in the power handle, then his look.
   - `POWER_GLOW_VAR` (`--gem-glow-power`) joins `usePowerMotion.ts` now, the name the group reads; Task 27b writes it.
   - Mutants, each caught: the glow after the backing; the identity colour for a company member; the glow in the avatar;
     the battery dim left out; an orbiter in the outline.
+  - **Revised after that commit (2026-12-27, his look):** the strokes "look like an outline, not a glow"; ten layers
+    over 8 units were "still banded"; he ruled "try the blur" (spec §1.15 step 1). The glow is now one path of the same
+    outline, filled and stroked `2 × GLOW_SPREAD` (1.5) wide at `GLOW_OPACITY` (0.8), blurred by its own `<filter>`
+    (`glow-${robot.id}`, `glow.filterId`) holding one `feGaussianBlur` of `GLOW_BLUR` (3), its region the whole canvas
+    in user space (a test holds the body plus the spread and three blur widths inside it). The group carries the
+    colour as its `fill` and `stroke` styles, both easing. It is the gem's one filter: the no-filter rule stands for
+    everything else, and Gate 2a's `perf:trace` A/B decides its raster cost. `GLOW_BLUR`, `GLOW_SPREAD` and
+    `GLOW_OPACITY` replace the layer constants. The existing tests still pass unmodified (theirs draw no glow).
 
 - [ ] **Task 27b: `usePowerMotion.ts` — the glow flickers out and on**
 
@@ -3633,14 +3642,61 @@ then the flicker in the power handle, then his look.
 
   **Estimated scope:** S
 
+- [ ] **Task 27c: `useGlowPulse.ts` — the glow swells with the robot's own notes**
+
+  **Description:** Spec §1.15 step 4 (ruled 2026-12-27: its own notes, not the song's beat). A new hook
+  `useGlowPulse({ root, robotId, enabled })`, called by `RobotBody` for the world body alone, subscribes with
+  `onRobotNote(robotId, …)` and, for each note, plays on one GSAP timeline, `glow-pulse-${robotId}` in `timelineMap`'s
+  `'world'` scope: at `event.lead` the root's `--gem-glow-pulse` (`GLOW_PULSE_VAR`) rises from where it stands to 1
+  over `GLOW_PULSE_RISE_SECONDS`, then eases to `GLOW_PULSE_FLOOR` over `GLOW_PULSE_FALL_SECONDS`. A note mid-swell
+  replaces the rest of the last one and rises from the level as it stands. On mount it writes the floor; under reduced
+  motion it writes 1 and does not subscribe; unmount unsubscribes and kills the timeline. `RobotGem`'s glow group
+  opacity becomes `calc(dim * var(--gem-glow-power, 1) * var(--gem-glow-pulse, 1))`. The hook calls no engine,
+  schedules nothing and reads no transport. `GLOW_PULSE_FLOOR`, `GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`
+  join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/useGlowPulse.test.tsx`, real GSAP: mounting writes the floor; a note emitted
+    (`emitRobotNote`) with `lead` L leaves the level at the floor until L, at 1 by L + rise, and back at the floor by
+    L + rise + fall, never above 1 or below the floor; a second note emitted mid-fall rises from the level it finds
+    (no drop to the floor first); another robot's note moves nothing; reduced motion writes 1 and never listens
+    (`hasRobotNoteListener` false); disabled does nothing; unmount unsubscribes and leaves no `glow-pulse-` timeline;
+    the world's power-off pause holds the level where it is.
+  - `src/components/robot/gem/RobotGem.test.tsx`: the glow group's opacity multiplies the dim, the power level and the
+    pulse level.
+  - `src/components/robot/RobotBody.test.tsx`: the world body listens to its robot's notes; the avatar and a card do
+    not.
+
+  **Acceptance criteria:**
+  - [ ] Only the glow's strength follows the notes; its colour and shape, and the body's geometry, colour and dials,
+        are untouched (the existing tests pass unmodified).
+  - [ ] A swell never pops: each note rises from where the level stands.
+  - [ ] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
+
+  **Mutants:** the swell started from the floor instead of where it stands; the note's `lead` ignored (the swell at
+  the announcement); reduced motion ignored; the avatar listening; the pulse written on the power level; the timeline
+  left alive on unmount.
+
+  **Verification:** `npx vitest run src/components/robot src/engine/noteEvents.test.ts`
+
+  **Dependencies:** Task 27b (both write the glow's opacity; the order keeps one edit each).
+
+  **Files:** `src/components/robot/gem/useGlowPulse.ts` (new), `src/components/robot/gem/useGlowPulse.test.tsx` (new),
+  `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
 ### GATE 2a: the glow's look — STOP, Crawford's eye
 - [ ] `npm test` and `npm run build` pass.
 - [ ] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
-      A/B), and reports the raster time here.
+      A/B), and with the pulse and without it (the blur re-drawn each frame is the cost to watch), and reports the
+      raster times here.
 - [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little and in the
       company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
       glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
-      company re-colours without a pop. The seven constants are tuned here. Anything he asks for is a new task here,
+      company re-colours without a pop; the pulse reads as the robot breathing with its own part, slow and not a
+      strobe. The ten constants are tuned here. Anything he asks for is a new task here,
       before Phase 9.
 
 ### Phase 9: What goes
@@ -3914,6 +3970,8 @@ looked at again before the docs.
 
   **Amended 2026-12-27 (spec §1.15):** the guardrail's change also names the glow, with the wording proposed in spec
   §1.15, after the power-down sentence. Tasks 27a and 27b build it first, at his request; the wording follows here.
+  Since Task 27c (the pulse, §1.15 step 4) the glow is the fourth overlay fed by note events, and the proposed wording
+  says so; he approves it here.
 
   **Proof:** Read — Crawford's, of the three lines.
 

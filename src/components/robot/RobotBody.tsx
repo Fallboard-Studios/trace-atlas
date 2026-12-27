@@ -179,7 +179,7 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   // The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15), world only: a soft light around the fixed body's outline in its
   // company's colour, else its identity colour. Identity, not audio; the battery dim reaches it as it does the lights.
   const glow: RobotGemGlow | undefined = powered
-    ? { color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY), dim: dimOpacity }
+    ? { color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY), dim: dimOpacity, filterId: `glow-${robot.id}` }
     : undefined;
 
   // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md §1.3–§1.8), on the desk avatar alone: never in the world (§8.4,
