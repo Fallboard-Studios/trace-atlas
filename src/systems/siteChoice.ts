@@ -107,21 +107,23 @@ export function siteCooldown(eligibleSiteCount: number): number {
   return Math.min(Math.max(eligibleSiteCount * COOLDOWN_PER_SITE, COOLDOWN_MIN), COOLDOWN_MAX);
 }
 
-/** Whether `r` holds its job now: Active and out (HOLDING_ACTIVITIES), or Undocking and coming out ('emerging'): the
- *  slide out runs in the Undocking bar, and from its start the robot holds the job of its first site, or with no ready
- *  site the job it last worked (roadmap 107 Task 24e; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 step 1). Undocking in any
- *  other activity, it is late and leaves at its next decision. */
+/** Whether `r` holds its job now (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6 step 1):
+ *  - Active, Recalled or Docked, and out (HOLDING_ACTIVITIES). A Recalled robot works on as an Active one, and a Docked
+ *    one finishes the job it is doing before it powers down (spec §1.13; roadmap 107 Task 24t). Going home, from its
+ *    'powering-down' on, it holds nothing.
+ *  - Undocking and coming out ('emerging'): the slide out runs in the Undocking bar, and from its start the robot holds
+ *    the job of its first site, or with no ready site the job it last worked (roadmap 107 Task 24e). */
 function holdsJob(r: HeldJobsRobot): boolean {
   if (!r.activity) return false;
-  if (r.docking === DockingState.Active) return HOLDING_ACTIVITIES.has(r.activity);
-  return r.docking === DockingState.Undocking && r.activity === 'emerging';
+  if (r.docking === DockingState.Undocking) return r.activity === 'emerging';
+  return HOLDING_ACTIVITIES.has(r.activity);
 }
 
 /**
- * The jobs other robots hold right now (plan correction 4): every other Active robot whose
- * activity is emerging, transit, working or waiting, and every other Undocking robot coming out
- * (emerging), so a group cued on one tick spreads its jobs. Offstage, powering-down and leaving robots
- * hold nothing — their `job` is stale — and neither does a Docked or Recalled one.
+ * The jobs other robots hold right now (plan correction 4): every other Active, Recalled or Docked
+ * robot whose activity is emerging, transit, working or waiting (a Docked one finishing its job, or not
+ * yet sent home), and every other Undocking robot coming out (emerging), so a group cued on one tick
+ * spreads its jobs. Offstage, powering-down and leaving robots hold nothing — their `job` is stale.
  */
 export function heldJobs(robots: readonly HeldJobsRobot[], selfId: string): Set<JobType> {
   const held = new Set<JobType>();

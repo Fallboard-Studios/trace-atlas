@@ -3016,7 +3016,7 @@ of both.
   went from about 3.8 s to 122 ms. The 20-file run passes with no timeout: 1,876 tests passed, 1 skipped (a skip
   this task did not add). No explicit timeout was needed.
 
-- [ ] **Task 24t: `siteChoice.ts` — a Recalled robot, and a Docked one finishing its job, holds its job (ruled
+- [x] **Task 24t: `siteChoice.ts` — a Recalled robot, and a Docked one finishing its job, holds its job (ruled
   2026-12-26)**
 
   **Description:** Since Task 24j a Recalled robot is decided as an Active one (spec §1.13: "Recalled changes nothing
@@ -3051,11 +3051,11 @@ of both.
     Docked, going home and finishing its job.
 
   **Acceptance criteria:**
-  - [ ] A robot choosing a site sees as held the job of a Recalled robot, and of a Docked robot finishing it.
-  - [ ] A robot going home holds nothing from its `'powering-down'` on.
-  - [ ] `lifecycleSim.test.ts` and `spawnSystem.test.ts` pass. If the sim's numbers move (its Recalled robots may work
+  - [x] A robot choosing a site sees as held the job of a Recalled robot, and of a Docked robot finishing it.
+  - [x] A robot going home holds nothing from its `'powering-down'` on.
+  - [x] `lifecycleSim.test.ts` and `spawnSystem.test.ts` pass. If the sim's numbers move (its Recalled robots may work
         before their station arc), the Done note says how.
-  - [ ] Spec §1.6 step 1 names the two.
+  - [x] Spec §1.6 step 1 names the two.
 
   **Mutants:** the Recalled case removed; the Docked case removed; a Recalled or Docked robot counted whatever its
   activity (a `'powering-down'` one holding its job); every Undocking robot counted in a holding activity (Task 24e's
@@ -3070,6 +3070,17 @@ of both.
   `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-27):** `holdsJob` now holds an Undocking robot's job only while `'emerging'`. Every other robot
+  (Active, Recalled or Docked) holds its job in `HOLDING_ACTIVITIES`. Both docblocks say so, and the stale "late"
+  line is gone. In `siteChoice.test.ts`, the "ignores Docked and Recalled" test is now eight `it.each` cases (Recalled
+  and Docked in each holding activity) plus one test that a Recalled or Docked robot going home holds nothing. In
+  `workLoop.test.ts`, two switch tests use the site order `[a, c, b]` at `rand` 0: one has a Recalled robot working
+  A, the other a Docked one going home (`goHome`) and finishing A. All four mutants were caught, and the code was put
+  back. The Verification files pass: 671 passed, 1 skipped (a skip this task did not add). The sim's readiness report
+  over the full grid, run before and after, moves by hundredths only. On the shipped 0.3/2/30 row, switches per stint
+  went 1.49 → 1.50 at 20 BPM and 1.45 → 1.44 at 200 BPM, and p95 waiting went 5.3 % → 5.2 % at 200 BPM. Charging
+  while visible and turn-backs stay 0. Spec §1.6 step 1 names the two robots.
 
 - [ ] **Task 24u: the swim off's search at its worst, timed at 4× CPU throttle**
 

@@ -464,6 +464,40 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
     expect(get('r1').siteId).toBe(b.id);
   });
 
+  // Roadmap 107 Task 24t (spec §1.6 step 1, §1.13): a Recalled robot works on as an Active one, and a Docked one
+  // finishes its job before it powers down; the job each is doing is held, so a switch draws the other.
+  it('a switch prefers a job a Recalled robot is not working', () => {
+    const { a, b, c, job, other } = sitesForSwitch();
+    registerLocale([a, c, b], [robot('r1', { x: 900, y: 300 }), robot('r2', siteOf(a).park)]);
+    startWorkLoop(LOCALE, { now, rand: () => 0, backHosts: false });
+    mount('r1');
+    mount('r2');
+    next('r2');
+    finish('swim-r2');
+    useLocaleStore.getState().updateRobot(LOCALE, 'r2', { docking: 'recalled' });
+    expect(get('r2')).toMatchObject({ activity: 'working', job });
+    next('r1');
+    expect(get('r1').job).toBe(other);
+    expect(get('r1').siteId).toBe(b.id);
+  });
+
+  it('a switch prefers a job a Docked robot going home is finishing', () => {
+    const { a, b, c, job, other } = sitesForSwitch();
+    registerLocale([a, c, b], [robot('r1', { x: 900, y: 300 }), robot('r2', siteOf(a).park)]);
+    startWorkLoop(LOCALE, { now, rand: () => 0, backHosts: false });
+    mount('r1');
+    mount('r2');
+    next('r2');
+    finish('swim-r2');
+    useLocaleStore.getState().updateRobot(LOCALE, 'r2', { docking: 'docked' });
+    goHome('r2', 1, 0);
+    expect(goingHome('r2')).toBe(true);
+    expect(get('r2')).toMatchObject({ activity: 'working', job });
+    next('r1');
+    expect(get('r1').job).toBe(other);
+    expect(get('r1').siteId).toBe(b.id);
+  });
+
   it('a job that ends after the robot stopped being Active still releases the site and clears siteId', () => {
     const { a } = sitesForSwitch();
     registerLocale([a], [robot('r1', siteOf(a).park)]);

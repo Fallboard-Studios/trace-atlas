@@ -241,12 +241,29 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       expect(heldJobs([other('me', Salvage, 'working'), other('b', Maintenance, 'working')], 'me')).toEqual(new Set([Maintenance]));
     });
 
-    it('ignores Docked and Recalled robots, whatever their activity says', () => {
+    // Roadmap 107 Task 24t (spec §1.6 step 1, §1.13): a Recalled robot works on as an Active one, and a Docked one
+    // finishes the job it is doing before it powers down, so each holds its job as an Active robot does.
+    it.each([
+      ['emerging', DockingState.Recalled],
+      ['transit', DockingState.Recalled],
+      ['working', DockingState.Recalled],
+      ['waiting', DockingState.Recalled],
+      ['emerging', DockingState.Docked],
+      ['transit', DockingState.Docked],
+      ['working', DockingState.Docked],
+      ['waiting', DockingState.Docked],
+    ] as const)("collects the job of a robot %s while %s", (activity, docking) => {
+      expect(heldJobs([other('a', Salvage, activity, docking)], 'me')).toEqual(new Set([Salvage]));
+    });
+
+    it('ignores a Recalled or Docked robot going home: powering down, leaving or offstage', () => {
       const robots = [
-        other('a', Salvage, 'working', DockingState.Recalled),
-        other('b', Maintenance, 'transit', DockingState.Docked),
-        other('c', VentExtraction, 'emerging', DockingState.Docked),
-        other('d', AcousticSurvey, 'emerging', DockingState.Recalled),
+        other('a', Salvage, 'powering-down', DockingState.Recalled),
+        other('b', Maintenance, 'leaving', DockingState.Recalled),
+        other('c', VentExtraction, 'offstage', DockingState.Recalled),
+        other('d', AcousticSurvey, 'powering-down', DockingState.Docked),
+        other('e', Salvage, 'leaving', DockingState.Docked),
+        other('f', Maintenance, 'offstage', DockingState.Docked),
       ];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });
