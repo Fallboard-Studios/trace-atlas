@@ -3239,7 +3239,7 @@ of both.
       `Scenery.tsx` and `gemShape.tsx`; `build` clean (the standing chunk-size and dynamic-import notes). `npm test`:
       414 files, 17,890 passed, 1 skipped, 0 failed, in 321 s; exit 1 from one unhandled error, the known
       `onTaskUpdate` worker timeout (backlog 66), the same in a JSON-reporter run and a default-reporter run.
-- [ ] In the dev server with `?debug`:
+- [x] In the dev server with `?debug`: **Done (2026-12-27), at `00a660a0`:** Crawford's look, all five passed.
   - A fresh page shows the robots that are out at their sites under the veil.
   - A song ending and a song start watched in the console's robot lines (`docking/activity`): each robot finishes its
     job, pauses, goes `'powering-down'`, then `'leaving'`, then `'offstage'`.
