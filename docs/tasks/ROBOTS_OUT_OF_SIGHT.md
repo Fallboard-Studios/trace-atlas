@@ -2968,6 +2968,176 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   nits only (the test file beyond the Files line, noted above; a repeated no-argument line in that test, kept because it
   pins the default).
 
+### Phase 7e: The review's follow-ups (Checkpoint B2's review of Tasks 24g to 24r, 2026-12-26: CHANGES NEEDED)
+
+The review read Tasks 24g to 24r as one diff (`9868e628..bfd3eace`) and found two things required:
+- a Task 24r test that times out when the suite runs in parallel (Task 24s);
+- the variety rule, still blind to a Recalled robot's job, though spec §1.13 has the loop treat a Recalled robot as an
+  Active one (Task 24t).
+
+Its two Considers are Task 24u (the swim off's search timed at its worst) and Task 24v (the `'active'` seam's dead
+`'leaving'` branch, built only on Crawford's word since it only deletes). Two comment nits are Task 24w. The file-size
+nit (`workLoop.ts` 1,160 lines, `workLoop.test.ts` 4,039) is left, as at Checkpoint B: Slice C rewrites part of both.
+
+- [ ] **Task 24s: `workLoop.test.ts` — the other way's start found once, outside a test's time**
+
+  **Description:** Task 24r's "the other way" describe finds its start inside its first test: `startFor` with the flag,
+  a grid of searches, about 4 s, under Vitest's default 5 s timeout. Alone the test takes 3.8 s. In the review's run of
+  the 20 test files Tasks 24g to 24r name, it timed out ("Test timed out in 5000ms"). `npm test` runs more workers
+  still, so Checkpoint B2's first box would fail on it. The start is found once, before the describe's tests run (a
+  `beforeAll`, the world registered there as `bothWays` registers it now), and each test reads it. If the search cannot
+  move out of the tests (a `beforeEach` resetting what it needs), the describe takes an explicit timeout instead, with a
+  comment saying why. What each test checks does not change.
+
+  **Proof:** No new test: it moves a test's setup, not what it checks. The 20-file run that failed passes.
+
+  **Acceptance criteria:**
+  - [ ] The describe's three tests assert what they did.
+  - [ ] The review's 20-file run (Verification) passes with no timeout.
+
+  **Verification:** `npx vitest run src/utils/robotAudibility.test.ts src/systems/audioBudgetSystem.test.ts
+  src/engine/companySeats.test.ts src/board/boardWorld.test.ts src/systems/stageCues.test.ts
+  src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts src/animation/robotMotionRegistry.test.ts
+  src/components/robot/gem/usePowerMotion.test.tsx src/components/robot/RobotBody.test.tsx
+  src/components/robot/gem/RobotGem.test.tsx src/content/content.test.ts src/systems/siteChoice.test.ts
+  src/data/robotSelectionConfig.test.ts src/engine/AudioEngine.test.ts src/systems/robotSystems.test.ts
+  src/systems/lifecycleSim.test.ts src/animation/deckCamera.test.ts src/systems/siteAndSpot.test.ts
+  src/systems/cover.test.ts`
+
+  **Dependencies:** Task 24r.
+
+  **Files:** `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 24t: `siteChoice.ts` — a Recalled robot holds its job**
+
+  **Description:** Since Task 24j a Recalled robot is decided as an Active one (spec §1.13: "Recalled changes nothing
+  the loop does"). It works, takes its next site and holds it until it is Docked. `heldJobs` still counts only Active
+  robots and an Undocking `'emerging'` one (`holdsJob`, Task 24e). That rule dates from Phase 43, when a Recalled robot
+  was already on its way home. So in every recall window, a bar or more for each robot of a leaving group, the variety
+  rule cannot see the jobs the Recalled robots hold. A robot choosing its next site may take a job a Recalled robot is
+  doing while another job has a free site.
+
+  The change: `holdsJob` counts a Recalled robot as it counts an Active one, in `HOLDING_ACTIVITIES`. Its docblock and
+  `heldJobs`' drop "Recalled" from the robots that hold nothing. `holdsJob`'s stale line from before Task 24k goes too:
+  "Undocking in any other activity, it is late and leaves at its next decision" (since 24k it stands `'emerging'`
+  there). Spec §1.6 step 1 (the held jobs) names a Recalled robot's job.
+
+  **Open ask (Crawford's, before this is built):** a Docked robot finishing its job (still `'working'`, going home)
+  holds nothing under this task. Should its job count too while it works?
+
+  **Proof:** RED test —
+  - `src/systems/siteChoice.test.ts`: `heldJobs` collects the job of a Recalled robot that is `'emerging'`,
+    `'transit'`, `'working'` or `'waiting'`. A Recalled `'offstage'` robot holds nothing. "ignores Docked and Recalled
+    robots, whatever their activity says" is re-pinned to Docked alone.
+  - `src/systems/workLoop.test.ts`: a Recalled robot works job A. An Active robot chooses between a free site with A
+    and a free site with B, with a `rand` that picks A when A is unheld. It takes B.
+
+  **Acceptance criteria:**
+  - [ ] A robot choosing a site sees a Recalled robot's job as held.
+  - [ ] `lifecycleSim.test.ts` and `spawnSystem.test.ts` pass. If the sim's numbers move (its Recalled robots may work
+        before their station arc), the Done note says how.
+  - [ ] Spec §1.6 step 1 names a Recalled robot's job among the held jobs.
+
+  **Mutants:** the Recalled branch removed; a Recalled robot counted whatever its activity; a Docked robot counted with
+  it.
+
+  **Verification:** `npx vitest run src/systems/siteChoice.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/spawnSystem.test.ts src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** Task 24s; the open ask ruled.
+
+  **Files:** `src/systems/siteChoice.ts`, `src/systems/siteChoice.test.ts`, `src/systems/workLoop.test.ts`,
+  `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 24u: the swim off's search at its worst, timed at 4× CPU throttle**
+
+  **Description:** Task 24q timed `findHideSpot` from every work site's park with nothing taken. Its worst with the
+  flag was 49.3 ms at 4×. The app's swim off is worse in two ways:
+  - It searches from where the robot stands when it powers down (spec §1.13 step 3). For a robot stopped mid-swim
+    (`standStill`), that can be open water far from cover.
+  - It searches with the spots the rest of its group holds taken, which pushes the nearest cover out. With the flag,
+    the walk grows with the square of that distance.
+
+  The search runs in the power-down's GSAP callback on the main thread, where a task over 100 ms competes with Tone's
+  lookahead. Time it by Task 24q's probe method (the same server, browser, throttle, worlds and robot), both rows, with
+  the flag and without, from two kinds of start:
+  - **Mid-leg:** the midpoint between each park and the park nearest it in the same row.
+  - **A group leaving:** from 12 parks in site order, one search after another, each search's spot taken for the next,
+    as a whole roster going home at once takes them.
+
+  The numbers go under Results, with the worst search named. **If any search is over 100 ms at 4×, stop and ask before
+  Checkpoint B2.** No code changes.
+
+  **Proof:** No test: it measures. The numbers under Results.
+
+  **Acceptance criteria:**
+  - [ ] The 4× numbers recorded for both starts, with and without the flag, the worst search named.
+  - [ ] The machine's state noted, as Task 24q noted it.
+
+  **Verification:** the probe.
+
+  **Dependencies:** none (it measures Task 24r's code).
+
+  **Files:** this file's Results
+
+  **Estimated scope:** S
+
+- [ ] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (on Crawford's word)**
+
+  **Description:** Since Task 24j every `'leaving'` robot has a `homeward` entry:
+  - `swimOff` runs only after `powerDown`.
+  - `homeward` goes only at `'offstage'` (`endHome`), in `giveUpHome` (whose callers rewrite the activity), or in
+    `adopt` (which puts it back with `homeNow`, or rewrites the activity).
+
+  So the `'active'` seam's `homeward` branch (`backToWork`) always comes first, and its `'leaving'` branch (`dropLeg`,
+  the spot let go, `resume`) is never reached. Deleted:
+  - that branch;
+  - `dropLeg`, its only caller gone (its docblock still says "a turn-back");
+  - `giveUpHome`'s `|| robot.activity === 'leaving'`, since `dark` is already true by the swim off (`powerDown` sets
+    it, `homeNow` writes it).
+
+  `onLifecycleChange`'s docblock drops "leaving, it turns back (its spot let go) and goes to work". Built only on
+  Crawford's word: it only deletes.
+
+  **Proof:** No test (it only deletes). The suites pass unmodified; `build:types` and lint clean; a search for
+  `dropLeg` finds nothing.
+
+  **Acceptance criteria:**
+  - [ ] No behaviour changes: the Verification files pass unmodified.
+
+  **Verification:** `npm run build:types`, `npm run lint`, `npx vitest run src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/stageCues.test.ts`
+
+  **Dependencies:** Crawford's word.
+
+  **Files:** `src/systems/workLoop.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 24w: `workLoop.ts` — two comments**
+
+  **Description:** No behaviour.
+  - The file header cites §1.4, which §1.13 replaced, as the loop's spec. It cites §1.6, §1.13 and §1.14.
+  - `stopWorkLoop`'s docblock lists the timeline prefixes it kills without `wake-` (Task 24k), which
+    `LOOP_KEY_PREFIXES` holds. It names it.
+
+  **Proof:** Read: comments. No test.
+
+  **Acceptance criteria:**
+  - [ ] Only comments change.
+
+  **Verification:** `npm run build:types`, `npm run lint`.
+
+  **Dependencies:** none.
+
+  **Files:** `src/systems/workLoop.ts`
+
+  **Estimated scope:** XS
+
 ### Checkpoint B2: leaving after the music
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] In the dev server with `?debug`:
@@ -2978,7 +3148,28 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   - A robot silent from its dock and while Undocking (the Deck's "n of m", its mode light dark) until its entrance
     (spec §5.3, §1.13).
   - A group coming back starts its slides apart and stops at different distances from its buildings (spec §1.14).
-- [ ] `/checkpoint-review` of Tasks 24g to 24r in a fresh session.
+- [x] `/checkpoint-review` of Tasks 24g to 24r in a fresh session. **Done (2026-12-26), at `bfd3eace`
+      (`9868e628..bfd3eace`):** CHANGES NEEDED. Phase 7e's tasks come before this checkpoint's other boxes.
+      - Required: a Task 24r test times out in a parallel run (the 20-file run below; 3.8 s alone, under a 5 s
+        timeout), so `npm test` would fail on it (Task 24s). `heldJobs` still counts no Recalled robot's job, though
+        since Task 24j a Recalled robot works as an Active one (spec §1.13), so the variety rule is blind in every
+        recall window (Task 24t; whether a Docked robot finishing its job counts is Crawford's open ask).
+      - Considers: the swim off's search was timed only from parks with nothing taken; from mid-swim with a group's
+        spots taken, with the flag, it is untimed (Task 24u). The `'active'` seam's `'leaving'` branch, `dropLeg` and
+        `giveUpHome`'s `'leaving'` check are unreachable since Task 24j (Task 24v, on his word).
+      - Nits: the header's §1.4 and `stopWorkLoop`'s prefix list without `wake-` (Task 24w); the file sizes (left).
+      - FYI: CLAUDE.md's Visual Mapping guardrail does not name the power dim yet (Task 37). `stopWorkLoop` leaves the
+        body's `power-` tween and `adopt` kills `wake-`, so a restart on the same mounted body mid-slide out would leave
+        it dark; no path restarts with live bodies today (power is a pause; a world change re-mounts fresh, lit
+        bodies). Seams checked and sound: no reader treats Task 24j1's kept hold as a deadline (`boardWorld.ts`,
+        `lifecycleSim.ts`, `stageCues.ts`); `slideRest` reads the run after Task 24o's wait; the flag reaches the
+        search only through `goHome`; the budget lets a docked robot's last note ring out. The cue tick holds no spot
+        search for a robot going home (it runs in the GSAP callback); the slide out's is unchanged since Task 24b.
+        Security: nothing on this axis.
+      - Ran: `build:types` clean; lint 0 errors, the 4 known warnings; the 20 test files the tasks name, 1,875 passed,
+        1 skipped, 1 failed (Task 24s), with the known `onTaskUpdate` worker timeout. Not checked: the full suite, the
+        build, the dev-server look, the underlays' cost, own mutation runs, the 4× probe, `nearestEitherWay`'s ties
+        against `nearestCover` beyond a read.
 
 ### GATE 1: a first look — STOP, Crawford's eye
 The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
@@ -3601,6 +3792,10 @@ in the front row, cover won (16.1 ms with the flag off). At 4× the flag costs a
 dense worlds and 1.8 times on the sparse ones, by total time. What the flag changed, run 1 at 1×:
 - **Dense:** all 1596 searches took cover, and the flag moved 191 of them (12%) to the other way.
 - **Sparse:** 311 of 446 took cover and 135 the edge; the flag moved 44 of the 311 (14%).
+
+### Results: the swim off's search at its worst at 4× CPU throttle (Task 24u)
+
+_Not yet run._
 
 ### Results: the sim (Task 27)
 
