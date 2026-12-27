@@ -124,7 +124,8 @@ Slice B  Tasks 8, 9 (activity renames) ─ Task 10 (fade renames, stageCues)    
 
 Slice C  Task 25 (sim: leaving) ─ Task 26 (sim: coming back, the result) ─ Task 27 (harness + run) ─ GATE 2 (numbers)
               │
-         Task 27a (the glow drawn) ─ Task 27b (the flicker) ─ Task 27c (the pulse) ─ GATE 2a (the glow's look)   (§1.15)
+         Task 27a (the glow drawn) ─ Task 27b (the flicker) ─ Task 27c (the pulse) ─ Task 27d (the note lights)
+              ─ GATE 2a (the glow's look)   (§1.15)
               │
          Task 28 (scene) ─ Task 29 (stations deleted) ─ Task 30 (halo waves deleted) ─ Task 31 (perf scripts)
               │
@@ -3728,18 +3729,76 @@ then his look.
     the level as it stands).
   - Mutants, each caught: the swell from the floor; the `lead` ignored; reduced motion ignored; the avatar listening;
     the pulse written on the power level; the timeline left alive on unmount.
+  - **Superseded by Task 27d (ruled 2026-12-27, his look):** "the flash is too slow, so on faster notes we lose it";
+    ruled "use the robot's own lights, and make the glow steady" (spec §1.15 step 4 amended). The pulse's machinery
+    (the notes still to land, a note taking over when it lands) moves to the note lights; the glow's pulse goes.
+
+- [ ] **Task 27d: `useNoteLights.ts` — the robot's own two lights flash with its notes, taking turns; the glow steady**
+
+  **Description:** Spec §1.15 step 4 as amended 2026-12-27. `useGlowPulse.ts` and its test become `useNoteLights.ts`
+  and `useNoteLights.test.tsx` (`git mv`, so the history follows): `useNoteLights({ root, robotId, enabled })`,
+  called by `RobotBody` for the world body alone as the pulse was, listens with `onRobotNote` and hands the notes to
+  the two lights in turn, the first note told of to the left, the next to the right. Each side keeps its own state
+  (its swell under way, its notes still to land) and its level is worked out by the same pure function as the pulse's
+  (renamed for a light, `flashLevelAt`), with `NOTE_LIGHT_RISE_SECONDS`, `NOTE_LIGHT_FALL_SECONDS` and
+  `NOTE_LIGHT_FLOOR`; each note rebuilds the robot's one timeline, `note-lights-${robotId}` in the `'world'` scope, a
+  clock from now to the later side's rest that writes both sides' levels, `--gem-note-light-left` and
+  `--gem-note-light-right` (`NOTE_LIGHT_LEFT_VAR`, `NOTE_LIGHT_RIGHT_VAR`), on the root. Mount writes the floor on both;
+  reduced motion writes 1 on both and does not listen; unmount unsubscribes and kills the timeline.
+  `RobotGem`'s `BevelledPart`, given `power`, wraps each light's circles in an inner `g.gem__note-light` whose opacity
+  is its side's property (fallback 1), the side found by x: the light with the smaller x is left (a tie: the first
+  in `part.lights` is left). The light's own group keeps `opacity={lightOpacity}`; cards and the avatar draw no inner
+  group. The glow's group opacity goes back to `calc(dim * var(--gem-glow-power, 1))`. `GLOW_PULSE_VAR` and the three
+  `GLOW_PULSE_*` constants go; `NOTE_LIGHT_FLOOR` (0.5), `NOTE_LIGHT_RISE_SECONDS` (0.03) and `NOTE_LIGHT_FALL_SECONDS`
+  (0.15) join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/useNoteLights.test.tsx`, real GSAP (the pulse's cases carried over to one side, then):
+    mounting writes the floor on both sides; notes take turns, left, right, left (three notes told of together, each
+    side's level read at each note's lead + rise); a note on one side leaves the other side's level alone; a second
+    note on the same side, landing mid-fall, rises from the level it finds; a note told of before its side's last
+    note lands does not cancel that flash; two notes 0.09 s apart (sixteenths at 160 BPM) each reach 1 on their own
+    light and each light is back under its floor + 0.1 before its next note lands (the fast part shows every note);
+    reduced motion writes 1 on both and never listens; disabled writes nothing; unmount unsubscribes and leaves no
+    `note-lights-` timeline; the world's pause holds both levels; nothing is written on the glow's power level.
+  - `src/components/robot/gem/RobotGem.test.tsx`: a power body's two lights each hold one `g.gem__note-light` reading
+    the left or right property, the left being the light with the smaller x; a body without `power` holds none; the
+    glow group's opacity is the battery dim times the power level alone.
+  - `src/components/robot/RobotBody.test.tsx`: the world body listens and writes the floor on both sides; the avatar
+    and a card write neither; the glow's opacity string is back to the dim times the power level.
+
+  **Acceptance criteria:**
+  - [ ] The glow is steady: no note moves it (spec §1.15 step 4).
+  - [ ] A flash multiplies the lights' dial and never sets it: the light's own opacity is `lightOpacity` as before,
+        and the existing light tests pass unmodified.
+  - [ ] Each light shows every other note, and a flash never pops: each note rises from where its light stands.
+  - [ ] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
+
+  **Mutants:** every note on the left light (no turns); the sides found by index, not by x; the flash from the floor
+  instead of where it stands; the `lead` ignored; the flash written on the light's own opacity (the dial); reduced
+  motion ignored; the glow still pulsing; the timeline left alive on unmount.
+
+  **Verification:** `npx vitest run src/components/robot src/engine/noteEvents.test.ts`
+
+  **Dependencies:** Task 27c.
+
+  **Files:** `src/components/robot/gem/useGlowPulse.ts` → `useNoteLights.ts`, `useGlowPulse.test.tsx` →
+  `useNoteLights.test.tsx`, `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** S
 
 ### GATE 2a: the glow's look — STOP, Crawford's eye
 - [ ] `npm test` and `npm run build` pass.
 - [ ] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
-      A/B), and with the pulse and without it (the blur re-drawn each frame is the cost to watch), and reports the
-      raster times here.
-- [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little and in the
+      A/B), and with the note lights and without them, with busy parts playing (every world robot now listens, so
+      the engine builds note events for the whole fleet), and reports the raster times here.
+- [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little, steady and in the
       company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
       glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
-      company re-colours without a pop; the pulse reads as the robot breathing with its own part, slow and not a
-      strobe. The ten constants are tuned here. Anything he asks for is a new task here,
-      before Phase 9.
+      company re-colours without a pop; the note lights show every note at both tempos, the two taking turns,
+      without reading as a strobe, and the lights at rest look right at the floor. The ten constants are tuned here.
+      Anything he asks for is a new task here, before Phase 9.
 
 ### Phase 9: What goes
 
@@ -4013,7 +4072,9 @@ looked at again before the docs.
   **Amended 2026-12-27 (spec §1.15):** the guardrail's change also names the glow, with the wording proposed in spec
   §1.15, after the power-down sentence. Tasks 27a and 27b build it first, at his request; the wording follows here.
   Since Task 27c (the pulse, §1.15 step 4) the glow is the fourth overlay fed by note events, and the proposed wording
-  says so; he approves it here.
+  says so; he approves it here. **Amended again 2026-12-27 (Task 27d):** the glow is steady and the fourth overlay is
+  the note lights (the Top's two lights flashing with the robot's own notes, a flash multiplying the lights' dial and
+  never setting it); spec §1.15's proposed wording says so.
 
   **Proof:** Read — Crawford's, of the three lines.
 

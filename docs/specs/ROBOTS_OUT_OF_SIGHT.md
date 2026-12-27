@@ -608,7 +608,8 @@ stays the smooth tween of §1.13 step 4); the world body only, not the avatar or
 its own identity colour if it is a freelancer. When a robot going home powers down, the light flickers a few times
 and goes out as the body goes dark; when a robot sliding out powers up, the light flickers a few times and comes on
 full as the body lights. A robot joining or leaving a company, or a company's colour changing, re-colours the light
-over a moment, never at once.
+over a moment, never at once. The light is steady; the robot's own two lights, in the top of its body, flash with
+the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
 
 1. **The light** (`RobotGem.tsx`, `RobotBody.tsx`). **Amended 2026-12-27 (Crawford, at Task 27a, after looking at a
    radial gradient (a circle, then ellipses) and at the contour as stacked strokes (4, then 10 layers): "bright
@@ -643,48 +644,68 @@ over a moment, never at once.
    same way each time; nothing else's draw moves. Under reduced motion there is no flicker: the glow tweens with the
    body. `set(level)` (adopt) sets the glow at once, no flicker. A new tween over an old one starts from where the old
    one stands, as the body's does.
-4. **The pulse** (`useGlowPulse.ts`, new; ruled 2026-12-27, Crawford at Task 27a: "can the glow slowly pulsate based on
-   the music the robot is playing?"; its own notes, not the song's beat). The world body listens to its own robot's
-   notes (`onRobotNote`, as the avatar's note cloud does; the engine then builds that robot's note events, which it
-   skips for a robot nobody listens to). Each note swells a fourth level, `--gem-glow-pulse`, written on the same root:
-   at the note's `lead` (when it leaves the speakers) the level rises to 1 over `GLOW_PULSE_RISE_SECONDS`, then eases
-   back to `GLOW_PULSE_FLOOR` over `GLOW_PULSE_FALL_SECONDS`, so a busy part keeps the glow breathing and a sparse one
-   pulses slowly. A note that lands mid-swell rises from where the level stands, never from the floor (no pop). The
-   motion is one GSAP timeline a robot, `glow-pulse-${robotId}` in `timelineMap`'s `'world'` scope (it pauses with the
-   world on power-off); nothing reaches React or the store. On mount the hook writes the floor; with no notes the glow
-   rests there. Under reduced motion it writes 1 and does not listen. Unmount unsubscribes and kills the timeline. The
-   glow's group opacity becomes the battery dim × `var(--gem-glow-power, 1)` × `var(--gem-glow-pulse, 1)`: the power
-   flicker (step 3) and the pulse multiply, so a robot powered down is dark whatever it plays. Cards and the avatar do
-   not pulse (the avatar's notes already feed its note cloud).
+4. **The note lights** (`useNoteLights.ts`, new; amended 2026-12-27, Crawford at Task 27c's look: "the flash is too
+   slow, so on faster notes we lose it"; ruled "use the robot's own lights, and make the glow steady"). This replaces
+   the glow's pulse that Task 27c built (`useGlowPulse.ts`, `--gem-glow-pulse`): one light rising over 0.08 s and
+   falling over 0.9 s could not show notes 0.09 s apart (sixteenths at 160 BPM), and a per-note swell redrew the blur
+   every frame. **The glow is steady:** its group's opacity is the battery dim × `var(--gem-glow-power, 1)` again
+   (steps 1 and 3), and no note reaches it.
+
+   The world body listens to its own robot's notes (`onRobotNote`, as the avatar's note cloud does; the engine then
+   builds that robot's note events, which it skips for a robot nobody listens to). The Top's two lights (the robot's
+   own, seeded at two non-adjacent inner vertices of the Top by `polygon.ts`) flash with them, **taking turns**: the
+   first note told of flashes the left light (the one with the smaller x), the next the right, and so on. Taking turns
+   gives each light every other note, so each light has twice the time between its notes (about 0.19 s for sixteenths
+   at 160 BPM), room for a full flash. A flash: at the note's `lead` (when it leaves the speakers) the light's level rises from
+   where it stands to 1 over `NOTE_LIGHT_RISE_SECONDS`, then eases back to `NOTE_LIGHT_FLOOR` over
+   `NOTE_LIGHT_FALL_SECONDS`. A note that lands mid-flash on its light rises from where that light's level stands,
+   never from the floor (no pop); a note told of before its light's last note lands takes over when it lands, not
+   when it is told of (notes are told of before they sound, and a busy part has several told of and not yet sounding).
+
+   **How it reaches the lights.** Each light's level is a CSS custom property on the root, `--gem-note-light-left` and
+   `--gem-note-light-right`. On the world body (`power` on) each light's circles sit in an inner group whose opacity is
+   its side's property (fallback 1); the light's own group keeps its dial opacity (`lightOpacity`), and the lights
+   group keeps the power level. Group opacities multiply, so **the flash multiplies the lights' dial and never sets
+   it**: the dial still decides how bright a light is at its peak, the battery dim reaches it as before, and a robot
+   powered down stays dark whatever it plays. Cards and the avatar draw no inner group: their lights are as they were.
+   The motion is one GSAP timeline a robot, `note-lights-${robotId}` in `timelineMap`'s `'world'` scope (it pauses with
+   the world on power-off); nothing reaches React or the store. On mount the hook writes the floor on both; with no
+   notes the lights rest there. Under reduced motion it writes 1 on both and does not listen. Unmount unsubscribes and
+   kills the timeline.
 
 **Boundaries.** The glow's colour and shape are identity (its company's colour or its own, its seeded contour): no
-audio or composition setting reaches them. Its strength alone follows the robot's own notes (step 4), and only
-through the engine's note events, so audio flows to the picture and never back; no setting (volume, envelope, a
-dial) reaches it. It never changes the body's geometry, colour or dials. The flicker is GSAP, in the power handle's
-timeline, and the pulse is GSAP, in its own; neither calls the engine, schedules a note or reads the transport
-(Strict Separation). Nothing reaches React or the store per frame. The selection glow (`--halo` on `Robot.tsx`) is a
-different thing and stays. The halo waves (Task 30) go as planned; the glow is not drawn by them.
+audio or composition setting reaches them, and no note does (step 4: the glow is steady). The note lights' flash
+follows the robot's own notes only, through the engine's note events, so audio flows to the picture and never back;
+no setting (volume, envelope, a dial) reaches the flash, and the flash never changes the lights' dial, the body's
+geometry or its colour. The flicker is GSAP, in the power handle's timeline, and the flash is GSAP, in its own;
+neither calls the engine, schedules a note or reads the transport (Strict Separation). Nothing reaches React or the
+store per frame. The selection glow (`--halo` on `Robot.tsx`) is a different thing and stays. The halo waves (Task 30)
+go as planned; the glow is not drawn by them.
 
-**CLAUDE.md.** The Visual Mapping guardrail names the glow, with §1.12's power-down wording, at the docs task.
-Proposed, added after the power-down sentence (amended 2026-12-27 for the pulse, step 4): "The glow is the fourth
-overlay: a soft light round the world body's contour, in its company's colour or its own identity colour for a
-freelancer. Its colour and shape are identity; its strength swells with the robot's own notes, fed only by the
-engine's note events, so audio flows to the picture and never back. It goes out and comes on with the power-down and
-the power-up, flickering, re-colours by a tween and swells without a pop, and never changes the body's geometry,
-colour or dials." Crawford approves the wording there.
+**CLAUDE.md.** The Visual Mapping guardrail names the glow and the note lights, with §1.12's power-down wording, at the
+docs task. Proposed, added after the power-down sentence (amended 2026-12-27 for the note lights, step 4): "The glow
+is a soft, steady light round the world body's contour, in its company's colour or its own identity colour for a
+freelancer: identity, not audio. It goes out and comes on with the power-down and the power-up, flickering,
+re-colours by a tween, and never changes the body's geometry, colour or dials. The note lights are the fourth overlay:
+in the world, the Top's two lights flash with the robot's own notes, taking turns, fed only by the engine's note
+events, so audio flows to the picture and never back. A flash multiplies the lights' dial and never sets it, and
+rises and fades without a pop." The guardrail's own sentence on the note cloud ("It never changes the body's geometry,
+colour or dials") stays as written for the cloud. Crawford approves the wording there.
 
 **First cuts, tuned at the glow's look:** `GLOW_BLUR` 3, `GLOW_SPREAD` 1.5 (canvas units), `GLOW_OPACITY` 0.8 (the blur of
 2026-12-27 replaced `GLOW_RADIUS_SHARE` and the strokes' layers, reach and layer opacity), `GLOW_RECOLOUR_SECONDS` 0.6,
-`GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12, `GLOW_PULSE_FLOOR` 0.6,
-`GLOW_PULSE_RISE_SECONDS` 0.08, `GLOW_PULSE_FALL_SECONDS` 0.9.
+`GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12, `NOTE_LIGHT_FLOOR` 0.5,
+`NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15 (they replace Task 27c's `GLOW_PULSE_FLOOR`,
+`GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`).
 
-**The look** (stop, Crawford's eye). In a dense world on desktop at about 40 and 160 BPM: is the glow little, and in
-the company's colour; does the flicker read as a light catching and dying, not a strobe; do the body's power-down and
-the glow's flicker sit together; does a selected company's halo over the glow read as too much; does a robot moved
-to another company re-colour without a pop; does the pulse read as the robot breathing with its own part, slow and
-not a strobe, at both tempos. The ten constants are tuned here. Claude runs `npm run perf:trace` on a
-dense world with the glow and without it, and with the pulse and without it (the blur re-drawn each frame is the
-cost to watch), and reports the raster times beside the look.
+**The look** (stop, Crawford's eye). In a dense world on desktop at about 40 and 160 BPM: is the glow little, steady
+and in the company's colour; does the flicker read as a light catching and dying, not a strobe; do the body's
+power-down and the glow's flicker sit together; does a selected company's halo over the glow read as too much; does a
+robot moved to another company re-colour without a pop; do the note lights show every note at both tempos, the two
+taking turns, without reading as a strobe, and do the lights at rest look right at the floor. The ten constants are
+tuned here. Claude runs `npm run perf:trace` on a dense world with the glow and without it, and with the note lights
+and without them, with busy parts playing (every world robot now listens, so the engine builds note events for the
+whole fleet), and reports the raster times beside the look.
 
 ---
 
@@ -720,7 +741,8 @@ src/components/
 ├── stations/                     # DELETED
 ├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; the glow (§1.15); comments
 ├── robot/gem/usePowerMotion.ts   # §1.13 step 4; the glow's flicker (§1.15 step 3)
-├── robot/gem/useGlowPulse.ts     # NEW (§1.15 step 4): the glow swells with the robot's own notes
+├── robot/gem/useNoteLights.ts    # NEW (§1.15 step 4): the Top's two lights flash with the robot's notes, taking turns
+│                                 #   (replaces Task 27c's useGlowPulse.ts, DELETED; the glow is steady)
 ├── robot/gem/haloWaves.ts, haloWavesMotion.ts, useHaloMotion.ts, haloRipple.ts   # DELETED
 └── panels/screen/worldView/OceanScene.tsx, OceanScene.css, sceneStack.ts      # the stations' layers and slot go
 src/board/boardWorld.ts           # the fade's renames only
