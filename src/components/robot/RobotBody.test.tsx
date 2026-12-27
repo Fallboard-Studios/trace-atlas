@@ -704,6 +704,72 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
   });
 });
 
+// docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 (Task 27a): the world body glows behind itself in its company's colour, else
+// its identity colour; the avatar and the cards draw no glow.
+describe('RobotBody — the glow (the world body only)', () => {
+  const localeId = getActiveLocaleId();
+  const ACME = { id: 'c1', name: 'Acme', color: '#ae5378', robotIds: [] as string[] };
+  const BOLT = { id: 'c2', name: 'Bolt', color: '#123456', robotIds: [] as string[] };
+
+  afterEach(() => {
+    cleanup();
+    useLocaleStore.getState().setLocaleData(localeId, { robots: [], companies: [] } as unknown as Partial<Locale>);
+  });
+
+  const glowGroup = (c: HTMLElement) => c.querySelector<SVGGElement>('g.gem__glow');
+  /** The glow's colour: its group's stroke, which every layer inherits (a list, so a missing glow reads as []). */
+  const glowColors = (c: HTMLElement) => [...c.querySelectorAll<SVGGElement>('g.gem__glow')].map((g) => g.style.getPropertyValue('stroke'));
+
+  it("a company member's world body glows in the company's colour, behind the backing", () => {
+    useLocaleStore.getState().addCompany(localeId, ACME);
+    const { container } = draw(makeRobot({ companyId: 'c1', identityColor: '#428d95' }), false, 'world');
+    expect(glowColors(container)).toEqual(['rgb(174, 83, 120)']); // #ae5378
+    expect(container.querySelector('g.gem')!.children[0]).toBe(glowGroup(container));
+  });
+
+  it("a freelancer's glows in its identityColor; one with none in the fallback", () => {
+    useLocaleStore.getState().addCompany(localeId, ACME);
+    const { container, unmount } = draw(makeRobot({ identityColor: '#428d95' }), false, 'world');
+    expect(glowColors(container)).toEqual(['rgb(66, 141, 149)']); // #428d95
+    unmount();
+    const { container: bare } = draw(makeRobot({ identityColor: undefined }), false, 'world');
+    expect(glowColors(bare)).toEqual(['rgb(120, 204, 226)']); // FALLBACK_IDENTITY #78cce2
+  });
+
+  it('the avatar and a card draw no glow', () => {
+    useLocaleStore.getState().addCompany(localeId, ACME);
+    const { container: avatar, unmount } = draw(makeRobot({ companyId: 'c1' }), true, 'avatar');
+    expect(glowGroup(avatar)).toBeNull();
+    unmount();
+    const { container: card } = draw(makeRobot({ companyId: 'c1' }), true);
+    expect(glowGroup(card)).toBeNull();
+  });
+
+  it("a low battery lowers the glow's opacity (the battery dim times the power level)", () => {
+    const { container: full, unmount } = draw(makeRobot({ batteryLevel: 100 }), false, 'world');
+    expect(glowGroup(full)!.style.getPropertyValue('opacity')).toBe('calc(1 * var(--gem-glow-power, 1))');
+    unmount();
+    const { container: low } = draw(makeRobot({ batteryLevel: 5 }), false, 'world');
+    expect(glowGroup(low)!.style.getPropertyValue('opacity')).toBe('calc(0.1 * var(--gem-glow-power, 1))');
+  });
+
+  it('a robot moved to another company re-renders with the new colour', () => {
+    useLocaleStore.getState().addCompany(localeId, ACME);
+    useLocaleStore.getState().addCompany(localeId, BOLT);
+    const { container, rerender } = draw(makeRobot({ companyId: 'c1' }), false, 'world');
+    expect(glowColors(container)).toEqual(['rgb(174, 83, 120)']);
+    rerender(<svg><RobotBody robot={makeRobot({ companyId: 'c2' })} motion="world" /></svg>);
+    expect(glowColors(container)).toEqual(['rgb(18, 52, 86)']); // #123456
+  });
+
+  it("a company's colour change reaches the mounted glow", () => {
+    useLocaleStore.getState().addCompany(localeId, ACME);
+    const { container } = draw(makeRobot({ companyId: 'c1' }), false, 'world');
+    act(() => { useLocaleStore.getState().updateCompany(localeId, 'c1', { color: '#123456' }); });
+    expect(glowColors(container)).toEqual(['rgb(18, 52, 86)']);
+  });
+});
+
 // docs/specs/ROBOT_NOTE_CLOUD.md §8.4 (Crawford, 2026-11-13): the note cloud is the robot screen's alone. The desk
 // avatar's body calls useNoteCloud enabled and places every note; a world body and a card never listen.
 describe('RobotBody — the note cloud is the avatar’s alone', () => {

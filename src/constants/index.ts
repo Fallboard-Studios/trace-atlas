@@ -747,6 +747,16 @@ export const SWIM_SPEED = 120;
 export const POWER_DOWN_SECONDS = 1;
 export const POWER_UP_SECONDS = 1;
 
+/** The glow around a world body (RobotGem's `g.gem__glow`; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2), the
+ *  fixed body's own outline stroked behind it: how many stroke layers; how far past the body's edge the widest reaches,
+ *  in gem canvas units (the body is about 36 tall); each layer's stroke opacity (where all of them overlap, at the
+ *  edge, they stack brightest, and they step down to nothing at the reach); and the seconds its colour eases over when
+ *  the robot's company or the company's colour changes. Tuned at Gate 2a. */
+export const GLOW_LAYERS = 4;
+export const GLOW_REACH = 4;
+export const GLOW_LAYER_OPACITY = 0.3;
+export const GLOW_RECOLOUR_SECONDS = 0.6;
+
 /** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
  *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
  *  leaving together leaves one by one. Tuned at Gate 1. */

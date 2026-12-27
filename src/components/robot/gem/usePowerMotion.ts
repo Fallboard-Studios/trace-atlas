@@ -49,6 +49,9 @@ export interface UsePowerMotionOptions {
 export const POWER_LIGHT_VAR = '--gem-light-power';
 /** The CSS custom property RobotGem's facets read as their opacity over the flat underlay. */
 export const POWER_FACET_VAR = '--gem-facet-power';
+/** The CSS custom property RobotGem's glow group multiplies its battery dim by (docs/specs/ROBOTS_OUT_OF_SIGHT.md
+ *  §1.15): 1 until the power handle writes it (Task 27b). */
+export const POWER_GLOW_VAR = '--gem-glow-power';
 
 /** The lights' floor: the battery dim's deepest look (0.1 of their level). */
 const LIGHT_FLOOR = computeBatteryDimOpacity(0);

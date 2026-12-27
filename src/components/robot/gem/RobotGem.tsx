@@ -8,7 +8,8 @@ import { GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalett
 import { facetPaths, linesPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
-import { POWER_FACET_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { GLOW_LAYERS, GLOW_LAYER_OPACITY, GLOW_REACH, GLOW_RECOLOUR_SECONDS } from '@/constants';
 
 // ========================================
 // TYPES
@@ -38,6 +39,14 @@ export interface RobotGemHalo {
   gradientId: string;
 }
 
+/** The glow RobotBody computes for the world body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15): a soft light around the
+ *  body's edge in its company's colour, else its identity colour. `dim` is the battery dim, which the group's opacity
+ *  multiplies by the power handle's glow level. Identity, not audio: nothing audio reaches it. */
+export interface RobotGemGlow {
+  color: string;
+  dim: number;
+}
+
 interface RobotGemProps {
   /** getRobotGem(robot.gemSeed) — runtime-only geometry. */
   gem: RobotGemGeometry;
@@ -55,6 +64,8 @@ interface RobotGemProps {
    *  bevelled part draws a flat underlay beneath its facets, the facets read the facet power level and the lights the
    *  light power level. Cards and the avatar leave it off and draw as before. */
   power?: boolean;
+  /** The world body's glow (§1.15), drawn first, behind the backing. Cards and the avatar leave it off. */
+  glow?: RobotGemGlow;
   /** Forwarded to the root `g.gem` — the `useOrbiterMotion` hook's GSAP scope (Task 8). */
   ref?: Ref<SVGGElement>;
 }
@@ -186,6 +197,43 @@ function OrbiterCopy({ gem, palette, orbiters, corner, motion, power }: {
 
 const ALL_CORNERS = [0, 1, 2, 3] as const;
 
+/** The fixed body's outline (backing, both Mids, Top) in canvas coordinates, one closed subpath a part. Never an
+ *  orbiter: they fly on and off the body. */
+const bodyOutline = (gem: RobotGemGeometry) =>
+  [gem.backing, gem.midLeft, gem.midRight, gem.top]
+    .map((p) => `M${p.pts.map(([x, y]) => `${r2(x + p.x)},${r2(y + p.y)}`).join(' L')} Z`)
+    .join(' ');
+
+/** Each layer's stroke width, widest first: layer i of n is 2 × GLOW_REACH × i / n (half of it hides under the body). */
+const GLOW_LAYER_WIDTHS = Array.from({ length: GLOW_LAYERS }, (_, i) => r2((2 * GLOW_REACH * (GLOW_LAYERS - i)) / GLOW_LAYERS));
+
+/**
+ * The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2): the fixed body's own outline, stroked GLOW_LAYERS
+ * times behind the backing, each layer wider and as faint as the next. The body hides each stroke's inner half, so what
+ * shows is a band GLOW_REACH deep that follows the contour, brightest at the edge where every layer stacks and stepping
+ * down to nothing. One path a layer, so where two parts' outlines meet outside the body their strokes are one shape and
+ * never double. The group carries the colour as its stroke style with a transition, so a recolour eases. No gradient,
+ * no SVG filter (the gem's rule; a blur is a raster cost). The group's opacity is the battery dim times the power
+ * handle's glow level, 1 until it writes one.
+ */
+function GlowLayer({ gem, glow }: { gem: RobotGemGeometry; glow: RobotGemGlow }) {
+  const d = bodyOutline(gem);
+  return (
+    <g
+      className="gem__glow"
+      style={{
+        opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1))`,
+        stroke: glow.color,
+        transition: `stroke ${GLOW_RECOLOUR_SECONDS}s`,
+      }}
+    >
+      {GLOW_LAYER_WIDTHS.map((width) => (
+        <path key={width} d={d} fill="none" strokeWidth={width} strokeOpacity={GLOW_LAYER_OPACITY} strokeLinejoin="round" />
+      ))}
+    </g>
+  );
+}
+
 /**
  * The halo subtree: the waves' trail gradients (`<defs>`) and `g.gem__waves`, the lines themselves —
  * `RobotGem` only ever mounts this when `orbiters.motion` is true (cards never spawn/despawn, so cards never render
@@ -242,7 +290,7 @@ function HaloLayer({ cx, cy, halo }: { cx: number; cy: number; halo: RobotGemHal
  * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). No SVG
  * filter anywhere: the trails are plain linear gradients (spec Assumption 5).
  */
-export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, power, ref }: RobotGemProps) {
+export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, power, glow, ref }: RobotGemProps) {
   const cx = gemWidth(gem) / 2;
   const cy = GEM_CANVAS_H / 2;
   const { backing } = gem;
@@ -250,6 +298,7 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
 
   return (
     <g ref={ref} className="gem" transform={`translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`}>
+      {glow && <GlowLayer gem={gem} glow={glow} />}
       <g className="gem__part gem__backing" transform={`translate(${r2(backing.x)} ${r2(backing.y)})`}>
         <polygon
           className="gem__face"

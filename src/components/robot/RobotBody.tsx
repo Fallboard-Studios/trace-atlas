@@ -16,7 +16,7 @@ import { useUIStore } from '../../stores/uiStore';
 import { useLocaleStore } from '../../stores/localeStore';
 import { registerArcDecorator, deleteArcDecorator } from '../../animation/robotMotionRegistry';
 import { useActiveLocaleId } from '../../utils/localeHelpers';
-import { RobotGem, type RobotGemOrbiters, type RobotGemHalo } from './gem/RobotGem';
+import { RobotGem, type RobotGemOrbiters, type RobotGemHalo, type RobotGemGlow } from './gem/RobotGem';
 import { useOrbiterMotion } from './gem/useOrbiterMotion';
 import { useHaloMotion } from './gem/useHaloMotion';
 import { usePowerMotion } from './gem/usePowerMotion';
@@ -176,6 +176,12 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   const powered = motion === 'world';
   usePowerMotion({ root: gemRef, robotId: robot.id, context: motion ?? 'world', dimOpacity, enabled: powered });
 
+  // The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15), world only: a soft light around the fixed body's outline in its
+  // company's colour, else its identity colour. Identity, not audio; the battery dim reaches it as it does the lights.
+  const glow: RobotGemGlow | undefined = powered
+    ? { color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY), dim: dimOpacity }
+    : undefined;
+
   // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md §1.3–§1.8), on the desk avatar alone: never in the world (§8.4,
   // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Its colour is the
   // company's, else the identity hue's complement. It places every note at the peak strength (the hook's), and its
@@ -200,6 +206,7 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
       orbiters={orbiters}
       halo={halo}
       power={powered}
+      glow={glow}
     />
   );
 });

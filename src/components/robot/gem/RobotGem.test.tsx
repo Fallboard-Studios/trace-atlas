@@ -5,13 +5,14 @@ import { createRef } from 'react';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 
-import { RobotGem, type RobotGemOrbiters, type RobotGemHalo } from './RobotGem';
+import { RobotGem, type RobotGemOrbiters, type RobotGemHalo, type RobotGemGlow } from './RobotGem';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY } from './gemLines';
 import { getRobotGem, gemWidth, GEM_CANVAS_H, type GemPart } from './polygon';
 import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
-import { POWER_FACET_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { GLOW_LAYERS, GLOW_LAYER_OPACITY, GLOW_REACH, GLOW_RECOLOUR_SECONDS } from '@/constants';
 
 // ========================================
 // FIXTURES
@@ -558,5 +559,100 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
     expect(container.querySelectorAll('.gem__underlay')).toHaveLength(0);
     expect(container.querySelectorAll('.gem__lights')).toHaveLength(0);
     for (const f of container.querySelectorAll<SVGPathElement>('.gem__facets')) expect(f.style.getPropertyValue('opacity')).toBe('');
+  });
+});
+
+describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15, Task 27a)', () => {
+  const GLOW: RobotGemGlow = { color: '#ae5378', dim: 0.5 };
+
+  function drawGlow(glow?: RobotGemGlow, g = gem) {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={glow} />
+      </svg>,
+    );
+    return container;
+  }
+
+  /** A part's outline in canvas coordinates, as one closed subpath's points. */
+  const outline = (p: GemPart) => p.pts.map(([x, y]) => [fmt(x + p.x), fmt(y + p.y)]);
+  /** The closed subpaths of a path's d, each as its points. */
+  const subpathPoints = (d: string) =>
+    d.split('Z').map((s) => s.trim()).filter(Boolean).map((s) => s.replace(/[ML]/g, ' ').trim().split(/\s+/).map((pt) => pt.split(',').map(Number)));
+  const layers = (c: HTMLElement) => [...c.querySelectorAll<SVGPathElement>('g.gem__glow > path')];
+
+  it('with a glow, g.gem__glow is the first child of g.gem, before the backing', () => {
+    const root = drawGlow(GLOW).querySelector('g.gem')!;
+    const kids = [...root.children];
+    expect(kids[0].classList.contains('gem__glow')).toBe(true);
+    expect(kids[1].classList.contains('gem__backing')).toBe(true);
+    expect(root.querySelectorAll('.gem__glow')).toHaveLength(1);
+  });
+
+  it('it is GLOW_LAYERS paths, each tracing the backing, both Mids and the Top in canvas coordinates, and no orbiter', () => {
+    const paths = layers(drawGlow(GLOW));
+    expect(paths).toHaveLength(GLOW_LAYERS);
+    const expected = [gem.backing, gem.midLeft, gem.midRight, gem.top].map(outline);
+    for (const p of paths) expect(subpathPoints(p.getAttribute('d')!)).toEqual(expected);
+  });
+
+  it('a different seed traces its own contour', () => {
+    const other = getRobotGem(7);
+    const d = layers(drawGlow(GLOW, other))[0].getAttribute('d')!;
+    expect(subpathPoints(d)).toEqual([other.backing, other.midLeft, other.midRight, other.top].map(outline));
+    expect(d).not.toBe(layers(drawGlow(GLOW))[0].getAttribute('d'));
+  });
+
+  it('layer i of n is 2 × GLOW_REACH × i / n wide at GLOW_LAYER_OPACITY, round-joined, unfilled', () => {
+    const paths = layers(drawGlow(GLOW));
+    const widths = paths.map((p) => Number(p.getAttribute('stroke-width')));
+    expect(widths).toEqual(Array.from({ length: GLOW_LAYERS }, (_, i) => fmt((2 * GLOW_REACH * (GLOW_LAYERS - i)) / GLOW_LAYERS)));
+    for (const p of paths) {
+      expect(Number(p.getAttribute('stroke-opacity'))).toBe(GLOW_LAYER_OPACITY);
+      expect(p.getAttribute('stroke-linejoin')).toBe('round');
+      expect(p.getAttribute('fill')).toBe('none');
+      expect(p.getAttribute('stroke')).toBeNull();
+    }
+  });
+
+  it('the group carries the colour as its stroke style, which eases', () => {
+    const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
+    expect(group.style.getPropertyValue('stroke')).toBe('rgb(174, 83, 120)'); // #ae5378, as the style reads it
+    expect(group.getAttribute('stroke')).toBeNull();
+    expect(group.style.getPropertyValue('transition')).toBe(`stroke ${GLOW_RECOLOUR_SECONDS}s`);
+  });
+
+  it("the group's opacity is the battery dim times the glow's power level", () => {
+    const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
+    expect(group.style.getPropertyValue('opacity')).toBe(`calc(0.5 * var(${POWER_GLOW_VAR}, 1))`);
+  });
+
+  it('a new colour re-renders the group', () => {
+    const { container, rerender } = render(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={GLOW} />
+      </svg>,
+    );
+    rerender(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={{ ...GLOW, color: '#123456' }} />
+      </svg>,
+    );
+    expect(container.querySelector<SVGGElement>('g.gem__glow')!.style.getPropertyValue('stroke')).toBe('rgb(18, 52, 86)'); // #123456
+  });
+
+  it('without a glow, none is drawn and nothing comes before the backing', () => {
+    const container = drawGlow(undefined);
+    expect(container.querySelector('.gem__glow')).toBeNull();
+    expect(container.querySelector('g.gem')!.children[0].classList.contains('gem__backing')).toBe(true);
+  });
+
+  it('no filter and no gradient anywhere in the glow', () => {
+    const group = drawGlow(GLOW).querySelector('g.gem__glow')!;
+    expect(group.querySelector('filter, radialGradient, linearGradient')).toBeNull();
+    for (const el of [group, ...group.querySelectorAll('*')]) {
+      expect(el.getAttribute('filter')).toBeNull();
+      expect((el as SVGElement).style.getPropertyValue('filter')).toBe('');
+    }
   });
 });

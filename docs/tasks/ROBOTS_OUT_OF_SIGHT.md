@@ -3531,7 +3531,7 @@ robot powers up and down. His answers: build it now, before the stations go; a f
 colour; only the glow flickers; the world body only. Spec §1.15 is the rule. The order: the light drawn and coloured,
 then the flicker in the power handle, then his look.
 
-- [ ] **Task 27a: `RobotGem.tsx`, `RobotBody.tsx` — the glow drawn, in its company's colour**
+- [x] **Task 27a: `RobotGem.tsx`, `RobotBody.tsx` — the glow drawn, in its company's colour**
 
   **Description:** Spec §1.15 steps 1 and 2. `RobotGem` takes an optional `glow` (`{ color, gradientId }`) and, given
   one, draws `g.gem__glow` as the first child of `g.gem`: a `<radialGradient>` (the colour at `GLOW_OPACITY` at the
@@ -3541,17 +3541,25 @@ then the flicker in the power handle, then his look.
   'world'`): the company's colour, else `identityColor`, else the fallback, and a gradient id per robot. No SVG filter.
   `GLOW_OPACITY`, `GLOW_RADIUS_SHARE` and `GLOW_RECOLOUR_SECONDS` join `constants/index.ts`.
 
+  **Amended 2026-12-27 (Crawford, mid-task, after looking at a circle and three ellipses: "bright immediately around
+  the robot and very quickly fade to nothing", following the robot's contour; exact contour, fixed body only; spec
+  §1.15 steps 1 and 2):** no gradient. `glow` is `{ color, dim }` (`dim` the battery dim its group multiplies). The
+  group holds `GLOW_LAYERS` paths, each the outlines of the backing, both Mids and the Top in canvas coordinates (no
+  orbiter), round joins, no fill; layer `i` of `n` is `2 × GLOW_REACH × i / n` wide at stroke opacity
+  `GLOW_LAYER_OPACITY`. The group carries the colour as its `stroke` style with a `GLOW_RECOLOUR_SECONDS` transition.
+  `GLOW_LAYERS`, `GLOW_REACH` and `GLOW_LAYER_OPACITY` replace `GLOW_OPACITY` and `GLOW_RADIUS_SHARE`.
+
   **Proof:** RED test —
   - `src/components/robot/gem/RobotGem.test.tsx`: with `glow`, `g.gem__glow` is the first child of `g.gem`, before
-    the backing; its circle is filled by its own gradient, whose stops carry the colour; without `glow`, none; no
-    `filter` anywhere in the glow.
+    the backing; its layers trace the four fixed parts' outlines and no orbiter's, widening to `2 × GLOW_REACH`;
+    the group carries the colour; without `glow`, none; no `filter` and no gradient anywhere in the glow.
   - `src/components/robot/RobotBody.test.tsx`: a company member's
     world body glows in the company's colour; a freelancer's in its `identityColor`; the avatar and a card draw no
     glow; a low battery lowers the glow's opacity; a robot moved to another company re-renders with the new colour.
 
   **Acceptance criteria:**
-  - [ ] The glow sits behind the body and only in the world.
-  - [ ] Nothing about the body's geometry, colour or dials changes (the existing RobotGem and RobotBody tests pass
+  - [x] The glow sits behind the body and only in the world.
+  - [x] Nothing about the body's geometry, colour or dials changes (the existing RobotGem and RobotBody tests pass
         unmodified).
 
   **Mutants:** the glow drawn after the backing; the identity colour used for a company member; the glow drawn in the
@@ -3562,9 +3570,31 @@ then the flicker in the power handle, then his look.
   **Dependencies:** Task 27 (order only).
 
   **Files:** `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
-  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`,
+  `src/components/robot/gem/usePowerMotion.ts` (`POWER_GLOW_VAR`, the name the glow reads, ahead of Task 27b),
+  `docs/specs/ROBOTS_OUT_OF_SIGHT.md` (§1.15 steps 1 and 2, the ruling)
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** the world body glows around its own contour. `RobotGem`'s `glow` (`{ color, dim }`) draws
+  `g.gem__glow` first in `g.gem`: `GLOW_LAYERS` (4) paths, each the outlines of the backing, both Mids and the Top in
+  canvas coordinates, round-joined and unfilled, widest first, layer `i` of `n` `2 × GLOW_REACH × i / n` wide
+  (`GLOW_REACH` 4 canvas units) at stroke opacity `GLOW_LAYER_OPACITY` (0.3). The group carries the colour as its
+  `stroke` style with a `GLOW_RECOLOUR_SECONDS` (0.6) transition, and its opacity is
+  `calc(dim * var(--gem-glow-power, 1))`. `RobotBody` passes it for `motion === 'world'` alone: the company's colour,
+  else `identityColor`, else the fallback.
+  - Ruled mid-task, after Crawford looked at it in the dev server: a radial-gradient circle (radius 0.75 of the
+    canvas height) reached far past the body; three ellipses (a car underglow under the body, then around it) were
+    too faint or too wide. His words: "bright immediately around the robot and very quickly fade to nothing", "the glow
+    matches the contour of the robot"; exact contour, fixed body only. Spec §1.15 steps 1 and 2 and the first cuts say
+    so; Gate 2a tunes seven constants.
+  - At the edge, where all four layers overlap, the glow stacks to about 0.76; 1, 2 and 3 units out it is about 0.66,
+    0.51 and 0.3; at 4 it is gone. One path a layer, so two parts' strokes outside the body never double.
+  - No gradient is left, so every existing RobotGem and RobotBody test passes unmodified (the first build's radial
+    gradient had needed one narrowed; it went back as it was).
+  - `POWER_GLOW_VAR` (`--gem-glow-power`) joins `usePowerMotion.ts` now, the name the group reads; Task 27b writes it.
+  - Mutants, each caught: the glow after the backing; the identity colour for a company member; the glow in the avatar;
+    the battery dim left out; an orbiter in the outline.
 
 - [ ] **Task 27b: `usePowerMotion.ts` — the glow flickers out and on**
 
@@ -3610,7 +3640,7 @@ then the flicker in the power handle, then his look.
 - [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little and in the
       company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
       glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
-      company re-colours without a pop. The six constants are tuned here. Anything he asks for is a new task here,
+      company re-colours without a pop. The seven constants are tuned here. Anything he asks for is a new task here,
       before Phase 9.
 
 ### Phase 9: What goes
