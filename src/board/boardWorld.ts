@@ -211,12 +211,10 @@ const STEPS_PER_BAR = BEATS_PER_MEASURE * 4;
  * it; only what would ring past the line is cut (Crawford's ruling, 2026-12-22: "short, at the bar line"). A robot
  * first seen past that sixteenth, still Recalled on its hold's measure or later, is faded at once over one tick: a
  * guard, since a recall lands on a measure tick a bar before its hold at the least, so this tick sees the last
- * sixteenth first. With no scene nobody reaches 'hiding', so the station fade system, which waits for it, fades
- * nobody here, and the body's trip plays no part.
- * The fade stays until the robot's next `Active` landing cancels it, as in the app. The station fade system runs beside
- * this tick, and the recorded-fade guard means a robot that does reach 'hiding' is faded once; faded here first, it is
- * skipped by that system, whose entry arc then never runs, which would leave a scene's robot at its port (silent) but
- * touches nothing here, as the board mounts no scene (the review of plan Task 7e). A transport callback,
+ * sixteenth first. The body's trip plays no part, as the board mounts no scene.
+ * The fade stays until the robot's next `Active` landing cancels it, as in the app. The stage cues run beside this tick
+ * (startLocaleSystems) and roll each exit on its last bar (stageCues.ts); the recorded-fade guard means a robot they
+ * fade is faded once, and one faded here first is not faded again by them. A transport callback,
  * so it may call the engine (Strict Separation); no solo is read, as the board sets no audioMode.
  */
 function fadeHome(time: number): void {

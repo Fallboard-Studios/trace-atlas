@@ -127,7 +127,6 @@ export const probe = {
       // A placeholder until UI Phase B (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 10).
       'powering-down': { human: 'Powering down', lore: 'POWERING DOWN' },
       leaving: { human: 'Returning', lore: 'RETURNING TO BERTH' },
-      hiding: { human: 'Entering', lore: 'BERTH ARRIVAL' },
     },
   },
   'probe.status': {

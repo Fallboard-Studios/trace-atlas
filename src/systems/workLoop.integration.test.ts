@@ -284,13 +284,12 @@ const activitiesAfter = (trace: Event[], from: number) => trace.slice(from).map(
 const exitFadesOn = (hold: number): boolean => Alea(`${LOCALE}:exit-fade:${hold}`)() < EXIT_FADE_ODDS;
 
 /** Going home (spec §1.13 step 3) as a robot's activity changes show it: it powers down no sooner than the sixteenth it
- *  docks on, then swims off, then is offstage, in that order, and never holds short of cover. */
+ *  docks on, then swims off, then is offstage, in that order. */
 function wentHomeAfter(changes: { activity?: RobotActivity; sixteenth: number }[], dockedOn: number, id: string): void {
   const at = (a: RobotActivity) => changes.find((c) => c.activity === a)?.sixteenth ?? -1;
   expect(at('powering-down'), id).toBeGreaterThanOrEqual(dockedOn * 16);
   expect(at('leaving'), id).toBeGreaterThanOrEqual(at('powering-down'));
   expect(at('offstage'), id).toBeGreaterThanOrEqual(at('leaving'));
-  expect(changes.map((c) => c.activity), id).not.toContain('hiding');
 }
 
 /** Called back before it was home (roadmap 107 Task 24k, spec §1.13 step 6): the next song brought it back while it was
@@ -298,7 +297,6 @@ function wentHomeAfter(changes: { activity?: RobotActivity; sixteenth: number }[
 function calledBackAfter(changes: { activity?: RobotActivity; sixteenth: number }[], dockedOn: number, id: string): void {
   const after = changes.filter((c) => c.sixteenth >= dockedOn * 16).map((c) => c.activity);
   expect(after, id).not.toContain('offstage');
-  expect(after, id).not.toContain('hiding');
   expect(get(id).docking, id).not.toBe('docked');
 }
 
@@ -363,10 +361,8 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
 
       // Adopted in view (roadmap 107 Task 23): it decides where it stands, so its first activity is the swim to a site.
       expect(sim.trace[0].activity).toBe('transit');
-      // Going home by the new path (roadmap 107 Task 24j, spec §1.13): it powers down, swims off and is offstage, never
-      // holding short of cover.
+      // Going home by the new path (roadmap 107 Task 24j, spec §1.13): it powers down, swims off and is offstage.
       expect(hasSubsequence(sim.trace, ['transit', 'working', 'powering-down', 'leaving', 'offstage', 'emerging', 'transit', 'working'])).toBe(true);
-      expect(sim.trace.map((e) => e.activity)).not.toContain('hiding');
       // It goes home only once it is Docked: Recalled changes nothing the loop does.
       const firstReturn = sim.trace.find((e) => e.activity === 'powering-down')!;
       expect(firstReturn.docking).toBe('docked');
@@ -408,7 +404,6 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     expect(sim.runUntil(() => sim!.activity() === 'working', 60)).toBe(true);
 
     const after = activitiesAfter(sim.trace, from);
-    expect(after).not.toContain('hiding');
     expect(after).not.toContain('offstage');
     expect(sim.charging).toEqual([]);
   }, 30_000);

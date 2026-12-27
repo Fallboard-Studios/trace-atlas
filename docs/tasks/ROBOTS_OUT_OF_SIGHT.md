@@ -2643,7 +2643,7 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   held spot only when the fresh spot is cover (the edge is never held), so with these fixtures the edge path may go
   unchecked.
 
-- [ ] **Task 24n: the deadline's code — deleted**
+- [x] **Task 24n: the deadline's code — deleted**
 
   **Description:** Spec §1.13 step 7. Deleted, now that nothing reaches them since Task 24j:
   - `lastBarIn` and `lastBarAt`.
@@ -2660,8 +2660,8 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   name finding nothing outside the spec's record.
 
   **Acceptance criteria:**
-  - [ ] No caller left of any deleted name.
-  - [ ] `content.test.ts` passes without the `'hiding'` word.
+  - [x] No caller left of any deleted name.
+  - [x] `content.test.ts` passes without the `'hiding'` word.
 
   **Verification:** `npm run build:types`, `npm run lint`, `npx vitest run src/systems src/animation src/utils
   src/content`
@@ -2673,6 +2673,28 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   `src/data/robotSelectionConfig.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-26):** Deleted: `lastBarIn`, `getLastBarAt` and the run's `lastBarAt`; `goOrWait`, `planOnArrival`,
+  `takeJobThatFits` and what only they used (`swimSeconds`, `waitsForFade`, `tripTo`, `SLACK_EPSILON`, `FittingJob`,
+  `Decision`, and `Ground`'s `lastBarAt`, `bpm` and `canDissolve`); `PLANNING` and the `'active'` seam's branch that
+  let a planned spot go; `hideOnBar`, `slideIn`, `endSlide`, `hiddenOf`, `slideBack` and `turnBackAtCover`;
+  `'hiding'` from `RobotActivity` and its word in `probe.ts`. The cue's `'hiding'` gate had already gone in Task 24j,
+  so `stageCues.ts` is untouched; its test drops the mocks and the "the deadline is gone" case. `slideRunning` now
+  reads only the slide out's progress, since nothing reverses a slide, and is no longer exported. What remains of
+  `recallDecision.ts` (the site choice and the spot search over a `Ground`, about 150 lines) is renamed
+  `siteAndSpot.ts` (`git mv`), as it was too big to fold back into `workLoop.ts`. Deleted tests: the last bar's
+  suite, the turn-back at cover, and the deadline cases of the Task 24j suite (now one case). Fixtures and lists that
+  named `'hiding'` in eleven test files outside the Files line now use `'powering-down'` or `'leaving'`, or drop it,
+  and the config test counts seven activities. Stale comments that named `'hiding'` or the station fade were reworded
+  in `boardWorld.ts`, `AudioEngine.ts` and `siteChoice.ts`. **Outside the Files line, forced:** the sim's station arc
+  (`lifecycleSim.ts`) still writes `'hiding'`, so it has its own `SimActivity = RobotActivity | 'hiding'`, and a
+  `'hiding'` robot is handed to `heldJobs` with no activity (both hold no job, so the result is the same). Its tests
+  are unchanged. **Left for Task 25:** that `SimActivity` and the sim's `'hiding'` go with its stations. Tasks 25 and
+  26 still name `recallDecision.ts`, `goOrWait` and `planOnArrival`; read them as `siteAndSpot.ts`. Proof: a search
+  for each deleted name finds only the sim's, by the above, and English uses of "hiding". Ran: the Verification
+  folders with the touched tests' folders, 7,719 passed; 2 failed (the config test's activity count, fixed, then its
+  file passed); the known `onTaskUpdate` worker timeout. `build:types` clean; lint 0 errors, the 4 known warnings.
+  Review: APPROVE, nits only (the scope notes above, taken into this line).
 
 ### Checkpoint B2: leaving after the music
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

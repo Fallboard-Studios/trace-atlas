@@ -18,7 +18,7 @@
 //
 // Recalled changes nothing the loop does (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13, roadmap 107 Task 24j): every robot,
 // whatever its docking, is decided as an Active one, and one that reaches its park works the job. The site choice and
-// the spot search are recallDecision.ts's (Task 24a): they read only what groundOf hands them (drawing from the run's
+// the spot search are siteAndSpot.ts's (Task 24a): they read only what groundOf hands them (drawing from the run's
 // `rand`); this module holds the spot and starts the leg.
 //
 // Going home (§1.13 step 3, Tasks 24i, 24j): the stage cue tick calls goHome for a Docked robot in view — a working robot
@@ -28,9 +28,6 @@
 // (autoAlpha 0 at `hidden`, its spot let go). The pause and the power-down are `home-` steps. Coming back, it slides out
 // — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage', the missed cue at once over half
 // a bar, Task 21) → its site.
-//
-// The deadline's leave (§1.4, Tasks 13 to 17d: the hold at `short`, hideOnBar's slide in, the turn-back at cover) is no
-// longer reached: nothing writes 'hiding'. Task 24n deletes it with lastBarIn.
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -90,7 +87,7 @@ import {
   type Ground,
   type HeldSpot,
   type SiteSlot,
-} from './recallDecision';
+} from './siteAndSpot';
 import { createSwimTimeline } from '../animation/swimAnimation';
 import { getTimeline, killTimeline, setTimeline, timelineMap } from '../animation/timelineMap';
 import { getOrbiterWork, getPowerHandle } from '../animation/robotMotionRegistry';
@@ -115,7 +112,7 @@ import {
   WAIT_RETRY_SECONDS,
 } from '../constants';
 import type { Box } from '../types/Box';
-import { DockingState, type Robot, type RobotActivity } from '../types/Robot';
+import { DockingState, type Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 
 // ========================================
@@ -130,7 +127,7 @@ export interface WorkLoopOptions {
   backHosts?: boolean;
 }
 
-/** A site's runtime state: who holds it, and when its rest runs out (recallDecision.ts). */
+/** A site's runtime state: who holds it, and when its rest runs out (siteAndSpot.ts). */
 export type { SiteSlot };
 
 /** The lifecycle transitions with a visual consequence (spec §1.1). Undocking is a hold only. */
@@ -149,17 +146,12 @@ interface LoopRun {
   /** Wall-clock seconds as given (`WorkLoopOptions.now`, default `gsap.ticker.time`); only `now` above reads it. */
   baseNow: () => number;
   rand: () => number;
-  /** When the cue tick before each Recalled robot's last bar (measure `dockingHoldUntilMeasure − 1`) runs, on `now`'s
-   *  clock, by robot id (spec §1.4): the deadline to be 'hiding', so the last bar's own tick starts a whole-bar fade.
-   *  Told every sixteenth by the cue tick (lastBarIn); dropped at 'active' and 'offstage'. */
-  lastBarAt: Map<string, number>;
   /** What is solid in front of each robot row (cover.ts): where a leaving robot hides. Read once at start. */
   cover: Record<RobotLayer, RowCover>;
-  /** The spot each leaving robot is headed for, by robot id, kept from the decision to leave until 'offstage' or a
-   *  turn-back: where its slide goes; and a Recalled robot's planned spot while it bobs, swims to a job and works it
-   *  (spec §1.4), let go at 'active'. Each records the row its spot is in, which a robot swimming to a site in the other
-   *  row is not yet in. A cover spot carries its box at `hidden` in scene units and is held: the box is what the search
-   *  takes for the other robots in the same row (spec §7.1 A13). The edge carries none: never held. */
+  /** The spot each robot going behind cover or coming out uses, by robot id: a robot swimming off holds it from its
+   *  swim's start until 'offstage' (spec §1.13 step 3), one sliding out from the slide's start to its end (spec §1.6).
+   *  Each records the row its spot is in. A cover spot carries its box at `hidden` in scene units and is held: the box
+   *  is what the search takes for the other robots in the same row (spec §7.1 A13). The edge carries none: never held. */
   spots: Map<string, HeldSpot>;
   /** The site each robot that came out with none ready is headed for, by robot id (spec §1.6 step 1, §7.2 Q4): the
    *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
@@ -181,7 +173,7 @@ interface Homeward {
 // ========================================
 // CONSTANTS
 // ========================================
-/** The timeline keys this loop owns. `slide-` covers each robot's slide behind cover and out from it; `dissolve-` a
+/** The timeline keys this loop owns. `slide-` covers each robot's slide out from behind cover; `dissolve-` a
  *  layer switch's copy fade; `home-` a robot going home's pause and then its power-down; `wake-` the wait before a
  *  coming-back robot's power-up (not `power-`: that is the body's own tween, usePowerMotion). */
 const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'home-', 'wake-', 'dissolve-'] as const;
@@ -190,9 +182,6 @@ const LOOP_KEY_PREFIXES = ['work-', 'swim-', 'bob-wait-', 'slide-', 'home-', 'wa
 const LEG_KEY_PREFIXES = ['swim-', 'bob-wait-', 'slide-', 'home-', 'wake-'] as const;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-/** The activities in which a Recalled robot holds its planned spot (spec §1.4): a bob, a swim to a job, the job. */
-const PLANNING: ReadonlySet<RobotActivity> = new Set(['waiting', 'transit', 'working']);
 
 /** How far the body may sit from the store's position and still count as there. GSAP keeps
  *  transforms to about four decimals, so a body at rest reads a hair off a fractional position. */
@@ -250,8 +239,7 @@ function live<A extends unknown[]>(loop: LoopRun, fn: (...args: A) => void): (..
 
 const actorsOf = (localeId: string) => useLocaleStore.getState().getLocaleById(localeId)?.actors ?? [];
 
-/** What a decision reads (recallDecision.ts): the run's sites, cover, spots, deadlines and clock, with the roster, the
- *  live tempo and whether a dissolve copy can fade, all as they stand now. */
+/** What a choice reads (siteAndSpot.ts): the run's sites, cover, spots and clock, with the roster as it stands now. */
 function groundOf(loop: LoopRun): Ground {
   return {
     sites: loop.sites,
@@ -259,12 +247,9 @@ function groundOf(loop: LoopRun): Ground {
     midground: loop.midground,
     cover: loop.cover,
     spots: loop.spots,
-    lastBarAt: loop.lastBarAt,
     now: loop.now,
     rand: loop.rand,
     robots: robotsOf(loop.localeId),
-    bpm: useAudioStore.getState().bpm,
-    canDissolve: (robotId) => !!bodyOf(robotId) && !!dissolveLayer(),
   };
 }
 
@@ -608,75 +593,11 @@ function hold(loop: LoopRun, robotId: string, found: Found, row: RobotLayer): vo
   loop.spots.set(robotId, heldSpot(found, row));
 }
 
-/** Whether the robot's slide behind cover is under way: part-way forward, or reversing. A finished slide stays
- *  registered under its key until the next one replaces it, so being set is not enough; a reversed one is killed at the
- *  reverse's end, so being reversed is. A paused one (power off) is still running. Exported for the stage cues, which
- *  read it for a 'hiding' robot as "this hide has started". */
-export function slideRunning(robotId: string): boolean {
+/** Whether the robot's slide out is under way: part-way through. A finished slide stays registered under its key until
+ *  the next one replaces it, so being set is not enough. A paused one (power off) is still running. */
+function slideRunning(robotId: string): boolean {
   const slide = getTimeline(`slide-${robotId}`);
-  return slide !== undefined && (slide.progress() < 1 || slide.reversed());
-}
-
-/** Where a 'hiding' robot slides to: the spot it left for, or (with none kept, a robot written 'hiding' from outside the
- *  loop) the one findHideSpot gives from where it holds. */
-function hiddenOf(loop: LoopRun, robot: Robot): Vec2 {
-  const kept = loop.spots.get(robot.id)?.spot;
-  if (kept) return kept.hidden;
-  return searchFrom(groundOf(loop), robot).spot.hidden;
-}
-
-/**
- * The slide behind cover (spec §1.4), keyed `slide-${robotId}` in the `'world'` scope: the body's `x` and `y` from where
- * it holds to `hidden` over `seconds` on sine.in (it starts from rest) — no fade, no scale, no halo ripple, and the same
- * under reduced motion. With no body, the same time on a stand-in. Its end is endSlide.
- */
-function slideIn(loop: LoopRun, robot: Robot, seconds: number): void {
-  const hidden = hiddenOf(loop, robot);
-  const done = live(loop, () => endSlide(loop, robot.id, hidden));
-  const el = bodyOf(robot.id);
-  const tl = el
-    ? gsap.timeline({ paused: true, onComplete: done }).fromTo(
-      el,
-      { x: robot.position.x, y: robot.position.y },
-      { x: hidden.x, y: hidden.y, duration: seconds, ease: 'sine.in' },
-    )
-    : timed(seconds, done);
-  setTimeline(`slide-${robot.id}`, tl, 'world');
-  tl.play();
-}
-
-/** The slide's end. Fully hidden: `autoAlpha` 0 (it can't be seen through a gap or clicked), the position written, the
- *  spot let go and the deadline dropped, 'offstage'. Active again by then (the guard): it slides back out instead. */
-function endSlide(loop: LoopRun, robotId: string, hidden: Vec2): void {
-  const robot = robotOf(loop, robotId);
-  const slide = getTimeline(`slide-${robotId}`);
-  if (!robot) return;
-  if (robot.docking === DockingState.Active && slide) {
-    slideBack(loop, robotId, slide);
-    return;
-  }
-  const el = bodyOf(robotId);
-  if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 0 });
-  loop.spots.delete(robotId);
-  loop.lastBarAt.delete(robotId);
-  write(loop, robotId, { activity: 'offstage', position: hidden });
-}
-
-/** Back out from where the slide is: its end unhooked, it reverses, and at the reverse's end it is killed (so a later
- *  hide starts a fresh one), the spot let go and the robot decides from where it held. Already reversing, the same
- *  again (GSAP's reverse() sets the direction, it does not toggle it). */
-function slideBack(loop: LoopRun, robotId: string, slide: gsap.core.Timeline): void {
-  slide.eventCallback('onComplete', null);
-  slide.eventCallback(
-    'onReverseComplete',
-    live(loop, () => {
-      killTimeline(`slide-${robotId}`);
-      loop.spots.delete(robotId);
-      const here = robotOf(loop, robotId);
-      if (here) resume(loop, settle(loop, here));
-    }),
-  );
-  slide.reverse();
+  return slide !== undefined && slide.progress() < 1;
 }
 
 /**
@@ -934,8 +855,8 @@ function resume(loop: LoopRun, robot: Robot): void {
 /**
  * Take over a mounted robot from scratch (spec §1.6 "Adopt": a power-on or a real re-mount): its legs are dropped and its
  * site, its spot and the site it was headed for given up. 'offstage': Active, it takes the missed cue (as next() does);
- * otherwise (Docked, Undocking, or Recalled between its slide's end and its dock) it is hidden where it is and its
- * deadline dropped — shown, it would come out from behind cover only to hide again. Any other activity: its row's scale
+ * otherwise (Docked, Undocking, or Recalled between its swim off's end and its dock) it is hidden where it is — shown,
+ * it would come out from behind cover only to hide again. Any other activity: its row's scale
  * set (whatever a cut-off leg left it at) and shown. 'emerging' and still Undocking (a slide out cut short): it holds
  * where its body is, written there, and waits for the 'active' seam, which decides from there (sendOut; Task 23a,
  * ruled 2026-12-25). Otherwise it decides from where its body is, whatever its docking (spec §1.13: a Docked one goes
@@ -961,7 +882,6 @@ function adopt(loop: LoopRun, robot: Robot): void {
       missedCue(loop, current);
       return;
     }
-    loop.lastBarAt.delete(current.id);
     hideWhereItIs(current);
     return;
   }
@@ -1020,7 +940,6 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     // Frozen at the pause's start while paused; otherwise wall time less every paused span.
     now: () => (pauseAtBase ?? baseNow()) - pausedSeconds,
     rand: options.rand ?? Alea(`${localeId}:work`),
-    lastBarAt: new Map(),
     cover: { foreground: getRowCover(localeId, 'foreground'), background: getRowCover(localeId, 'background') },
     spots: new Map(),
     headedFor: new Map(),
@@ -1034,7 +953,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
 
 /**
  * Stop the loop: every `work-*`, `swim-*`, `bob-wait-*`, `slide-*`, `home-*` and `dissolve-*` timeline
- * is killed and the site state, spots, last-bar deadlines and robots going home cleared (they go with the run). A job in
+ * is killed and the site state, spots and robots going home cleared (they go with the run). A job in
  * progress is first run to its end without its callback, so the orbiters are back on their docks
  * and the bob at rest before they're unlocked.
  * Every dissolve copy goes. A robot written to the other row stays there (a slot is not undone).
@@ -1074,8 +993,8 @@ export function resumeWorkLoop(): void {
 }
 
 /**
- * The loop's decision point for a robot, called as each leg ends. Leaving or hiding: the leg
- * in flight decides, so nothing. Offstage: the missed cue if it's Active again. Going home (goHome): its job's end
+ * The loop's decision point for a robot, called as each leg ends. Leaving: the swim off in flight
+ * decides, so nothing. Offstage: the missed cue if it's Active again. Going home (goHome): its job's end
  * starts the pause; once it is 'powering-down' the step in flight decides. Undocking in view (called back finishing its
  * job, spec §1.13 step 6, or never sent home: a Docked bar the cue did not see): it stands where it is, 'emerging', for
  * the 'active' seam. Otherwise, whatever its docking, a
@@ -1086,7 +1005,7 @@ export function next(robotId: string): void {
   if (!loop) return;
   const robot = robotOf(loop, robotId);
   if (!robot) return;
-  if (robot.activity === 'leaving' || robot.activity === 'hiding') return;
+  if (robot.activity === 'leaving') return;
   if (robot.activity === 'offstage') {
     if (robot.docking === DockingState.Active) missedCue(loop, robot);
     return;
@@ -1120,7 +1039,7 @@ export function goHome(robotId: string, seconds: number, pause: number): void {
   if (!robot || robot.docking !== DockingState.Docked || robot.activity === 'offstage' || loop.homeward.has(robotId)) return;
   const home: Homeward = { at: loop.now() + seconds, pause, dark: false };
   loop.homeward.set(robotId, home);
-  loop.spots.delete(robotId); // a planned spot (spec §1.4) is not where it goes: it searches when it swims off
+  loop.spots.delete(robotId); // a slide out's spot, if it held one, is not where it goes: it searches when it swims off
   if (robot.activity === 'working' && getTimeline(`work-${robotId}`)) return; // the job's end calls next(): the pause
   standStill(loop, robot);
   pauseHome(loop, robotId, home);
@@ -1131,20 +1050,6 @@ export function goHome(robotId: string, seconds: number, pause: number): void {
  *  running. */
 export function goingHome(robotId: string): boolean {
   return run?.homeward.has(robotId) ?? false;
-}
-
-/**
- * The slide behind cover (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5), called by the stage cues on the sixteenth that
- * starts the robot's fade, with the seconds until the fade is heard to end: `short` → `hidden` over `seconds`, ending
- * in `'offstage'` (or back out if the robot is Active by then). A no-op unless the loop is running, the robot is one of
- * its locale's, `'hiding'`, and has no slide under way.
- */
-export function hideOnBar(robotId: string, seconds: number): void {
-  const loop = run;
-  if (!loop) return;
-  const robot = robotOf(loop, robotId);
-  if (!robot || robot.activity !== 'hiding' || slideRunning(robotId)) return;
-  slideIn(loop, robot, seconds);
 }
 
 /**
@@ -1164,24 +1069,8 @@ export function emergeOnBar(robotId: string, seconds: number): void {
   else if (loop.homeward.has(robotId)) callBack(loop, robot, seconds);
 }
 
-/**
- * The seconds until the cue tick before a Recalled robot's last bar runs (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4, §1.5
- * step 1): a robot just short of cover by then is 'hiding' when the last bar's own tick starts its whole-bar fade. Told
- * by the stage cue tick every sixteenth: kept as a deadline on the loop's own clock (`now() + seconds`), each call
- * overwriting the last, so a tempo change reaches it on the next sixteenth and a pause moves it with the clock. The loop
- * reads no transport. Dropped at 'active', at 'offstage' and on stop. A no-op with no loop running.
- */
-export function lastBarIn(robotId: string, seconds: number): void {
-  run?.lastBarAt.set(robotId, run.now() + seconds);
-}
-
-/** A robot's last-bar deadline on the loop's clock (lastBarIn), for tests. Undefined if none, or with no loop. */
-export function getLastBarAt(robotId: string): number | undefined {
-  return run?.lastBarAt.get(robotId);
-}
-
-/** The cover spot a robot holds (a leave, or a Recalled robot's planned spot), for tests. Undefined if none (an edge, or
- *  nothing held), or with no loop. */
+/** The cover spot a robot holds (a swim off, or a slide out), for tests. Undefined if none (an edge, or nothing held), or
+ *  with no loop. */
 export function getHeldSpot(robotId: string): HideSpot | undefined {
   const kept = run?.spots.get(robotId);
   return kept?.box ? kept.spot : undefined;
@@ -1192,10 +1081,9 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
  * `'recalled'`: nothing (spec §1.13) — the robot works on as an Active one until it is Docked, when the stage cues
  * send it home (goHome). `'active'`: still going home (the cue never called it back, spec §1.13 step 6), it gives up
  * going home where it is and decides, dark powering up over half a bar (backToWork); offstage, the missed cue (missedCue);
- * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; hiding, it turns back
- * where it holds — at once while it holds there, else the slide reverses and it resumes at the reverse's end
- * (turnBackAtCover); bobbing, swimming to a job or working, its planned spot is let go and the leg goes on.
- * `'docked'`: nothing — the slide ends in 'offstage' on its own.
+ * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; bobbing, swimming to a
+ * job or working, the leg goes on.
+ * `'docked'`: nothing — the stage cues send it home (goHome).
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
   const loop = run;
@@ -1204,7 +1092,6 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
   if (!robot) return;
 
   if (to === 'active') {
-    loop.lastBarAt.delete(robotId);
     if (loop.homeward.has(robotId)) {
       backToWork(loop, robot);
     } else if (robot.activity === 'offstage') {
@@ -1213,29 +1100,10 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
       dropLeg(robotId);
       loop.spots.delete(robotId);
       resume(loop, settle(loop, robot));
-    } else if (robot.activity === 'hiding') {
-      turnBackAtCover(loop, robot);
     } else if (robot.activity === 'emerging') {
       sendOut(loop, robot);
-    } else if (robot.activity && PLANNING.has(robot.activity)) {
-      loop.spots.delete(robotId); // its planned spot (spec §1.4); the leg, job or bob goes on
     }
   }
-}
-
-/**
- * Active again before it is hidden (spec §1.4 "Turn-back"). Holding at `short`, it resumes at once, its spot let go.
- * Mid-slide, the slide backs out from where it is and the robot resumes at the reverse's end (slideBack). The volume's
- * return is the engine's (landOnActive → cancelExitFade).
- */
-function turnBackAtCover(loop: LoopRun, robot: Robot): void {
-  const slide = getTimeline(`slide-${robot.id}`);
-  if (!slideRunning(robot.id) || !slide) {
-    loop.spots.delete(robot.id);
-    resume(loop, settle(loop, robot));
-    return;
-  }
-  slideBack(loop, robot.id, slide);
 }
 
 /**

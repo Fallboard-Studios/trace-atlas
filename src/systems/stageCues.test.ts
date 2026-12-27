@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Alea from 'alea';
 
 import { startStageCues, stopStageCues } from './stageCues';
-import { emergeOnBar, goHome, goingHome, hideOnBar, lastBarIn } from './workLoop';
+import { emergeOnBar, goHome, goingHome } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { DEFAULT_LOCALE_ID } from '../stores/attenuationStyleStore';
@@ -29,11 +29,8 @@ vi.mock('../engine/beatClock', () => ({
 
 // The loop's side is its own suite's (workLoop.test.ts). Here goHome's call is read, and goingHome answers from `homeward`
 // (below), which goHome fills. emergeOnBar's call is read too; its default is a no-op, and the slide out's tests give it
-// the loop's write of 'emerging'. hideOnBar and lastBarIn are the deadline's (roadmap 107 §1.4), mocked to show the cue
-// no longer calls them.
+// the loop's write of 'emerging'.
 vi.mock('./workLoop', () => ({
-  hideOnBar: vi.fn(),
-  lastBarIn: vi.fn(),
   emergeOnBar: vi.fn(),
   goHome: vi.fn(),
   goingHome: vi.fn(),
@@ -187,20 +184,6 @@ describe('stageCues — the grid', () => {
     startStageCues(DEFAULT_LOCALE_ID);
     expect(scheduleRepeat).toHaveBeenCalledTimes(1);
   });
-
-  it.each<RobotActivity>(['transit', 'working', 'waiting', 'leaving', 'hiding', 'powering-down'])(
-    'the deadline is gone: a Recalled or Docked robot that is %s is never told its last bar nor slid behind cover',
-    (a) => {
-      setRoster([
-        makeRobot('r1', { docking: DockingState.Recalled, dockingHoldUntilMeasure: FADES, activity: a }),
-        makeRobot('r2', { docking: DockingState.Docked, activity: a }),
-      ]);
-      startStageCues(DEFAULT_LOCALE_ID);
-      for (const measure of [FADES - 2, FADES - 1, FADES]) for (let step = 1; step <= SIXTEENTHS; step++) tickIn(measure, step);
-      expect(lastBarIn).not.toHaveBeenCalled();
-      expect(hideOnBar).not.toHaveBeenCalled();
-    },
-  );
 });
 
 // Roadmap 107 Task 24j (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 1): on the first tick the cue sees of a Recalled
@@ -638,7 +621,7 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     expect(emergeOnBar).not.toHaveBeenCalled();
   });
 
-  it.each<RobotActivity>(['leaving', 'hiding', 'transit', 'working', 'waiting'])('an Undocking robot that is %s is told nothing', (a) => {
+  it.each<RobotActivity>(['leaving', 'transit', 'working', 'waiting'])('an Undocking robot that is %s is told nothing', (a) => {
     setRoster([undocking('r1', 12, { activity: a })]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(11, 1);
@@ -698,14 +681,13 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     ]);
   });
 
-  it('it is silent: nothing here fades, cancels or slides it in', () => {
+  it('it is silent: nothing here fades or cancels', () => {
     setRoster([undocking('r1', 12), undocking('r2', 12, { audioMode: 'solo' })]);
     startStageCues(DEFAULT_LOCALE_ID);
     for (let step = 1; step <= SIXTEENTHS; step++) tickIn(11, step);
     expect(emergeOnBar).toHaveBeenCalledTimes(2);
     expect(fade).not.toHaveBeenCalled();
     expect(cancel).not.toHaveBeenCalled();
-    expect(hideOnBar).not.toHaveBeenCalled();
   });
 
   it('with no position or no tick length nobody is told', () => {

@@ -24,10 +24,7 @@ import {
   getSiteState,
   onLifecycleChange,
   onRobotMounted,
-  hideOnBar,
   emergeOnBar,
-  lastBarIn,
-  getLastBarAt,
   getHeldSpot,
   goHome,
   goingHome,
@@ -690,11 +687,9 @@ function land(id: string, docking: DockingState, to: 'recalled' | 'active' | 'do
   onLifecycleChange(LOCALE, id, to);
 }
 
-/** A recall whose last bar begins now (the cue tick's lastBarIn with no seconds left; nothing weighs it since Task
- *  24j, and Task 24n deletes it). */
+/** A recall: the lifecycle tick's write and its seam call. */
 function recall(id: string) {
   land(id, 'recalled', 'recalled');
-  lastBarIn(id, 0);
 }
 
 /** One site; r1 Active, working at it, mounted, the loop running. */
@@ -894,7 +889,6 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       swim.progress(0.5);
 
       land('r1', 'recalled', 'recalled');
-      lastBarIn('r1', 0); // a deadline already due weighs nothing now
       expect(getTimeline('swim-r1')).toBe(swim);
       expect(get('r1').activity).toBe('transit');
       expect(getSiteState(a.id)!.heldBy).toBe('r1');
@@ -961,23 +955,6 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       next('r1');
       expect(getTimeline('swim-r1')).toBe(swim);
       expect(get('r1').activity).toBe('leaving');
-    });
-  });
-
-  describe("turn-back ('active' before it is inside)", () => {
-    it('with no mounted body (and no spot kept: written hiding from outside) the slide reverses and the robot resumes all the same', () => {
-      const { a } = sitesForSwitch();
-      registerLocale([a], []);
-      const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'recalled', activity: 'hiding', stationId: s.id })]);
-      startWorkLoop(LOCALE, { now, backHosts: false });
-      hideOnBar('r1', 2);
-      const arc = getTimeline('slide-r1')!;
-      arc.progress(0.5);
-      land('r1', 'active', 'active');
-      expect(arc.reversed()).toBe(true);
-      arc.progress(0);
-      expect(get('r1').activity).toBe('transit');
     });
   });
 
@@ -1137,14 +1114,12 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       startWorkLoop(LOCALE, { now, backHosts: false });
       const { el } = mount('r1');
       gsap.set(el, { autoAlpha: 1, immediateRender: true });
-      lastBarIn('r1', 5);
       const before = get('r1');
       onRobotMounted(LOCALE, 'r1');
       expect(get('r1')).toBe(before);
       expect(isHidden(el)).toBe(true);
       expect(xy(el).x).toBeCloseTo(before.position.x, 3);
       expect(timelineMap.size).toBe(0);
-      expect(getLastBarAt('r1')).toBeUndefined();
     });
 
     it('a restart mid-transit picks up from where the body is, not the last leg it finished', () => {
@@ -2187,115 +2162,14 @@ describe('workLoop — the decoration tier (Job decorations Task 5, spec Assumpt
   });
 });
 
-// Roadmap 107 Task 12 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.4): the cue tick tells the loop, every sixteenth, the
-// seconds until a Recalled robot's last bar is heard; the loop keeps it as a deadline on its own clock.
-describe('workLoop — the last bar\'s time (roadmap 107 Task 12, spec §1.4)', () => {
-  /** r1 Recalled and in transit to its site, the loop running at clock 100. */
-  function recalledInTransit() {
-    const { a } = sitesForSwitch();
-    registerLocale([a], [robot('r1', { x: 200, y: 200 }, { docking: 'recalled', activity: 'transit' })]);
-    startWorkLoop(LOCALE, { now, backHosts: false });
-    mount('r1');
-  }
-
-  it('stores the deadline against the loop\'s clock: now plus the seconds', () => {
-    recalledInTransit();
-    lastBarIn('r1', 3);
-    expect(getLastBarAt('r1')).toBe(103);
-  });
-
-  it('a second call overwrites the first (a tempo change reaches it on the next sixteenth)', () => {
-    recalledInTransit();
-    lastBarIn('r1', 3);
-    clock = 100.125;
-    lastBarIn('r1', 5);
-    expect(getLastBarAt('r1')).toBe(105.125);
-  });
-
-  it('the deadline is on the loop\'s clock, not the wall\'s: a pause\'s span is not counted', () => {
-    recalledInTransit();
-    clock = 101; pauseWorkLoop();
-    clock = 200; resumeWorkLoop(); // 99 s paused: loop time at wall 200 is 101
-    lastBarIn('r1', 3);
-    expect(getLastBarAt('r1')).toBe(104);
-  });
-
-  it('each robot keeps its own; one never told has none', () => {
-    recalledInTransit();
-    setRobots([...robots(), robot('r2', { x: 400, y: 200 }, { docking: 'recalled', activity: 'waiting' })]);
-    lastBarIn('r1', 3);
-    lastBarIn('r2', 7);
-    expect(getLastBarAt('r1')).toBe(103);
-    expect(getLastBarAt('r2')).toBe(107);
-    expect(getLastBarAt('r3')).toBeUndefined();
-  });
-
-  it.each(['transit', 'hiding'] as const)("the record is dropped when the robot goes Active ('%s')", (activity) => {
-    recalledInTransit();
-    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { activity });
-    lastBarIn('r1', 3);
-    land('r1', 'active', 'active');
-    expect(getLastBarAt('r1')).toBeUndefined();
-  });
-
-  it("a recall or a dock leaves it", () => {
-    recalledInTransit();
-    lastBarIn('r1', 3);
-    onLifecycleChange(LOCALE, 'r1', 'recalled');
-    onLifecycleChange(LOCALE, 'r1', 'docked');
-    expect(getLastBarAt('r1')).toBe(103);
-  });
-
-  it("the record is dropped when a mount hides a Docked robot 'offstage'", () => {
-    recalledInTransit();
-    lastBarIn('r1', 3);
-    useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'docked', activity: 'offstage' });
-    onRobotMounted(LOCALE, 'r1');
-    expect(get('r1').activity).toBe('offstage');
-    expect(getLastBarAt('r1')).toBeUndefined();
-  });
-
-  it('stop drops every record: a new run starts with none', () => {
-    recalledInTransit();
-    lastBarIn('r1', 3);
-    stopWorkLoop();
-    expect(getLastBarAt('r1')).toBeUndefined();
-    startWorkLoop(LOCALE, { now, backHosts: false });
-    expect(getLastBarAt('r1')).toBeUndefined();
-  });
-
-  it('a no-op with no loop running', () => {
-    const { a } = sitesForSwitch();
-    registerLocale([a], [robot('r1', { x: 200, y: 200 }, { docking: 'recalled', activity: 'transit' })]);
-    expect(() => lastBarIn('r1', 3)).not.toThrow();
-    startWorkLoop(LOCALE, { now, backHosts: false });
-    expect(getLastBarAt('r1')).toBeUndefined();
-  });
-
-  it('a deadline told and dropped touches no AudioEngine function (Strict Separation)', () => {
-    const spies = Object.entries(AudioEngine)
-      .filter(([, v]) => typeof v === 'function')
-      .map(([k]) => vi.spyOn(AudioEngine, k as keyof typeof AudioEngine));
-    expect(spies.length).toBeGreaterThan(10);
-    recalledInTransit();
-    lastBarIn('r1', 3);
-    land('r1', 'active', 'active');
-    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-    for (const spy of spies) spy.mockRestore();
-  });
-});
-
 // ========================================
 // THE WHOLE WORLD (helpers for the suites below)
 // ========================================
-/** The whole placed world (so both rows have cover), and `rs` mounted (unless `body` is false), the loop running. With
- *  `due` (the default), each Recalled robot is told its last bar begins now (lastBarIn, kept until Task 24n deletes it). */
-function world(rs: Robot[], { body = true, due = true } = {}) {
+/** The whole placed world (so both rows have cover), and `rs` mounted (unless `body` is false), the loop running. */
+function world(rs: Robot[], { body = true } = {}) {
   registerLocale(WORLD, rs);
   startWorkLoop(LOCALE, { now, backHosts: false });
-  const mounted = body ? rs.map((r) => mount(r.id)) : [];
-  if (due) for (const r of rs) if (r.docking === 'recalled') lastBarIn(r.id, 0);
-  return mounted;
+  return body ? rs.map((r) => mount(r.id)) : [];
 }
 
 const recalledAt = (id: string, position: Vec2, over: Partial<Robot> = {}) =>
@@ -2306,7 +2180,7 @@ const recalledAt = (id: string, position: Vec2, over: Partial<Robot> = {}) =>
 // ========================================
 // Roadmap 107 Task 24j (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13): Recalled changes nothing the loop does. A Recalled
 // robot works and plays as an Active one until its part ends; it goes home only once it is Docked, when the stage cue
-// tick calls goHome. No fit to a deadline, no search for cover, no check on arrival.
+// tick calls goHome. No search for cover, no check on arrival.
 describe('workLoop — a Recalled robot is decided as an Active one (roadmap 107 Task 24j, spec §1.13)', () => {
   const searches = vi.mocked(findHideSpot);
   const parkOf = (actor: Actor) => positionForCentre(siteOf(actor).park, gem);
@@ -2319,11 +2193,7 @@ describe('workLoop — a Recalled robot is decided as an Active one (roadmap 107
     searches.mockClear();
   }
 
-  it.each([
-    ['not yet told a deadline', undefined],
-    ['past any deadline', -10],
-    ['with a deadline no trip fits', 0.01],
-  ])('%s, a Recalled robot takes the job an Active one would, with no search for cover', (_name, deadline) => {
+  it('a Recalled robot takes the job an Active one would, with no search for cover', () => {
     const { a, b, job } = sitesForSwitch();
     at([a, b], parkOf(b), { job });
     next('r1');
@@ -2334,7 +2204,6 @@ describe('workLoop — a Recalled robot is decided as an Active one (roadmap 107
     document.body.innerHTML = '';
 
     at([a, b], parkOf(b), { job, docking: 'recalled' });
-    if (deadline !== undefined) lastBarIn('r1', deadline);
     next('r1');
     expect(get('r1').activity).toBe('transit');
     expect({ siteId: get('r1').siteId, job: get('r1').job }).toEqual(asActive);
@@ -2342,13 +2211,12 @@ describe('workLoop — a Recalled robot is decided as an Active one (roadmap 107
     expect(getHeldSpot('r1')).toBeUndefined();
   });
 
-  it('arriving at its park, it works whatever time is left: no check on arrival', () => {
+  it('recalled on its way, it works the job at its park: no check on arrival', () => {
     const { a, b } = sitesForSwitch();
     at([a], parkOf(b), {});
     next('r1');
     expect(get('r1').activity).toBe('transit');
     land('r1', 'recalled', 'recalled');
-    lastBarIn('r1', -10);
     finish('swim-r1');
     expect(get('r1').activity).toBe('working');
     expect(getTimeline('work-r1')).toBeDefined();
@@ -2359,7 +2227,6 @@ describe('workLoop — a Recalled robot is decided as an Active one (roadmap 107
   it('its job done, it takes the next as an Active one does', () => {
     const { a, b } = sitesForSwitch();
     at([a, b], parkOf(b), { docking: 'recalled' });
-    lastBarIn('r1', 0);
     next('r1');
     finish('swim-r1');
     expect(get('r1').activity).toBe('working');
@@ -3382,7 +3249,7 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
     it.each(['active', 'recalled', 'undocking'] as const)('a %s robot', (docking) => {
       registerLocale(WORLD, []);
       const from = startFor('foreground', 'cover');
-      world([dockedAt('r1', from, { docking })], { due: false });
+      world([dockedAt('r1', from, { docking })]);
       goHome('r1', 0, 0);
       expect(get('r1').activity).toBe('waiting');
       expect(getTimeline('home-r1')).toBeUndefined();

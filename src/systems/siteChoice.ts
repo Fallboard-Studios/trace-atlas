@@ -32,7 +32,7 @@ export interface HeldJobsRobot {
 // CONSTANTS
 // ========================================
 
-/** The activities that hold a job (plan correction 4). Offstage, leaving and hiding hold nothing. */
+/** The activities that hold a job (plan correction 4). Offstage, powering down and leaving hold nothing. */
 const HOLDING_ACTIVITIES: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['emerging', 'transit', 'working', 'waiting']);
 
 // ========================================
@@ -120,7 +120,7 @@ function holdsJob(r: HeldJobsRobot): boolean {
 /**
  * The jobs other robots hold right now (plan correction 4): every other Active robot whose
  * activity is emerging, transit, working or waiting, and every other Undocking robot coming out
- * (emerging), so a group cued on one tick spreads its jobs. Offstage, leaving and hiding robots
+ * (emerging), so a group cued on one tick spreads its jobs. Offstage, powering-down and leaving robots
  * hold nothing — their `job` is stale — and neither does a Docked or Recalled one.
  */
 export function heldJobs(robots: readonly HeldJobsRobot[], selfId: string): Set<JobType> {

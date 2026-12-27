@@ -43,7 +43,7 @@ export type JobType = (typeof JobType)[keyof typeof JobType];
  * is a robot going home that has stopped working or moving: its pause, then its power-down (§1.13 step 3).
  */
 export type RobotActivity =
-  | 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'powering-down' | 'leaving' | 'hiding';
+  | 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'powering-down' | 'leaving';
 
 /**
  * Oscillator waveform shapes for timbral variety

@@ -114,7 +114,7 @@ describe('seatsAt', () => {
   // Roadmap 107 (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 2): the dock's silence begins at the dock, so a member
   // landed Docked has no seat whatever the robot (as the store holds it) is doing.
   it('a member landed Docked is not out, whatever it is doing', () => {
-    for (const activity of ['working', 'leaving', 'hiding', 'offstage', undefined] as const) {
+    for (const activity of ['working', 'powering-down', 'leaving', 'offstage', undefined] as const) {
       const landed = { ...bot('r1', 'a', DockingState.Docked), activity };
       expect(rows(seatsAt([landed, bot('r2', 'a')])), String(activity)).toEqual([['r2', 'lead', 'r2']]);
     }

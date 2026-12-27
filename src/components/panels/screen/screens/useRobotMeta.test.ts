@@ -104,7 +104,7 @@ describe('useRobotMeta — lit', () => {
     useAudioStore.setState({ soundingRobotIds: ['r0'] });
     expect(metaOf(makeRobot('r0', { docking: 'recalled', activity: 'leaving' })).lit).toBe(true);
     expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'leaving' })).lit).toBe(false);
-    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'hiding', audioMode: 'highlight' })).lit).toBe(false);
+    expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'powering-down', audioMode: 'highlight' })).lit).toBe(false);
     expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'offstage' })).lit).toBe(false);
   });
 

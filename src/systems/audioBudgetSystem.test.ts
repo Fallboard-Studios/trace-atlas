@@ -648,7 +648,7 @@ describe('audioBudgetSystem', () => {
   // Undocking robot is muted whatever it is doing, and the key reads no activity, so an activity move alone recomputes
   // nothing.
   describe("the dock's silence begins at the dock (roadmap 107, spec §1.13 step 2)", () => {
-    const ACTIVITIES = ['offstage', 'emerging', 'transit', 'working', 'waiting', 'leaving', 'hiding'] as const;
+    const ACTIVITIES = ['offstage', 'emerging', 'transit', 'working', 'waiting', 'powering-down', 'leaving'] as const;
     const withR4 = (patch: Partial<Robot>): Robot[] => roster(12).map((r) => (r.id === 'r4' ? { ...r, ...patch } : r));
 
     it('a Docked or Undocking robot is muted and out of the sounding set in every activity', () => {
@@ -701,7 +701,7 @@ describe('audioBudgetSystem', () => {
       engineSet.mockClear();
       engineStandBy.mockClear();
 
-      for (const activity of ['leaving', 'hiding', 'offstage', 'emerging', 'transit'] as const) update('r4', { activity });
+      for (const activity of ['powering-down', 'leaving', 'offstage', 'emerging', 'transit'] as const) update('r4', { activity });
       update('r1', { activity: 'working' });
       update('r2', { activity: 'emerging' });
       update('r1', { activity: 'offstage' });

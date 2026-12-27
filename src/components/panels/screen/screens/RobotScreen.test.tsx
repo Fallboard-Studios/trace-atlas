@@ -2332,7 +2332,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
     });
   });
 
-  it.each(['offstage', 'emerging', 'transit', 'working', 'waiting', 'leaving', 'hiding'] as const satisfies readonly RobotActivity[])(
+  it.each(['offstage', 'emerging', 'transit', 'working', 'waiting', 'powering-down', 'leaving'] as const satisfies readonly RobotActivity[])(
     'reads the %s activity',
     (activity) => {
       selectRobot(makeRobot('r1', { activity }));
@@ -2342,10 +2342,10 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
   );
 
   it('follows a robot change in the store (a new activity)', () => {
-    selectRobot(makeRobot('r1', { activity: 'leaving', docking: 'recalled' }));
+    selectRobot(makeRobot('r1', { activity: 'powering-down', docking: 'docked' }));
     const { container } = render(<RobotScreen />);
-    act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { activity: 'hiding' }));
-    expect(metaValues(container)[3]).toBe(ACTIVITY_LABELS.hiding.humanLabel);
+    act(() => useLocaleStore.getState().updateRobot(localeId, 'r1', { activity: 'leaving' }));
+    expect(metaValues(container)[3]).toBe(ACTIVITY_LABELS.leaving.humanLabel);
   });
 
   it('reads "Unassigned" with no job, and the Maintenance label for that job', () => {

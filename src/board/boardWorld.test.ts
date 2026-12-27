@@ -844,8 +844,7 @@ describe('the board world', () => {
       });
     });
 
-    // Plan Task 7e (ruling 6): with no scene nobody reaches 'hiding', so the board fades each robot sent home itself,
-    // on the bar line after its exit.
+    // Plan Task 7e (ruling 6): the board fades each robot sent home itself, on the bar line after its exit.
     describe('the fade home', () => {
       const TICK = 0.125;
 
@@ -886,7 +885,7 @@ describe('the board world', () => {
         buildBoardWorld();
         await playAt(pinAt('3'));
         const [home, late, active, docked] = locale().robots;
-        // Still on its way out, as Task 7's lines show the eleven: the app's system, waiting for 'hiding', fades none.
+        // Still on its way out, as Task 7's lines show the eleven.
         setRobot(home.id, {
           docking: DockingState.Recalled,
           dockingHoldUntilMeasure: 20,

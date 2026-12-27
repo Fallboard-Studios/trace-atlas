@@ -97,7 +97,7 @@ type FakeRobot = {
   id: string;
   audioMode?: 'none' | 'solo' | 'mute' | 'highlight';
   docking?: 'active' | 'recalled' | 'docked' | 'undocking';
-  activity?: 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'leaving' | 'hiding';
+  activity?: 'offstage' | 'emerging' | 'transit' | 'working' | 'waiting' | 'powering-down' | 'leaving';
   /** docs/tasks/LFO_BANK.md Task 8 — Robot.lfoLinks itself arrives in Task 9; until then this is a
    *  test-only shape, read defensively by readLfoLinkCounts the same way it will once the real field exists. */
   lfoLinks?: Record<string, { lane: string | null; depth: number }>;
@@ -298,7 +298,7 @@ describe('audioDiagnostics runtime', () => {
           robots: [
             { id: 'r', audioMode: 'none', docking: 'recalled', activity: 'leaving' },
             { id: 'l', audioMode: 'none', docking: 'docked', activity: 'leaving' },
-            { id: 'e', audioMode: 'none', docking: 'docked', activity: 'hiding' },
+            { id: 'e', audioMode: 'none', docking: 'docked', activity: 'powering-down' },
             { id: 'c', audioMode: 'none', docking: 'docked', activity: 'offstage' },
             { id: 'u', audioMode: 'none', docking: 'undocking', activity: 'emerging' },
             { id: 'a', audioMode: 'none', docking: 'active', activity: 'transit' },

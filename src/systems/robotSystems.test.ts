@@ -751,14 +751,14 @@ describe('robotSystems', () => {
     });
 
     it('writes no position or activity itself — the work loop owns both, through the seam', () => {
-      const robot = makeRobot({ docking: DockingState.Recalled, position: { x: 500, y: 500 }, activity: 'hiding' });
+      const robot = makeRobot({ docking: DockingState.Recalled, position: { x: 500, y: 500 }, activity: 'leaving' });
       setupLocaleWithRobots([robot]);
 
       landOnDocked(DEFAULT_LOCALE_ID, robot.id);
 
       const updated = useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, robot.id)!;
       expect(updated.position).toEqual({ x: 500, y: 500 });
-      expect(updated.activity).toBe('hiding');
+      expect(updated.activity).toBe('leaving');
     });
 
     it('is a silent no-op for a robot that is not in the locale — no seam call', () => {

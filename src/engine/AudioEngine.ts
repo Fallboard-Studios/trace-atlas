@@ -1997,9 +1997,9 @@ export const AudioEngine = {
 
   /**
    * Whether a station fade is recorded for the robot: set by `scheduleExitFade` (voice or none), kept through
-   * `'offstage'` and a released voice, gone at `cancelExitFade` and `killAll`. The station fade system reads it for
-   * a `'hiding'` robot as "this entry's fade has started": every Active landing cancels, so no record outlives an
-   * entry into the next one.
+   * `'offstage'` and a released voice, gone at `cancelExitFade` and `killAll`. The stage cues (stageCues.ts) read it
+   * as "this exit's fade has started": every Active landing cancels, so no record outlives an exit into the next
+   * entrance.
    */
   hasExitFade(robotId: string): boolean {
     return exitFades.has(robotId);

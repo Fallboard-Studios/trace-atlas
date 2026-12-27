@@ -232,8 +232,8 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       expect(heldJobs(robots, 'me')).toEqual(new Set([Salvage, Maintenance, VentExtraction, AcousticSurvey]));
     });
 
-    it('ignores charging, returning and entering robots — their job is stale', () => {
-      const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'leaving'), other('c', VentExtraction, 'hiding')];
+    it('ignores charging, returning and powering-down robots — their job is stale', () => {
+      const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'leaving'), other('c', VentExtraction, 'powering-down')];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });
 
@@ -261,8 +261,8 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       const robots = [
         other('a', Salvage, 'offstage', DockingState.Undocking),
         other('b', Maintenance, 'leaving', DockingState.Undocking),
-        other('c', VentExtraction, 'hiding', DockingState.Undocking),
-        // Late: it leaves at its next decision (goOrWait), so the job it is on is not held.
+        other('c', VentExtraction, 'powering-down', DockingState.Undocking),
+        // Still in view in its Undocking bar, not coming out: the job it is on is not held.
         other('d', AcousticSurvey, 'transit', DockingState.Undocking),
         other('e', Salvage, 'working', DockingState.Undocking),
         other('f', Maintenance, 'waiting', DockingState.Undocking),

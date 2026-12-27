@@ -438,10 +438,14 @@ export interface LoopSimOptions {
   door?: boolean;
 }
 
+/** The sim's activities: a robot's, and 'hiding', the last part of the sim's station arc (at the port, going in). The app
+ *  lost 'hiding' in roadmap 107 Task 24n; the sim keeps its stations until Task 25 rewrites it. */
+export type SimActivity = RobotActivity | 'hiding';
+
 export interface LoopSimEvent {
   t: number;
   robotId: string;
-  activity: RobotActivity;
+  activity: SimActivity;
   visible: boolean;
   /** transit / working only. */
   siteId?: string;
@@ -478,14 +482,14 @@ export interface LoopSimResult {
 }
 
 /** Activities that count as out on shift (they hold a job — plan correction 4). */
-const ON_SHIFT: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['emerging', 'transit', 'working', 'waiting']);
+const ON_SHIFT: ReadonlySet<SimActivity> = new Set<SimActivity>(['emerging', 'transit', 'working', 'waiting']);
 
 /** Activities that take a station slot (spec §1.6). */
-const IN_STATION: ReadonlySet<RobotActivity> = new Set<RobotActivity>(['leaving', 'hiding', 'offstage']);
+const IN_STATION: ReadonlySet<SimActivity> = new Set<SimActivity>(['leaving', 'hiding', 'offstage']);
 
 interface SimRobot {
   id: string;
-  activity: RobotActivity;
+  activity: SimActivity;
   visible: boolean;
   job?: JobType;
   siteId?: string;
@@ -566,7 +570,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     r.since = t;
   };
 
-  const setActivity = (r: SimRobot, activity: RobotActivity, t: number) => {
+  const setActivity = (r: SimRobot, activity: SimActivity, t: number) => {
     account(r, t);
     if (r.activity === 'waiting' && activity !== 'waiting') result.waits.push(t - r.waitStart!);
     if (activity === 'waiting' && r.activity !== 'waiting') r.waitStart = t;
@@ -658,8 +662,10 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
       const st = siteState.get(s.id)!;
       return { ...s, ready: st.heldBy === undefined && t >= st.readyAt };
     });
+    // A 'hiding' robot holds no job, as a robot with no activity holds none (siteChoice.ts).
+    const activityOf = (o: SimRobot) => (o.activity === 'hiding' ? undefined : o.activity);
     const held = heldJobs(
-      robots.map((o, i) => ({ id: o.id, docking: lifecycle[i].docking, job: o.job, activity: o.activity })),
+      robots.map((o, i) => ({ id: o.id, docking: lifecycle[i].docking, job: o.job, activity: activityOf(o) })),
       r.id,
     );
     const choice = chooseNextSite({ robot: { id: r.id, job: r.job, centre: r.pos }, sites, heldJobs: held, rand });
