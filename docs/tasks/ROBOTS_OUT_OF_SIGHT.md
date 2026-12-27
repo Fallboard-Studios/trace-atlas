@@ -3234,7 +3234,11 @@ of both.
   reviewer checked the three sections exist and the list matches `LOOP_KEY_PREFIXES`: APPROVE, no findings.
 
 ### Checkpoint B2: leaving after the music
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. **Done (2026-12-27), at
+      `34fdac44`:** `build:types` clean; lint 0 errors, the same 4 `react-refresh/only-export-components` warnings in
+      `Scenery.tsx` and `gemShape.tsx`; `build` clean (the standing chunk-size and dynamic-import notes). `npm test`:
+      414 files, 17,890 passed, 1 skipped, 0 failed, in 321 s; exit 1 from one unhandled error, the known
+      `onTaskUpdate` worker timeout (backlog 66), the same in a JSON-reporter run and a default-reporter run.
 - [ ] In the dev server with `?debug`:
   - A fresh page shows the robots that are out at their sites under the veil.
   - A song ending and a song start watched in the console's robot lines (`docking/activity`): each robot finishes its
