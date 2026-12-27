@@ -3282,6 +3282,16 @@ gate: no start together, no line-up along the buildings, no slide darting at 160
 building). §1.13's four constants and §1.14's four are tuned here. Anything he asks for is written as a new task
 before Slice C. Then his PR.
 
+**Passed (2026-12-27), at `d64962af`:** Crawford: "I'm happy with everything I'm seeing so far, I think we can call my
+visual pass of the gate done." No task asked for. The eight constants stay as built (`EXIT_FADE_ODDS` 0.5,
+`GO_HOME_PAUSE_MAX_SECONDS` 2, `POWER_DOWN_SECONDS` 1, `POWER_UP_SECONDS` 1, `SLIDE_OUT_WAIT_SHARE` 0.5,
+`SLIDE_OUT_REACH_MAX` 0.6, `LEAVE_OTHER_WAY_ODDS` 0.3, `LEAVE_OTHER_WAY_REACH` 2).
+- The exit's roll moves out of this gate: whether a company leaving together fades or plays out is mix work, "a better
+  place to work on company unison fades than here" (his word). It goes to plan.md's Stage 17 (Mix). The roll stays a
+  seeded coin per bar line until then; the fade is checked here only for pops.
+- Not run: the whole-tick `perf:trace` of a group entrance (the second review's suggestion, never a written step) and
+  a perf look at the underlays' cost (Task 24h's note).
+
 ---
 
 ## Slice C: What goes, the words, the sim, the docs (`feature/robots-out-of-sight-cleanup`)
