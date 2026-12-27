@@ -17,7 +17,7 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { chooseNextSite, heldJobs } from './siteChoice';
+import { chooseNextSite, heldJobs, type HeldJobsRobot } from './siteChoice';
 import { layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
 import { findHideSpot, type HideSpot, type RowCover } from './cover';
 import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
@@ -59,6 +59,11 @@ export interface Choice {
   point?: Vec2;
 }
 
+/** What a choice reads of the robot it is made for: its id and job, where it is and in which row, and what its box is
+ *  drawn from (its gem seed and the audio its body scale reads). A whole Robot is one; the loop sim's robots carry no
+ *  more (roadmap 107 Task 25). */
+export type LoopRobot = Pick<Robot, 'id' | 'job' | 'position' | 'layer' | 'gemSeed' | 'audioAttributes' | 'octaveRange'>;
+
 /** What the loop hands a choice: read only, read at the moment it is made. */
 export interface Ground {
   /** Every eligible work site in the world, by actor id. */
@@ -74,22 +79,22 @@ export interface Ground {
   now: () => number;
   /** A uniform [0, 1) draw for chooseNextSite. */
   rand: () => number;
-  /** The world's roster. */
-  robots: readonly Robot[];
+  /** The world's roster: what the variety rule and the held spots read of each robot. */
+  robots: readonly HeldJobsRobot[];
 }
 
 // ========================================
 // THE ROBOT'S BOX
 // ========================================
 /** The body-scale dial RobotBody's audio memo computes. */
-export function bodyScaleOf(robot: Robot): number {
+export function bodyScaleOf(robot: Pick<Robot, 'audioAttributes' | 'octaveRange'>): number {
   const octaveRange = robot.audioAttributes.octaveRange ?? robot.octaveRange;
   return calculateBodyScale(octaveRange, bodyShapeFromAdsr(robot.audioAttributes.adsr).scale);
 }
 
 /** The robot's drawn box relative to its position, at its body scale and row `row`'s (its own by default; spec §1.3):
  *  what the spot search places. Read when the spot is chosen (spec §7.1 A11). */
-function hideBoxOf(robot: Robot, row: RobotLayer = rowOfRobot(robot)): Box {
+function hideBoxOf(robot: LoopRobot, row: RobotLayer = rowOfRobot(robot)): Box {
   return robotBoxAt(getRobotGem(robot.gemSeed), bodyScaleOf(robot) * rowScale(row));
 }
 
@@ -103,7 +108,7 @@ export function isReady(ground: Ground, siteId: string, t: number): boolean {
 }
 
 /** The robot's switch point toward `destination` (a robot position), clear of `midground`, or null (layerSwitch.ts). */
-export function switchPointFor(robot: Robot, destination: Vec2, midground: readonly Box[]): Vec2 | null {
+export function switchPointFor(robot: LoopRobot, destination: Vec2, midground: readonly Box[]): Vec2 | null {
   const gem = getRobotGem(robot.gemSeed);
   return findLayerSwitchPoint(robot.position, destination, robotBoxAt(gem, bodyScaleOf(robot)), midground);
 }
@@ -113,7 +118,7 @@ export function switchPointFor(robot: Robot, destination: Vec2, midground: reado
  * to its park has a layer switch point (spec §1.10) — none, and the site is skipped this decision.
  * A found point goes in `points`, so the leg uses the decision's answer.
  */
-function reachable(ground: Ground, robot: Robot, site: WorkSite, points: Map<string, Vec2>): boolean {
+function reachable(ground: Ground, robot: LoopRobot, site: WorkSite, points: Map<string, Vec2>): boolean {
   if (layerOf(site) === rowOfRobot(robot)) return true;
   const point = switchPointFor(robot, parkOf(robot, site), ground.midground);
   if (point) points.set(site.id, point);
@@ -121,7 +126,7 @@ function reachable(ground: Ground, robot: Robot, site: WorkSite, points: Map<str
 }
 
 /** `chooseNextSite` (its variety and keep-your-job rules) among `sites`, those `ready` accepts offered as ready. */
-export function chooseAmong(ground: Ground, robot: Robot, sites: WorkSite[], ready: (site: WorkSite) => boolean) {
+export function chooseAmong(ground: Ground, robot: LoopRobot, sites: WorkSite[], ready: (site: WorkSite) => boolean) {
   return chooseNextSite({
     robot: { id: robot.id, job: robot.job, centre: robotCentre(robot, getRobotGem(robot.gemSeed)) },
     sites: sites.map((s) => ({ id: s.id, jobs: s.jobs, park: s.park, ready: ready(s) })),
@@ -131,7 +136,7 @@ export function chooseAmong(ground: Ground, robot: Robot, sites: WorkSite[], rea
 }
 
 /** A ready site among those the robot can reach (an Active robot's choice: no fit, no search). Null when none is. */
-export function chooseSite(ground: Ground, robot: Robot): Choice | null {
+export function chooseSite(ground: Ground, robot: LoopRobot): Choice | null {
   const t = ground.now();
   const points = new Map<string, Vec2>();
   const choice = chooseAmong(ground, robot, [...ground.sites.values()], (s) => isReady(ground, s.id, t) && reachable(ground, robot, s, points));
@@ -154,19 +159,19 @@ function takenIn(ground: Ground, row: RobotLayer, selfId: string): Box[] {
 
 /** The spot findHideSpot gives the robot in row `row` from `from` (a robot position), the other robots' spots in that row
  *  taken (its own, if any, is not); with `otherWay`, the nearest cover the other way when there is one (spec §1.14). */
-function searchAt(ground: Ground, robot: Robot, from: Vec2, row: RobotLayer, otherWay = false): Found {
+function searchAt(ground: Ground, robot: LoopRobot, from: Vec2, row: RobotLayer, otherWay = false): Found {
   const box = hideBoxOf(robot, row);
   return { spot: findHideSpot(ground.cover[row], box, from, takenIn(ground, row, robot.id), otherWay), box };
 }
 
 /** The spot the robot leaves for from where it is, in its own row: the swim off's (spec §1.13 step 3). `otherWay` is
  *  the cue's draw, handed on by goHome (spec §1.14 step 4). */
-export const searchFrom = (ground: Ground, robot: Robot, otherWay = false): Found =>
+export const searchFrom = (ground: Ground, robot: LoopRobot, otherWay = false): Found =>
   searchAt(ground, robot, robot.position, rowOfRobot(robot), otherWay);
 
 /** The spot from `site`'s park, in the site's row, with the others' spots taken: where the slide out to that site starts
  *  and ends (spec §1.6). */
-export const planFromPark = (ground: Ground, robot: Robot, site: WorkSite): Found =>
+export const planFromPark = (ground: Ground, robot: LoopRobot, site: WorkSite): Found =>
   searchAt(ground, robot, parkOf(robot, site), layerOf(site));
 
 /** Where a slide out comes to rest (spec §1.14 step 3): `reach × SLIDE_OUT_REACH_MAX` of the way from `spot.short`

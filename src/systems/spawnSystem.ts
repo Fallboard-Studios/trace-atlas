@@ -67,7 +67,7 @@ import { quantizeToStep } from '../utils/math';
 import { ACCENT_COLORS, ROBOT_IDENTITY_COLOR_NAMES } from '../constants/accentColors';
 import type { RobotLfoTargetId, LfoLaneId, LfoLink } from '../types/lfo';
 import { tallyLanes } from '../utils/lfoLaneDraw';
-import { eligibleWorkSites, layerOf, parkOf } from './workSites';
+import { eligibleWorkSites, layerOf, parkOf, type WorkSite } from './workSites';
 import { chooseNextSite } from './siteChoice';
 import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
@@ -157,9 +157,10 @@ const GEM_SEED_MAX = 2 ** 31;
  * The robot's gem-polygon body seed (Roadmap Phase 39, docs/specs/GEM_POLYGON_ROBOTS.md §1.1) —
  * same shape as generateRobotIdentityColor above: identity, not audio, drawn once at spawn,
  * never inherited from a company founder. An even draw, so seeds rarely repeat across worlds
- * (docs/specs/EVEN_WORLD_DRAWS.md); clamped as a guard, the even draw itself stays under `max`.
+ * (docs/specs/EVEN_WORLD_DRAWS.md); clamped as a guard, the even draw itself stays under `max`. Exported for the loop sim
+ * (lifecycleSim.ts), whose robots carry the bodies spawn gives them.
  */
-function generateGemSeed(noiseMap: NoiseFunction2D, offset: number): number {
+export function generateGemSeed(noiseMap: NoiseFunction2D, offset: number): number {
   return Math.min(GEM_SEED_MAX - 1, Math.floor(getUniformSeededVal(noiseMap, 'robot.gem.seed', offset, 0, GEM_SEED_MAX)));
 }
 
@@ -1027,13 +1028,53 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   placeRosterAtStart(localeId, start);
 }
 
+/** An Active robot's first place at the world's first bar: a site's park, in its row, with its job, 'transit'; or, with
+ *  no site left, a wait where it spawned. */
+export type FirstPlace =
+  | (Required<Pick<Robot, 'position' | 'layer' | 'job' | 'siteId'>> & { activity: 'transit' })
+  | { activity: 'waiting' };
+
+/**
+ * The world's first sites (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6, §7.1 A10; roadmap 107 Task 25: one function for spawn
+ * and the loop sim). In roster order each Active robot takes a first site with `chooseNextSite` from where it spawned
+ * (`sites`, the world's eligible sites, those already taken not ready, the jobs already taken held, the seeded draw
+ * `${localeId}:first-sites`) and is placed at that site's park, in its row, with its job, 'transit'; with no site left
+ * it waits where it spawned. Keyed by robot id; a robot not Active is absent. Pure.
+ */
+export function firstPlaces(
+  localeId: string,
+  robots: readonly Pick<Robot, 'id' | 'docking' | 'job' | 'position' | 'gemSeed'>[],
+  sites: ReadonlyMap<string, WorkSite>,
+): Map<string, FirstPlace> {
+  const rand = alea(`${localeId}:first-sites`);
+  const taken = new Set<string>();
+  const heldJobs = new Set<JobType>();
+  const places = new Map<string, FirstPlace>();
+  for (const r of robots) {
+    if (r.docking !== DockingState.Active) continue;
+    const choice = chooseNextSite({
+      robot: { id: r.id, job: r.job, centre: robotCentre(r, getRobotGem(r.gemSeed)) },
+      sites: [...sites.values()].map((s) => ({ id: s.id, jobs: s.jobs, park: s.park, ready: !taken.has(s.id) })),
+      heldJobs,
+      rand,
+    });
+    if (!choice) {
+      places.set(r.id, { activity: 'waiting' });
+      continue;
+    }
+    const site = sites.get(choice.siteId)!;
+    taken.add(site.id);
+    heldJobs.add(choice.job);
+    places.set(r.id, { position: parkOf(r, site), layer: layerOf(site), job: choice.job, siteId: site.id, activity: 'transit' });
+  }
+  return places;
+}
+
 /**
  * The world's first bar (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6, §7.1 A10): placed at spawn, so the still world under
- * the off screen's veil already shows the robots that are out. In roster order each Active robot takes a first site
- * with `chooseNextSite` from where it spawned (the world's eligible sites, those already taken not ready, the jobs
- * already taken held, a seeded `rand`), and is written at that site's park, in its row, with its job, 'transit'; with
- * no site left it waits where it spawned. A Docked robot stays 'offstage' at its seeded spawn point below the world.
- * No station. With a start (roadmap 97), each robot carries its two moves too, and the locale its song, its groups'
+ * the off screen's veil already shows the robots that are out. Each Active robot takes its first place (firstPlaces:
+ * a first site's park, or a wait where it spawned). A Docked robot stays 'offstage' at its seeded spawn point below the
+ * world. No station. With a start (roadmap 97), each robot carries its two moves too, and the locale its song, its groups'
  * roster indices named by the spawned robots' ids (songStartState). One store write for the whole roster and the
  * song, after the last spawn.
  */
@@ -1043,26 +1084,7 @@ function placeRosterAtStart(
 ): void {
   const locale = useLocaleStore.getState().getLocaleById(localeId);
   const robots = locale?.robots ?? [];
-  const sites = eligibleWorkSites(locale?.actors ?? [], { backHosts: BACK_HOSTS_ENABLED });
-  const rand = alea(`${localeId}:first-sites`);
-  const taken = new Set<string>();
-  const heldJobs = new Set<JobType>();
-
-  /** An Active robot's first place: a free site's park, or a wait where it spawned. */
-  const firstPlace = (r: Robot): Partial<Robot> => {
-    const gem = getRobotGem(r.gemSeed);
-    const choice = chooseNextSite({
-      robot: { id: r.id, job: r.job, centre: robotCentre(r, gem) },
-      sites: [...sites.values()].map((s) => ({ id: s.id, jobs: s.jobs, park: s.park, ready: !taken.has(s.id) })),
-      heldJobs,
-      rand,
-    });
-    if (!choice) return { activity: 'waiting' };
-    const site = sites.get(choice.siteId)!;
-    taken.add(site.id);
-    heldJobs.add(choice.job);
-    return { position: parkOf(r, site), layer: layerOf(site), job: choice.job, siteId: site.id, activity: 'transit' };
-  };
+  const places = firstPlaces(localeId, robots, eligibleWorkSites(locale?.actors ?? [], { backHosts: BACK_HOSTS_ENABLED }));
 
   useLocaleStore.getState().setLocaleData(localeId, {
     ...(start ? { song: songStartState(start.section, robots.map((r) => r.id), start.songIndex) } : {}),
@@ -1070,7 +1092,7 @@ function placeRosterAtStart(
       const move = start?.entries[i];
       return {
         ...r,
-        ...(r.docking === DockingState.Active ? firstPlace(r) : { activity: 'offstage' as const }),
+        ...(places.get(r.id) ?? { activity: 'offstage' as const }),
         ...(move
           ? {
               ...(move.entersAtMeasure !== undefined ? { entersAtMeasure: move.entersAtMeasure } : {}),

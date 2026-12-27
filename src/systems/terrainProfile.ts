@@ -139,12 +139,18 @@ export function getTerrainProfile(localeId: string, noiseMap: NoiseFunction2D): 
   const cached = profileCache.get(localeId);
   if (cached) return cached;
 
-  const profile: TerrainProfile = {
+  const profile = buildTerrainProfile(noiseMap);
+  profileCache.set(localeId, profile);
+  return profile;
+}
+
+/** The seabed ridge and stepped ground profiles a noise map gives, built afresh, with no cache: what getTerrainProfile
+ *  keeps per locale, for a caller with no locale (the loop sim, lifecycleSim.ts). */
+export function buildTerrainProfile(noiseMap: NoiseFunction2D): TerrainProfile {
+  return {
     ridge: buildProfile(noiseMap, 'terrain.ridge.run', 'terrain.ridge.step', RIDGE_START_Y, RIDGE_BAND, RIDGE_RUN, RIDGE_STEPS),
     ground: buildProfile(noiseMap, 'terrain.ground.run', 'terrain.ground.step', GROUND_START_Y, GROUND_BAND, GROUND_RUN, GROUND_STEPS),
   };
-  profileCache.set(localeId, profile);
-  return profile;
 }
 
 /** The ridge profile's y at a given x; linear on slopes, flat on runs. */

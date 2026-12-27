@@ -3298,7 +3298,7 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
 
 ### Phase 8: The sim (the numbers, before anything is deleted)
 
-- [ ] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
+- [x] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
 
   **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCovers`, pure over the actors) in
   place of the stations. `runLoopSim` starts its roster as `placeRosterAtStart` does (Active at first sites, Docked
@@ -3340,13 +3340,13 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   and store-free.
 
   **Acceptance criteria:**
-  - [ ] The sim's decisions are spec §1.4's, read from the same `recallDecision.ts` (and through it `cover.ts` and
+  - [x] The sim's decisions are spec §1.4's, read from the same `recallDecision.ts` (and through it `cover.ts` and
         `siteChoice.ts`) the loop reads, with no copy of the fit, the lazy search or the bob (spec §1.11; amended
         2026-12-25).
-  - [ ] The sim's first sites and spawn's come from one function.
-  - [ ] `lifecycleSim.ts` imports nothing from `stations.ts`.
-  - [ ] `formatDoorReport` and `runReadinessSim` still run (the `sketch:songs` harness reads them).
-  - [ ] `workLoop.test.ts`, `workLoop.integration.test.ts` and `spawnSystem.test.ts` pass unmodified.
+  - [x] The sim's first sites and spawn's come from one function.
+  - [x] `lifecycleSim.ts` imports nothing from `stations.ts`.
+  - [x] `formatDoorReport` and `runReadinessSim` still run (the `sketch:songs` harness reads them).
+  - [x] `workLoop.test.ts`, `workLoop.integration.test.ts` and `spawnSystem.test.ts` pass unmodified.
 
   **Mutants:** the sim leaving at recall; the spots not held; the trip left out of the fit; a robot counted
   `'offstage'` before its slide ends.
@@ -3360,6 +3360,30 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   narrower robot type, if needed), `src/systems/spawnSystem.ts` (the first sites' function)
 
   **Estimated scope:** M
+
+  **Done (2026-12-27):** `runLoopSim` goes home by §1.13 step 3 on the loop's own choices (`siteAndSpot.ts`, which
+  took over from `recallDecision.ts` in Task 24n: `chooseSite`, `chooseAmong`, `searchFrom`, `heldSpot`), with no copy.
+  The pause and the other way are the cue's own draws (`goHomePause`, now exported, and `leavesOtherWay`). The spot is
+  held from `'leaving'` to `'offstage'`, and each `'leaving'` event carries it. `buildLoopWorld` returns
+  `eligibleWorkSites`, `rowCovers` and `midgroundSilhouettes`, built on a new cache-free `buildTerrainProfile`.
+  `simBodies` gives each robot the gem seed, voice and spawn point spawn gives it (`generateGemSeed`, now exported).
+  The first sites come from one function, `firstPlaces` (`spawnSystem.ts`), for spawn and the sim. Coming out is a
+  placeholder until Task 26: the robot appears at its first site's park. Removed: the stations, the door (`door`,
+  `arrivals`, `memberExits`, `lateMembers`, `doorWaits`) and `STATION_ARC_SECONDS`. `chargingWhileVisible` is now
+  `offstageWhileVisible`.
+  - The robot type is narrowed to `LoopRobot` in `siteAndSpot.ts` and to `Pick`s in `workSites.ts`'s
+    `rowOfRobot`/`parkOf`.
+  - `songRun.harness.ts` drops "late members under 5 %" (zero by construction, §1.13 step 11) and keeps 0 turn-backs.
+  - `formatDoorReport` now prints turn-backs, robots offstage in view, and the longest Docked in view.
+  - Outside the Files line: `siteAndSpot.ts`, `stageCues.ts`, `terrainProfile.ts`, `workSites.ts` and the harness.
+  - The amendment's mutants each failed tests: leaving at recall (2), spots not held (5), pause left out (2),
+    offstage before the swim ends (3), and the other way not passed (1). Acceptance criterion 1 and the Mutants line
+    above predate the 2026-12-26 amendment; the amendment's text is the one built.
+  - The sim has no audio lookahead: its bar line is heard as it runs, where the cue adds `secondsUntilHeard`. Task 26's
+    seconds in view should say so.
+  - The four verification files: 628 passed, 1 skipped. `build:types` is clean; lint 0 errors, the 4 known warnings.
+  - Reviewer, twice: APPROVE, nits only. Its two test guards were added (the pause above the test tolerance, and a
+    Docked robot's spawn point against spawn).
 
 - [ ] **Task 26: `lifecycleSim.ts` — the slide out, the missed cue and the result**
 

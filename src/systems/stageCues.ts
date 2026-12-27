@@ -60,8 +60,8 @@ function exitFades(localeId: string, hold: number): boolean {
 }
 
 /** A robot going home's own pause after its bar line, in seconds (spec §1.13 step 3): a group docked together leaves
- *  one by one. */
-function goHomePause(localeId: string, robotId: string, hold: number): number {
+ *  one by one. Exported so the loop sim draws the same. */
+export function goHomePause(localeId: string, robotId: string, hold: number): number {
   return Alea(`${localeId}:go-home:${robotId}:${hold}`)() * GO_HOME_PAUSE_MAX_SECONDS;
 }
 

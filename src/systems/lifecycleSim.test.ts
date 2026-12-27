@@ -24,6 +24,7 @@ import {
   COOLDOWN_CANDIDATES,
   clampedCooldown,
   buildLoopWorld,
+  simBodies,
   runLoopSim,
   runReadinessSim,
   formatReadinessReport,
@@ -35,6 +36,7 @@ import {
   type LoopSimWorld,
   type ReadinessRow,
   type ReadinessSeedRow,
+  type SimBody,
 } from './lifecycleSim';
 import {
   recallLeadBars,
@@ -50,15 +52,28 @@ import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { LaidSection, SectionType, SingerCast, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
 import {
+  firstPlaces,
+  generateGemSeed,
+  generateRobotRosterBaseline,
   generateSongStart,
+  generateSpawnPosition,
   songStartState,
   spawnInitialCompanies,
   spawnInitialRoster,
 } from './spawnSystem';
 import { placeDistrict } from './districts';
-import { getWorkSite } from './workSites';
-import { isWorkSiteEligible } from './jobHosts';
-import { deriveStations, hostObstacles, type Station } from './stations';
+import { eligibleWorkSites, type WorkSite } from './workSites';
+import { coverFromShapes, rowCovers } from './cover';
+import { midgroundSilhouettes } from './midgroundSilhouettes';
+import { buildTerrainProfile } from './terrainProfile';
+import { bodyScaleOf, type HeldSpot } from './siteAndSpot';
+import { goHomePause, leavesOtherWay } from './stageCues';
+import { robotBoxAt } from '../animation/layerSwitch';
+import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { getRobotGem } from '../components/robot/gem/polygon';
+import type { SolidShape } from '../utils/svgElementSolid';
+import type { Box } from '../types/Box';
+import type { Vec2 } from '../types/Vec2';
 import { siteCooldown } from './siteChoice';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
@@ -70,7 +85,7 @@ import {
   AUDIO_LOAD_PRESETS,
   MAX_ROBOTS,
   SWIM_SPEED,
-  STATION_ARC_SECONDS,
+  POWER_DOWN_SECONDS,
   WAIT_RETRY_SECONDS,
   BEATS_PER_MEASURE,
   BACK_HOSTS_ENABLED,
@@ -690,14 +705,43 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
 });
 
 // ========================================
-// LOOP SIM (Phase 43 Task 15 — readiness and handoff, spec §5.2)
+// LOOP SIM (Phase 43 Task 15; roadmap 107 Task 25: it leaves by going home, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13)
 // ========================================
 
 const VENT = JobType.VentExtraction;
 const SURVEY = JobType.AcousticSurvey;
 
-/** A station stub. */
-const station = (id: string, x: number, y: number, capacity = 6): Station => ({ id, center: { x, y }, port: { x, y }, capacity, gemSeed: 0 });
+/** The draw key the hand-worked runs use. */
+const LOCALE = 'scenario';
+
+/** A work site stub at `park` (a robot centre), worked from the front row unless `depth` is the back. */
+function site(id: string, jobs: JobType[], park: Vec2, depth: WorkSite['depth'] = 'foreground'): WorkSite {
+  return { id, depth, jobs, bounds: { x0: park.x - 20, y0: park.y, x1: park.x + 20, y1: park.y + 20 }, park, points: [park, park], paths: { outline: [park, park] } };
+}
+
+/** A solid rect, for a row's cover. */
+function solid(x0: number, y0: number, x1: number, y1: number): SolidShape {
+  return { extent: { x0, y0, x1, y1 }, contains: (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 };
+}
+
+/** A hand-built world: its sites, the same cover in front of both rows (none by default), no midground. */
+function world(sites: WorkSite[], shapes: SolidShape[] = []): LoopSimWorld {
+  const cover = coverFromShapes(shapes);
+  return { sites: new Map(sites.map((s) => [s.id, s])), cover: { foreground: cover, background: cover }, midground: [] };
+}
+
+/** One robot's body as the sim gives it (simBodies), every hand-worked robot the same gem and voice. */
+const [BODY] = Object.values(simBodies(simNoiseMap(0, 0), ['body']));
+
+/** The bodies of the robots in `at`, each at its position there (a robot position). */
+const bodiesAt = (at: Record<string, Vec2>): Record<string, SimBody> =>
+  Object.fromEntries(Object.entries(at).map(([id, position]) => [id, { ...BODY, position }]));
+
+/** The hand-worked body's drawn box, relative to its position, in the front row. */
+const BOX = robotBoxAt(getRobotGem(BODY.gemSeed), bodyScaleOf(BODY));
+
+/** The robot position that centres the hand-worked body on `park`. */
+const parkFor = (park: Vec2) => positionForCentre(park, getRobotGem(BODY.gemSeed));
 
 /** A lifecycle snapshot stub. */
 function snap(id: string, docking: DockingState): RobotLifecycleSnapshot {
@@ -709,12 +753,24 @@ function scripted(plan: Record<number, Record<string, DockingState>> = {}): Life
   return (roster, measure) => roster.map((r) => (plan[measure]?.[r.id] ? { ...r, docking: plan[measure][r.id] } : r));
 }
 
+/** A lifecycle that sets docking and the hold where the script says, at that measure. */
+const holds = (plan: Record<number, Record<string, [DockingState, number?]>>): LifecycleStep => (roster, measure) =>
+  roster.map((r) => {
+    const s = plan[measure]?.[r.id];
+    return s ? { ...r, docking: s[0], dockingHoldUntilMeasure: s[1] } : r;
+  });
+
 /** 240 BPM → one measure per second, so measure m lands at t = m. */
 const ONE_SECOND_MEASURES = 240;
 
-function runScenario(opts: Partial<LoopSimOptions> & Pick<LoopSimOptions, 'world' | 'roster'>): { result: LoopSimResult; trace: LoopSimEvent[] } {
+/** Every robot of `roster` at (960, 500) unless `bodies` says otherwise. */
+function runScenario(
+  opts: Partial<LoopSimOptions> & Pick<LoopSimOptions, 'world' | 'roster'>,
+): { result: LoopSimResult; trace: LoopSimEvent[] } {
   const trace: LoopSimEvent[] = [];
   const result = runLoopSim({
+    bodies: bodiesAt(Object.fromEntries(opts.roster.map((r) => [r.id, { x: 960, y: 500 }]))),
+    localeId: LOCALE,
     bpm: ONE_SECOND_MEASURES,
     seconds: 12,
     rand: alea('scenario'),
@@ -727,22 +783,48 @@ function runScenario(opts: Partial<LoopSimOptions> & Pick<LoopSimOptions, 'world
 }
 
 const eventsOf = (trace: LoopSimEvent[], robotId: string) => trace.filter((e) => e.robotId === robotId);
+const timeline = (trace: LoopSimEvent[], robotId: string) => eventsOf(trace, robotId).map((e) => [e.activity, +e.t.toFixed(3)]);
+const distance = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Every [start, end) interval during which a robot held each site (transit or working). */
 function siteHolds(trace: LoopSimEvent[], end: number): { siteId: string; robotId: string; from: number; to: number }[] {
   const open = new Map<string, { siteId: string; from: number }>();
-  const holds: { siteId: string; robotId: string; from: number; to: number }[] = [];
+  const held: { siteId: string; robotId: string; from: number; to: number }[] = [];
   for (const e of trace) {
     const cur = open.get(e.robotId);
     const holding = (e.activity === 'transit' || e.activity === 'working') && e.siteId !== undefined;
     if (cur && (!holding || cur.siteId !== e.siteId)) {
-      holds.push({ siteId: cur.siteId, robotId: e.robotId, from: cur.from, to: e.t });
+      held.push({ siteId: cur.siteId, robotId: e.robotId, from: cur.from, to: e.t });
       open.delete(e.robotId);
     }
     if (holding && !open.has(e.robotId)) open.set(e.robotId, { siteId: e.siteId!, from: e.t });
   }
-  for (const [robotId, cur] of open) holds.push({ siteId: cur.siteId, robotId, from: cur.from, to: end });
-  return holds;
+  for (const [robotId, cur] of open) held.push({ siteId: cur.siteId, robotId, from: cur.from, to: end });
+  return held;
+}
+
+/** Every leave's held spot over the time it is held: from its 'leaving' to the robot's next event, or `end`. */
+function spotHolds(trace: LoopSimEvent[], end: number): { robotId: string; spot: HeldSpot; from: number; to: number }[] {
+  const out: { robotId: string; spot: HeldSpot; from: number; to: number }[] = [];
+  trace.forEach((e, i) => {
+    if (e.activity !== 'leaving') return;
+    const after = trace.slice(i + 1).find((o) => o.robotId === e.robotId);
+    out.push({ robotId: e.robotId, spot: e.spot!, from: e.t, to: after?.t ?? end });
+  });
+  return out;
+}
+
+const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/** Pairs of cover spots in one row held by two robots at once whose boxes overlap. */
+function sharedSpots(trace: LoopSimEvent[], end: number): string[] {
+  const held = spotHolds(trace, end).filter((h) => h.spot.box);
+  const shared: string[] = [];
+  for (const a of held) for (const b of held) {
+    if (a.robotId >= b.robotId || a.spot.row !== b.spot.row) continue;
+    if (a.from < b.to - 1e-9 && b.from < a.to - 1e-9 && overlaps(a.spot.box!, b.spot.box!)) shared.push(`${a.robotId}/${b.robotId}@${a.from.toFixed(2)}`);
+  }
+  return shared;
 }
 
 /** One placed world off the real placer, for the world-building tests. */
@@ -752,50 +834,116 @@ function placedWorld(x: number, y: number): { actors: Actor[]; noiseMap: ReturnT
   return { actors: placeDistrict(id), noiseMap: simNoiseMap(x, y) };
 }
 
-describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', () => {
+/** One placed world's loop sim as runReadinessSim runs it (the song step, the shipped cooldown), with its trace. */
+function placedRun(actors: Actor[], x: number, y: number, bpm: number, seconds: number): { result: LoopSimResult; trace: LoopSimEvent[] } {
+  const noiseMap = simNoiseMap(x, y);
+  const env = { bpm, worldKey: `${x}:${y}` };
+  const start = buildSongSimRoster(noiseMap, env);
+  let song = start.song;
+  const trace: LoopSimEvent[] = [];
+  const result = runLoopSim({
+    world: buildLoopWorld(actors, noiseMap),
+    roster: start.roster,
+    bodies: simBodies(noiseMap, start.roster.map((r) => r.id)),
+    localeId: env.worldKey,
+    bpm,
+    seconds,
+    rand: alea(`loop-sim:${x}:${y}:${bpm}`),
+    step: (roster, measure) => {
+      const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
+      song = next.song;
+      return next.roster;
+    },
+    trace: (e) => trace.push(e),
+  });
+  return { result, trace };
+}
+
+describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
   it('pins the loop constants it runs on', () => {
     expect(SWIM_SPEED).toBe(120);
-    expect(STATION_ARC_SECONDS).toBe(1);
     expect(WAIT_RETRY_SECONDS).toBe(2);
+    expect(POWER_DOWN_SECONDS).toBe(1);
     expect(BEATS_PER_MEASURE).toBe(4);
     expect(SIM_LOOP_SECONDS).toBe(600);
     expect(SIM_LOOP_BPMS).toEqual([20, 110, 200]);
   });
 
   describe('buildLoopWorld', () => {
-    it('is every eligible host as a site (its work site jobs and park) and the world\'s seeded stations', () => {
+    it("is the world's eligible work sites as the loop has them, each row's cover and the midground, all from its actors and its ground", () => {
       const { actors, noiseMap } = placedWorld(-120, 40);
-      const world = buildLoopWorld(actors, noiseMap);
-      const eligible = actors.filter((a) => isWorkSiteEligible(a, { backHosts: BACK_HOSTS_ENABLED }));
-      expect(world.sites).toHaveLength(eligible.length);
-      expect(world.sites.length).toBeGreaterThan(0);
-      eligible.forEach((a, i) => {
-        const ws = getWorkSite(a)!;
-        expect(world.sites[i].jobs).toEqual(ws.jobs);
-        expect(world.sites[i].park).toEqual(ws.park);
+      const built = buildLoopWorld(actors, noiseMap);
+      const { ground } = buildTerrainProfile(noiseMap);
+      expect([...built.sites.entries()]).toEqual([...eligibleWorkSites(actors, { backHosts: BACK_HOSTS_ENABLED }).entries()]);
+      expect(built.sites.size).toBeGreaterThan(0);
+      expect(built.cover).toEqual(rowCovers(actors, ground));
+      expect(built.midground).toEqual(midgroundSilhouettes(actors, ground));
+    });
+  });
+
+  describe('simBodies', () => {
+    it("is each robot's body as spawn draws it at its roster index: its gem seed, its voice and register, its spawn point", () => {
+      const noiseMap = simNoiseMap(40, -80);
+      const ids = Array.from({ length: MAX_ROBOTS }, (_, i) => `sim-${i}`);
+      const bodies = simBodies(noiseMap, ids);
+      const baseline = generateRobotRosterBaseline(noiseMap, MAX_ROBOTS);
+      ids.forEach((id, i) => {
+        expect(bodies[id]).toEqual({
+          gemSeed: generateGemSeed(noiseMap, i),
+          audioAttributes: baseline[i].audioAttributes,
+          octaveRange: baseline[i].octaveRange,
+          position: generateSpawnPosition(noiseMap, i),
+        });
       });
-      // Actor ids collide across locales and may repeat; sim site ids must be unique within a world.
-      expect(new Set(world.sites.map((s) => s.id)).size).toBe(world.sites.length);
-      expect(world.stations).toEqual(deriveStations(noiseMap, hostObstacles(actors)));
+    });
+
+    it('matches the robots spawnInitialRoster spawns on the same coordinates', () => {
+      const id = 'sim-bodies-spawn';
+      registerLocale(id, 40, -80);
+      spawnInitialRoster(id);
+      const robots = useLocaleStore.getState().getLocaleById(id)!.robots;
+      const bodies = simBodies(simNoiseMap(40, -80), robots.map((r) => r.id));
+      for (const r of robots) {
+        expect(bodies[r.id].gemSeed).toBe(r.gemSeed);
+        expect(bodies[r.id].audioAttributes).toEqual(r.audioAttributes);
+        expect(bodies[r.id].octaveRange).toEqual(r.octaveRange);
+        // A Docked robot stays where it spawned (an Active one is moved to its first site).
+        if (r.docking === DockingState.Docked) expect(bodies[r.id].position).toEqual(r.position);
+      }
+    });
+  });
+
+  describe("runLoopSim — the world's first bar", () => {
+    it("each Active robot starts at the park spawn's firstPlaces gives it and works there at once; a Docked one is offstage, hidden", () => {
+      const sites = [site('a', [VENT], { x: 300, y: 300 }), site('b', [SURVEY], { x: 900, y: 300 }), site('c', [VENT], { x: 1500, y: 300 })];
+      const roster = [snap('r0', DockingState.Active), snap('r1', DockingState.Active), snap('r2', DockingState.Docked)];
+      const bodies = bodiesAt({ r0: { x: 1400, y: 1200 }, r1: { x: 200, y: 1200 }, r2: { x: 900, y: 1200 } });
+      const { trace } = runScenario({ world: world(sites), roster, bodies, seconds: 1 });
+      const places = firstPlaces(LOCALE, roster.map((r) => ({ ...r, ...bodies[r.id] })), new Map(sites.map((s) => [s.id, s])));
+      for (const id of ['r0', 'r1']) {
+        const place = places.get(id)!;
+        if (place.activity !== 'transit') throw new Error(`${id} has no first site`);
+        const [transit, working] = eventsOf(trace, id);
+        expect(transit).toMatchObject({ t: 0, activity: 'transit', siteId: place.siteId, job: place.job, visible: true, position: place.position });
+        expect(working).toMatchObject({ t: 0, activity: 'working', siteId: place.siteId });
+      }
+      expect(eventsOf(trace, 'r2')).toEqual([{ t: 0, robotId: 'r2', activity: 'offstage', visible: false, position: bodies.r2.position }]);
     });
   });
 
   describe('runLoopSim — one robot, one site (hand-worked timeline)', () => {
-    const world: LoopSimWorld = { stations: [station('s0', 0, 0)], sites: [{ id: 'a', jobs: [VENT], park: { x: 120, y: 0 } }] };
+    const one = world([site('a', [VENT], { x: 300, y: 300 })]);
     const d = jobDuration(ONE_SECOND_MEASURES);
 
-    it('exits, swims at SWIM_SPEED, works for jobDuration, then waits out the cooldown in WAIT_RETRY_SECONDS bobs', () => {
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active)] });
-      const r0 = eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)]);
-      const workEnd = STATION_ARC_SECONDS + 1 + d; // exit STATION_ARC_SECONDS + swim 120 px / 120 px/s
+    it('works for jobDuration from the start, then waits out the cooldown in WAIT_RETRY_SECONDS bobs', () => {
+      const { result, trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Active)] });
       // Cooldown 3 > one retry, so two bobs before the site is ready again; the swim back is zero-length.
-      expect(r0).toEqual([
-        ['emerging', 0],
-        ['transit', STATION_ARC_SECONDS],
-        ['working', STATION_ARC_SECONDS + 1],
-        ['waiting', +workEnd.toFixed(3)],
-        ['transit', +(workEnd + 4).toFixed(3)],
-        ['working', +(workEnd + 4).toFixed(3)],
+      expect(timeline(trace, 'r0')).toEqual([
+        ['transit', 0],
+        ['working', 0],
+        ['waiting', d],
+        ['transit', d + 4],
+        ['working', d + 4],
       ]);
       expect(result.waitingSeconds).toBeCloseTo(4);
       expect(result.waits.map((w) => +w.toFixed(3))).toEqual([4]);
@@ -803,31 +951,34 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       expect(result.stints).toBe(1);
       expect(result.switches).toBe(0);
       expect(result.turnBacks).toBe(0);
-      expect(result.chargingWhileVisible).toBe(0);
+      expect(result.offstageWhileVisible).toBe(0);
     });
 
-    it('a job runs for jobDuration at the sim tempo — 6 s at 240 BPM (clamped from 200)', () => {
+    it('a job runs for jobDuration at the sim tempo — 6 s at 240 BPM (clamped from 200); 10 s at 20, 8 s at 110', () => {
       expect(d).toBe(6);
+      const firstWaitAt = (bpm: number) => runScenario({ world: one, roster: [snap('r0', DockingState.Active)], bpm, seconds: 14 }).trace.find((e) => e.activity === 'waiting')!.t;
+      expect(firstWaitAt(20)).toBeCloseTo(10);
+      expect(firstWaitAt(110)).toBeCloseTo(8);
+      expect(firstWaitAt(200)).toBeCloseTo(6);
     });
 
-    it('slower tempo, longer jobs: 10 s at 20 BPM, 8 s at 110, 6 s at 200 (orbiter count no longer matters)', () => {
-      const firstWaitAt = (bpm: number) =>
-        runScenario({ world, roster: [snap('r0', DockingState.Active)], bpm, seconds: 14 }).trace.find((e) => e.activity === 'waiting')!.t;
-      expect(firstWaitAt(20)).toBeCloseTo(STATION_ARC_SECONDS + 1 + 10);
-      expect(firstWaitAt(110)).toBeCloseTo(STATION_ARC_SECONDS + 1 + 8);
-      expect(firstWaitAt(200)).toBeCloseTo(STATION_ARC_SECONDS + 1 + 6);
+    it('swims between sites at SWIM_SPEED: the next site 240 px on is reached 2 s after the job', () => {
+      const two = world([site('a', [VENT], { x: 300, y: 300 }), site('b', [SURVEY], { x: 540, y: 300 })]);
+      const { result, trace } = runScenario({ world: two, roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: parkFor({ x: 300, y: 300 }) }), cooldown: () => 100 });
+      expect(timeline(trace, 'r0')).toEqual([['transit', 0], ['working', 0], ['transit', d], ['working', d + 2]]);
+      expect(result.switches).toBe(1);
     });
 
-    it('with no sites at all, waits the whole shift as one unbroken wait', () => {
-      const { result } = runScenario({ world: { stations: world.stations, sites: [] }, roster: [snap('r0', DockingState.Active)] });
-      expect(result.waits).toHaveLength(1);
-      expect(result.waits[0]).toBeCloseTo(12 - STATION_ARC_SECONDS);
-      expect(result.waitingSeconds / result.activeSeconds).toBeCloseTo((12 - STATION_ARC_SECONDS) / 12);
+    it('with no sites at all, waits the whole shift as one unbroken wait, in view where it spawned', () => {
+      const { result, trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)] });
+      expect(eventsOf(trace, 'r0')[0]).toMatchObject({ t: 0, activity: 'waiting', visible: true, position: { x: 960, y: 500 } });
+      expect(result.waits.map((w) => +w.toFixed(3))).toEqual([12]);
+      expect(result.waitingSeconds / result.activeSeconds).toBeCloseTo(1);
     });
 
-    it('a Docked robot stays hidden at its station and is never active time', () => {
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)] });
-      expect(eventsOf(trace, 'r1')).toEqual([{ t: 0, robotId: 'r1', activity: 'offstage', stationId: 's0', visible: false }]);
+    it('a Docked robot stays offstage, hidden, and is never active time', () => {
+      const { result, trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)] });
+      expect(eventsOf(trace, 'r1')).toHaveLength(1);
       expect(result.activeSeconds).toBeCloseTo(12);
       expect(result.stints).toBe(1);
     });
@@ -835,11 +986,10 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
 
   describe('runLoopSim — sites and jobs', () => {
     it('one robot per site: two robots, one site, never both holding it', () => {
-      const world: LoopSimWorld = { stations: [station('s0', 0, 0)], sites: [{ id: 'a', jobs: [VENT], park: { x: 120, y: 0 } }] };
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], seconds: 30 });
-      const holds = siteHolds(trace, 30);
-      expect(holds.length).toBeGreaterThan(2);
-      for (const a of holds) for (const b of holds) {
+      const { result, trace } = runScenario({ world: world([site('a', [VENT], { x: 300, y: 300 })]), roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], seconds: 30 });
+      const held = siteHolds(trace, 30);
+      expect(held.length).toBeGreaterThan(2);
+      for (const a of held) for (const b of held) {
         if (a === b || a.siteId !== b.siteId) continue;
         expect(a.to <= b.from + 1e-9 || b.to <= a.from + 1e-9).toBe(true);
       }
@@ -848,17 +998,10 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
 
     it('the variety rule: the second robot out takes the job the first does not hold, even with a second site for it free', () => {
       // Two VENT sites, so a held site alone can't force the difference — only heldJobs can.
-      const world: LoopSimWorld = {
-        stations: [station('s0', 0, 0)],
-        sites: [
-          { id: 'a', jobs: [VENT], park: { x: 120, y: 0 } },
-          { id: 'a2', jobs: [VENT], park: { x: 130, y: 0 } },
-          { id: 'b', jobs: [SURVEY], park: { x: -120, y: 0 } },
-        ],
-      };
+      const three = world([site('a', [VENT], { x: 300, y: 300 }), site('a2', [VENT], { x: 330, y: 300 }), site('b', [SURVEY], { x: 900, y: 300 })]);
       const firstJobs = new Set<string>();
       for (let i = 0; i < 20; i++) {
-        const { trace } = runScenario({ world, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], rand: alea(`v${i}`) });
+        const { trace } = runScenario({ world: three, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], localeId: `v${i}`, seconds: 1 });
         const first = (id: string) => eventsOf(trace, id).find((e) => e.activity === 'transit')!.job;
         expect(first('r0')).not.toBe(first('r1'));
         firstJobs.add(first('r0')!);
@@ -867,264 +1010,199 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       expect(firstJobs.has(VENT)).toBe(true);
     });
 
-    it('counts a job switch when the robot\'s own job has no ready site', () => {
-      const world: LoopSimWorld = {
-        stations: [station('s0', 0, 0)],
-        sites: [
-          { id: 'a', jobs: [VENT], park: { x: 120, y: 0 } },
-          { id: 'b', jobs: [SURVEY], park: { x: 240, y: 0 } },
-        ],
-      };
-      // Long cooldown: after one job at each site, nothing is ready, so exactly one switch.
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active)], cooldown: () => 100, seconds: 20 });
-      expect(new Set(eventsOf(trace, 'r0').filter((e) => e.activity === 'working').map((e) => e.siteId))).toEqual(new Set(['a', 'b']));
-      expect(result.switches).toBe(1);
-      expect(result.stints).toBe(1);
-    });
-
-    it('a site freed by an abandoned transit is ready at once (no cooldown) for the next robot', () => {
-      const world: LoopSimWorld = { stations: [station('s0', 0, 0)], sites: [{ id: 'a', jobs: [VENT], park: { x: 1200, y: 0 } }] };
-      // r0 is recalled 1.1 s into a 10 s swim; r1 undocks at t = 3 and must find 'a' ready.
-      const step = scripted({ 2: { r0: DockingState.Recalled }, 3: { r1: DockingState.Active } });
-      const { trace } = runScenario({ world, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], step });
-      const r1 = eventsOf(trace, 'r1').map((e) => [e.activity, +e.t.toFixed(3), e.siteId]);
-      expect(r1.slice(1, 3)).toEqual([['emerging', 3, undefined], ['transit', 3 + STATION_ARC_SECONDS, 'a']]);
+    it("a site given up by a robot sent home mid-swim is ready at once (no cooldown) for the next robot out", () => {
+      // r0 works at a (0 … 6), then swims 1200 px to b (6 … 16); Docked at 8 with its hold at 8, it stands where it is and
+      // gives b up. r1, out at 9, finds b ready (a rests 100 s).
+      const two = world([site('a', [VENT], { x: 100, y: 300 }), site('b', [VENT], { x: 1300, y: 300 })]);
+      const step = holds({ 8: { r0: [DockingState.Docked, 8] }, 9: { r1: [DockingState.Active] } });
+      const bodies = bodiesAt({ r0: parkFor({ x: 100, y: 300 }), r1: { x: 960, y: 1200 } });
+      const { result, trace } = runScenario({ world: two, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], bodies, step, cooldown: () => 100 });
+      expect(timeline(trace, 'r0').slice(0, 4)).toEqual([['transit', 0], ['working', 0], ['transit', 6], ['powering-down', 8]]);
+      expect(eventsOf(trace, 'r1')[1]).toMatchObject({ t: 9, activity: 'transit', siteId: 'b', visible: true });
+      expect(result.stints).toBe(2);
     });
   });
 
-  // Roadmap 94 Task 19 (spec §1.11): with the door on, a Recalled robot at its port waits for its hold's last bar and
-  // goes in on the hold's bar line; one arriving with under half a measure left, or Docked already, is late.
-  describe('runLoopSim — the wait at the door (roadmap 94 Task 19)', () => {
-    const port: LoopSimWorld = { stations: [station('s0', 0, 0)], sites: [] };
-    const far: LoopSimWorld = { stations: [station('s0', 0, 0)], sites: [{ id: 'a', jobs: [VENT], park: { x: 1200, y: 0 } }] };
-    /** A member of 'co', Active. */
-    const member = (id: string): RobotLifecycleSnapshot => ({ ...snap(id, DockingState.Active), companyId: 'co' } as RobotLifecycleSnapshot);
-    /** A lifecycle that sets docking and the hold where the script says, at that measure. */
-    const holds = (plan: Record<number, Record<string, [DockingState, number?]>>): LifecycleStep => (roster, measure) =>
-      roster.map((r) => {
-        const s = plan[measure]?.[r.id];
-        return s ? { ...r, docking: s[0], dockingHoldUntilMeasure: s[1] } : r;
-      });
-    const entering = (trace: LoopSimEvent[]) => eventsOf(trace, 'r0').filter((e) => e.activity === 'hiding' || e.activity === 'offstage').map((e) => [e.activity, +e.t.toFixed(3)]);
-
-    it('an early arrival waits at the door, visible, until the last bar of its hold, and goes in on the bar line', () => {
-      // 240 BPM, a measure a second. Recalled at 3 with its hold at 6 (its exit turn 5), at its port already: it
-      // enters at 3, waits to 5, fades over the last bar and is charging at 6, as the hold lands.
-      const step = holds({ 3: { r0: [DockingState.Recalled, 6] }, 6: { r0: [DockingState.Docked] } });
-      const { result, trace } = runScenario({ world: port, roster: [member('r0')], step, door: true });
-      expect(entering(trace)).toEqual([['hiding', 3], ['offstage', 6]]);
-      expect(result.doorWaits.map((w) => +w.toFixed(3))).toEqual([2]);
-      expect(result.memberExits).toBe(1);
-      expect(result.lateMembers).toBe(0);
-      expect(result.chargingWhileVisible).toBe(0);
-      expect(result.longestDockedVisible).toBe(0);
-    });
-
-    it('an arrival inside the first half of the last bar fades over what is left and goes in on the bar line', () => {
-      // 192 BPM, a measure 1.25 s. Recalled at measure 2 (2.5 s) 180 px out: home at 4.0, inside the last bar
-      // 3.75 to 5.0 with 1.0 s left (over half). Its hold is 4: charging at 5.0, no wait.
-      const step = holds({ 2: { r0: [DockingState.Recalled, 4] }, 4: { r0: [DockingState.Docked] } });
-      const { result, trace } = runScenario({ world: far, roster: [member('r0')], step, bpm: 192, door: true });
-      expect(entering(trace)).toEqual([['hiding', 4], ['offstage', 5]]);
-      expect(result.doorWaits).toEqual([0]);
-      expect(result.lateMembers).toBe(0);
-    });
-
-    it('a late arrival, Docked already, takes the next bar line: at once with half a measure or more left', () => {
-      // As above with its hold at 3 (3.75 s): home at 4.0, Docked already; 1.0 s to the next bar line, so at once.
-      const step = holds({ 2: { r0: [DockingState.Recalled, 3] }, 3: { r0: [DockingState.Docked] } });
-      const { result, trace } = runScenario({ world: far, roster: [member('r0')], step, bpm: 192, door: true });
-      expect(entering(trace)).toEqual([['hiding', 4], ['offstage', 5]]);
-      expect(result.doorWaits).toEqual([0]);
-      expect(result.memberExits).toBe(1);
-      expect(result.lateMembers).toBe(1);
-    });
-
-    it('a late arrival with under half a measure left before its hold holds to that bar line, then fades over the next measure', () => {
-      // 300 BPM, a measure 0.8 s. Recalled at measure 2 (1.6 s) 72 px out with its hold at 3 (2.4 s): home at 2.2,
-      // 0.2 s before the hold's bar line (under 0.4), so it is late: it holds to 2.4 and goes in on 3.2.
-      const step = holds({ 2: { r0: [DockingState.Recalled, 3] }, 3: { r0: [DockingState.Docked] } });
-      const { result, trace } = runScenario({ world: far, roster: [member('r0')], step, bpm: 300, door: true });
-      expect(entering(trace)).toEqual([['hiding', 2.2], ['offstage', 3.2]]);
-      expect(result.doorWaits.map((w) => +w.toFixed(3))).toEqual([0.2]);
-      expect(result.lateMembers).toBe(1);
-    });
-
-    it('counts a freelancer arrival, but not as a member exit', () => {
-      const step = holds({ 3: { r0: [DockingState.Recalled, 6] }, 6: { r0: [DockingState.Docked] } });
-      const { result } = runScenario({ world: port, roster: [snap('r0', DockingState.Active)], step, door: true });
-      expect(result.arrivals).toBe(1);
-      expect(result.memberExits).toBe(0);
-      expect(result.doorWaits).toHaveLength(1);
-    });
-
-    it('with the door off, nothing changes: the entry is the arc, and no door is counted', () => {
-      const step = holds({ 3: { r0: [DockingState.Recalled, 6] }, 6: { r0: [DockingState.Docked] } });
-      const { result, trace } = runScenario({ world: port, roster: [member('r0')], step });
-      expect(entering(trace)).toEqual([['hiding', 3], ['offstage', 3 + STATION_ARC_SECONDS]]);
-      expect(result.doorWaits).toEqual([]);
-      expect(result.arrivals).toBe(0);
-    });
-  });
-
-  describe('runLoopSim — recall and handoff', () => {
-    const world: LoopSimWorld = { stations: [station('s0', 0, 0)], sites: [{ id: 'a', jobs: [VENT], park: { x: 120, y: 0 } }] };
+  // Roadmap 107 §1.13 step 3: at its dock a robot finishes its job, pauses its seeded pause (the cue's draw), powers down
+  // for POWER_DOWN_SECONDS and swims straight to `hidden`, its spot held until 'offstage'. Recalled changes nothing.
+  describe('runLoopSim — going home', () => {
+    const one = world([site('a', [VENT], { x: 300, y: 300 })]);
     const d = jobDuration(ONE_SECOND_MEASURES);
 
-    it('recalled mid-job: finishes the job, then returns, enters and is hidden — Docked while still visible is measured', () => {
-      const step = scripted({ 3: { r0: DockingState.Recalled }, 4: { r0: DockingState.Docked } });
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active)], step });
-      const workEnd = STATION_ARC_SECONDS + 1 + d;
-      expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3), e.visible])).toEqual([
-        ['emerging', 0, true],
-        ['transit', STATION_ARC_SECONDS, true],
-        ['working', STATION_ARC_SECONDS + 1, true],
-        ['leaving', +workEnd.toFixed(3), true],
-        ['hiding', +(workEnd + 1).toFixed(3), true],
-        ['offstage', +(workEnd + 1 + STATION_ARC_SECONDS).toFixed(3), false],
-      ]);
-      expect(result.waitingSeconds).toBe(0);
-      expect(result.turnBacks).toBe(0);
-      expect(result.chargingWhileVisible).toBe(0);
-      // Docked at t = 4, hidden at workEnd + 1 + STATION_ARC_SECONDS.
-      expect(result.longestDockedVisible).toBeCloseTo(workEnd + 1 + STATION_ARC_SECONDS - 4);
-      expect(result.dockedVisibleSeconds).toBeCloseTo(result.longestDockedVisible);
+    it('a Recalled robot works on as an Active one: it takes its next job after the recall, and nothing starts it home', () => {
+      const step = holds({ 1: { r0: [DockingState.Recalled, 30] } });
+      const { trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Active)], step, seconds: 14 });
+      expect(timeline(trace, 'r0')).toEqual([['transit', 0], ['working', 0], ['waiting', d], ['transit', d + 4], ['working', d + 4]]);
     });
 
-    it('recalled in transit: abandons the swim and returns from where it is', () => {
-      const far: LoopSimWorld = { stations: world.stations, sites: [{ id: 'a', jobs: [VENT], park: { x: 1200, y: 0 } }] };
-      const { trace } = runScenario({ world: far, roster: [snap('r0', DockingState.Active)], step: scripted({ 2: { r0: DockingState.Recalled } }) });
-      // At t = 2 it is (2 − STATION_ARC_SECONDS) × 120 = 120 px out; 1 s home.
-      expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)])).toEqual([
-        ['emerging', 0],
-        ['transit', STATION_ARC_SECONDS],
-        ['leaving', 2],
-        ['hiding', 3],
-        ['offstage', 3 + STATION_ARC_SECONDS],
-      ]);
+    it('a robot working at its dock finishes its job before it powers down, then pauses the cue\'s pause and powers down before it swims off', () => {
+      // Docked at 2 with its hold at 2 (its bar line heard at 2): the job ends at 6, so 'powering-down' at 6, and the swim
+      // off starts after its pause and the power-down.
+      const step = holds({ 1: { r0: [DockingState.Recalled, 2] }, 2: { r0: [DockingState.Docked, 2] } });
+      const { result, trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Active)], step, seconds: 30 });
+      const pause = goHomePause(LOCALE, 'r0', 2);
+      expect(pause).toBeGreaterThan(0.1); // the pause is seen in the timing
+      const [, working, poweringDown, leaving, offstage] = eventsOf(trace, 'r0');
+      expect(working).toMatchObject({ activity: 'working', t: 0 });
+      expect(poweringDown).toMatchObject({ activity: 'powering-down', visible: true });
+      expect(poweringDown.t).toBeCloseTo(d);
+      expect(leaving.activity).toBe('leaving');
+      expect(leaving.t).toBeCloseTo(d + pause + POWER_DOWN_SECONDS);
+      expect(offstage).toMatchObject({ activity: 'offstage', visible: false });
+      expect(result.offstageWhileVisible).toBe(0);
     });
 
-    it('recalled while waiting: stops waiting and returns now', () => {
-      const { result, trace } = runScenario({ world: { stations: world.stations, sites: [] }, roster: [snap('r0', DockingState.Active)], step: scripted({ 3: { r0: DockingState.Recalled } }) });
-      expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)])).toEqual([
-        ['emerging', 0],
-        ['waiting', STATION_ARC_SECONDS],
-        ['leaving', 3],
-        ['hiding', 3],
-        ['offstage', 3 + STATION_ARC_SECONDS],
-      ]);
-      expect(result.waits.map((w) => +w.toFixed(3))).toEqual([3 - STATION_ARC_SECONDS]);
-    });
-
-    it('recalled while exiting: finishes the exit, then turns straight round', () => {
-      const { trace } = runScenario({ world, roster: [snap('r0', DockingState.Active)], bpm: 480, step: scripted({ 1: { r0: DockingState.Recalled } }) });
-      // 480 BPM → measure 1 at t = 0.5, mid-exit.
-      expect(eventsOf(trace, 'r0').map((e) => [e.activity, +e.t.toFixed(3)]).slice(0, 3)).toEqual([
-        ['emerging', 0],
-        ['leaving', STATION_ARC_SECONDS],
-        ['hiding', STATION_ARC_SECONDS],
-      ]);
-    });
-
-    it('turn-back while returning: Active again before it gets home → back to work, never charging', () => {
-      const mid: LoopSimWorld = { stations: world.stations, sites: [{ id: 'a', jobs: [VENT], park: { x: 240, y: 0 } }] };
-      // Work 3 → 3 + d (d = 6: 9); recalled at 4 (finishes), returning 2 s (9 … 11); Active at 10 → turn-back mid-swim.
-      // (Recalled at 4, not 3: with the 1 s arc the robot arrives at exactly t = 3.)
-      const step = scripted({ 4: { r0: DockingState.Recalled }, 10: { r0: DockingState.Active } });
-      const { result, trace } = runScenario({ world: mid, roster: [snap('r0', DockingState.Active)], step });
+    it('waits for the later of its bar line as heard and its job\'s end: one standing still waits its bar line, then its pause', () => {
+      // In view with no site (bobbing), Docked at 3 with a hold of 5 (built by hand): it stands still at 3,
+      // 'powering-down', and powers down at 5 + its pause.
+      const step = holds({ 3: { r0: [DockingState.Docked, 5] } });
+      const { trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], step, seconds: 30 });
+      const pause = goHomePause(LOCALE, 'r0', 5);
+      expect(pause).toBeGreaterThan(0.1); // the pause is seen in the timing
       const r0 = eventsOf(trace, 'r0');
-      const back = r0.findIndex((e) => e.activity === 'leaving');
-      expect(r0[back + 1].t).toBeCloseTo(10);
-      expect(r0[back + 1].activity).not.toBe('hiding');
-      expect(r0.some((e) => e.activity === 'offstage')).toBe(false);
+      expect(r0.map((e) => e.activity)).toEqual(['waiting', 'powering-down', 'leaving', 'offstage']);
+      expect(r0[1].t).toBeCloseTo(3);
+      expect(r0[2].t).toBeCloseTo(5 + pause + POWER_DOWN_SECONDS);
+    });
+
+    it('swims straight to its spot at SWIM_SPEED and is offstage only as the swim ends, past the nearer edge with no cover', () => {
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] } });
+      const { trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 400, y: 500 } }), step, seconds: 30 });
+      const leaving = eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!;
+      const offstage = eventsOf(trace, 'r0').find((e) => e.activity === 'offstage')!;
+      expect(leaving.spot!.spot.kind).toBe('edge');
+      expect(leaving.spot!.spot.hidden.x).toBeLessThan(0); // the left edge is nearer
+      expect(leaving.position).toEqual({ x: 400, y: 500 });
+      expect(offstage.t - leaving.t).toBeCloseTo(distance(leaving.position, leaving.spot!.spot.hidden) / SWIM_SPEED);
+      expect(offstage.position).toEqual(leaving.spot!.spot.hidden);
+    });
+
+    it('goes behind the nearest cover in its own row when cover wins, holding the spot until offstage', () => {
+      const block = world([], [solid(560, 400, 760, 700)]);
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] } });
+      const { trace } = runScenario({ world: block, roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 800, y: 500 } }), step, seconds: 30 });
+      const leaving = eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!;
+      expect(leaving.spot!.spot.kind).toBe('cover');
+      expect(leaving.spot!.row).toBe('foreground');
+      expect(leaving.spot!.box).toBeDefined();
+    });
+
+    it("holds its spot: a second robot leaving while the first swims to the only cover spot near them goes elsewhere", () => {
+      // A block that hides one robot's box and no more, 300 px from both robots; the edge is far. Both dock on one bar
+      // line, so their swims overlap (pauses under 2 s apart, swims over 2 s long).
+      const w = BOX.x1 - BOX.x0;
+      const h = BOX.y1 - BOX.y0;
+      const block = world([], [solid(900, 400, 900 + w + 6, 400 + h + 6)]);
+      const step = holds({ 2: { r0: [DockingState.Docked, 2], r1: [DockingState.Docked, 2] } });
+      const bodies = bodiesAt({ r0: { x: 900, y: 750 }, r1: { x: 900, y: 760 } });
+      const { trace } = runScenario({ world: block, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], bodies, step, seconds: 30 });
+      const held = spotHolds(trace, 30);
+      expect(held).toHaveLength(2);
+      const [first, second] = [...held].sort((a, b) => a.from - b.from);
+      expect(first.spot.spot.kind).toBe('cover');
+      expect(second.from).toBeLessThan(first.to); // held at once
+      expect(second.spot.spot.hidden).not.toEqual(first.spot.spot.hidden);
+      expect(sharedSpots(trace, 30)).toEqual([]);
+    });
+
+    it("takes the other way when the cue's draw says so: the cover beyond it, not the nearest", () => {
+      // The nearer block left of the robot, a second right of it within LEAVE_OTHER_WAY_REACH times as far.
+      const blocks = world([], [solid(500, 400, 700, 700), solid(1100, 400, 1300, 700)]);
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] } });
+      const leaveFrom = (localeId: string) => {
+        const { trace } = runScenario({ world: blocks, roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 800, y: 500 } }), step, localeId, seconds: 30 });
+        return eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!.spot!.spot;
+      };
+      const ids = Array.from({ length: 40 }, (_, i) => `way-${i}`);
+      const other = ids.find((id) => leavesOtherWay(id, 'r0', 2))!;
+      const near = ids.find((id) => !leavesOtherWay(id, 'r0', 2))!;
+      expect(leaveFrom(near)).toMatchObject({ kind: 'cover' });
+      expect(leaveFrom(near).hidden.x).toBeLessThan(800);
+      expect(leaveFrom(other)).toMatchObject({ kind: 'cover' });
+      expect(leaveFrom(other).hidden.x).toBeGreaterThan(800);
+    });
+  });
+
+  describe('runLoopSim — called back, and coming out', () => {
+    const one = world([site('a', [VENT], { x: 300, y: 300 })]);
+    const d = jobDuration(ONE_SECOND_MEASURES);
+
+    it('called back before it powers down: it finishes its job, stands, and at Active decides from there', () => {
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] }, 4: { r0: [DockingState.Undocking, 8] }, 8: { r0: [DockingState.Active] } });
+      const { result, trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Active)], step });
+      // The site rests 3 s from 6, so at 8 it bobs.
+      expect(timeline(trace, 'r0').slice(0, 4)).toEqual([['transit', 0], ['working', 0], ['emerging', d], ['waiting', 8]]);
       expect(result.turnBacks).toBe(1);
+    });
+
+    it('called back mid-swim off: it stops where it is, its spot let go, emerging in place, and at Active decides from there', () => {
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] }, 6: { r0: [DockingState.Undocking, 7] }, 7: { r0: [DockingState.Active] } });
+      const { result, trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], step, seconds: 30 });
+      const r0 = eventsOf(trace, 'r0');
+      expect(r0.map((e) => e.activity)).toEqual(['waiting', 'powering-down', 'leaving', 'emerging', 'waiting']);
+      const [, , leaving, emerging] = r0;
+      expect(emerging.t).toBeCloseTo(6);
+      expect(emerging.visible).toBe(true);
+      // Stopped part-way along its swim.
+      const along = distance(leaving.position, emerging.position);
+      expect(along).toBeCloseTo((6 - leaving.t) * SWIM_SPEED);
+      expect(r0[4].t).toBeCloseTo(7);
+      expect(result.turnBacks).toBe(1);
+      expect(result.offstageWhileVisible).toBe(0);
+    });
+
+    it('Active again while going home (no call back seen): it gives up going home and decides where it is', () => {
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] }, 3: { r0: [DockingState.Active] } });
+      const { result, trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], step });
+      expect(timeline(trace, 'r0')).toEqual([['waiting', 0], ['powering-down', 2], ['waiting', 3]]);
+      expect(result.turnBacks).toBe(1);
+    });
+
+    it('an offstage robot turning Active appears at its first site\'s park, in view, and works (until the slide out, Task 26)', () => {
+      const { result, trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Docked)], step: scripted({ 5: { r0: DockingState.Active } }) });
+      expect(eventsOf(trace, 'r0')[1]).toMatchObject({ t: 5, activity: 'transit', siteId: 'a', visible: true, position: parkFor({ x: 300, y: 300 }) });
+      expect(eventsOf(trace, 'r0')[2]).toMatchObject({ t: 5, activity: 'working' });
       expect(result.stints).toBe(1);
     });
+  });
 
-    it('turn-back mid-entry: Active lands during the entry arc → it comes straight back out to work, never charging', () => {
-      // Park 150 px out (a 1.25 s swim), so the entry arc straddles a whole measure: work 2.25 →
-      // 2.25 + d; recalled at 3 (finishes); home 1.25 s; entering 3.5 + d … 4.5 + d (d = 6: 9.5 … 10.5).
-      const near: LoopSimWorld = { stations: world.stations, sites: [{ id: 'a', jobs: [VENT], park: { x: 150, y: 0 } }] };
-      const step = scripted({ 3: { r0: DockingState.Recalled }, 10: { r0: DockingState.Active } });
-      const { result, trace } = runScenario({ world: near, roster: [snap('r0', DockingState.Active)], step });
-      const r0 = eventsOf(trace, 'r0');
-      const entering = r0.findIndex((e) => e.activity === 'hiding');
-      expect(r0[entering].t).toBeCloseTo(3.5 + d);
-      expect(r0[entering + 1].t).toBeCloseTo(10);
-      expect(r0[entering + 1].activity).toBe('waiting'); // 'a' is still resting (cooldown 3 from 2.25 + d)
-      expect(r0.some((e) => e.activity === 'offstage')).toBe(false);
-      expect(result.turnBacks).toBe(1);
-    });
+  describe('runLoopSim — placed worlds', () => {
+    const worlds = FEW_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
 
-    it('turn-back at the end of entry: Active again while it finished a recalled job → enters, then exits at once', () => {
-      // Recalled at 3 while working (pending), Active again at 5, still working: it still goes home.
-      const step = scripted({ 3: { r0: DockingState.Recalled }, 5: { r0: DockingState.Active } });
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active)], step });
-      const r0 = eventsOf(trace, 'r0');
-      const entered = r0.findIndex((e) => e.activity === 'offstage');
-      expect(r0[entered].visible).toBe(false);
-      expect(r0[entered + 1].activity).toBe('emerging');
-      expect(r0[entered + 1].t).toBe(r0[entered].t);
-      expect(result.turnBacks).toBe(1);
-      expect(result.stints).toBe(2);
-      expect(result.chargingWhileVisible).toBe(0);
-    });
-
-    it('a charging robot that turns Active exits and starts a stint', () => {
-      const { result, trace } = runScenario({ world, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], step: scripted({ 5: { r1: DockingState.Active } }) });
-      expect(eventsOf(trace, 'r1')[1]).toEqual({ t: 5, robotId: 'r1', activity: 'emerging', stationId: 's0', visible: true });
-      expect(result.stints).toBe(2);
-    });
-
-    it('returning robots take the nearest station with a free slot — a full one is skipped', () => {
-      // r0 leaves s0 (far) and works beside s1, which the Docked r1 fills (capacity 1).
-      const twoStations: LoopSimWorld = {
-        stations: [station('s0', 0, 0, 1), station('s1', 200, 0, 1)],
-        sites: [{ id: 'a', jobs: [VENT], park: { x: 150, y: 0 } }],
-      };
-      const step = scripted({ 3: { r0: DockingState.Recalled } });
-      const { trace } = runScenario({ world: twoStations, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], step });
-      expect(eventsOf(trace, 'r1')).toHaveLength(1); // charging at s1 throughout
-      expect(eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!.stationId).toBe('s0');
-      expect(eventsOf(trace, 'r0').find((e) => e.activity === 'offstage')!.stationId).toBe('s0');
-    });
-
-    it('…and the nearest station wins when it has room', () => {
-      const twoStations: LoopSimWorld = {
-        stations: [station('s0', 0, 0, 2), station('s1', 200, 0, 2)],
-        sites: [{ id: 'a', jobs: [VENT], park: { x: 150, y: 0 } }],
-      };
-      const step = scripted({ 3: { r0: DockingState.Recalled } });
-      const { trace } = runScenario({ world: twoStations, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], step });
-      expect(eventsOf(trace, 'r0').find((e) => e.activity === 'offstage')!.stationId).toBe('s1');
-    });
+    it('every leave carries a cover or edge spot, no two robots hold one cover spot at a time, and none is offstage in view', () => {
+      let leaves = 0;
+      for (const { x, y, actors } of worlds) {
+        const { result, trace } = placedRun(actors, x, y, 110, SIM_LOOP_SECONDS);
+        const leaving = trace.filter((e) => e.activity === 'leaving');
+        leaves += leaving.length;
+        for (const e of leaving) expect(['cover', 'edge'], `${x}:${y}`).toContain(e.spot?.spot.kind);
+        expect(sharedSpots(trace, SIM_LOOP_SECONDS), `${x}:${y}`).toEqual([]);
+        expect(result.offstageWhileVisible, `${x}:${y}`).toBe(0);
+      }
+      expect(leaves).toBeGreaterThan(0);
+    }, 120_000);
   });
 
   describe('runLoopSim — purity', () => {
-    const world: LoopSimWorld = {
-      stations: [station('s0', 0, 0), station('s1', 900, 300)],
-      sites: [
-        { id: 'a', jobs: [VENT], park: { x: 300, y: 200 } },
-        { id: 'b', jobs: [SURVEY, VENT], park: { x: 700, y: 400 } },
-      ],
-    };
+    const two = world([site('a', [VENT], { x: 300, y: 200 }), site('b', [SURVEY, VENT], { x: 700, y: 400 })], [solid(500, 600, 700, 800)]);
     const roster = ['r0', 'r1', 'r2'].map((id, i) => snap(id, i < 2 ? DockingState.Active : DockingState.Docked));
+    const step = holds({ 10: { r0: [DockingState.Recalled, 12] }, 12: { r0: [DockingState.Docked, 12] }, 20: { r2: [DockingState.Active] } });
 
     it('is deterministic for the same rand seed', () => {
-      const run = () => runScenario({ world, roster, rand: alea('det'), seconds: 120, step: scripted({ 10: { r0: DockingState.Recalled }, 20: { r2: DockingState.Active } }) });
+      const run = () => runScenario({ world: two, roster, rand: alea('det'), seconds: 120, step });
       expect(run()).toEqual(run());
     });
 
     it('touches no store, no BeatClock and no GSAP', () => {
       const getState = vi.spyOn(useLocaleStore, 'getState');
       const to = vi.spyOn(gsap, 'to');
-      const timeline = vi.spyOn(gsap, 'timeline');
+      const gsapTimeline = vi.spyOn(gsap, 'timeline');
       vi.mocked(subscribeToMeasure).mockClear();
       vi.mocked(getCurrentMeasure).mockClear();
-      runScenario({ world, roster, seconds: 120 });
+      runScenario({ world: two, roster, seconds: 120, step });
       expect(getState).not.toHaveBeenCalled();
       expect(to).not.toHaveBeenCalled();
-      expect(timeline).not.toHaveBeenCalled();
+      expect(gsapTimeline).not.toHaveBeenCalled();
       expect(subscribeToMeasure).not.toHaveBeenCalled();
       expect(getCurrentMeasure).not.toHaveBeenCalled();
     });
@@ -1160,41 +1238,24 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
         expect(r.p95WaitingShare).toBeLessThanOrEqual(1);
         expect(r.meanWaitingShare).toBeLessThanOrEqual(r.p95WaitingShare + 1e-9);
         expect(r.longestWait).toBeGreaterThanOrEqual(0);
-        expect(r.chargingWhileVisible).toBe(0);
+        expect(r.offstageWhileVisible).toBe(0);
       }
       expect(seeds).toHaveLength(rows.length * worlds.length);
     });
 
     // Roadmap 97 Task 36: the readiness rows run on the form, as the live tick does since Task 30.
-    it('runs the song step: each seed row is runLoopSim on buildSongSimRoster, stepped by stepSongLifecycle with the song carried', () => {
+    it('runs the song step: each seed row is runLoopSim on buildSongSimRoster and its bodies, stepped by stepSongLifecycle with the song carried', () => {
       const bpm = 110;
       const [shipped] = COOLDOWN_CANDIDATES;
       const { seeds } = runReadinessSim({ worlds, seconds: 240, bpms: [bpm], candidates: [shipped] });
       worlds.forEach(({ x, y, actors }, i) => {
-        const noiseMap = simNoiseMap(x, y);
-        const env = { bpm, worldKey: `${x}:${y}` };
-        const start = buildSongSimRoster(noiseMap, env);
-        let song = start.song;
-        const r = runLoopSim({
-          world: buildLoopWorld(actors, noiseMap),
-          roster: start.roster,
-          bpm,
-          seconds: 240,
-          rand: alea(`loop-sim:${x}:${y}:${bpm}`),
-          step: (roster, measure) => {
-            const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
-            song = next.song;
-            return next.roster;
-          },
-          cooldown: shipped.cooldown,
-          door: true,
-        });
+        const { result: r } = placedRun(actors, x, y, bpm, 240);
         expect(seeds[i], `${x}:${y}`).toEqual({
           label: shipped.label,
           bpm,
           x,
           y,
-          sites: buildLoopWorld(actors, noiseMap).sites.length,
+          sites: buildLoopWorld(actors, simNoiseMap(x, y)).sites.size,
           waitingShare: r.activeSeconds > 0 ? r.waitingSeconds / r.activeSeconds : 0,
           longestWait: Math.max(0, ...r.waits),
           switchesPerStint: r.stints > 0 ? r.switches / r.stints : 0,
@@ -1211,22 +1272,23 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       expect(b).toEqual(a);
     });
 
-    it('over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots charging while visible (the report is printed with LIFECYCLE_SIM_REPORT)', () => {
+    it('over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots offstage while visible (the report is printed with LIFECYCLE_SIM_REPORT)', () => {
       const grid = SIM_SEED_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
       const { rows, seeds } = runReadinessSim({ worlds: grid });
-      for (const r of rows) expect(r.chargingWhileVisible).toBe(0);
+      for (const r of rows) expect(r.offstageWhileVisible).toBe(0);
       if (process.env.LIFECYCLE_SIM_REPORT) console.log(`\n${formatReadinessReport(rows, seeds)}`);
     }, 120_000);
 
-    // Roadmap 94 Task 19: the door on (the song step since roadmap 97 Task 36).
-    it('a few worlds at 110 BPM: members reach their ports, nobody charges while visible', () => {
-      const few = SIM_SEED_COORDS.slice(0, 121).filter((_, i) => i % 30 === 0).map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
+    it('a few worlds at 110 BPM: nobody offstage in view, and the door report has a row', () => {
+      const few = SIM_SEED_COORDS.filter((_, i) => i % 30 === 0).map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
       const { rows } = runReadinessSim({ worlds: few, bpms: [110], candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
       expect(rows).toHaveLength(1);
-      expect(rows[0].memberExits).toBeGreaterThan(0);
-      expect(rows[0].chargingWhileVisible).toBe(0);
-      expect(rows[0].doorWait.longest).toBeGreaterThan(0);
-      expect(formatDoorReport(rows).split('\n')).toHaveLength(3);
+      expect(rows[0].offstageWhileVisible).toBe(0);
+      expect(formatDoorReport(rows).split('\n')).toEqual([
+        '| BPM | Turn-backs | Offstage visible | Longest Docked visible |',
+        '|---|---|---|---|',
+        `| 110 | ${rows[0].turnBacks} | 0 | ${rows[0].longestDockedVisible.toFixed(1)} s |`,
+      ]);
     }, 120_000);
 
     it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)('the door report: the full grid at 20, 110 and 200 BPM for 10 minutes', () => {
@@ -1239,7 +1301,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
   describe('formatReadinessReport', () => {
     it('renders the overall table, then the worst seeds by waiting share', () => {
       const rows: ReadinessRow[] = [
-        { label: 'c', bpm: 20, meanWaitingShare: 0.05, p95WaitingShare: 0.12, longestWait: 14, p95Wait: 6, switchesPerStint: 1.5, turnBacks: 0, chargingWhileVisible: 0, longestDockedVisible: 0, memberExits: 0, lateMembers: 0, doorWait: { median: 0, p90: 0, longest: 0 } },
+        { label: 'c', bpm: 20, meanWaitingShare: 0.05, p95WaitingShare: 0.12, longestWait: 14, p95Wait: 6, switchesPerStint: 1.5, turnBacks: 0, offstageWhileVisible: 0, longestDockedVisible: 0 },
       ];
       const seeds: ReadinessSeedRow[] = [
         { label: 'c', bpm: 20, x: 0, y: 0, sites: 9, waitingShare: 0.01, longestWait: 2, switchesPerStint: 1, turnBacks: 0 },
