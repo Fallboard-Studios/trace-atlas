@@ -26,8 +26,8 @@
 // its job's end, then its seeded pause; then the body's power handle takes it dark over POWER_DOWN_SECONDS) → 'leaving'
 // (one swim straight to findHideSpot's `hidden` in its own row, the others' spots taken, its spot held) → 'offstage'
 // (autoAlpha 0 at `hidden`, its spot let go). The pause and the power-down are `home-` steps. Coming back, it slides out
-// — 'emerging' (emergeOnBar on the cue tick, Task 18; or, Active while still 'offstage', the missed cue at once over half
-// a bar, Task 21) → its site.
+// — 'emerging' (emergeOnBar on the cue tick, Task 18, after the wait the cue drew for it, §1.14, Task 24o; or, Active
+// while still 'offstage', the missed cue at once over half a bar, Task 21) → its site.
 //
 // Background buildings host only with `backHosts` (BACK_HOSTS_ENABLED, J4). A site in the other
 // robot layer from the robot's own is offered only when the leg to it has a layer switch point
@@ -108,6 +108,7 @@ import {
   LAYER_DISSOLVE_SECONDS,
   POWER_DOWN_SECONDS,
   POWER_UP_SECONDS,
+  SLIDE_OUT_WAIT_SHARE,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
 } from '../constants';
@@ -132,6 +133,17 @@ export type { SiteSlot };
 
 /** The lifecycle transitions with a visual consequence (spec §1.1). Undocking is a hold only. */
 export type LifecycleChange = 'recalled' | 'active' | 'docked';
+
+/** A slide out's spread, the cue's two draws (stageCues.ts, spec §1.14): `wait`, the share of SLIDE_OUT_WAIT_SHARE of
+ *  its seconds it holds hidden before it slides, and `reach`, the share of SLIDE_OUT_REACH_MAX of the way toward its
+ *  site's park it comes (Task 24p). Each in [0, 1). The loop draws neither. */
+export interface SlideSpread {
+  wait: number;
+  reach: number;
+}
+
+/** No spread: today's slide, the whole of its seconds, to just clear of its cover. */
+const NO_SPREAD: SlideSpread = { wait: 0, reach: 0 };
 
 interface LoopRun {
   localeId: string;
@@ -610,11 +622,17 @@ function slideRunning(robotId: string): boolean {
  * the same toward the nearest site's park, ready or not, with nothing held and no job written; the robot is headed for
  * that site (`headedFor`). A world with no site at all: nothing.
  *
+ * Its turn (§1.14 step 2): the timeline first holds the body at `hidden` for `spread.wait × SLIDE_OUT_WAIT_SHARE ×
+ * seconds` (a share of the bar, so a fast bar keeps a slide), then slides over what is left, so it still ends at
+ * `seconds`. `spread.reach` is Task 24p's.
+ *
  * Powered down coming back (§1.13 step 5): the body is set to the floor before it is shown, and powers up over the
- * slide's last `powerUp` seconds (POWER_UP_SECONDS, or the whole slide if it is shorter), so it is lit as its entrance
- * is heard.
+ * slide's last `powerUp` seconds (POWER_UP_SECONDS, or the whole of the run after the wait if that is shorter), so it is
+ * lit as its entrance is heard.
  */
-function slideOut(loop: LoopRun, robot: Robot, seconds: number, powerUp = Math.min(seconds, POWER_UP_SECONDS)): void {
+function slideOut(loop: LoopRun, robot: Robot, seconds: number, spread: SlideSpread, powerUp?: number): void {
+  const waitFor = spread.wait * SLIDE_OUT_WAIT_SHARE * seconds;
+  const runFor = seconds - waitFor;
   const ground = groundOf(loop);
   const t = loop.now();
   const choice = chooseAmong(ground, robot, [...loop.sites.values()], (s) => isReady(ground, s.id, t));
@@ -633,12 +651,13 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number, powerUp = Math.m
   const el = bodyOf(robot.id);
   getPowerHandle(robot.id)?.set(0);
   if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 1 });
-  wake(loop, robot.id, seconds, powerUp);
+  wake(loop, robot.id, seconds, powerUp ?? Math.min(runFor, POWER_UP_SECONDS));
   const tl = el
     ? gsap.timeline({ paused: true, onComplete: done }).fromTo(
       el,
       { x: hidden.x, y: hidden.y },
-      { x: short.x, y: short.y, duration: seconds, ease: 'sine.out' },
+      { x: short.x, y: short.y, duration: runFor, ease: 'sine.out' },
+      waitFor,
     )
     : timed(seconds, done);
   setTimeline(`slide-${robot.id}`, tl, 'world');
@@ -676,7 +695,7 @@ function toPark(loop: LoopRun, robot: Robot, site: WorkSite): void {
  *  real world sites) leaves it hidden, as slideOut does. */
 function missedCue(loop: LoopRun, robot: Robot): void {
   const seconds = halfBar();
-  slideOut(loop, robot, seconds, seconds);
+  slideOut(loop, robot, seconds, NO_SPREAD, seconds);
 }
 
 /** Half a bar at the live tempo: EXIT_FADE_MIN_STEPS sixteenths, the missed cue's length (spec §1.6, §1.13 step 6). */
@@ -1058,14 +1077,15 @@ export function goingHome(robotId: string): boolean {
  * Active, set dark as it is shown and lit as its entrance is heard (spec §1.13 step 5). Still in view and going home
  * (spec §1.13 step 6): called back (callBack), to end lit on the entrance where it stops. A no-op unless the loop is
  * running, the robot is one of its locale's, Undocking, and `'offstage'` (so not already emerging) or going home (so
- * not already called back). Called by the stage cue tick (stageCues.ts, Tasks 20, 24k).
+ * not already called back). Called by the stage cue tick (stageCues.ts, Tasks 20, 24k), which draws the slide's
+ * `spread` (spec §1.14; none, today's slide); a call back has no slide and reads none.
  */
-export function emergeOnBar(robotId: string, seconds: number): void {
+export function emergeOnBar(robotId: string, seconds: number, spread: SlideSpread = NO_SPREAD): void {
   const loop = run;
   if (!loop) return;
   const robot = robotOf(loop, robotId);
   if (!robot || robot.docking !== DockingState.Undocking) return;
-  if (robot.activity === 'offstage') slideOut(loop, robot, seconds);
+  if (robot.activity === 'offstage') slideOut(loop, robot, seconds, spread);
   else if (loop.homeward.has(robotId)) callBack(loop, robot, seconds);
 }
 

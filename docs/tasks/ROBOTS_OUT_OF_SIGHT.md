@@ -2704,7 +2704,7 @@ cover. His rulings: stagger the entrances in the picture only, every robot still
 the distances between the robots and their destinations, coming back and leaving. Spec §1.14 is the rule. The order:
 the slide's wait, then its length, then the other way's search on its own (pure, timed), then the wire that uses it.
 
-- [ ] **Task 24o: `stageCues.ts`, `workLoop.ts` — the slide out waits its turn**
+- [x] **Task 24o: `stageCues.ts`, `workLoop.ts` — the slide out waits its turn**
 
   **Description:** Spec §1.14 steps 1 and 2. The cue draws `wait` then `reach` from
   `Alea(\`${localeId}:slide-out:${robotId}:${hold}\`)` for an `'offstage'` Undocking robot and passes
@@ -2724,9 +2724,9 @@ the slide's wait, then its length, then the other way's search on its own (pure,
     leaves the robot at `hidden`.
 
   **Acceptance criteria:**
-  - [ ] The entrance is heard on the bar line whatever the wait (the slide's end and the power-up's end both at
+  - [x] The entrance is heard on the bar line whatever the wait (the slide's end and the power-up's end both at
         `seconds`).
-  - [ ] The loop draws nothing.
+  - [x] The loop draws nothing.
 
   **Mutants:** the wait taken in seconds, not a share of the bar; the power-up from the slide's start after the wait;
   the slide's run left at `seconds`, so it ends late.
@@ -2740,6 +2740,23 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   `src/systems/workLoop.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-26):** `stageCues.ts` exports `slideOutSpread(localeId, robotId, hold)`, which draws `wait` then
+  `reach` from its key. The cue's Undocking branch is split: an `'offstage'` robot gets
+  `emergeOnBar(id, seconds, spread)`, and one going home (called back) gets the two-argument call, as before.
+  `workLoop.ts` exports the `SlideSpread` type; `emergeOnBar`'s spread defaults to `NO_SPREAD` (`{ wait: 0, reach: 0 }`,
+  today's slide). `slideOut` takes the spread: its `fromTo` starts at `wait × SLIDE_OUT_WAIT_SHARE × seconds` and
+  lasts the rest, and the power-up is `min(run, POWER_UP_SECONDS)` ending at `seconds`. The body-less stand-in is
+  still `timed(seconds)`. The missed cue passes `NO_SPREAD` and powers up over its whole half bar, unchanged. Both
+  constants are in `constants/index.ts`; `SLIDE_OUT_REACH_MAX` is unused until Task 24p. The existing cue tests'
+  expectations now carry the spread, and the call-back case checks the call has two arguments. New cases: the spread's
+  key (written out in the test, not imported), two robots apart, keyed by the locale; the wait at 0 and 0.5, the
+  power-up at 2 s for both, a 1.2 s slide whose 0.9 s run powers up whole, a 0.8 s slide with no wait, and stop and
+  adopt during the wait. Mutants: the wait in seconds (3 failed), the power-up from the wait's end (2), the run left at
+  `seconds` (2), and the call back given the spread (3); each was put back. **For Task 26:** `slideOutSpread` sits in
+  `stageCues.ts`, which imports `AudioEngine` and `beatClock`; if the sim must not pull those in, move the draw then.
+  Ran: the Verification files, 334 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Review: APPROVE
+  twice, nits only (the header comment re-wrapped; the sim's import, noted above).
 
 - [ ] **Task 24p: `siteAndSpot.ts`, `workLoop.ts` — the slide out's own length**
 

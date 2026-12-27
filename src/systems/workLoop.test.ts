@@ -2993,6 +2993,111 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(getTimeline('wake-r1')).toBeUndefined();
     });
   });
+
+  // Roadmap 107 Task 24o (spec §1.14 step 2): the slide waits `wait × SLIDE_OUT_WAIT_SHARE × seconds` at `hidden`, then
+  // runs over the rest, so it and the power-up still end on the entrance as heard.
+  describe('the slide out waits its turn (roadmap 107 Task 24o, spec §1.14 step 2)', () => {
+    /** The cue's spread with no reach (Task 24p reads it). */
+    const spread = (wait: number) => ({ wait, reach: 0 });
+    /** Where the body is `t` seconds into a slide of `run` seconds that waits `wait` seconds at hidden first. */
+    const along = (spot: { hidden: Vec2; short: Vec2 }, t: number, wait: number, run: number): Vec2 => {
+      const f = t <= wait ? 0 : sineOut(Math.min(1, (t - wait) / run));
+      return { x: spot.hidden.x + (spot.short.x - spot.hidden.x) * f, y: spot.hidden.y + (spot.short.y - spot.hidden.y) * f };
+    };
+    const expectAt = (el: HTMLElement, p: Vec2) => {
+      expect(xy(el).x).toBeCloseTo(p.x, 2);
+      expect(xy(el).y).toBeCloseTo(p.y, 2);
+    };
+    function powerOf(id: string) {
+      const power = { down: vi.fn(), up: vi.fn(), set: vi.fn() };
+      registerPowerHandle(id, power);
+      return power;
+    }
+
+    it('with wait 0.5 and a 2 s slide the body stays at hidden until 0.5 s, then reaches short at 2 s', () => {
+      const { spot, el } = frontOffstage();
+      emergeOnBar('r1', 2, spread(0.5));
+      const slide = getTimeline('slide-r1')!;
+      expect(slide.duration()).toBeCloseTo(2, 6);
+      expect(isShown(el!)).toBe(true); // shown at hidden at once
+      for (const t of [0, 0.25, 0.4, 0.5]) {
+        slide.time(t);
+        expectAt(el!, spot.hidden);
+      }
+      expect(distance(spot.hidden, spot.short)).toBeGreaterThan(1); // so a move shows
+      for (const t of [0.8, 1.25, 1.7]) {
+        slide.time(t);
+        expectAt(el!, along(spot, t, 0.5, 1.5));
+      }
+      slide.time(2);
+      expectAt(el!, spot.short);
+      expect(get('r1').activity).toBe('emerging'); // from the cue on
+    });
+
+    it('wait 0 is today\'s slide: hidden → short over the whole of it', () => {
+      const { spot, el } = frontOffstage();
+      emergeOnBar('r1', 2, spread(0));
+      const slide = getTimeline('slide-r1')!;
+      expect(slide.duration()).toBeCloseTo(2, 6);
+      for (const t of [0.5, 1, 1.5, 2]) {
+        slide.time(t);
+        expectAt(el!, along(spot, t, 0, 2));
+      }
+    });
+
+    it.each([0, 0.5])('wait %s: the power handle\'s up ends at 2 s, over the last POWER_UP_SECONDS', (wait) => {
+      frontOffstage();
+      const power = powerOf('r1');
+      emergeOnBar('r1', 2, spread(wait));
+      expect(power.set.mock.calls).toEqual([[0]]);
+      expect(power.up).not.toHaveBeenCalled();
+      const wake = getTimeline('wake-r1')!;
+      expect(wake.duration()).toBeCloseTo(2 - POWER_UP_SECONDS, 6);
+      wake.progress(1);
+      expect(power.up.mock.calls).toEqual([[POWER_UP_SECONDS]]);
+    });
+
+    it('a run under POWER_UP_SECONDS after its wait powers up over the whole run, ending on the entrance', () => {
+      frontOffstage();
+      const power = powerOf('r1');
+      emergeOnBar('r1', 1.2, spread(0.5)); // waits 0.3 s, runs 0.9 s
+      expect(getTimeline('slide-r1')!.duration()).toBeCloseTo(1.2, 6);
+      expect(power.up).not.toHaveBeenCalled();
+      const wake = getTimeline('wake-r1')!;
+      expect(wake.duration()).toBeCloseTo(0.3, 6);
+      wake.progress(1);
+      expect(power.up).toHaveBeenCalledTimes(1);
+      expect(power.up.mock.calls[0][0]).toBeCloseTo(0.9, 6);
+    });
+
+    it('a run under POWER_UP_SECONDS with no wait powers up over the whole run at once', () => {
+      frontOffstage();
+      const power = powerOf('r1');
+      emergeOnBar('r1', 0.8, spread(0));
+      expect(power.up).toHaveBeenCalledTimes(1);
+      expect(power.up.mock.calls[0][0]).toBeCloseTo(0.8, 6);
+      expect(getTimeline('wake-r1')).toBeUndefined();
+    });
+
+    it('stopWorkLoop during the wait kills the slide', () => {
+      frontOffstage();
+      emergeOnBar('r1', 2, spread(0.5));
+      getTimeline('slide-r1')!.time(0.3);
+      stopWorkLoop();
+      expect(getTimeline('slide-r1')).toBeUndefined();
+    });
+
+    it('adopted during the wait, the slide is killed and the robot stands at hidden, emerging', () => {
+      const { spot, el } = frontOffstage();
+      emergeOnBar('r1', 2, spread(0.5));
+      getTimeline('slide-r1')!.time(0.3);
+      onRobotMounted(LOCALE, 'r1');
+      expect(getTimeline('slide-r1')).toBeUndefined();
+      expectAt(el!, spot.hidden);
+      expect(distance(get('r1').position, spot.hidden)).toBeLessThan(1e-6);
+      expect(get('r1').activity).toBe('emerging');
+    });
+  });
 });
 
 // ========================================

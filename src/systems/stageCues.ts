@@ -12,9 +12,10 @@
 // - **Going home** (§1.13 step 3). A Docked robot still in view, not already going home, is sent home
 //   (workLoop.goHome) with the seconds until its hold's bar line is heard and its own seeded pause. A Docked robot keeps
 //   its hold, the bar line it was due to dock on (robotSystems.ts, roadmap 107 Task 24j1).
-// - **The slide out** (§1.5 step 3, §1.6). An Undocking robot still 'offstage' is cued to slide out by the time its
-//   entrance is heard (workLoop.emergeOnBar). One still in view and going home is called back by the same cue (§1.13
-//   step 6, roadmap 107 Task 24k): it stops where it is, lit by the time its entrance is heard.
+// - **The slide out** (§1.5 step 3, §1.6, §1.14). An Undocking robot still 'offstage' is cued to slide out by the time
+//   its entrance is heard (workLoop.emergeOnBar), with its own seeded spread: how long it waits hidden and how far it
+//   comes. One still in view and going home is called back by the same cue (§1.13 step 6, roadmap 107 Task 24k): it
+//   stops where it is, lit by the time its entrance is heard.
 //
 // A transport callback, so it may call both the engine and the loop; the loop never calls the engine (Strict
 // Separation). Started and stopped beside the work loop (worldTransition.ts). Its own records are the repeat's id and
@@ -26,7 +27,7 @@
 // ========================================
 import Alea from 'alea';
 
-import { emergeOnBar, goHome, goingHome } from './workLoop';
+import { emergeOnBar, goHome, goingHome, type SlideSpread } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
@@ -59,6 +60,14 @@ function exitFades(localeId: string, hold: number): boolean {
  *  one by one. */
 function goHomePause(localeId: string, robotId: string, hold: number): number {
   return Alea(`${localeId}:go-home:${robotId}:${hold}`)() * GO_HOME_PAUSE_MAX_SECONDS;
+}
+
+/** A robot coming back's slide out spread (spec §1.14 step 1): `wait`, then `reach`, each in [0, 1), from its own key,
+ *  so a group entering on one bar line starts and stops apart. Exported so the loop sim draws the same. */
+export function slideOutSpread(localeId: string, robotId: string, hold: number): SlideSpread {
+  const draw = Alea(`${localeId}:slide-out:${robotId}:${hold}`);
+  const wait = draw();
+  return { wait, reach: draw() };
 }
 
 // ========================================
@@ -101,10 +110,12 @@ function onTick(localeId: string, time: number): void {
     // back, §1.13 step 6), is told the seconds until its entrance, the hold's bar line, is heard. Seen on the Undocking
     // bar's own tick or the one after (§1.1), the seconds count from the tick that sees it, so the slide, or the power-up
     // where a called-back robot stops, ends on the entrance as heard either way. The loop writes 'emerging' as the slide
-    // starts, or stops the robot going home, so the cue is sent once; nothing here sounds for the robot.
-    const outOrHomeward = robot.activity === 'offstage' || goingHome(robot.id);
-    if (robot.docking === DockingState.Undocking && outOrHomeward && hold !== undefined) {
-      emergeOnBar(robot.id, (hold * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
+    // starts, or stops the robot going home, so the cue is sent once; nothing here sounds for the robot. A slide out takes
+    // its spread (§1.14 step 1); a call back has no slide and takes none.
+    if (robot.docking === DockingState.Undocking && hold !== undefined) {
+      const seconds = (hold * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead;
+      if (robot.activity === 'offstage') emergeOnBar(robot.id, seconds, slideOutSpread(localeId, robot.id, hold));
+      else if (goingHome(robot.id)) emergeOnBar(robot.id, seconds);
     }
   }
 }

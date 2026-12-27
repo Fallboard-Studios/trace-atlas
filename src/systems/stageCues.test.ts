@@ -100,6 +100,13 @@ const PLAYS = holdWhere((r) => r >= EXIT_FADE_ODDS);
 const pauseOf = (id: string, measure: number): number =>
   Alea(`${DEFAULT_LOCALE_ID}:go-home:${id}:${measure}`)() * GO_HOME_PAUSE_MAX_SECONDS;
 
+/** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key. */
+const spreadOf = (id: string, hold: number, localeId = DEFAULT_LOCALE_ID) => {
+  const draw = Alea(`${localeId}:slide-out:${id}:${hold}`);
+  const wait = draw();
+  return { wait, reach: draw() };
+};
+
 // ========================================
 // SETUP
 // ========================================
@@ -570,21 +577,58 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     const time = tickIn(11, 1);
     expect(heard).toHaveBeenCalledWith(time);
     expect(emergeOnBar).toHaveBeenCalledTimes(1);
-    expect(emergeOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK + 0.09);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', SIXTEENTHS * TICK + 0.09, spreadOf('r1', 12));
   });
 
-  it('first seen a tick late it is told one tick less, so the slide still ends as the entrance is heard', () => {
+  it('first seen a tick late it is told one tick less, so the slide still ends as the entrance is heard; the same spread', () => {
     setRoster([undocking('r1', 12)]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(11, 2);
-    expect(emergeOnBar).toHaveBeenCalledWith('r1', (SIXTEENTHS - 1) * TICK + 0.09);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', (SIXTEENTHS - 1) * TICK + 0.09, spreadOf('r1', 12));
   });
 
-  it('a hold set further ahead counts to its own bar line', () => {
+  it('a hold set further ahead counts to its own bar line, and draws its own spread', () => {
     setRoster([undocking('r1', 13)]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(11, 1);
-    expect(emergeOnBar).toHaveBeenCalledWith('r1', 2 * SIXTEENTHS * TICK + 0.09);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', 2 * SIXTEENTHS * TICK + 0.09, spreadOf('r1', 13));
+  });
+
+  // Roadmap 107 Task 24o (spec §1.14 step 1): the spread is the cue's draw, `wait` then `reach` from its own key.
+  it('the spread is the two draws its key gives, each in [0, 1), and the two differ', () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    const [, , spread] = vi.mocked(emergeOnBar).mock.calls[0];
+    expect(spread).toEqual(spreadOf('r1', 12));
+    for (const f of [spread!.wait, spread!.reach]) {
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(1);
+    }
+    expect(spread!.wait).not.toBe(spread!.reach); // drawn in turn, not one draw twice
+  });
+
+  it('two robots on one hold draw apart', () => {
+    setRoster([undocking('r1', 12), undocking('r2', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    const [[, , a], [, , b]] = vi.mocked(emergeOnBar).mock.calls;
+    expect(a).toEqual(spreadOf('r1', 12));
+    expect(b).toEqual(spreadOf('r2', 12));
+    expect(a!.wait).not.toBe(b!.wait);
+    expect(a!.reach).not.toBe(b!.reach);
+  });
+
+  it('the spread is keyed by the locale', () => {
+    const other = 'locale-b';
+    useLocaleStore.setState({
+      locales: { [other]: { ...DEFAULT_LOCALE, id: other, robots: [undocking('r1', 12)] } },
+    });
+    startStageCues(other);
+    tickIn(11, 1);
+    const [, , spread] = vi.mocked(emergeOnBar).mock.calls[0];
+    expect(spread).toEqual(spreadOf('r1', 12, other));
+    expect(spread).not.toEqual(spreadOf('r1', 12));
   });
 
   it('once it is emerging it is told nothing more', () => {
@@ -607,7 +651,7 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     startStageCues(DEFAULT_LOCALE_ID);
     const time = tickIn(11, 3);
     expect(getTickSeconds).toHaveBeenCalledWith(time);
-    expect(emergeOnBar).toHaveBeenCalledWith('r1', (SIXTEENTHS - 2) * 0.2 + 0.09);
+    expect(emergeOnBar).toHaveBeenCalledWith('r1', (SIXTEENTHS - 2) * 0.2 + 0.09, spreadOf('r1', 12));
   });
 
   it.each([
@@ -631,7 +675,7 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
   // Roadmap 107 Task 24k (spec §1.13 step 6): the branch widened to an Undocking robot still in view, going home. The
   // loop's side of the cue there: the robot stops going home (workLoop's call back).
   it.each<RobotActivity>(['working', 'powering-down', 'leaving'])(
-    'an Undocking robot in view going home (%s) is sent one cue, the seconds until its entrance is heard',
+    'an Undocking robot in view going home (%s) is sent one cue, the seconds until its entrance is heard, and no spread',
     (a) => {
       vi.mocked(emergeOnBar).mockImplementation((id) => void homeward.delete(id));
       setRoster([undocking('r1', 12, { activity: a })]);
@@ -640,6 +684,7 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
       tickIn(11, 3);
       for (let step = 4; step <= SIXTEENTHS; step++) tickIn(11, step);
       expect(vi.mocked(emergeOnBar).mock.calls).toEqual([['r1', (SIXTEENTHS - 2) * TICK + 0.09]]);
+      expect(vi.mocked(emergeOnBar).mock.calls[0]).toHaveLength(2); // a call back has no slide (Task 24o)
       expect(goHome).not.toHaveBeenCalled();
     },
   );
@@ -664,8 +709,8 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(11, 1);
     expect(vi.mocked(emergeOnBar).mock.calls).toEqual([
-      ['r1', SIXTEENTHS * TICK + 0.09],
-      ['r2', 2 * SIXTEENTHS * TICK + 0.09],
+      ['r1', SIXTEENTHS * TICK + 0.09, spreadOf('r1', 12)],
+      ['r2', 2 * SIXTEENTHS * TICK + 0.09, spreadOf('r2', 13)],
     ]);
   });
 
@@ -676,8 +721,8 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
     tickIn(11, 1);
     tickIn(11, 2);
     expect(vi.mocked(emergeOnBar).mock.calls).toEqual([
-      ['r1', SIXTEENTHS * TICK + 0.09],
-      ['r1', (SIXTEENTHS - 1) * TICK + 0.09],
+      ['r1', SIXTEENTHS * TICK + 0.09, spreadOf('r1', 12)],
+      ['r1', (SIXTEENTHS - 1) * TICK + 0.09, spreadOf('r1', 12)],
     ]);
   });
 
