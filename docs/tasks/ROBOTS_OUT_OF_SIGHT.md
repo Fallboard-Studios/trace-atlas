@@ -3168,7 +3168,7 @@ of both.
     - One `Runtime.evaluate` per world and row. At 4× a run took about 300 s.
     - The same machine state as above. At 4× the two runs' means agree within 3%.
 
-- [ ] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (Crawford's word, 2026-12-26:
+- [x] **Task 24v: `workLoop.ts` — the `'active'` seam's `'leaving'` branch, deleted (Crawford's word, 2026-12-26:
   "delete the dead branch")**
 
   **Description:** Since Task 24j every `'leaving'` robot has a `homeward` entry:
@@ -3190,7 +3190,7 @@ of both.
   `dropLeg` finds nothing.
 
   **Acceptance criteria:**
-  - [ ] No behaviour changes: the Verification files pass unmodified.
+  - [x] No behaviour changes: the Verification files pass unmodified.
 
   **Verification:** `npm run build:types`, `npm run lint`, `npx vitest run src/systems/workLoop.test.ts
   src/systems/workLoop.integration.test.ts src/systems/stageCues.test.ts`
@@ -3200,6 +3200,13 @@ of both.
   **Files:** `src/systems/workLoop.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-27):** the `'active'` seam's `'leaving'` branch, `dropLeg` and `giveUpHome`'s `'leaving'` check
+  deleted, and `onLifecycleChange`'s docblock trimmed. The three Verification files pass unmodified (346 tests).
+  `build:types` is clean; lint 0 errors, the 4 known warnings. `src/` names `dropLeg` nowhere. `docs/ANIMATION_SYSTEM.md`
+  still names it twice (the interruptions line and the `dissolve-` row), left for Task 35's rewrite. The reviewer
+  traced every write of `'leaving'` and every delete of a `homeward` entry and found the branch unreachable: APPROVE,
+  no findings.
 
 - [ ] **Task 24w: `workLoop.ts` — two comments**
 

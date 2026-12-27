@@ -426,13 +426,6 @@ function killLegs(robotId: string): void {
   endDissolve(robotId);
 }
 
-/** A leg cut short (a turn-back): the swim, the bob and the dissolve go. */
-function dropLeg(robotId: string): void {
-  killTimeline(`swim-${robotId}`);
-  killTimeline(`bob-wait-${robotId}`);
-  endDissolve(robotId);
-}
-
 /**
  * Where the body really is. The store's position is the last leg's destination, so a leg cut off
  * mid-swim (or mid-bob) leaves the body ahead of it; the next leg must start from the body.
@@ -826,7 +819,7 @@ function endHome(loop: LoopRun, robotId: string, hidden: Vec2): void {
  * written where its body is), its spot let go, and this answers whether it had begun to power down.
  */
 function giveUpHome(loop: LoopRun, robot: Robot): boolean | null {
-  const dark = (loop.homeward.get(robot.id)?.dark ?? false) || robot.activity === 'leaving';
+  const dark = loop.homeward.get(robot.id)?.dark ?? false;
   loop.homeward.delete(robot.id);
   if (robot.activity === 'working' && getTimeline(`work-${robot.id}`)) return null;
   standStill(loop, robot);
@@ -1110,8 +1103,7 @@ export function getHeldSpot(robotId: string): HideSpot | undefined {
  * `'recalled'`: nothing (spec §1.13) — the robot works on as an Active one until it is Docked, when the stage cues
  * send it home (goHome). `'active'`: still going home (the cue never called it back, spec §1.13 step 6), it gives up
  * going home where it is and decides, dark powering up over half a bar (backToWork); offstage, the missed cue (missedCue);
- * emerging, it is sent on (sendOut); leaving, it turns back (its spot let go) and goes to work; bobbing, swimming to a
- * job or working, the leg goes on.
+ * emerging, it is sent on (sendOut); bobbing, swimming to a job or working, the leg goes on.
  * `'docked'`: nothing — the stage cues send it home (goHome).
  */
 export function onLifecycleChange(localeId: string, robotId: string, to: LifecycleChange): void {
@@ -1125,10 +1117,6 @@ export function onLifecycleChange(localeId: string, robotId: string, to: Lifecyc
       backToWork(loop, robot);
     } else if (robot.activity === 'offstage') {
       missedCue(loop, robot);
-    } else if (robot.activity === 'leaving') {
-      dropLeg(robotId);
-      loop.spots.delete(robotId);
-      resume(loop, settle(loop, robot));
     } else if (robot.activity === 'emerging') {
       sendOut(loop, robot);
     }
