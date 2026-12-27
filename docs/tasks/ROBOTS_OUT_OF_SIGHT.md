@@ -3465,7 +3465,7 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   - Reviewer, twice: APPROVE, nits only. From the first, the site-less missed cue was fixed test-first and two
     comments were fixed. The second's nits are recorded above.
 
-- [ ] **Task 27: `outOfSight.harness.ts` — the sim's report, run and recorded**
+- [x] **Task 27: `outOfSight.harness.ts` — the sim's report, run and recorded**
 
   **Description:** `scripts/sketch/outOfSight.harness.ts`, shaped as `songRun.harness.ts`: the 121-seed grid at 20,
   110 and 200 BPM with the song form stepping, printing `formatOutOfSightReport` and writing it to
@@ -3476,9 +3476,9 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   **Proof:** Read — the run's output against the baseline, at Gate 2. A harness measures; it is not a test.
 
   **Acceptance criteria:**
-  - [ ] `npm run sketch:out-of-sight` runs to its end and prints three tempo rows (spec §5.3).
-  - [ ] The rows and the baseline sit side by side in Results, with the commit they were run on.
-  - [ ] `npm run sketch:songs` still runs.
+  - [x] `npm run sketch:out-of-sight` runs to its end and prints three tempo rows (spec §5.3).
+  - [x] The rows and the baseline sit side by side in Results, with the commit they were run on.
+  - [x] `npm run sketch:songs` still runs.
 
   **Verification:** `npm run sketch:out-of-sight`; `npm run sketch:songs`.
 
@@ -3487,6 +3487,22 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   **Files:** `scripts/sketch/outOfSight.harness.ts` (new), `package.json`, `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** `scripts/sketch/outOfSight.harness.ts`, shaped as `songRun.harness.ts`: the 121 placed worlds,
+  `runReadinessSim` with the shipped cooldown at 20, 110 and 200 BPM for ten minutes, the song step carried. It prints
+  `formatOutOfSightReport` and writes it, less its timings, to `scripts/sketch/out/out-of-sight.md`. `package.json`
+  gains `"sketch:out-of-sight"`. The rows are in **Results: the sim**, beside Task 1's baseline.
+  - The columns are §1.13 step 11's (the amendment to §5.3), as `formatOutOfSightReport` prints them. There are no
+    late members, door wait or trip seconds.
+  - The cover's build time is `rowCovers` (both rows, no cache) timed alone for each of the 121 worlds, given as a
+    median and a longest, not one world's alone.
+  - The sketch config runs the file once per project (node and jsdom). Both runs printed the same rows.
+  - `npm run sketch:songs` ran to its end, 2 of 2 passed. Its `formatDoorReport` rows give offstage visible as 0 at
+    every tempo. Its turn-backs (12, 927, 660) equal this report's called back mid-leave.
+  - For Gate 2: in view at next song is 0 at 20 BPM but 1040 at 110 and 758 at 200, against 2394 and 2202 leaves.
+  - `build:types` is clean; lint 0 errors, the 4 known warnings. Reviewer, twice: APPROVE, nits only. The quoted
+    table title in Results was corrected. A median read as the upper middle is exact at 121 worlds. Printing
+    `offstageWhileVisible` here as well was left out, since `sketch:songs` prints it.
 
 ### GATE 2: the numbers — STOP, Crawford's read
 **Amended 2026-12-26 (spec §1.13 step 11):** late members are zero by construction, so Task 1's baseline is history,
@@ -4072,4 +4088,28 @@ What open water changes, run 1 at 1×:
 
 ### Results: the sim (Task 27)
 
-_Not yet run._
+Run 2026-12-27 on `feature/robots-out-of-sight-cleanup`, `src/` at 238f68f2 (Task 26) with only the harness added.
+`npm run sketch:out-of-sight`, the table "The loop sim on the song step: the leaves (121 placed worlds, 10 minutes,
+20, 110, 200 BPM)" from `formatOutOfSightReport`, copied from `scripts/sketch/out/out-of-sight.md`. The seconds are
+the sim's, with no audio lookahead. The shipped site cooldown, as in the baseline:
+
+| BPM | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|
+| 20 | 8.3, 13.3, 21.3 | 0 | 12 | 0 | 15.8 % (111 of 703) | 1 |
+| 110 | 7.4, 12.1, 18.3 | 1040 | 927 | 0 | 13.7 % (327 of 2394) | 2 |
+| 200 | 6.1, 10.0, 17.3 | 758 | 660 | 0 | 13.8 % (303 of 2202) | 2 |
+
+A world's cover (`rowCovers`, both rows) took 0.008 to 0.009 s to build, median of the 121; the longest was 0.030 to
+0.032 s (two runs, one per sketch project).
+
+Beside Task 1's baseline (the door model, `main` at de4ee2bf), per tempo:
+
+| BPM | Baseline: member exits, late, door wait (median, p90, longest) | Now: leaves, in view after silence (median, p90, longest) |
+|---|---|---|
+| 20 | 548, 0 late, 16.8 s, 21.1 s, 23.2 s | 703, 8.3 s, 13.3 s, 21.3 s |
+| 110 | 2250, 0 late, 17.7 s, 21.2 s, 23.5 s | 2394, 7.4 s, 12.1 s, 18.3 s |
+| 200 | 1965, 0 late, 18.8 s, 21.4 s, 23.5 s | 2202, 6.1 s, 10.0 s, 17.3 s |
+
+The two columns count different things: the baseline's door wait was a member's time at the door before its exit; now
+a robot leaves after its music, and the seconds are from its silence to hidden. Late members are zero by construction
+(spec §1.13), so the baseline is history, not the bar (Gate 2 as amended).

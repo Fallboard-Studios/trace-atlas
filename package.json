@@ -27,7 +27,8 @@
     "sketch:leads": "vitest run --config vitest.sketch.config.ts scripts/sketch/companyLeads.harness.ts",
     "sketch:busy": "vitest run --config vitest.sketch.config.ts scripts/sketch/howBusy.harness.ts",
     "sketch:chords": "vitest run --config vitest.sketch.config.ts scripts/sketch/chordGrammar.harness.ts",
-    "sketch:tunes": "vitest run --config vitest.sketch.config.ts scripts/sketch/tunes.harness.ts"
+    "sketch:tunes": "vitest run --config vitest.sketch.config.ts scripts/sketch/tunes.harness.ts",
+    "sketch:out-of-sight": "vitest run --config vitest.sketch.config.ts scripts/sketch/outOfSight.harness.ts"
   },
   "dependencies": {
     "@fontsource/fugaz-one": "^5.3.0",
