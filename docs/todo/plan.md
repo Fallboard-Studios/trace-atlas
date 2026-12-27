@@ -99,6 +99,9 @@ alongside and is in before Stage 15.
   listen** — whether bass robots vanish on a small speaker; Crawford's ear.
 - Backlog [80](backlog.md#80-audio-notes-too-short-to-hear-the-instrument--more-guardrails) **Notes too short to hear
   the instrument** — waits on Crawford's second listen.
+- No number yet. **Company unison fades** — whether a group leaving on one bar line fades out together or plays out,
+  chosen by the music, not by roadmap 107's seeded coin per bar line (`EXIT_FADE_ODDS` 0.5 in `stageCues.ts`). Moved
+  here from 107's Gate 1 (2026-12-27).
 
 Stages 1 to 7, 10 to 15 and 17 change what a seed plays, so they land before the preset links.
 
