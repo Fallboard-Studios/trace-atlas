@@ -2908,7 +2908,7 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   - **The machine.** Crawford's dev server was running on 5173, so the machine was not confirmed idle. The two runs'
     means agree within 5%.
 
-- [ ] **Task 24r: `stageCues.ts`, `workLoop.ts`, `siteAndSpot.ts` — a leaving robot sometimes goes the other way**
+- [x] **Task 24r: `stageCues.ts`, `workLoop.ts`, `siteAndSpot.ts` — a leaving robot sometimes goes the other way**
 
   **Description:** Spec §1.14 step 4. The cue draws `Alea(\`${localeId}:leave-way:${robotId}:${hold}\`)() <
   LEAVE_OTHER_WAY_ODDS` beside the pause, from one exported function, and calls `goHome(robotId, seconds, pause,
@@ -2921,7 +2921,7 @@ the slide's wait, then its length, then the other way's search on its own (pure,
     side's spot and holds it; false swims to the nearest; adopt's going home swims to the nearest.
 
   **Acceptance criteria:**
-  - [ ] The loop draws nothing; the flag reaches the search only through `goHome`.
+  - [x] The loop draws nothing; the flag reaches the search only through `goHome`.
 
   **Mutants:** the flag dropped between `goHome` and the search; the slide out's search given the flag.
 
@@ -2934,6 +2934,39 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   `src/systems/workLoop.test.ts`, `src/systems/siteAndSpot.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-26):** `stageCues.ts` exports `leavesOtherWay(localeId, robotId, hold)`:
+  `Alea(\`${localeId}:leave-way:${robotId}:${hold}\`)() < LEAVE_OTHER_WAY_ODDS`, drawn on the same bar line as the
+  pause. The cue passes it as `goHome`'s fourth argument. `goHome(robotId, seconds, pause, otherWay = false)` keeps it
+  on the robot's `Homeward`. `swimOff` hands it to `searchFrom(ground, robot, otherWay = false)`, which passes it to
+  `findHideSpot`. `homeNow` (adopt's going home at once) sets `otherWay: false`. `planFromPark` never passes it. The
+  loop draws nothing.
+
+  Tests:
+  - The going-home cue tests' expectations now carry the flag.
+  - New cue cases: 20 robots each get their own key's flag, and the fixture draws both ways; the flag is keyed by the
+    locale; a later hold draws afresh.
+  - New `workLoop.test.ts` cases, from a start the fixture world has cover both ways from (searched once and cached,
+    since the grid walk with the flag takes about 4 s): `otherWay` swims to the far side's spot and holds it until
+    `'offstage'`; without it, the nearest; adopted while going home the other way, it goes home at once to the nearest.
+  - **Added beyond the Files line:** `siteAndSpot.test.ts`, on a hand-built mask with cover both ways from a park.
+    `searchFrom` with the flag takes the far side; without it, or with no argument, the nearest. `planFromPark` takes
+    the nearest. No park in the fixture world has a distinct spot the other way: each park sits beside its own
+    building, so the reach is tiny. That makes this the only test that can kill the second named mutant.
+
+  Mutants:
+  - Named: the flag dropped in the swim off (1 failed); `planFromPark` given the flag (1 failed, in
+    `siteAndSpot.test.ts`; nothing in `workLoop.test.ts` caught it).
+  - Not named: `homeNow` given the flag (1 failed); the cue passing `false` (3 failed).
+  - Each was put back.
+
+  **For Gate 1:** the fixture world's parks show why the slide out could never take the other way even if it were
+  asked. The leave's other way comes from where a robot stands when its job ends, and that is usually its park, so the
+  share of leaves that actually change direction may sit below Task 24q's 12–14%.
+
+  Ran: the Verification files, 355 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Review: APPROVE,
+  nits only (the test file beyond the Files line, noted above; a repeated no-argument line in that test, kept because it
+  pins the default).
 
 ### Checkpoint B2: leaving after the music
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

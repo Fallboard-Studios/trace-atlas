@@ -10,7 +10,9 @@ import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { DEFAULT_LOCALE_ID } from '../stores/attenuationStyleStore';
 import { DEFAULT_LOCALE, useLocaleStore } from '../stores/localeStore';
-import { BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS, EXIT_FADE_ODDS, GO_HOME_PAUSE_MAX_SECONDS } from '../constants';
+import {
+  BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS, EXIT_FADE_ODDS, GO_HOME_PAUSE_MAX_SECONDS, LEAVE_OTHER_WAY_ODDS,
+} from '../constants';
 import { DockingState } from '../types/Robot';
 import type { Robot, RobotActivity } from '../types/Robot';
 
@@ -99,6 +101,10 @@ const PLAYS = holdWhere((r) => r >= EXIT_FADE_ODDS);
 /** A going home's seeded pause (spec §1.13 step 3), keyed by the robot and the bar line it was due to dock on. */
 const pauseOf = (id: string, measure: number): number =>
   Alea(`${DEFAULT_LOCALE_ID}:go-home:${id}:${measure}`)() * GO_HOME_PAUSE_MAX_SECONDS;
+
+/** A going home's other-way draw (spec §1.14 step 4), keyed as the pause is, with its own key. */
+const wayOf = (id: string, measure: number, localeId = DEFAULT_LOCALE_ID): boolean =>
+  Alea(`${localeId}:leave-way:${id}:${measure}`)() < LEAVE_OTHER_WAY_ODDS;
 
 /** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key. */
 const spreadOf = (id: string, hold: number, localeId = DEFAULT_LOCALE_ID) => {
@@ -420,7 +426,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     const time = tickIn(12, 1);
     expect(heard).toHaveBeenCalledWith(time);
     expect(goHome).toHaveBeenCalledTimes(1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12), wayOf('r1', 12));
   });
 
   it('seen a tick late, the seconds are a tick less: at least 0', () => {
@@ -428,7 +434,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(12, 2);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
   });
 
   it('with a longer lead, a tick late still waits out the rest of it', () => {
@@ -447,14 +453,14 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
   });
 
   it('first seen bars after its hold, its pause is still its hold\'s', () => {
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(15, 6);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
   });
 
   it.each([
@@ -466,7 +472,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1', { dockingHoldUntilMeasure: undefined })]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(measure, step);
-    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure));
+    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure), wayOf('r1', measure));
   });
 
   it('the pause is each robot\'s own, under GO_HOME_PAUSE_MAX_SECONDS', () => {
@@ -481,6 +487,41 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
       expect(pause).toBeGreaterThanOrEqual(0);
       expect(pause).toBeLessThan(GO_HOME_PAUSE_MAX_SECONDS);
     }
+  });
+
+  // Task 24r (spec §1.14 step 4): beside the pause, the cue draws whether the robot leaves the other way, from its own
+  // key, and passes it as goHome's fourth argument.
+  it('the other-way flag is each robot\'s own draw, under LEAVE_OTHER_WAY_ODDS, from its own key', () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `r${i + 1}`);
+    setRoster(ids.map((id) => docked(id)));
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(12, 1);
+    const flags = vi.mocked(goHome).mock.calls.map(([, , , otherWay]) => otherWay);
+    expect(flags).toEqual(ids.map((id) => wayOf(id, 12)));
+    expect(new Set(flags)).toEqual(new Set([true, false])); // the fixture draws both ways
+  });
+
+  it('the flag is keyed by the locale', () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `r${i + 1}`);
+    const other = 'another-locale';
+    useLocaleStore.setState({ locales: { [other]: { ...DEFAULT_LOCALE, id: other, robots: ids.map((id) => docked(id)) } } });
+    startStageCues(other);
+    tickIn(12, 1);
+    const flags = vi.mocked(goHome).mock.calls.map(([, , , otherWay]) => otherWay);
+    expect(flags).toEqual(ids.map((id) => wayOf(id, 12, other)));
+    expect(flags).not.toEqual(ids.map((id) => wayOf(id, 12)));
+  });
+
+  it('it is drawn once per hold: a later hold draws afresh', () => {
+    const later = Array.from({ length: 100 }, (_, i) => 13 + i).find((h) => wayOf('r1', h) !== wayOf('r1', 12))!;
+    setRoster([docked('r1')]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(12, 1);
+    tickIn(12, 2);
+    homeward.delete('r1'); // home, then out again and docked on a later bar line
+    update('r1', { dockingHoldUntilMeasure: later });
+    tickIn(later, 1);
+    expect(vi.mocked(goHome).mock.calls.map(([, , , otherWay]) => otherWay)).toEqual([wayOf('r1', 12), wayOf('r1', later)]);
   });
 
   it('it is called once: not again once the robot is going home', () => {
@@ -526,7 +567,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     tickIn(12, 16);
     update('r1', { docking: DockingState.Docked }); // the landing keeps the hold (Task 24j1)
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13), wayOf('r1', 13));
   });
 
   it('a soloed robot is sent the same: going home is the picture\'s', () => {

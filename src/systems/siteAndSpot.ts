@@ -153,14 +153,16 @@ function takenIn(ground: Ground, row: RobotLayer, selfId: string): Box[] {
 }
 
 /** The spot findHideSpot gives the robot in row `row` from `from` (a robot position), the other robots' spots in that row
- *  taken (its own, if any, is not). */
-function searchAt(ground: Ground, robot: Robot, from: Vec2, row: RobotLayer): Found {
+ *  taken (its own, if any, is not); with `otherWay`, the nearest cover the other way when there is one (spec §1.14). */
+function searchAt(ground: Ground, robot: Robot, from: Vec2, row: RobotLayer, otherWay = false): Found {
   const box = hideBoxOf(robot, row);
-  return { spot: findHideSpot(ground.cover[row], box, from, takenIn(ground, row, robot.id)), box };
+  return { spot: findHideSpot(ground.cover[row], box, from, takenIn(ground, row, robot.id), otherWay), box };
 }
 
-/** The spot the robot leaves for from where it is, in its own row: the swim off's (spec §1.13 step 3). */
-export const searchFrom = (ground: Ground, robot: Robot): Found => searchAt(ground, robot, robot.position, rowOfRobot(robot));
+/** The spot the robot leaves for from where it is, in its own row: the swim off's (spec §1.13 step 3). `otherWay` is
+ *  the cue's draw, handed on by goHome (spec §1.14 step 4). */
+export const searchFrom = (ground: Ground, robot: Robot, otherWay = false): Found =>
+  searchAt(ground, robot, robot.position, rowOfRobot(robot), otherWay);
 
 /** The spot from `site`'s park, in the site's row, with the others' spots taken: where the slide out to that site starts
  *  and ends (spec §1.6). */

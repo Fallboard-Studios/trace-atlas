@@ -3426,6 +3426,60 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
     });
   });
 
+  // Roadmap 107 Task 24r (spec §1.14 step 4): the cue's draw reaches the swim off's search only through goHome. With it
+  // set, the robot swims to the nearest cover the other way (findHideSpot's `otherWay`) and holds it; without it, the
+  // nearest. Adopt's going home at once passes none.
+  describe('the other way (roadmap 107 Task 24r, spec §1.14 step 4)', () => {
+    /** The spot findHideSpot gives with `otherWay` set, as the swim off's search would. */
+    const spotOtherWay = (row: Row, position: Vec2) =>
+      findHideSpot(getRowCover(LOCALE, row), boxIn(row), position, [], true);
+    /** A front-row start with cover both ways: the other way's spot is not the nearest. Searched once (the grid walk with
+     *  the flag is slow); the world is the same for every test. */
+    let start: Vec2 | undefined;
+    function bothWays() {
+      registerLocale(WORLD, []);
+      start ??= startFor('foreground', 'cover', (p) => distance(spotOtherWay('foreground', p).hidden, spotFor('foreground', p).hidden) > 1);
+      return { from: start, nearest: spotFor('foreground', start), far: spotOtherWay('foreground', start) };
+    }
+
+    it("with `otherWay` it swims to the far side's spot and holds it until 'offstage'", () => {
+      const { from, far } = bothWays();
+      expect(far.kind).toBe('cover');
+      world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25, true);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toEqual(far);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(far.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: far.hidden });
+    });
+
+    it('without it, from the same start, it swims to the nearest', () => {
+      const { from, nearest } = bothWays();
+      world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25, false);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toEqual(nearest);
+      finish('swim-r1');
+      expect(get('r1').position).toEqual(nearest.hidden);
+    });
+
+    it('adopted while going home the other way, it goes home at once to the nearest', () => {
+      const { from, nearest } = bothWays();
+      world([dockedAt('r1', from)], { body: false });
+      goHome('r1', 3, 1.5, true);
+      mount('r1');
+      powerOf('r1');
+      onRobotMounted(LOCALE, 'r1');
+      expect(get('r1').position).toEqual(from);
+      expect(getTimeline('home-r1')!.duration()).toBeCloseTo(POWER_DOWN_SECONDS, 6); // home at once
+      finish('home-r1');
+      expect(getHeldSpot('r1')).toEqual(nearest);
+      finish('swim-r1');
+      expect(get('r1').position).toEqual(nearest.hidden);
+    });
+  });
+
   describe('no-ops', () => {
     it.each(['active', 'recalled', 'undocking'] as const)('a %s robot', (docking) => {
       registerLocale(WORLD, []);

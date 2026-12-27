@@ -10,8 +10,9 @@
 //   shares the roll. The fade is the sound's alone: nothing moves with it. A Solo mid-fade cancels it, and a Solo that
 //   comes off later in the bar starts nothing: the exit was rolled.
 // - **Going home** (§1.13 step 3). A Docked robot still in view, not already going home, is sent home
-//   (workLoop.goHome) with the seconds until its hold's bar line is heard and its own seeded pause. A Docked robot keeps
-//   its hold, the bar line it was due to dock on (robotSystems.ts, roadmap 107 Task 24j1).
+//   (workLoop.goHome) with the seconds until its hold's bar line is heard, its own seeded pause, and its own draw of
+//   whether it swims off the other way (§1.14 step 4). A Docked robot keeps its hold, the bar line it was due to dock on
+//   (robotSystems.ts, roadmap 107 Task 24j1).
 // - **The slide out** (§1.5 step 3, §1.6, §1.14). An Undocking robot still 'offstage' is cued to slide out by the time
 //   its entrance is heard (workLoop.emergeOnBar), with its own seeded spread: how long it waits hidden and how far it
 //   comes. One still in view and going home is called back by the same cue (§1.13 step 6, roadmap 107 Task 24k): it
@@ -31,7 +32,9 @@ import { emergeOnBar, goHome, goingHome, type SlideSpread } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
-import { BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS, EXIT_FADE_ODDS, GO_HOME_PAUSE_MAX_SECONDS } from '../constants';
+import {
+  BEATS_PER_MEASURE, EXIT_FADE_MIN_STEPS, EXIT_FADE_ODDS, GO_HOME_PAUSE_MAX_SECONDS, LEAVE_OTHER_WAY_ODDS,
+} from '../constants';
 import { DockingState } from '../types/Robot';
 
 // ========================================
@@ -60,6 +63,12 @@ function exitFades(localeId: string, hold: number): boolean {
  *  one by one. */
 function goHomePause(localeId: string, robotId: string, hold: number): number {
   return Alea(`${localeId}:go-home:${robotId}:${hold}`)() * GO_HOME_PAUSE_MAX_SECONDS;
+}
+
+/** Whether a robot going home swims off the other way (spec §1.14 step 4): its own draw, beside its pause, from a key of
+ *  its own, so no other draw moves. Exported so the loop sim draws the same. */
+export function leavesOtherWay(localeId: string, robotId: string, hold: number): boolean {
+  return Alea(`${localeId}:leave-way:${robotId}:${hold}`)() < LEAVE_OTHER_WAY_ODDS;
 }
 
 /** A robot coming back's slide out spread (spec §1.14 step 1): `wait`, then `reach`, each in [0, 1), from its own key,
@@ -104,7 +113,7 @@ function onTick(localeId: string, time: number): void {
     if (robot.docking === DockingState.Docked && robot.activity !== 'offstage' && !goingHome(robot.id)) {
       const barLine = hold ?? at.measure;
       const seconds = Math.max(0, (barLine * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
-      goHome(robot.id, seconds, goHomePause(localeId, robot.id, barLine));
+      goHome(robot.id, seconds, goHomePause(localeId, robot.id, barLine), leavesOtherWay(localeId, robot.id, barLine));
     }
     // The slide out (spec §1.5 step 3, §1.6): an Undocking robot still 'offstage', or still in view going home (called
     // back, §1.13 step 6), is told the seconds until its entrance, the hold's bar line, is heard. Seen on the Undocking

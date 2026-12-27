@@ -24,7 +24,8 @@
 // Going home (§1.13 step 3, Tasks 24i, 24j): the stage cue tick calls goHome for a Docked robot in view — a working robot
 // finishes its job, one moving stands where it is → 'powering-down' (lit, until the later of its bar line as heard and
 // its job's end, then its seeded pause; then the body's power handle takes it dark over POWER_DOWN_SECONDS) → 'leaving'
-// (one swim straight to findHideSpot's `hidden` in its own row, the others' spots taken, its spot held) → 'offstage'
+// (one swim straight to findHideSpot's `hidden` in its own row, the others' spots taken, the other way when the cue drew
+// it, §1.14, Task 24r; its spot held) → 'offstage'
 // (autoAlpha 0 at `hidden`, its spot let go). The pause and the power-down are `home-` steps. Coming back, it slides out
 // — 'emerging' (emergeOnBar on the cue tick, Task 18, after the wait the cue drew for it, §1.14, Task 24o; or, Active
 // while still 'offstage', the missed cue at once over half a bar, Task 21) → its site.
@@ -175,12 +176,14 @@ interface LoopRun {
   homeward: Map<string, Homeward>;
 }
 
-/** A robot going home: when, on the loop's clock, its hold's bar line is heard, and its own pause after that; and whether
- *  its power-down has begun (`dark`), which a call back reads: before it, the robot is still lit (spec §1.13 step 6). */
+/** A robot going home: when, on the loop's clock, its hold's bar line is heard, and its own pause after that; whether
+ *  its power-down has begun (`dark`), which a call back reads: before it, the robot is still lit (spec §1.13 step 6);
+ *  and whether its swim off searches the other way (`otherWay`, the cue's draw, spec §1.14 step 4). */
 interface Homeward {
   at: number;
   pause: number;
   dark: boolean;
+  otherWay: boolean;
 }
 
 // ========================================
@@ -789,15 +792,16 @@ function powerDown(loop: LoopRun, robotId: string): void {
   homeStep(loop, robotId, POWER_DOWN_SECONDS, () => swimOff(loop, robotId));
 }
 
-/** The swim off: findHideSpot in its own row from where its body is, the others' spots taken; the spot held; 'leaving',
- *  and one swim straight to `hidden`, no stop at `short` and no row switch. Its end is endHome. */
+/** The swim off: findHideSpot in its own row from where its body is, the others' spots taken, the other way if its
+ *  going home says so; the spot held; 'leaving', and one swim straight to `hidden`, no stop at `short` and no row
+ *  switch. Its end is endHome. */
 function swimOff(loop: LoopRun, robotId: string): void {
   killTimeline(`home-${robotId}`);
   const current = robotOf(loop, robotId);
   if (!current) return;
   const robot = settle(loop, current);
   const row = rowOfRobot(robot);
-  const found = searchFrom(groundOf(loop), robot);
+  const found = searchFrom(groundOf(loop), robot, loop.homeward.get(robotId)?.otherWay ?? false);
   hold(loop, robotId, found, row);
   write(loop, robotId, { activity: 'leaving' });
   const { hidden } = found.spot;
@@ -934,9 +938,10 @@ function wasGoingHome(robot: Robot, wasHome: boolean): boolean {
 }
 
 /** Home at once for an adopted Docked robot, already set dark (spec §1.13 step 9): going home with `seconds` and `pause`
- *  0, so the pause is skipped and the power-down's step (from the floor, so nothing shows) leads to the swim off. */
+ *  0, so the pause is skipped and the power-down's step (from the floor, so nothing shows) leads to the swim off. It
+ *  searches the nearest, whatever the cue drew (spec §1.14 step 4). */
 function homeNow(loop: LoopRun, robotId: string): void {
-  const home: Homeward = { at: loop.now(), pause: 0, dark: true };
+  const home: Homeward = { at: loop.now(), pause: 0, dark: true, otherWay: false };
   loop.homeward.set(robotId, home);
   pauseHome(loop, robotId, home);
 }
@@ -1050,16 +1055,17 @@ export function next(robotId: string): void {
  * finishes its job (its orbiters fly home as ever); one in transit or bobbing stands where it is, its site released with
  * no cooldown. It waits, lit and 'powering-down', until the later of `seconds` and its job's end, then `pause` more;
  * powers down over POWER_DOWN_SECONDS (the body's power handle); then swims off, 'leaving', straight to its spot's
- * `hidden` in its own row, the spot held until 'offstage'. The loop reads no transport: the music's time reaches it only
- * through `seconds`. A no-op unless the loop is running and the robot is one of its locale's, Docked, not 'offstage'
- * and not already going home.
+ * `hidden` in its own row, the spot held until 'offstage'; with `otherWay` (the cue's draw, spec §1.14 step 4), the
+ * nearest cover the other way when there is one. The loop reads no transport and draws nothing: the music's time and
+ * the draw reach it only through `seconds` and `otherWay`. A no-op unless the loop is running and the robot is one of
+ * its locale's, Docked, not 'offstage' and not already going home.
  */
-export function goHome(robotId: string, seconds: number, pause: number): void {
+export function goHome(robotId: string, seconds: number, pause: number, otherWay = false): void {
   const loop = run;
   if (!loop) return;
   const robot = robotOf(loop, robotId);
   if (!robot || robot.docking !== DockingState.Docked || robot.activity === 'offstage' || loop.homeward.has(robotId)) return;
-  const home: Homeward = { at: loop.now() + seconds, pause, dark: false };
+  const home: Homeward = { at: loop.now() + seconds, pause, dark: false, otherWay };
   loop.homeward.set(robotId, home);
   loop.spots.delete(robotId); // a slide out's spot, if it held one, is not where it goes: it searches when it swims off
   if (robot.activity === 'working' && getTimeline(`work-${robotId}`)) return; // the job's end calls next(): the pause
