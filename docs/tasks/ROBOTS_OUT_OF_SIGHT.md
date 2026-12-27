@@ -3515,6 +3515,13 @@ anything is deleted.
 test). He also reads the missed cues, the wait at `short`, the trips and the edge share. A slack in the fit, if he
 wants one, is a new task here (spec §3 "Ask first"), before anything is deleted.
 
+**Passed (2026-12-27), at `f9695f50`:** Crawford accepted Task 27's numbers as they stand: "I'll accept it." No task
+asked for; the pause, the power-down and the edge preference stay as built. What he read against: the robots in view
+at the next song (0 at 20 BPM, 1040 at 110, 758 at 200) are robots the new song does not need, silent and still on
+their way out. At 110 and 200 BPM the break (`gapBars`: 2 bars, 4.4 s; 4 bars, 4.8 s) is shorter than the median
+leave (7.4 s, 6.1 s); at 20 BPM it is 24 s, past the longest leave (21.3 s). Robots the new song needs are called back
+in the break (the called back mid-leave column) and are not counted.
+
 ### Phase 9: What goes
 
 - [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
