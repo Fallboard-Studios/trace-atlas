@@ -27,13 +27,13 @@ import { eligibleWorkSites, layerOf, parkOf, type RobotLayer, type WorkSite } fr
 import { rowCovers, type RowCover } from './cover';
 import { midgroundSilhouettes } from './midgroundSilhouettes';
 import { buildTerrainProfile } from './terrainProfile';
-import { nearest, siteCooldown } from './siteChoice';
+import { siteCooldown } from './siteChoice';
 import {
-  chooseAmong,
   chooseSite,
+  chooseSlideOut,
   heldSpot,
-  isReady,
   searchFrom,
+  slideRest,
   switchPointFor,
   type Choice,
   type Ground,
@@ -41,10 +41,8 @@ import {
   type LoopRobot,
   type SiteSlot,
 } from './siteAndSpot';
-import { goHomePause, leavesOtherWay } from './stageCues';
+import { goHomePause, leavesOtherWay, slideOutSpread } from './stageCues';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
-import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
-import { getRobotGem } from '../components/robot/gem/polygon';
 import {
   AUDIO_LOAD_PRESETS,
   BACK_HOSTS_ENABLED,
@@ -52,7 +50,9 @@ import {
   COOLDOWN_MAX,
   COOLDOWN_MIN,
   COOLDOWN_PER_SITE,
+  EXIT_FADE_MIN_STEPS,
   POWER_DOWN_SECONDS,
+  SLIDE_OUT_WAIT_SHARE,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
 } from '../constants';
@@ -65,7 +65,9 @@ import {
  * - Loop (Task 15; roadmap 107 Task 25, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.11, §1.13 step 11): the work loop's own
  *   choices (siteAndSpot.ts) in seconds against the lifecycle in measures at a given BPM — readiness (waiting,
  *   switches) and handoff (turn-backs, a robot offstage while visible). Its robots go home after the music and hide
- *   behind cover or past the edge. Pins the COOLDOWN_* constants.
+ *   behind cover or past the edge, and slide out in their Undocking bar (Task 26); it measures each leave (§1.13 step
+ *   11: seconds in view after silence, in view at the next song, called back mid-leave, missed cues, the edge share,
+ *   the most on one spot; formatOutOfSightReport). Pins the COOLDOWN_* constants.
  */
 
 // ========================================
@@ -101,6 +103,12 @@ export interface Spread {
   p90: number;
   longest: number;
 }
+
+/** A list's Spread (nearest rank), all 0 for an empty one. */
+const threeOf = (values: readonly number[]): Spread =>
+  values.length > 0
+    ? { median: percentile(values, 50), p90: percentile(values, 90), longest: percentile(values, 100) }
+    : { median: 0, p90: 0, longest: 0 };
 
 /** Out: Active or Recalled, so heard in the world. */
 const isOutDocking = (d: DockingState) => d === DockingState.Active || d === DockingState.Recalled;
@@ -463,6 +471,23 @@ export function simBodies(noiseMap: NoiseFunction2D, ids: readonly string[]): Re
 /** One lifecycle measure over the roster — stepSongLifecycle in the grid sim, carrying the song; scripted in tests. */
 export type LifecycleStep = (roster: RobotLifecycleSnapshot[], measure: number) => RobotLifecycleSnapshot[];
 
+/** One world's song-form step for the loop sim (roadmap 97 Task 36): stepSongLifecycle with the song carried from
+ *  measure to measure as the tick carries it, from `start`; and whether the measure just stepped begins a song (its song
+ *  index moved on: the bar line its first note is heard on), for the count of robots in view at the next song. */
+export function songLoopStep(start: SongState, env: SongEnv): { step: LifecycleStep; songStarts: (measure: number) => boolean } {
+  let song = start;
+  let begunOn = -1;
+  return {
+    step: (roster, measure) => {
+      const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
+      if (next.song.songIndex !== song.songIndex) begunOn = measure;
+      song = next.song;
+      return next.roster;
+    },
+    songStarts: (measure) => measure === begunOn,
+  };
+}
+
 export interface LoopSimOptions {
   world: LoopSimWorld;
   roster: RobotLifecycleSnapshot[];
@@ -476,6 +501,9 @@ export interface LoopSimOptions {
   /** chooseNextSite's uniform draw. */
   rand: () => number;
   step: LifecycleStep;
+  /** Whether the bar line of `measure`, just stepped, begins a song (its first note heard there): read after each step
+   *  (songLoopStep's). None: no song starts, so nothing is counted in view at the next song. */
+  songStarts?: (measure: number) => boolean;
   /** A site's rest for n eligible sites. Default siteCooldown. */
   cooldown?: (eligibleSiteCount: number) => number;
   /** Called on every activity change. */
@@ -492,7 +520,8 @@ export interface LoopSimEvent {
   /** transit / working only. */
   siteId?: string;
   job?: JobType;
-  /** leaving only: the spot it swims to, held until 'offstage' (a cover one's box taken by the others' searches). */
+  /** leaving: the spot it swims to, held until 'offstage'; a slide out's emerging: the spot it slides from, held until
+   *  the slide ends. A cover one's box is taken by the others' searches. */
   spot?: HeldSpot;
 }
 
@@ -502,7 +531,7 @@ export interface LoopSimResult {
   waitingSeconds: number;
   /** Every unbroken wait, in seconds (back-to-back retries are one wait). */
   waits: number[];
-  /** Times a robot came out: Active at the start, or Active again while offstage. */
+  /** Times a robot came out: Active at the start, or a slide out (the missed cue's included). */
   stints: number;
   /** Site choices whose job differs from the robot's previous one. */
   switches: number;
@@ -510,9 +539,24 @@ export interface LoopSimResult {
   turnBacks: number;
   /** Observations of a robot whose activity is 'offstage' while it is visible. Must stay 0. */
   offstageWhileVisible: number;
-  /** Seconds a robot was still visible while the lifecycle had it Docked or Undocking. */
+  /** Seconds a robot was still visible while the lifecycle had it Docked or Undocking, coming back ('emerging') aside. */
   dockedVisibleSeconds: number;
   longestDockedVisible: number;
+  /** Every leave's seconds from silence (its bar line, or the moment it was sent home when later) to hidden: the
+   *  pause, the power-down and the swim off (spec §1.13 step 11). A leave given up is not one. The sim has no audio
+   *  lookahead: its bar line is heard as it runs, where the app's cue adds `secondsUntilHeard` and its robot starts
+   *  that lead later, so these are the app's seconds less that lead. */
+  inViewAfterSeconds: number[];
+  /** Of those leaves, the ones past the edge. */
+  edgeLeaves: number;
+  /** Robots still going home in view as a song's first note is heard (songStarts), summed over the songs. */
+  inViewAtNextSong: number;
+  /** Robots the cue called back while going home in view (spec §1.13 step 6): Undocking before they were hidden. */
+  calledBackMidLeave: number;
+  /** Missed cues: a robot Active while still 'offstage', which comes out over half a bar (spec §1.6). */
+  lateEntrances: number;
+  /** The most robots hidden at once at one spot (the same kind and `hidden` point), over the run. */
+  mostOnOneSpot: number;
 }
 
 /** Activities that count as out on shift. */
@@ -543,8 +587,14 @@ interface SimRobot extends LoopRobot {
   visible: boolean;
   siteId?: string;
   layer: RobotLayer;
+  /** The swim in flight, or the slide out's run (its start after the slide's wait). */
   leg?: Leg;
   home?: Homeward;
+  /** The site a slide out came out toward, kept until it sets off: held for it (`held`), or headed for with nothing
+   *  held (no site was ready). */
+  comingTo?: { site: WorkSite; held: boolean };
+  /** The spot it hid at, kind and `hidden` point, while 'offstage' after a leave. */
+  hiddenOn?: string;
   /** When the current activity ends; Infinity while it waits on the lifecycle. */
   until: number;
   /** When the current activity's time was last accounted. */
@@ -567,18 +617,27 @@ interface SimRobot extends LoopRobot {
  *   (goHomePause, leavesOtherWay). It finishes its job, or stands where it is, its site given up with no cooldown;
  *   'powering-down', it waits the later of its bar line and its job's end, then its pause, then POWER_DOWN_SECONDS; then
  *   'leaving', one swim straight to searchFrom's `hidden` in its own row, the spot held; 'offstage' as the swim ends.
- * - Called back (Undocking while going home), or Active again while going home: going home given up (a turn-back); one
- *   finishing its job finishes it. Called back, it stands 'emerging' where it is; at 'active' it decides from there.
- * - Coming out, until the slide out (Task 26): an 'offstage' robot turning Active appears at its first site's park (a
- *   ready site, else the nearest site's) and works.
+ * - Called back (Undocking with a hold while going home), or Active again while going home: going home given up (a
+ *   turn-back); one finishing its job finishes it. Called back, it stands 'emerging' where it is; at 'active' it decides
+ *   from there.
+ * - The slide out (spec §1.6, §1.14; Task 26): an 'offstage' robot Undocking with a hold is cued on that measure, with
+ *   the seconds to its hold's bar line and the cue's own spread (slideOutSpread). Its site and spot are chooseSlideOut's,
+ *   as the loop's: the site held and its job taken (none ready: headed for the nearest site's park, nothing held), the
+ *   spot held until the slide ends. Shown at `hidden`, 'emerging', it waits its share of the bar, then slides (a straight
+ *   leg) to slideRest's point by its entrance. Active by then it sets off: to its site, or to the park it is headed for
+ *   and a decision there; still Undocking, it waits at its rest and 'active' sets it off.
+ * - The missed cue: Active while still 'offstage' (no Undocking bar seen). Counted, it slides out at once over half a bar
+ *   (EXIT_FADE_MIN_STEPS sixteenths) with no spread, and goes to work.
  *
  * Lifecycle changes reach it the way the tick's do: on each measure, any → Active is 'active', and the cue's checks
- * follow (Docked in view and not going home → home; Undocking going home → called back). Ties go to the measure, then to
- * roster order. Pure: no store, no BeatClock, no GSAP.
+ * follow (Docked in view and not going home → home; Undocking going home → called back; Undocking offstage → the slide
+ * out). Ties go to the measure, then to roster order. Pure: no store, no BeatClock, no GSAP.
  */
 export function runLoopSim(options: LoopSimOptions): LoopSimResult {
-  const { world, roster, bodies, localeId, bpm, seconds, rand, step, cooldown = siteCooldown, trace } = options;
+  const { world, roster, bodies, localeId, bpm, seconds, rand, step, songStarts, cooldown = siteCooldown, trace } = options;
   const measureSeconds = (BEATS_PER_MEASURE * 60) / bpm;
+  /** The missed cue's slide: EXIT_FADE_MIN_STEPS sixteenths at the run's tempo (workLoop.ts's halfBar). */
+  const halfBar = (EXIT_FADE_MIN_STEPS * 60) / bpm / 4;
   const rest = cooldown(world.sites.size);
   const siteState = new Map<string, SiteSlot>();
   const spots = new Map<string, HeldSpot>();
@@ -593,6 +652,12 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     offstageWhileVisible: 0,
     dockedVisibleSeconds: 0,
     longestDockedVisible: 0,
+    inViewAfterSeconds: [],
+    edgeLeaves: 0,
+    inViewAtNextSong: 0,
+    calledBackMidLeave: 0,
+    lateEntrances: 0,
+    mostOnOneSpot: 0,
   };
 
   let lifecycle = roster;
@@ -628,8 +693,9 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     if (r.activity === 'transit' || r.activity === 'working') {
       event.siteId = r.siteId;
       event.job = r.job;
-    } else if (r.activity === 'leaving') {
-      event.spot = spots.get(r.id);
+    } else if (r.activity === 'leaving' || r.activity === 'emerging') {
+      const spot = spots.get(r.id); // a called-back robot, 'emerging' where it stopped, holds none
+      if (spot) event.spot = spot;
     }
     trace(event);
   };
@@ -657,12 +723,13 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     r.dockedVisibleFrom = undefined;
   };
 
-  /** After every event or measure: the invariant, and how long the visuals lag a Docked robot. */
+  /** After every event or measure: the invariant, and how long the visuals lag a Docked robot (one coming back,
+   *  'emerging' in its Undocking bar, is not lagging). */
   const observe = (t: number) => {
     robots.forEach((r, i) => {
       if (r.activity === 'offstage' && r.visible) result.offstageWhileVisible++;
       const d = lifecycle[i].docking;
-      const lagging = r.visible && (d === DockingState.Docked || d === DockingState.Undocking);
+      const lagging = r.visible && r.activity !== 'emerging' && (d === DockingState.Docked || d === DockingState.Undocking);
       if (lagging && r.dockedVisibleFrom === undefined) r.dockedVisibleFrom = t;
       else if (!lagging && r.dockedVisibleFrom !== undefined) closeDockedVisible(r, t);
     });
@@ -673,7 +740,8 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   function posAt(r: SimRobot, t: number): Vec2 {
     const leg = r.leg;
     if (!leg) return r.position;
-    const k = leg.end > leg.start ? Math.min(1, (t - leg.start) / (leg.end - leg.start)) : 1;
+    // Before its start (a slide out's wait) it is where it starts.
+    const k = leg.end > leg.start ? Math.min(1, Math.max(0, (t - leg.start) / (leg.end - leg.start))) : 1;
     return { x: leg.from.x + (leg.to.x - leg.from.x) * k, y: leg.from.y + (leg.to.y - leg.from.y) * k };
   }
 
@@ -766,27 +834,71 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     resume(r, t);
   };
 
-  /** Coming out, until the slide out (Task 26): in view at its first site's park — a ready site (chooseAmong, as the
-   *  slide out chooses), else the nearest site's — in its row, and to work. A world with no site: it stays hidden. */
-  const appear = (r: SimRobot, t: number) => {
-    const ground = groundAt(t);
-    const pick = chooseAmong(ground, r, [...world.sites.values()], (s) => isReady(ground, s.id, t));
-    const site = pick ? world.sites.get(pick.siteId)! : nearest(robotCentre(r, getRobotGem(r.gemSeed)), world.sites.values());
-    if (!site) return;
-    r.position = parkOf(r, site);
+  // ---- coming out (spec §1.6, §1.14 steps 1-3) ----
+
+  /** Mid-slide out: 'emerging' with its slide's leg still to end. */
+  const sliding = (r: SimRobot) => r.activity === 'emerging' && r.leg !== undefined;
+
+  /** The slide out (workLoop.ts's slideOut) over `seconds` with the cue's `spread`: chooseSlideOut's site and spot, the
+   *  site held and its job taken when it was ready (else headed for it, nothing held), the spot held until the slide
+   *  ends; shown at `hidden` in the site's row, 'emerging'; it waits `spread.wait × SLIDE_OUT_WAIT_SHARE × seconds`,
+   *  then slides to slideRest's point by `seconds`. A world with no site: it stays hidden, as the loop's does. Whether
+   *  it came out. */
+  const slideOut = (r: SimRobot, t: number, seconds: number, spread: { wait: number; reach: number }): boolean => {
+    const choice = chooseSlideOut(groundAt(t), r);
+    if (!choice) return false;
+    const { site, job, found } = choice;
+    const waitFor = spread.wait * SLIDE_OUT_WAIT_SHARE * seconds;
+    const rest = slideRest(found.spot, parkOf(r, site), spread.reach, seconds - waitFor);
+    if (job) {
+      siteState.set(site.id, { heldBy: r.id, readyAt: 0 });
+      if (r.job && job !== r.job) result.switches++;
+      r.job = job;
+      r.siteId = site.id;
+    }
+    r.comingTo = { site, held: job !== null };
+    spots.set(r.id, heldSpot(found, layerOf(site)));
     r.layer = layerOf(site);
+    r.position = { ...found.spot.hidden };
+    r.leg = { from: r.position, to: rest, start: t + waitFor, end: t + seconds };
+    r.until = t + seconds;
     r.visible = true;
+    r.hiddenOn = undefined;
     result.stints++;
-    if (pick) transit(r, { site, job: pick.job }, t);
-    else resume(r, t);
+    setActivity(r, 'emerging', t);
+    return true;
+  };
+
+  /** The slide's end: at its rest, the spot let go. Active by then, it sets off; still Undocking, it waits there. */
+  const endSlideOut = (r: SimRobot, t: number) => {
+    r.position = r.leg!.to;
+    r.leg = undefined;
+    r.until = Infinity;
+    spots.delete(r.id);
+    if (docking(r) === DockingState.Active) setOff(r, t);
+  };
+
+  /** Off from a slide out (workLoop.ts's setOff): to its held site (transit), or, headed for a site with nothing held, a
+   *  swim to its park, 'transit' with no site, and the decision there. */
+  const setOff = (r: SimRobot, t: number) => {
+    const { site, held } = r.comingTo!;
+    r.comingTo = undefined;
+    if (held) {
+      transit(r, { site, job: r.job }, t);
+      return;
+    }
+    legTo(r, parkOf(r, site), layerOf(site), t);
+    setActivity(r, 'transit', t);
   };
 
   // ---- going home (spec §1.13 step 3) ----
 
-  /** Stopped where it is: its swim or bob dropped, its site given up with no cooldown. */
+  /** Stopped where it is: its swim, bob or slide dropped, its site given up with no cooldown, and any site it was coming
+   *  out toward forgotten. */
   const standStill = (r: SimRobot, t: number) => {
     stopAt(r, t);
     releaseSite(r, t, false);
+    r.comingTo = undefined;
   };
 
   /** Sent home by the cue (workLoop.goHome): working, it finishes its job (the job's end pauses); otherwise it stands. */
@@ -822,8 +934,15 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     setActivity(r, 'leaving', t);
   };
 
-  /** Home: hidden at `hidden`, the spot let go, no longer going home, 'offstage'. */
+  /** Home: hidden at `hidden`, the spot let go, no longer going home, 'offstage'. The leave is measured: its seconds from
+   *  silence to hidden, whether it went past the edge, and how many robots now hide at its spot. */
   const endHome = (r: SimRobot, t: number) => {
+    const { spot } = spots.get(r.id)!;
+    result.inViewAfterSeconds.push(t - r.home!.at);
+    if (spot.kind === 'edge') result.edgeLeaves++;
+    const here = `${spot.kind}:${spot.hidden.x},${spot.hidden.y}`;
+    r.hiddenOn = here;
+    result.mostOnOneSpot = Math.max(result.mostOnOneSpot, robots.filter((o) => o.hiddenOn === here).length);
     r.visible = false;
     spots.delete(r.id);
     r.home = undefined;
@@ -848,6 +967,10 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     switch (r.activity) {
       case 'transit':
         if (land(r, t)) return;
+        if (!r.siteId) {
+          next(r, t); // at the park it was headed for with nothing held: the decision there
+          return;
+        }
         setActivity(r, 'working', t);
         r.until = t + jobDuration(bpm);
         return;
@@ -866,33 +989,45 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
         land(r, t);
         endHome(r, t);
         return;
+      case 'emerging':
+        endSlideOut(r, t); // only a slide out's 'emerging' has an end
+        return;
       default:
         r.until = Infinity;
     }
   };
 
   /** The cue's checks on a measure (stageCues.ts): a Docked robot in view, not going home, is sent home with the seconds
-   *  to its hold's bar line and its own draws; an Undocking robot going home is called back. The sim has no audio, so
-   *  no lookahead: its bar line is heard as it runs, where the cue adds `secondsUntilHeard` (the app's robot starts its
-   *  pause that lead later). */
+   *  to its hold's bar line and its own draws; an Undocking robot with a hold, going home, is called back, and one
+   *  'offstage' slides out by its hold's bar line with its own spread. The sim has no audio, so no lookahead: its bar
+   *  line is heard as it runs, where the cue adds `secondsUntilHeard` (the app's robot starts its pause, and ends its
+   *  slide, that lead later). */
   const cue = (r: SimRobot, snapshot: RobotLifecycleSnapshot, measure: number, t: number) => {
+    const hold = snapshot.dockingHoldUntilMeasure;
     if (snapshot.docking === DockingState.Docked && r.activity !== 'offstage' && !r.home) {
-      const barLine = snapshot.dockingHoldUntilMeasure ?? measure;
+      const barLine = hold ?? measure;
       goHome(r, t, Math.max(0, barLine * measureSeconds - t), goHomePause(localeId, r.id, barLine), leavesOtherWay(localeId, r.id, barLine));
-    } else if (snapshot.docking === DockingState.Undocking && r.home) {
-      if (giveUpHome(r, t)) setActivity(r, 'emerging', t);
+    } else if (snapshot.docking === DockingState.Undocking && hold !== undefined) {
+      if (r.home) {
+        result.calledBackMidLeave++;
+        if (giveUpHome(r, t)) setActivity(r, 'emerging', t);
+      } else if (r.activity === 'offstage') {
+        slideOut(r, t, Math.max(0, hold * measureSeconds - t), slideOutSpread(localeId, r.id, hold));
+      }
     }
   };
 
-  /** The lifecycle's 'active' (workLoop.onLifecycleChange): going home given up and a decision; offstage, it comes out;
-   *  standing 'emerging', it decides. */
+  /** The lifecycle's 'active' (workLoop.onLifecycleChange): going home given up and a decision; 'offstage', the missed
+   *  cue (a slide out over half a bar, counted when it comes out: a world with no site leaves it hidden); 'emerging': mid-slide nothing (its end sets it off), at a slide's rest
+   *  it sets off, standing where a call back left it it decides. */
   const onActive = (r: SimRobot, t: number) => {
     if (r.home) {
       if (giveUpHome(r, t)) resume(r, t);
     } else if (r.activity === 'offstage') {
-      appear(r, t);
-    } else if (r.activity === 'emerging') {
-      resume(r, t);
+      if (slideOut(r, t, halfBar, { wait: 0, reach: 0 })) result.lateEntrances++;
+    } else if (r.activity === 'emerging' && !sliding(r)) {
+      if (r.comingTo) setOff(r, t);
+      else resume(r, t);
     }
   };
 
@@ -933,6 +1068,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
         if (before[i].docking !== DockingState.Active && lifecycle[i].docking === DockingState.Active) onActive(r, nextMeasureAt);
         cue(r, lifecycle[i], measure, nextMeasureAt);
       });
+      if (songStarts?.(measure)) result.inViewAtNextSong += robots.filter((r) => r.visible && r.home).length;
       observe(nextMeasureAt);
       measure++;
       continue;
@@ -991,6 +1127,17 @@ export interface ReadinessRow {
   turnBacks: number;
   offstageWhileVisible: number;
   longestDockedVisible: number;
+  /** Spec §1.13 step 11, pooled over the worlds: every leave's seconds in view after silence, as a spread. */
+  inViewAfter: Spread;
+  /** The leaves, and of them the ones past the edge. */
+  leaves: number;
+  edgeLeaves: number;
+  /** Summed over the worlds. */
+  inViewAtNextSong: number;
+  calledBackMidLeave: number;
+  lateEntrances: number;
+  /** The most of any world. */
+  mostOnOneSpot: number;
 }
 
 export interface ReadinessSeedRow {
@@ -1034,11 +1181,16 @@ export function runReadinessSim(options: {
       let turnBacks = 0;
       let offstageWhileVisible = 0;
       let longestDockedVisible = 0;
+      const inViewAfter: number[] = [];
+      let edgeLeaves = 0;
+      let inViewAtNextSong = 0;
+      let calledBackMidLeave = 0;
+      let lateEntrances = 0;
+      let mostOnOneSpot = 0;
       for (const w of prepared) {
         const env = { bpm, worldKey: `${w.x}:${w.y}` };
         // The song step (roadmap 97 Task 36), the world's song carried from measure to measure as the tick carries it.
         const start = buildSongSimRoster(w.noiseMap, env);
-        let song = start.song;
         const r = runLoopSim({
           world: w.world,
           roster: start.roster,
@@ -1047,13 +1199,15 @@ export function runReadinessSim(options: {
           bpm,
           seconds,
           rand: alea(`loop-sim:${w.x}:${w.y}:${bpm}`),
-          step: (roster, measure) => {
-            const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
-            song = next.song;
-            return next.roster;
-          },
+          ...songLoopStep(start.song, env),
           cooldown,
         });
+        inViewAfter.push(...r.inViewAfterSeconds);
+        edgeLeaves += r.edgeLeaves;
+        inViewAtNextSong += r.inViewAtNextSong;
+        calledBackMidLeave += r.calledBackMidLeave;
+        lateEntrances += r.lateEntrances;
+        mostOnOneSpot = Math.max(mostOnOneSpot, r.mostOnOneSpot);
         const share = r.activeSeconds > 0 ? r.waitingSeconds / r.activeSeconds : 0;
         shares.push(share);
         waits.push(...r.waits);
@@ -1085,10 +1239,37 @@ export function runReadinessSim(options: {
         turnBacks,
         offstageWhileVisible,
         longestDockedVisible,
+        inViewAfter: threeOf(inViewAfter),
+        leaves: inViewAfter.length,
+        edgeLeaves,
+        inViewAtNextSong,
+        calledBackMidLeave,
+        lateEntrances,
+        mostOnOneSpot,
       });
     }
   }
   return { rows, seeds };
+}
+
+/** The out-of-sight rows (spec §1.13 step 11, §5.3) as a markdown table, a line a row (a tempo): the seconds a robot is
+ *  in view after its music (median, p90, longest), the robots still in view at the next song, the robots called back
+ *  mid-leave, the missed cues, the edge share of the leaves and the most robots hidden on one spot. The seconds are the
+ *  sim's, with no audio lookahead (LoopSimResult.inViewAfterSeconds). */
+export function formatOutOfSightReport(rows: readonly ReadinessRow[]): string {
+  const s = (v: number) => v.toFixed(1);
+  const lines = [
+    '| BPM | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  for (const r of rows) {
+    const share = r.leaves > 0 ? r.edgeLeaves / r.leaves : 0;
+    const { median, p90, longest } = r.inViewAfter;
+    lines.push(
+      `| ${r.bpm} | ${s(median)}, ${s(p90)}, ${s(longest)} | ${r.inViewAtNextSong} | ${r.calledBackMidLeave} | ${r.lateEntrances} | ${(share * 100).toFixed(1)} % (${r.edgeLeaves} of ${r.leaves}) | ${r.mostOnOneSpot} |`,
+    );
+  }
+  return lines.join('\n');
 }
 
 /** The handoff rows as a markdown table — for Results: turn-backs, robots offstage in view (must be 0), and the longest

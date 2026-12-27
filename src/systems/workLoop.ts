@@ -77,11 +77,9 @@ import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { getRowCover, type HideSpot, type RowCover } from './cover';
 import {
   bodyScaleOf,
-  chooseAmong,
   chooseSite,
+  chooseSlideOut,
   heldSpot,
-  isReady,
-  planFromPark,
   searchFrom,
   slideRest,
   switchPointFor,
@@ -610,10 +608,11 @@ function slideRunning(robotId: string): boolean {
 }
 
 /**
- * The slide out (spec §1.6), keyed `slide-${robotId}` in the `'world'` scope. Its first site, chosen from where it hid
- * (`chooseNextSite` among the ready sites: it comes out in the site's row, so no switch point is asked), is held from
- * here (§7.1 A15) and its job written, as transit does; its spot is the one from that site's park, in that row, with the
- * others' spots taken, held until the slide ends. The row is written and set, then the body is placed at `hidden` and
+ * The slide out (spec §1.6), keyed `slide-${robotId}` in the `'world'` scope. Its first site and its spot are
+ * chooseSlideOut's (siteAndSpot.ts, shared with the loop sim; roadmap 107 Task 26): a ready site chosen from where it
+ * hid (it comes out in the site's row, so no switch point is asked), and the spot from that site's park, in that row,
+ * with the others' spots taken. Here the site is held (§7.1 A15) and its job written, as transit does, and the spot is
+ * held until the slide ends. The row is written and set, then the body is placed at `hidden` and
  * shown (§7.1 A8: only where it is covered), 'emerging', and slides `hidden` → `rest` over `seconds` on sine.out (it
  * comes to rest in view). With no body, the same time on a stand-in. Its end is endSlideOut. No ready site (§7.2 Q4):
  * the same toward the nearest site's park, ready or not, with nothing held and no job written; the robot is headed for
@@ -631,19 +630,16 @@ function slideRunning(robotId: string): boolean {
 function slideOut(loop: LoopRun, robot: Robot, seconds: number, spread: SlideSpread, powerUp?: number): void {
   const waitFor = spread.wait * SLIDE_OUT_WAIT_SHARE * seconds;
   const runFor = seconds - waitFor;
-  const ground = groundOf(loop);
-  const t = loop.now();
-  const choice = chooseAmong(ground, robot, [...loop.sites.values()], (s) => isReady(ground, s.id, t));
-  const site = choice ? loop.sites.get(choice.siteId)! : nearestSite(loop, robot);
-  if (!site) return;
+  const choice = chooseSlideOut(groundOf(loop), robot);
+  if (!choice) return;
+  const { site, job, found } = choice;
   const row = layerOf(site);
-  const found = planFromPark(ground, robot, site);
   const { hidden } = found.spot;
   const rest = slideRest(found.spot, parkOf(robot, site), spread.reach, runFor);
-  if (choice) loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
+  if (job) loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
   else loop.headedFor.set(robot.id, site);
   hold(loop, robot.id, found, row);
-  const given = choice ? { siteId: site.id, job: choice.job } : {};
+  const given = job ? { siteId: site.id, job } : {};
   write(loop, robot.id, { activity: 'emerging', ...given, layer: row, position: hidden });
   placeRow(robot, rowScale(row));
   const done = live(loop, () => endSlideOut(loop, robot.id, site, rest));

@@ -4,14 +4,16 @@
 // Where a slide out comes to rest: `reach × SLIDE_OUT_REACH_MAX` of the way from `short` toward the site's park, pulled
 // back so the slide (hidden → rest over its run) is never faster than a swim, unless hidden → short already was.
 import { describe, it, expect } from 'vitest';
-import { bodyScaleOf, planFromPark, searchFrom, slideRest, type Ground } from './siteAndSpot';
+import {
+  bodyScaleOf, chooseAmong, chooseSlideOut, planFromPark, searchFrom, slideRest, type Ground, type SiteSlot,
+} from './siteAndSpot';
 import { coverFromShapes, findHideSpot, type RowCover } from './cover';
 import { parkOf, type WorkSite } from './workSites';
 import { robotBoxAt } from '../animation/layerSwitch';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { COVER_CELL, COVER_STEP, SLIDE_OUT_REACH_MAX, SWIM_SPEED } from '../constants';
 import type { Box } from '../types/Box';
-import type { Robot } from '../types/Robot';
+import { JobType, type Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 import type { SolidShape } from '../utils/svgElementSolid';
 
@@ -123,5 +125,51 @@ describe('the other way reaches the swim off only (roadmap 107 Task 24r, spec §
 
   it("planFromPark (the slide out's search) takes the nearest", () => {
     expect(planFromPark(ground, robot, site).spot).toEqual(nearest);
+  });
+});
+
+// Roadmap 107 Task 26 (spec §1.6 step 1, amended 2026-12-25): the slide out's site and spot, one function for the loop
+// and the sim — a ready site by chooseAmong, else the nearest site's park with nothing held, then planFromPark.
+describe('chooseSlideOut (roadmap 107 Task 26, spec §1.6)', () => {
+  const robot = {
+    id: 'r1', gemSeed: 20261004, position: { x: 900, y: 1200 }, layer: 'foreground', docking: 'undocking', activity: 'offstage',
+    octaveRange: [2, 4],
+    audioAttributes: { adsr: { attack: 0.1, decay: 0.2, sustain: 0.5, release: 0.6 }, filterFreq: 0, waveform: 'sine' },
+  } as unknown as Robot;
+  const stub = (id: string, jobs: JobType[], park: Vec2, depth: WorkSite['depth'] = 'foreground') =>
+    ({ id, depth, jobs, park }) as WorkSite;
+  // b nearest the robot (centre near x 900), a far; a in the back row.
+  const a = stub('a', [JobType.VentExtraction], { x: 200, y: 300 }, 'background');
+  const b = stub('b', [JobType.AcousticSurvey], { x: 1000, y: 300 });
+  const groundWith = (sites: WorkSite[], siteState = new Map<string, SiteSlot>()) =>
+    ({
+      sites: new Map(sites.map((s) => [s.id, s])), siteState, midground: [],
+      cover: { foreground: coverFromShapes([]), background: coverFromShapes([]) },
+      spots: new Map(), now: () => 5, rand: () => 0, robots: [robot],
+    }) as Ground;
+
+  it('a ready site as chooseAmong chooses it, its job, and the spot from its park in its row', () => {
+    const ground = groundWith([a, b]);
+    const pick = chooseAmong(ground, robot, [a, b], () => true)!;
+    const chosen = chooseSlideOut(ground, robot)!;
+    expect(chosen.site.id).toBe(pick.siteId);
+    expect(chosen.job).toBe(pick.job);
+    expect(chosen.found).toEqual(planFromPark(ground, robot, chosen.site));
+  });
+
+  it('reads readiness at the ground\'s clock: a site resting past now, or held, is not ready', () => {
+    // a rests until 10 (now is 5), b is held: neither is ready, so the nearest site's park with no job.
+    const ground = groundWith([a, b], new Map([['a', { readyAt: 10 }], ['b', { heldBy: 'r9', readyAt: 0 }]]));
+    const chosen = chooseSlideOut(ground, robot)!;
+    expect(chosen.site.id).toBe('b');
+    expect(chosen.job).toBeNull();
+    expect(chosen.found).toEqual(planFromPark(ground, robot, b));
+    // Rested by 5, a is ready and taken.
+    const rested = groundWith([a, b], new Map([['a', { readyAt: 5 }], ['b', { heldBy: 'r9', readyAt: 0 }]]));
+    expect(chooseSlideOut(rested, robot)).toMatchObject({ site: { id: 'a' }, job: JobType.VentExtraction });
+  });
+
+  it('a world with no site gives null', () => {
+    expect(chooseSlideOut(groundWith([]), robot)).toBeNull();
   });
 });

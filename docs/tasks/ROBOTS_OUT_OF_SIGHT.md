@@ -3385,7 +3385,7 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   - Reviewer, twice: APPROVE, nits only. Its two test guards were added (the pause above the test tolerance, and a
     Docked robot's spawn point against spawn).
 
-- [ ] **Task 26: `lifecycleSim.ts` — the slide out, the missed cue and the result**
+- [x] **Task 26: `lifecycleSim.ts` — the slide out, the missed cue and the result**
 
   **Description:** The sim's Undocking bar: the first site held, the spot from its park, the slide out ending at
   the entrance; a robot Active while still `'offstage'` is a missed cue ("late entrance") and emerges over half a
@@ -3417,9 +3417,9 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   that sees it counts a late entrance; `formatOutOfSightReport` has a row per tempo; two runs are deep-equal.
 
   **Acceptance criteria:**
-  - [ ] The result fields of spec §1.11.
-  - [ ] `offstageWhileVisible` stays 0 with the slide out in the run.
-  - [ ] The slide out's site and spot are chosen by one function, for the loop and the sim (amended 2026-12-25);
+  - [x] The result fields of spec §1.11.
+  - [x] `offstageWhileVisible` stays 0 with the slide out in the run.
+  - [x] The slide out's site and spot are chosen by one function, for the loop and the sim (amended 2026-12-25);
         `workLoop.test.ts` passes unmodified.
 
   **Mutants:** the edge counted as cover; a missed cue not counted; trips recorded only for cover; the most on one
@@ -3433,6 +3433,37 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   `src/systems/workLoop.ts` (the slide out's choice moved)
 
   **Estimated scope:** M
+
+  **Done (2026-12-27):** `runLoopSim` slides out by §1.6 and §1.14: an `'offstage'` robot Undocking with a hold is cued
+  on that measure with the seconds to its hold's bar line and the cue's own spread (`slideOutSpread`). It waits its
+  share of the bar, then slides from `hidden` to `slideRest`'s point. Its site and spot are `chooseSlideOut`'s, a new
+  pure function in `siteAndSpot.ts` (which took over from `recallDecision.ts` in Task 24n) that the loop's `slideOut`
+  now calls too: a ready site by `chooseAmong`, else the nearest site's park with nothing held, then `planFromPark`.
+  The missed cue (Active while still `'offstage'`) slides out over half a bar with no spread. The placeholder
+  `appear` is gone. `LoopSimResult` adds the amendment's fields: `inViewAfterSeconds`, `inViewAtNextSong`,
+  `calledBackMidLeave`, `lateEntrances`, `edgeLeaves` and `mostOnOneSpot`. `ReadinessRow` pools them (`inViewAfter` as a
+  `Spread`, plus `leaves`), and `formatOutOfSightReport(rows)` prints a row per tempo.
+  - Acceptance criterion 1 still names §1.11; what was built is the 2026-12-26 amendment's list (§1.13 step 11): no
+    trip seconds and no late members. The trips are part of the seconds in view.
+  - `songLoopStep(start, env)` (new, shared by `runReadinessSim` and the tests) carries the song and says which
+    measure begins a song, for `inViewAtNextSong`. The robots counted there are still going home and in view.
+  - `calledBackMidLeave` counts only the cue's call back (Undocking with a hold, going home). A robot Active again
+    while going home, with no Undocking bar seen, is a turn-back but not a call back.
+  - The sim mirrors the cue: no hold, no slide out and no call back. A missed cue is counted only when something comes
+    out, so a world with no site counts none.
+  - The seconds in view are the sim's, with no audio lookahead; the field's comment and the report's say so (Task 25's
+    note).
+  - The Proof's "an Undocking bar shorter than the tick that sees it" is tested as Docked straight to Active, the bar
+    falling between two measure ticks.
+  - The longest Docked in view no longer counts a robot `'emerging'` (coming back), so the slide out does not inflate
+    it.
+  - A slide out's `'emerging'` event carries its held spot, and the test helper `sharedSpots` checks slides too.
+  - Outside the Files line: `siteAndSpot.ts` and its test (in place of `recallDecision.ts`).
+  - Mutants, each failing a test: edge counted as cover; missed cue not counted; seconds only for cover; most on one
+    spot counting held spots. Also tried: the spread ignored, and a robot's hidden spot not cleared when it slides out.
+  - The three verification files: 323 passed, 1 skipped. `build:types` is clean; lint 0 errors, the 4 known warnings.
+  - Reviewer, twice: APPROVE, nits only. From the first, the site-less missed cue was fixed test-first and two
+    comments were fixed. The second's nits are recorded above.
 
 - [ ] **Task 27: `outOfSight.harness.ts` — the sim's report, run and recorded**
 

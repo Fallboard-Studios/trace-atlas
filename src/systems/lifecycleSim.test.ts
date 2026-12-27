@@ -29,6 +29,8 @@ import {
   runReadinessSim,
   formatReadinessReport,
   formatDoorReport,
+  formatOutOfSightReport,
+  songLoopStep,
   type LifecycleStep,
   type LoopSimEvent,
   type LoopSimOptions,
@@ -66,8 +68,8 @@ import { eligibleWorkSites, type WorkSite } from './workSites';
 import { coverFromShapes, rowCovers } from './cover';
 import { midgroundSilhouettes } from './midgroundSilhouettes';
 import { buildTerrainProfile } from './terrainProfile';
-import { bodyScaleOf, type HeldSpot } from './siteAndSpot';
-import { goHomePause, leavesOtherWay } from './stageCues';
+import { bodyScaleOf, heldSpot, planFromPark, slideRest, type Ground, type HeldSpot } from './siteAndSpot';
+import { goHomePause, leavesOtherWay, slideOutSpread } from './stageCues';
 import { robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
@@ -89,6 +91,8 @@ import {
   WAIT_RETRY_SECONDS,
   BEATS_PER_MEASURE,
   BACK_HOSTS_ENABLED,
+  EXIT_FADE_MIN_STEPS,
+  SLIDE_OUT_WAIT_SHARE,
 } from '../constants';
 
 // ========================================
@@ -803,11 +807,12 @@ function siteHolds(trace: LoopSimEvent[], end: number): { siteId: string; robotI
   return held;
 }
 
-/** Every leave's held spot over the time it is held: from its 'leaving' to the robot's next event, or `end`. */
+/** Every held spot over the time it is held: a leave's from its 'leaving', a slide out's from its 'emerging' (the event
+ *  carries the spot), to the robot's next event, or `end`. */
 function spotHolds(trace: LoopSimEvent[], end: number): { robotId: string; spot: HeldSpot; from: number; to: number }[] {
   const out: { robotId: string; spot: HeldSpot; from: number; to: number }[] = [];
   trace.forEach((e, i) => {
-    if (e.activity !== 'leaving') return;
+    if (!e.spot) return;
     const after = trace.slice(i + 1).find((o) => o.robotId === e.robotId);
     out.push({ robotId: e.robotId, spot: e.spot!, from: e.t, to: after?.t ?? end });
   });
@@ -839,7 +844,6 @@ function placedRun(actors: Actor[], x: number, y: number, bpm: number, seconds: 
   const noiseMap = simNoiseMap(x, y);
   const env = { bpm, worldKey: `${x}:${y}` };
   const start = buildSongSimRoster(noiseMap, env);
-  let song = start.song;
   const trace: LoopSimEvent[] = [];
   const result = runLoopSim({
     world: buildLoopWorld(actors, noiseMap),
@@ -849,11 +853,7 @@ function placedRun(actors: Actor[], x: number, y: number, bpm: number, seconds: 
     bpm,
     seconds,
     rand: alea(`loop-sim:${x}:${y}:${bpm}`),
-    step: (roster, measure) => {
-      const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
-      song = next.song;
-      return next.roster;
-    },
+    ...songLoopStep(start.song, env),
     trace: (e) => trace.push(e),
   });
   return { result, trace };
@@ -1012,13 +1012,14 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
 
     it("a site given up by a robot sent home mid-swim is ready at once (no cooldown) for the next robot out", () => {
       // r0 works at a (0 … 6), then swims 1200 px to b (6 … 16); Docked at 8 with its hold at 8, it stands where it is and
-      // gives b up. r1, out at 9, finds b ready (a rests 100 s).
+      // gives b up. r1's slide out, cued at 8 after r0 in roster order, finds b ready (a rests 100 s).
       const two = world([site('a', [VENT], { x: 100, y: 300 }), site('b', [VENT], { x: 1300, y: 300 })]);
-      const step = holds({ 8: { r0: [DockingState.Docked, 8] }, 9: { r1: [DockingState.Active] } });
+      const step = holds({ 8: { r0: [DockingState.Docked, 8], r1: [DockingState.Undocking, 9] }, 9: { r1: [DockingState.Active] } });
       const bodies = bodiesAt({ r0: parkFor({ x: 100, y: 300 }), r1: { x: 960, y: 1200 } });
       const { result, trace } = runScenario({ world: two, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)], bodies, step, cooldown: () => 100 });
       expect(timeline(trace, 'r0').slice(0, 4)).toEqual([['transit', 0], ['working', 0], ['transit', 6], ['powering-down', 8]]);
-      expect(eventsOf(trace, 'r1')[1]).toMatchObject({ t: 9, activity: 'transit', siteId: 'b', visible: true });
+      expect(eventsOf(trace, 'r1')[1]).toMatchObject({ t: 8, activity: 'emerging', visible: true });
+      expect(eventsOf(trace, 'r1')[2]).toMatchObject({ t: 9, activity: 'transit', siteId: 'b', visible: true });
       expect(result.stints).toBe(2);
     });
   });
@@ -1133,6 +1134,8 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       // The site rests 3 s from 6, so at 8 it bobs.
       expect(timeline(trace, 'r0').slice(0, 4)).toEqual([['transit', 0], ['working', 0], ['emerging', d], ['waiting', 8]]);
       expect(result.turnBacks).toBe(1);
+      expect(result.calledBackMidLeave).toBe(1);
+      expect(result.inViewAfterSeconds).toEqual([]);
     });
 
     it('called back mid-swim off: it stops where it is, its spot let go, emerging in place, and at Active decides from there', () => {
@@ -1148,39 +1151,254 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       expect(along).toBeCloseTo((6 - leaving.t) * SWIM_SPEED);
       expect(r0[4].t).toBeCloseTo(7);
       expect(result.turnBacks).toBe(1);
+      expect(result.calledBackMidLeave).toBe(1);
       expect(result.offstageWhileVisible).toBe(0);
+      expect(result.inViewAfterSeconds).toEqual([]);
     });
 
-    it('Active again while going home (no call back seen): it gives up going home and decides where it is', () => {
+    it('Active again while going home (no call back seen): it gives up going home and decides where it is, not called back', () => {
       const step = holds({ 2: { r0: [DockingState.Docked, 2] }, 3: { r0: [DockingState.Active] } });
       const { result, trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], step });
       expect(timeline(trace, 'r0')).toEqual([['waiting', 0], ['powering-down', 2], ['waiting', 3]]);
       expect(result.turnBacks).toBe(1);
+      expect(result.calledBackMidLeave).toBe(0);
+    });
+  });
+
+  // Roadmap 107 Task 26 (spec §1.6, §1.14 steps 1-3): the slide out in the Undocking bar, from behind cover toward the
+  // first site, its spread the cue's own draw; and the missed cue, an Active robot still 'offstage', over half a bar.
+  describe('runLoopSim — the slide out and the missed cue', () => {
+    /** 60 BPM: a measure is 4 s, so measure m lands at t = 4m. */
+    const BPM = 60;
+    const BAR = 4;
+    const a = site('a', [VENT], { x: 300, y: 300 });
+    const block = solid(400, 200, 600, 500);
+    const covered = world([a], [block]);
+    const HIDDEN_AT = { x: 900, y: 1200 };
+    const r0At = (position: Vec2) => ({ id: 'r0', ...BODY, position, layer: 'foreground' as const });
+    /** The slide out's spot toward `s` with nothing held, as the loop's planFromPark gives it. */
+    const slideSpot = (w: LoopSimWorld, s: WorkSite) =>
+      planFromPark({ sites: w.sites, siteState: new Map(), midground: [], cover: w.cover, spots: new Map(), now: () => 0, rand: () => 0, robots: [] } as Ground, r0At(HIDDEN_AT), s);
+    /** A draw key whose spread for r0's hold of 5 is well inside (0, 1) both ways, so each is seen. */
+    const SPREAD_LOCALE = Array.from({ length: 60 }, (_, i) => `slide-${i}`).find((id) => {
+      const s = slideOutSpread(id, 'r0', 5);
+      return s.wait > 0.3 && s.reach > 0.3;
+    })!;
+
+    it("slides out in its Undocking bar: the first site held and its job taken, from `hidden` on the cue, to the cue's spread's rest on the entrance, then to work", () => {
+      const step = holds({ 4: { r0: [DockingState.Undocking, 5] }, 5: { r0: [DockingState.Active] } });
+      const { result, trace } = runScenario({
+        world: covered, roster: [snap('r0', DockingState.Docked)], bodies: bodiesAt({ r0: HIDDEN_AT }), step, bpm: BPM, seconds: 40, localeId: SPREAD_LOCALE,
+      });
+      const found = slideSpot(covered, a);
+      const spread = slideOutSpread(SPREAD_LOCALE, 'r0', 5);
+      const run = BAR - spread.wait * SLIDE_OUT_WAIT_SHARE * BAR;
+      const park = parkFor(a.park);
+      const rest = slideRest(found.spot, park, spread.reach, run);
+      expect(found.spot.kind).toBe('cover');
+      expect(distance(rest, found.spot.short)).toBeGreaterThan(1); // the reach is seen
+      const [, emerging, transit, working] = eventsOf(trace, 'r0');
+      expect(emerging).toMatchObject({ t: 4 * BAR, activity: 'emerging', visible: true, position: found.spot.hidden, spot: heldSpot(found, 'foreground') });
+      expect(transit).toMatchObject({ activity: 'transit', siteId: 'a', job: VENT, visible: true });
+      expect(transit.t).toBeCloseTo(5 * BAR);
+      expect(transit.position.x).toBeCloseTo(rest.x, 6);
+      expect(transit.position.y).toBeCloseTo(rest.y, 6);
+      expect(working.t).toBeCloseTo(5 * BAR + distance(rest, park) / SWIM_SPEED);
+      expect(result.stints).toBe(1);
+      expect(result.lateEntrances).toBe(0);
+      expect(result.offstageWhileVisible).toBe(0);
     });
 
-    it('an offstage robot turning Active appears at its first site\'s park, in view, and works (until the slide out, Task 26)', () => {
-      const { result, trace } = runScenario({ world: one, roster: [snap('r0', DockingState.Docked)], step: scripted({ 5: { r0: DockingState.Active } }) });
-      expect(eventsOf(trace, 'r0')[1]).toMatchObject({ t: 5, activity: 'transit', siteId: 'a', visible: true, position: parkFor({ x: 300, y: 300 }) });
-      expect(eventsOf(trace, 'r0')[2]).toMatchObject({ t: 5, activity: 'working' });
+    it('still Undocking at the end of its slide (a hold built past it), it waits at its rest, emerging, and the Active sets it off from there', () => {
+      const step = holds({ 4: { r0: [DockingState.Undocking, 5] }, 7: { r0: [DockingState.Active] } });
+      const { trace } = runScenario({
+        world: covered, roster: [snap('r0', DockingState.Docked)], bodies: bodiesAt({ r0: HIDDEN_AT }), step, bpm: BPM, seconds: 40, localeId: SPREAD_LOCALE,
+      });
+      const r0 = eventsOf(trace, 'r0');
+      expect(r0.slice(0, 4).map((e) => [e.activity, e.t])).toEqual([['offstage', 0], ['emerging', 4 * BAR], ['transit', 7 * BAR], ['working', expect.any(Number)]]);
+      const spread = slideOutSpread(SPREAD_LOCALE, 'r0', 5);
+      const found = slideSpot(covered, a);
+      const rest = slideRest(found.spot, parkFor(a.park), spread.reach, BAR - spread.wait * SLIDE_OUT_WAIT_SHARE * BAR);
+      expect(r0[2].position.x).toBeCloseTo(rest.x, 6);
+      expect(r0[2].position.y).toBeCloseTo(rest.y, 6);
+    });
+
+    it('no ready site: it slides out toward the nearest site\'s park with nothing held, and at Active swims there and decides', () => {
+      // r0 works at a from 0, and a rests 100 s after; r1 is cued at 4 with a held, and at 8 swims to a's park and bobs.
+      const step = holds({ 1: { r1: [DockingState.Undocking, 2] }, 2: { r1: [DockingState.Active] } });
+      const roster = [snap('r0', DockingState.Active), snap('r1', DockingState.Docked)];
+      const { trace } = runScenario({
+        world: covered, roster, bodies: bodiesAt({ r0: parkFor(a.park), r1: HIDDEN_AT }), step, bpm: BPM, seconds: 40, cooldown: () => 100,
+      });
+      const r1 = eventsOf(trace, 'r1');
+      expect(r1.map((e) => e.activity)).toEqual(['offstage', 'emerging', 'transit', 'waiting']);
+      expect(r1[1].t).toBe(BAR);
+      expect(r1[2]).toMatchObject({ t: 2 * BAR, siteId: undefined });
+      expect(r1[3].position).toEqual(parkFor(a.park));
+      expect(siteHolds(trace, 40).filter((h) => h.robotId === 'r1')).toEqual([]);
+    });
+
+    it('a missed cue (Active with no Undocking bar seen): it slides out at once over half a bar, to just clear of its cover, and is counted', () => {
+      const half = (EXIT_FADE_MIN_STEPS * 60) / ONE_SECOND_MEASURES / 4;
+      expect(half).toBe(0.5);
+      const { result, trace } = runScenario({
+        world: covered, roster: [snap('r0', DockingState.Docked)], bodies: bodiesAt({ r0: HIDDEN_AT }), step: scripted({ 5: { r0: DockingState.Active } }),
+      });
+      const found = slideSpot(covered, a);
+      const [, emerging, transit] = eventsOf(trace, 'r0');
+      expect(emerging).toMatchObject({ t: 5, activity: 'emerging', visible: true, position: found.spot.hidden });
+      expect(transit).toMatchObject({ activity: 'transit', siteId: 'a', position: found.spot.short });
+      expect(transit.t).toBeCloseTo(5 + half);
+      expect(result.lateEntrances).toBe(1);
       expect(result.stints).toBe(1);
+      expect(result.offstageWhileVisible).toBe(0);
+    });
+
+    it('a world with no site: an Active robot still offstage stays hidden, and no missed cue is counted (nothing comes out)', () => {
+      const { result, trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Docked)], step: scripted({ 5: { r0: DockingState.Active } }) });
+      expect(eventsOf(trace, 'r0').map((e) => e.activity)).toEqual(['offstage']);
+      expect(result.lateEntrances).toBe(0);
+      expect(result.stints).toBe(0);
+    });
+
+    it('two robots cued on one bar hold their slide spots: the second does not take the first\'s cover', () => {
+      // A block that hides one robot's box and no more, beside two sites' parks.
+      const w = BOX.x1 - BOX.x0;
+      const h = BOX.y1 - BOX.y0;
+      const pair = world([site('p', [VENT], { x: 960, y: 760 }), site('q', [SURVEY], { x: 990, y: 760 })], [solid(900, 400, 900 + w + 6, 400 + h + 6)]);
+      const step = holds({ 1: { r0: [DockingState.Undocking, 2], r1: [DockingState.Undocking, 2] }, 2: { r0: [DockingState.Active], r1: [DockingState.Active] } });
+      const { trace } = runScenario({ world: pair, roster: [snap('r0', DockingState.Docked), snap('r1', DockingState.Docked)], step });
+      const [first, second] = ['r0', 'r1'].map((id) => eventsOf(trace, id).find((e) => e.activity === 'emerging')!.spot!);
+      expect(first.spot.kind).toBe('cover');
+      expect(second.spot.hidden).not.toEqual(first.spot.hidden);
+      expect(sharedSpots(trace, 12)).toEqual([]);
+    });
+  });
+
+  // Roadmap 107 Task 26 (spec §1.13 step 11): what the sim measures of each leave.
+  describe("runLoopSim — the leave's numbers", () => {
+    it('every leave has its seconds from silence (its bar line) to hidden, past the edge or behind cover; the edge leaves are counted', () => {
+      const step = holds({ 2: { r0: [DockingState.Docked, 2], r2: [DockingState.Docked, 2] }, 3: { r1: [DockingState.Docked, 3] } });
+      // r0 and r2 by the left edge, far from the block; r1 beside the block.
+      const bodies = bodiesAt({ r0: { x: 100, y: 500 }, r1: { x: 1400, y: 500 }, r2: { x: 100, y: 900 } });
+      const roster = ['r0', 'r1', 'r2'].map((id) => snap(id, DockingState.Active));
+      const { result, trace } = runScenario({ world: world([], [solid(1500, 400, 1700, 700)]), roster, bodies, step, seconds: 30 });
+      const hidden = (id: string) => eventsOf(trace, id).find((e) => e.activity === 'offstage')!.t;
+      const kind = (id: string) => eventsOf(trace, id).find((e) => e.activity === 'leaving')!.spot!.spot.kind;
+      expect([kind('r0'), kind('r1'), kind('r2')]).toEqual(['edge', 'cover', 'edge']);
+      expect(result.inViewAfterSeconds).toHaveLength(3);
+      expect(result.inViewAfterSeconds).toEqual(expect.arrayContaining([hidden('r0') - 2, hidden('r1') - 3, hidden('r2') - 2]));
+      expect(result.edgeLeaves).toBe(2);
+    });
+
+    it('counts a robot still in view when the next song\'s first note is heard: a break shorter than its leave', () => {
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] } });
+      const run = (songStart: number) =>
+        runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 400, y: 500 } }), step, seconds: 30, songStarts: (m) => m === songStart });
+      const { result, trace } = run(3);
+      // Its pause and its power-down alone outlast the one-second break.
+      expect(eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!.t).toBeGreaterThan(3);
+      expect(result.inViewAtNextSong).toBe(1);
+      expect(run(29).result.inViewAtNextSong).toBe(0);
+      expect(runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], step, seconds: 30 }).result.inViewAtNextSong).toBe(0);
+    });
+
+    it('the most robots hidden on one spot: two robots leaving one after the other behind a block that hides one', () => {
+      const w = BOX.x1 - BOX.x0;
+      const h = BOX.y1 - BOX.y0;
+      const block = world([], [solid(900, 400, 900 + w + 6, 400 + h + 6)]);
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] }, 12: { r1: [DockingState.Docked, 12] } });
+      const bodies = bodiesAt({ r0: { x: 900, y: 750 }, r1: { x: 900, y: 750 } });
+      const { result, trace } = runScenario({ world: block, roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], bodies, step, seconds: 30 });
+      const held = spotHolds(trace, 30);
+      expect(held).toHaveLength(2);
+      expect(held[0].to).toBeLessThan(held[1].from); // never held at once
+      expect(held[0].spot.spot.kind).toBe('cover');
+      expect(held[1].spot.spot.hidden).toEqual(held[0].spot.spot.hidden);
+      expect(result.mostOnOneSpot).toBe(2);
+    });
+
+    it('a robot sliding out leaves its spot: the most on one spot counts only robots hidden there', () => {
+      // r2 takes the only site (first in roster order), so r0 and r1 bob beside the block. r0 hides behind it, then
+      // slides out toward a's park (not ready: headed for it); r1 hides at the same spot afterwards, from the same place.
+      const w = BOX.x1 - BOX.x0;
+      const h = BOX.y1 - BOX.y0;
+      const block = world([site('a', [VENT], { x: 300, y: 300 })], [solid(900, 400, 900 + w + 6, 400 + h + 6)]);
+      const step = holds({
+        2: { r0: [DockingState.Docked, 2] },
+        10: { r0: [DockingState.Undocking, 11] },
+        11: { r0: [DockingState.Active] },
+        12: { r1: [DockingState.Docked, 12] },
+      });
+      const bodies = bodiesAt({ r2: parkFor({ x: 300, y: 300 }), r0: { x: 900, y: 750 }, r1: { x: 900, y: 750 } });
+      const roster = ['r2', 'r0', 'r1'].map((id) => snap(id, DockingState.Active));
+      const { result, trace } = runScenario({ world: block, roster, bodies, step, seconds: 30, cooldown: () => 100 });
+      const r0 = eventsOf(trace, 'r0').map((e) => e.activity);
+      expect(r0.slice(0, 5)).toEqual(['waiting', 'powering-down', 'leaving', 'offstage', 'emerging']);
+      const [first, second] = ['r0', 'r1'].map((id) => eventsOf(trace, id).find((e) => e.activity === 'leaving')!.spot!.spot);
+      expect(second.hidden).toEqual(first.hidden); // the same spot, r0 gone from it
+      expect(eventsOf(trace, 'r1').at(-1)!.activity).toBe('offstage');
+      expect(result.mostOnOneSpot).toBe(1);
     });
   });
 
   describe('runLoopSim — placed worlds', () => {
     const worlds = FEW_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
 
-    it('every leave carries a cover or edge spot, no two robots hold one cover spot at a time, and none is offstage in view', () => {
+    it('every leave carries a cover or edge spot, no two robots hold one cover spot at a time, and none is offstage in view, slide outs and all', () => {
       let leaves = 0;
+      let slides = 0;
       for (const { x, y, actors } of worlds) {
         const { result, trace } = placedRun(actors, x, y, 110, SIM_LOOP_SECONDS);
         const leaving = trace.filter((e) => e.activity === 'leaving');
         leaves += leaving.length;
+        slides += trace.filter((e) => e.activity === 'emerging' && e.spot).length;
         for (const e of leaving) expect(['cover', 'edge'], `${x}:${y}`).toContain(e.spot?.spot.kind);
         expect(sharedSpots(trace, SIM_LOOP_SECONDS), `${x}:${y}`).toEqual([]);
         expect(result.offstageWhileVisible, `${x}:${y}`).toBe(0);
       }
       expect(leaves).toBeGreaterThan(0);
+      expect(slides).toBeGreaterThan(0);
     }, 120_000);
+
+    it("the result's counts add up to the events: the leaves, their edge share, the call backs and the coming out", () => {
+      for (const { x, y, actors } of worlds) {
+        const { result, trace } = placedRun(actors, x, y, 110, SIM_LOOP_SECONDS);
+        const before = (i: number) => trace.slice(0, i).filter((o) => o.robotId === trace[i].robotId).at(-1);
+        const done = trace.flatMap((e, i) => (e.activity === 'offstage' && before(i)?.activity === 'leaving' ? [before(i)!] : []));
+        const emerged = trace.map((e, i) => [e, before(i)] as const).filter(([e]) => e.activity === 'emerging');
+        const startedOut = new Set(trace.filter((e) => e.t === 0 && e.activity !== 'offstage').map((e) => e.robotId)).size;
+        expect(result.inViewAfterSeconds, `${x}:${y}`).toHaveLength(done.length);
+        for (const s of result.inViewAfterSeconds) expect(s, `${x}:${y}`).toBeGreaterThan(0);
+        expect(result.edgeLeaves, `${x}:${y}`).toBe(done.filter((e) => e.spot!.spot.kind === 'edge').length);
+        // A robot called back while finishing its job and Active by its end decides with no 'emerging': at least the
+        // robots seen standing 'emerging', at most every going home given up.
+        expect(result.calledBackMidLeave, `${x}:${y}`).toBeGreaterThanOrEqual(emerged.filter(([, b]) => b?.activity !== 'offstage').length);
+        expect(result.calledBackMidLeave, `${x}:${y}`).toBeLessThanOrEqual(result.turnBacks);
+        expect(result.stints, `${x}:${y}`).toBe(startedOut + emerged.filter(([, b]) => b?.activity === 'offstage').length);
+        expect(result.lateEntrances, `${x}:${y}`).toBeLessThanOrEqual(result.stints);
+        expect(result.mostOnOneSpot, `${x}:${y}`).toBeGreaterThanOrEqual(done.length > 0 ? 1 : 0);
+      }
+    }, 120_000);
+  });
+
+  describe('songLoopStep', () => {
+    it("is the song sim's step, the song carried, and names each measure whose bar line begins a song", () => {
+      const env = { bpm: 110, worldKey: '40:-80' };
+      const [world] = runSongSim({ coords: [{ x: 40, y: -80 }], bpm: 110 });
+      const start = buildSongSimRoster(simNoiseMap(40, -80), env);
+      const { step, songStarts } = songLoopStep(start.song, env);
+      let roster: RobotLifecycleSnapshot[] = start.roster;
+      let starts = 0;
+      for (let m = 1; m < world.frames.length; m++) {
+        roster = step(roster, m);
+        const began = world.frames[m].song.songIndex > world.frames[m - 1].song.songIndex;
+        expect(songStarts(m), `measure ${m}`).toBe(began);
+        expect(roster.map((r) => r.docking)).toEqual(world.frames[m].docking);
+        if (began) starts++;
+      }
+      expect(starts).toBeGreaterThan(1);
+    });
   });
 
   describe('runLoopSim — purity', () => {
@@ -1264,6 +1482,25 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       });
     });
 
+    it("pools each world's leave numbers into the row: the seconds in view after silence as a spread, the counts summed, the most on one spot the most", () => {
+      const bpm = 110;
+      const [shipped] = COOLDOWN_CANDIDATES;
+      const { rows } = runReadinessSim({ worlds, seconds: 240, bpms: [bpm], candidates: [shipped] });
+      const results = worlds.map(({ x, y, actors }) => placedRun(actors, x, y, bpm, 240).result);
+      const sum = (f: (r: LoopSimResult) => number) => results.reduce((s, r) => s + f(r), 0);
+      const seconds = results.flatMap((r) => r.inViewAfterSeconds);
+      expect(seconds.length).toBeGreaterThan(0);
+      expect(rows[0]).toMatchObject({
+        inViewAfter: { median: percentile(seconds, 50), p90: percentile(seconds, 90), longest: Math.max(...seconds) },
+        leaves: seconds.length,
+        edgeLeaves: sum((r) => r.edgeLeaves),
+        inViewAtNextSong: sum((r) => r.inViewAtNextSong),
+        calledBackMidLeave: sum((r) => r.calledBackMidLeave),
+        lateEntrances: sum((r) => r.lateEntrances),
+        mostOnOneSpot: Math.max(...results.map((r) => r.mostOnOneSpot)),
+      });
+    }, 120_000);
+
     it('is deterministic and store-free once the worlds are placed', () => {
       const a = runReadinessSim({ worlds, seconds: 60 });
       const getState = vi.spyOn(useLocaleStore, 'getState');
@@ -1298,11 +1535,33 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
     }, 600_000);
   });
 
+  /** A readiness row for the report tests, its leave numbers as given. */
+  const readinessRow = (bpm: number, out: Partial<ReadinessRow> = {}): ReadinessRow => ({
+    label: 'c', bpm, meanWaitingShare: 0.05, p95WaitingShare: 0.12, longestWait: 14, p95Wait: 6, switchesPerStint: 1.5, turnBacks: 0,
+    offstageWhileVisible: 0, longestDockedVisible: 0, inViewAfter: { median: 0, p90: 0, longest: 0 }, leaves: 0, edgeLeaves: 0,
+    inViewAtNextSong: 0, calledBackMidLeave: 0, lateEntrances: 0, mostOnOneSpot: 0, ...out,
+  });
+
+  describe('formatOutOfSightReport', () => {
+    it('prints a row a tempo: seconds in view after silence, in view at the next song, called back, missed cues, the edge share, the most on one spot', () => {
+      const rows = [
+        readinessRow(20, { inViewAfter: { median: 3.14, p90: 5.2, longest: 9 }, leaves: 12, edgeLeaves: 3, inViewAtNextSong: 2, calledBackMidLeave: 1, mostOnOneSpot: 2 }),
+        readinessRow(110, { inViewAfter: { median: 2, p90: 4.06, longest: 6.5 }, leaves: 40, edgeLeaves: 10, lateEntrances: 4, mostOnOneSpot: 3 }),
+        readinessRow(200),
+      ];
+      expect(formatOutOfSightReport(rows).split('\n')).toEqual([
+        '| BPM | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |',
+        '|---|---|---|---|---|---|---|',
+        '| 20 | 3.1, 5.2, 9.0 | 2 | 1 | 0 | 25.0 % (3 of 12) | 2 |',
+        '| 110 | 2.0, 4.1, 6.5 | 0 | 0 | 4 | 25.0 % (10 of 40) | 3 |',
+        '| 200 | 0.0, 0.0, 0.0 | 0 | 0 | 0 | 0.0 % (0 of 0) | 0 |',
+      ]);
+    });
+  });
+
   describe('formatReadinessReport', () => {
     it('renders the overall table, then the worst seeds by waiting share', () => {
-      const rows: ReadinessRow[] = [
-        { label: 'c', bpm: 20, meanWaitingShare: 0.05, p95WaitingShare: 0.12, longestWait: 14, p95Wait: 6, switchesPerStint: 1.5, turnBacks: 0, offstageWhileVisible: 0, longestDockedVisible: 0 },
-      ];
+      const rows: ReadinessRow[] = [readinessRow(20)];
       const seeds: ReadinessSeedRow[] = [
         { label: 'c', bpm: 20, x: 0, y: 0, sites: 9, waitingShare: 0.01, longestWait: 2, switchesPerStint: 1, turnBacks: 0 },
         { label: 'c', bpm: 20, x: 40, y: -80, sites: 5, waitingShare: 0.2, longestWait: 14, switchesPerStint: 2, turnBacks: 0 },
