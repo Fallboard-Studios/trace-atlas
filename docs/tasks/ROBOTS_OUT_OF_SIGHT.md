@@ -3605,7 +3605,7 @@ then his look.
     everything else, and Gate 2a's `perf:trace` A/B decides its raster cost. `GLOW_BLUR`, `GLOW_SPREAD` and
     `GLOW_OPACITY` replace the layer constants. The existing tests still pass unmodified (theirs draw no glow).
 
-- [ ] **Task 27b: `usePowerMotion.ts` — the glow flickers out and on**
+- [x] **Task 27b: `usePowerMotion.ts` — the glow flickers out and on**
 
   **Description:** Spec §1.15 step 3. A pure, exported `glowFlicker(robotId, direction, seconds)` gives the glow's
   keyframes for a power window: up to `GLOW_FLICKERS` dips, each to a seeded low under `GLOW_FLICKER_LOW` and back,
@@ -3627,8 +3627,8 @@ then his look.
     register nothing, as before.
 
   **Acceptance criteria:**
-  - [ ] Only the glow flickers; the body's power-down and power-up are unchanged (the existing cases pass unmodified).
-  - [ ] Each robot has its own flicker, and the same robot flickers the same way each time.
+  - [x] Only the glow flickers; the body's power-down and power-up are unchanged (the existing cases pass unmodified).
+  - [x] Each robot has its own flicker, and the same robot flickers the same way each time.
 
   **Mutants:** the dips drawn with `Math.random`; the last step left before `seconds`; reduced motion ignored; four
   dips in one second; the flicker written on the body's light level.
@@ -3641,6 +3641,24 @@ then his look.
   `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** the glow flickers out and on; the body does not. `glowFlicker(robotId, direction, seconds)`
+  cuts the window into n + 1 equal slots, n up to `GLOW_FLICKERS` (3) with each slot at least
+  `GLOW_FLICKER_MIN_SECONDS` (0.12) long, and more than three only when the slots are half a second or longer, so no
+  second holds more than three; none in a window too short (a plain step to the target). A power-down stands lit
+  through the first n slots, one dip in each (lit, a seeded low under `GLOW_FLICKER_LOW` (0.3), lit), and goes out over
+  the last; a power-up is its mirror in time, on over the first slot, then the dips. Each dip's length (at most 0.8 of
+  its slot), place and depth come from `alea(\`${robotId}:glow-flicker:${direction}\`)`; the window's start is left
+  out, so the first step eases from where the glow stands. The handle writes `--gem-glow-power` beside the two body
+  levels in the same `power-${robotId}` timeline: the body's tween is as it was, the glow's steps run one after
+  another; under reduced motion the glow tweens with the body; `set` writes it at once.
+  - Found at review: a power-down over a dark or dim glow lit it to full in a few milliseconds before flickering it.
+    A power-down now flickers at the glow's level as it stands (its keyframes scaled by it), so a robot already dark
+    stays dark; a lit robot is unchanged. Not in spec §1.15 step 3's words; Gate 2a should know.
+  - The first build had `GLOW_FLICKER_LOW` 0.35 and `GLOW_FLICKER_MIN_SECONDS` 0.08; the review held them to the
+    spec's first cuts, 0.3 and 0.12.
+  - Mutants, each caught: the dips drawn with `Math.random`; the last step before `seconds`; reduced motion ignored;
+    four dips in one second; the flicker written on the body's light level.
 
 - [ ] **Task 27c: `useGlowPulse.ts` — the glow swells with the robot's own notes**
 

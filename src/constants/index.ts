@@ -757,6 +757,14 @@ export const GLOW_SPREAD = 1.5;
 export const GLOW_OPACITY = 0.8;
 export const GLOW_RECOLOUR_SECONDS = 0.6;
 
+/** The glow's flicker as a robot powers down or up (usePowerMotion's `glowFlicker`; docs/specs/ROBOTS_OUT_OF_SIGHT.md
+ *  §1.15 step 3): the most dips a power window holds (never more than three in any one second, WCAG 2.3.1); the level
+ *  every dip's seeded low stays under (the glow's power, 1 lit); and the shortest a dip may be, in seconds, so a short
+ *  window holds fewer dips and one too short for a dip holds none. Tuned at Gate 2a. */
+export const GLOW_FLICKERS = 3;
+export const GLOW_FLICKER_LOW = 0.3;
+export const GLOW_FLICKER_MIN_SECONDS = 0.12;
+
 /** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
  *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
  *  leaving together leaves one by one. Tuned at Gate 1. */
