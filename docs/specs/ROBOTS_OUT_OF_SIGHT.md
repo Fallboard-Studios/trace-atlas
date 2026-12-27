@@ -19,6 +19,9 @@ recommendation of §7.2 taken ("Approved, go with your recommendations") and the
 **Amended 2026-12-26 at Checkpoint B (§1.13, Crawford's rulings): a robot leaves after the music, not on its last bar.**
 It sings its last note, finishes its job, powers down and swims behind cover or past the edge. §1.13 replaces the
 leaving half of §1.2, §1.4, §1.5 steps 1 and 2, the dock's silence in §1.7, and §1.8's moment; each says so at its top.
+**Amended 2026-12-26 before Checkpoint B2 (§1.14, Crawford's rulings): spread out.** A group's slides out start at
+seeded moments of the Undocking bar and end at seeded distances toward their first sites, still heard together on the
+bar line; a leaving robot sometimes takes the cover the other way from the nearest.
 
 **Where the facts come from.** Everything marked **(code)** was read in the repo on 2026-12-24 at `main` = PR #716
 (`de4ee2bf`) while writing this spec. The idea file's figures (121 worlds, swim times, overlaps) were measured in a
@@ -530,6 +533,66 @@ Seeded draws use `Alea` keys of their own, so no other draw moves.
 **The gate** (amends §5.4). A large company leaving at once reads as a shift ending, one by one, with no line-up; the
 power-down reads at 40 and 160 BPM; the mix of faded and played-out exits sounds right (`EXIT_FADE_ODDS` tuned); the
 slide out's lights are full on the first note; nothing pops.
+
+### 1.14 Spread out: entrances staggered, distances varied (amended 2026-12-26)
+
+**Why.** Before Checkpoint B2 Crawford asked whether entrances and exits could be staggered when several robots move
+at once. Exits already were (§1.13's pause). Entrances were not: every robot of a group got its cue on one tick of its
+Undocking bar, slid out over the whole bar and stopped just clear of its cover, so a group started together, arrived
+together and lined up along the buildings' edges. His rulings the same day: stagger the entrances **in the picture
+only**, every robot still first heard on the entrance's bar line ("A"); and vary the distances between the robots and
+their destinations, **coming back and leaving**.
+
+**What a viewer meets.** A group coming back starts to slide out at different moments of its Undocking bar, and each
+robot slides out its own distance: some stop just clear of their building, some come most of the way to their first
+job site. Each is lit on its first note, as before, and that note is still on the group's bar line. A group leaving
+powers down one by one as §1.13 built it; now some of them swim to a building the other way from the nearest one, so
+they do not all make for the same cover.
+
+1. **The slide out's draws** (`stageCues.ts`). The cue that sends an `'offstage'` Undocking robot its slide out also
+   draws two fractions, in order, from `Alea(\`${localeId}:slide-out:${robotId}:${hold}\`)`: `wait`, then `reach`,
+   each in [0, 1). It passes them to `emergeOnBar(robotId, seconds, spread)`, `spread = { wait, reach }`. The loop
+   draws nothing. A robot called back mid-leave (§1.13 step 6), the missed cue and adopt have no slide and take no
+   spread.
+2. **The slide's start** (`workLoop.ts`'s `slideOut`). The body is set dark and shown at `hidden` at once, as now
+   (behind cover or past the edge, so nothing shows). The slide waits `wait × SLIDE_OUT_WAIT_SHARE × seconds`
+   (`SLIDE_OUT_WAIT_SHARE` 0.5), then runs over what is left of `seconds`. The power-up still ends on the entrance as
+   heard: over the slide's last `POWER_UP_SECONDS`, or over the whole of the slide's run if that is shorter. A share of
+   the bar, not a number of seconds, so a 200 BPM bar (1.2 s) keeps a slide. The robot is `'emerging'` from the cue
+   on, as now.
+3. **The slide's length** (`siteAndSpot.ts`, a pure function the loop and the sim share). The slide ends at `rest` in
+   place of `short`: the point on the line from `short` toward the site's park (`planFromPark`'s `from`) at
+   `reach × SLIDE_OUT_REACH_MAX` of the way (`SLIDE_OUT_REACH_MAX` 0.6). It is pulled back along that line so the slide
+   is never faster than a swim: the run past `short` is at most `max(0, run seconds × SWIM_SPEED − |short − hidden|)`,
+   so a slide that today already outpaces a swim (a short bar) keeps `short`. When `short` is the park, `rest` is
+   `short`. The nearest site's park when no site is ready (§7.2 Q4), the same. The held spot is the `hidden` box, as
+   now, let go at the slide's end. At `rest` the robot goes on as from `short` today: Active, it sets off to its site;
+   still Undocking, it waits there, `'emerging'`. The line is not checked against cover past `short`, as no swim is.
+4. **The leave's other way** (`cover.ts`'s `findHideSpot`, an optional `otherWay` flag; `siteAndSpot.ts`'s
+   `searchFrom` passes it). The cue draws `Alea(\`${localeId}:leave-way:${robotId}:${hold}\`)() <
+   LEAVE_OTHER_WAY_ODDS` (0.3) beside the pause and passes it as `goHome(robotId, seconds, pause, otherWay)`; the loop
+   hands it to the swim off's search. The edge and the nearest cover are chosen between as today (§1.3). When cover
+   wins and `otherWay` is set, the search goes on to `LEAVE_OTHER_WAY_REACH` (2) times the nearest cover's distance and
+   takes the nearest hit clear of `taken` whose offset from `from` points the other way from the nearest's (their dot
+   product under 0), with its own `short`. With none in reach, or the nearest at distance 0 (no direction), it takes
+   the nearest, as today. "The other way" keeps the swim from passing behind the nearest building on its way. The edge
+   is never the other way, and the slide out's search (`planFromPark`) never passes the flag. Adopt's going home at
+   once (§1.13 step 9) passes no flag.
+5. **The cost.** The other way's search walks up to `LEAVE_OTHER_WAY_REACH`² times today's rings and keeps two
+   bests in one walk. It runs in the power-down's GSAP callback, one robot at a time (the pauses spread them), not in
+   the cue's transport callback. The plan times it at 4× CPU throttle, as Task 17c did, before it is wired.
+
+**Constants** (each one name, tuned at the gate): `SLIDE_OUT_WAIT_SHARE` 0.5, `SLIDE_OUT_REACH_MAX` 0.6,
+`LEAVE_OTHER_WAY_ODDS` 0.3, `LEAVE_OTHER_WAY_REACH` 2.
+
+**Boundaries.** The draws are the cue's, with `Alea` keys of their own, so no other draw moves; the loop stays free of
+seeds. The slide is still one `'world'` timeline keyed `slide-${robotId}`, its wait inside it, so stop, adopt and
+`standStill` kill it as before. An Undocking robot adopted during its wait stands at `hidden`, behind its cover, and
+decides from there at `'active'` (§1.6's adopt, Task 23a, unchanged).
+
+**The gate** (adds to §1.13's). A group coming back does not start together, and does not line up along the
+buildings; at 160 BPM no slide darts; every robot is lit on its first note; a group leaving does not all make for
+one building.
 
 ---
 

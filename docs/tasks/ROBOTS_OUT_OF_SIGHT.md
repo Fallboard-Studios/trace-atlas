@@ -2696,6 +2696,141 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   file passed); the known `onTaskUpdate` worker timeout. `build:types` clean; lint 0 errors, the 4 known warnings.
   Review: APPROVE, nits only (the scope notes above, taken into this line).
 
+### Phase 7d: Spread out (ruled 2026-12-26, spec §1.14)
+
+Crawford asked whether entrances and exits could be staggered when several robots move at once. Exits already were
+(§1.13's pause); entrances were not: a group slid out over one whole Undocking bar and stopped just clear of its
+cover. His rulings: stagger the entrances in the picture only, every robot still first heard on the bar line; and vary
+the distances between the robots and their destinations, coming back and leaving. Spec §1.14 is the rule. The order:
+the slide's wait, then its length, then the other way's search on its own (pure, timed), then the wire that uses it.
+
+- [ ] **Task 24o: `stageCues.ts`, `workLoop.ts` — the slide out waits its turn**
+
+  **Description:** Spec §1.14 steps 1 and 2. The cue draws `wait` then `reach` from
+  `Alea(\`${localeId}:slide-out:${robotId}:${hold}\`)` for an `'offstage'` Undocking robot and passes
+  `emergeOnBar(robotId, seconds, { wait, reach })`; the called-back branch passes nothing it reads. `slideOut` shows
+  the body dark at `hidden` at once, as now, and its `slide-${id}` timeline holds there for `wait ×
+  SLIDE_OUT_WAIT_SHARE × seconds` before the slide runs over the rest. The power-up ends on the entrance as heard,
+  over the run's last `POWER_UP_SECONDS` or the whole run if shorter. `reach` is carried but unused until Task 24p.
+  The draw is one exported function, so the sim (Task 26) calls the same one. `SLIDE_OUT_WAIT_SHARE` (0.5) and
+  `SLIDE_OUT_REACH_MAX` (0.6) join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: the cue passes the spread its key draws; two robots on one hold draw apart; a
+    called-back robot and a second tick send nothing new.
+  - `src/systems/workLoop.test.ts`: with `wait` 0.5 and a 2 s slide the body stays at `hidden` until 0.5 s, then
+    reaches `short` at 2 s; `wait` 0 is today's slide; the power handle's `up` ends at 2 s in both, and over the whole
+    run when the run is under `POWER_UP_SECONDS`; `stopWorkLoop` and adopt during the wait kill the slide, and adopt
+    leaves the robot at `hidden`.
+
+  **Acceptance criteria:**
+  - [ ] The entrance is heard on the bar line whatever the wait (the slide's end and the power-up's end both at
+        `seconds`).
+  - [ ] The loop draws nothing.
+
+  **Mutants:** the wait taken in seconds, not a share of the bar; the power-up from the slide's start after the wait;
+  the slide's run left at `seconds`, so it ends late.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 24n.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/workLoop.ts`,
+  `src/systems/workLoop.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 24p: `siteAndSpot.ts`, `workLoop.ts` — the slide out's own length**
+
+  **Description:** Spec §1.14 step 3. A pure `slideRest(spot, park, reach, runSeconds)` in `siteAndSpot.ts`: the point
+  `reach × SLIDE_OUT_REACH_MAX` of the way from `short` toward `park`, pulled back so the run past `short` is at most
+  `max(0, runSeconds × SWIM_SPEED − |short − hidden|)`. `slideOut` slides `hidden` → `rest` and ends there; its end
+  (`endSlideOut`) carries on from `rest` as it did from `short`. No ready site: the same toward the nearest site's
+  park.
+
+  **Proof:** RED test —
+  - `src/systems/siteAndSpot.test.ts`: `reach` 0 is `short`; `reach` 1 with time to spare is 0.6 of the way to the
+    park; a short run caps the distance so the slide's speed is `SWIM_SPEED`; a slide already faster than a swim keeps
+    `short`; `short` at the park gives `short`.
+  - `src/systems/workLoop.test.ts`: the body ends the slide at `rest`, written there; Active by then it sets off to its
+    site from `rest`; the no-ready-site slide ends toward the nearest park.
+
+  **Acceptance criteria:**
+  - [ ] No slide out is faster than `SWIM_SPEED` unless today's `hidden` → `short` already was.
+  - [ ] The loop and the sim (Task 26) can call the same function.
+
+  **Mutants:** the cap left out; the line taken toward the site's centre, not its park; `rest` measured from `hidden`.
+
+  **Verification:** `npx vitest run src/systems/siteAndSpot.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts`
+
+  **Dependencies:** Task 24o.
+
+  **Files:** `src/systems/siteAndSpot.ts`, `src/systems/siteAndSpot.test.ts`, `src/systems/workLoop.ts`,
+  `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 24q: `cover.ts` — `findHideSpot`'s other way, and its cost at 4× CPU throttle**
+
+  **Description:** Spec §1.14 steps 4 and 5. `findHideSpot` takes an optional `otherWay` (default false). With it set
+  and cover winning over the edge as today, one ring walk goes on to `LEAVE_OTHER_WAY_REACH` × the nearest hit's
+  distance, keeping the nearest hit and the nearest hit whose offset from `from` has a negative dot product with the
+  nearest's; it returns the second, with its own `short`, when there is one, else the nearest. Unset, the search is
+  today's, ring for ring. Then time it, by Task 17c's probe method (page-side import on the dev server, CDP at 4× CPU
+  throttle; the method is in Task 17d's Done note): the swim off's search from every work site's park, both rows, on
+  the dense and sparse worlds 17c used, with and without the flag. The numbers go under Results. **If any search with
+  the flag is over 100 ms at 4×, stop and ask before Task 24r.** `LEAVE_OTHER_WAY_ODDS` (0.3) and
+  `LEAVE_OTHER_WAY_REACH` (2) join `constants/index.ts`.
+
+  **Proof:** RED test — `src/systems/cover.test.ts`, on hand-built masks: cover on both sides, the flag takes the far
+  side's; the far side beyond the reach, the nearest; nothing the other way, the nearest; the other way's spot taken,
+  the next clear one the other way or the nearest; the edge winning, the edge with or without the flag; `from` already
+  hidden, the nearest; without the flag, the same result as today on every existing case.
+
+  **Acceptance criteria:**
+  - [ ] One walk, not two searches.
+  - [ ] The 4× numbers recorded, with the worst search named.
+
+  **Mutants:** the dot product's sign flipped (the same way, farther); the reach not applied; the flag swapping the
+  edge for cover.
+
+  **Verification:** `npx vitest run src/systems/cover.test.ts`, and the probe.
+
+  **Dependencies:** none in Phase 7d (pure); after Task 24p in the order.
+
+  **Files:** `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`, this file's Results
+
+  **Estimated scope:** M
+
+- [ ] **Task 24r: `stageCues.ts`, `workLoop.ts`, `siteAndSpot.ts` — a leaving robot sometimes goes the other way**
+
+  **Description:** Spec §1.14 step 4. The cue draws `Alea(\`${localeId}:leave-way:${robotId}:${hold}\`)() <
+  LEAVE_OTHER_WAY_ODDS` beside the pause, from one exported function, and calls `goHome(robotId, seconds, pause,
+  otherWay)`. The loop keeps it on the robot's `Homeward` and hands it to `searchFrom` at the swim off, which passes it
+  to `findHideSpot`. Adopt's going home at once passes false. `planFromPark` never passes it.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: the cue passes the flag its key draws, once per hold.
+  - `src/systems/workLoop.test.ts`: in a world with cover on both sides of a robot, `otherWay` true swims to the far
+    side's spot and holds it; false swims to the nearest; adopt's going home swims to the nearest.
+
+  **Acceptance criteria:**
+  - [ ] The loop draws nothing; the flag reaches the search only through `goHome`.
+
+  **Mutants:** the flag dropped between `goHome` and the search; the slide out's search given the flag.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/siteAndSpot.test.ts`
+
+  **Dependencies:** Task 24q, and its numbers under 100 ms (or his word).
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/workLoop.ts`,
+  `src/systems/workLoop.test.ts`, `src/systems/siteAndSpot.ts`
+
+  **Estimated scope:** S
+
 ### Checkpoint B2: leaving after the music
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] In the dev server with `?debug`:
@@ -2705,14 +2840,17 @@ the camera and adopt. The old code is deleted last, once nothing reaches it.
   - No robot visible while `'offstage'`.
   - A robot silent from its dock and while Undocking (the Deck's "n of m", its mode light dark) until its entrance
     (spec §5.3, §1.13).
-- [ ] `/checkpoint-review` of Tasks 24g to 24n in a fresh session.
+  - A group coming back starts its slides apart and stops at different distances from its buildings (spec §1.14).
+- [ ] `/checkpoint-review` of Tasks 24g to 24r in a fresh session.
 
 ### GATE 1: a first look — STOP, Crawford's eye
 The stations are still drawn (nobody uses them) and the words are still the old ones; both go in Slice C. He watches
 one song ending and one song start on desktop, at about 40 and 160 BPM, and a large company leaving at once. He says
 whether the leave reads as a shift ending (one by one, no line-up), whether the power-down reads, whether the mix of
 faded and played-out exits sounds right, whether the slide out's lights are full on the first note, and whether
-anything pops (spec §1.13's gate). The four constants are tuned here. Anything he asks for is written as a new task
+anything pops (spec §1.13's gate). He also watches a group come back and a group leave for the spread (spec §1.14's
+gate: no start together, no line-up along the buildings, no slide darting at 160 BPM, not all making for one
+building). §1.13's four constants and §1.14's four are tuned here. Anything he asks for is written as a new task
 before Slice C. Then his PR.
 
 ---
@@ -2741,6 +2879,9 @@ before Slice C. Then his PR.
   before `'powering-down'`". Mutants: the sim leaving at recall; the spots not held; the pause left out; a robot counted
   `'offstage'` before its swim ends. The first acceptance criterion reads: the sim's leave is §1.13 step 3's, its
   pause from the cue's function, with no copy.
+
+  **Amended 2026-12-26 (spec §1.14, Task 24r):** the sim's swim off takes the other way by the cue's own draw (one
+  exported function), as the loop does.
 
   **Amended 2026-12-25 (Checkpoint B's review, Consider 2):** the decisions are `recallDecision.ts`'s (Task 24a), not a
   copy of spec §1.4.
@@ -2799,6 +2940,9 @@ before Slice C. Then his PR.
   next song, called back mid-leave, missed cues, the edge share, the most on one spot. The trip seconds stay as part
   of the seconds in view. Proof: every leave has its seconds recorded; the counts add up to the events; a world whose
   break is shorter than a leave counts a robot in view at the next song.
+
+  **Amended 2026-12-26 (spec §1.14, Tasks 24o and 24p):** the sim's slide out takes the cue's spread (its `wait` and
+  `reach`, from the same exported draw) and ends at `slideRest`'s point, so its robots come out where the loop's do.
 
   **Amended 2026-12-25 (Checkpoint B's review, Consider 2):** the first site and the spot are chosen as the loop's
   `slideOut` chooses them (a ready site by `chooseAmong`, else the nearest site's park, then `planFromPark`). That
