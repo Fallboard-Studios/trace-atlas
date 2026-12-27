@@ -124,6 +124,8 @@ Slice B  Tasks 8, 9 (activity renames) ─ Task 10 (fade renames, stageCues)    
 
 Slice C  Task 25 (sim: leaving) ─ Task 26 (sim: coming back, the result) ─ Task 27 (harness + run) ─ GATE 2 (numbers)
               │
+         Task 27a (the glow drawn) ─ Task 27b (the flicker) ─ GATE 2a (the glow's look)   (ruled 2026-12-27, §1.15)
+              │
          Task 28 (scene) ─ Task 29 (stations deleted) ─ Task 30 (halo waves deleted) ─ Task 31 (perf scripts)
               │
          Task 32 (lone-spawn + comments sweep) ─ Task 33 (words) ─ GATE 3 (his eye, §5.4)
@@ -3522,6 +3524,95 @@ their way out. At 110 and 200 BPM the break (`gapBars`: 2 bars, 4.4 s; 4 bars, 4
 leave (7.4 s, 6.1 s); at 20 BPM it is 24 s, past the longest leave (21.3 s). Robots the new song needs are called back
 in the break (the called back mid-leave column) and are not counted.
 
+### Phase 8a: The glow (ruled 2026-12-27, spec §1.15)
+
+At Gate 2 Crawford asked for a little glow behind each robot in its company's colour, flickering a few times as the
+robot powers up and down. His answers: build it now, before the stations go; a freelancer glows in its identity
+colour; only the glow flickers; the world body only. Spec §1.15 is the rule. The order: the light drawn and coloured,
+then the flicker in the power handle, then his look.
+
+- [ ] **Task 27a: `RobotGem.tsx`, `RobotBody.tsx` — the glow drawn, in its company's colour**
+
+  **Description:** Spec §1.15 steps 1 and 2. `RobotGem` takes an optional `glow` (`{ color, gradientId }`) and, given
+  one, draws `g.gem__glow` as the first child of `g.gem`: a `<radialGradient>` (the colour at `GLOW_OPACITY` at the
+  centre to transparent at the edge, its stops' colour as a style with a `GLOW_RECOLOUR_SECONDS` transition) and a
+  circle at the canvas centre, radius `GLOW_RADIUS_SHARE × GEM_CANVAS_H`, filled by it. The group's opacity is the
+  battery dim times `var(--gem-glow-power, 1)`. `RobotBody` passes `glow` for the world body only (`motion ===
+  'world'`): the company's colour, else `identityColor`, else the fallback, and a gradient id per robot. No SVG filter.
+  `GLOW_OPACITY`, `GLOW_RADIUS_SHARE` and `GLOW_RECOLOUR_SECONDS` join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/RobotGem.test.tsx`: with `glow`, `g.gem__glow` is the first child of `g.gem`, before
+    the backing; its circle is filled by its own gradient, whose stops carry the colour; without `glow`, none; no
+    `filter` anywhere in the glow.
+  - `src/components/robot/RobotBody.test.tsx`: a company member's
+    world body glows in the company's colour; a freelancer's in its `identityColor`; the avatar and a card draw no
+    glow; a low battery lowers the glow's opacity; a robot moved to another company re-renders with the new colour.
+
+  **Acceptance criteria:**
+  - [ ] The glow sits behind the body and only in the world.
+  - [ ] Nothing about the body's geometry, colour or dials changes (the existing RobotGem and RobotBody tests pass
+        unmodified).
+
+  **Mutants:** the glow drawn after the backing; the identity colour used for a company member; the glow drawn in the
+  avatar; the battery dim left out of its opacity.
+
+  **Verification:** `npx vitest run src/components/robot`
+
+  **Dependencies:** Task 27 (order only).
+
+  **Files:** `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 27b: `usePowerMotion.ts` — the glow flickers out and on**
+
+  **Description:** Spec §1.15 step 3. A pure, exported `glowFlicker(robotId, direction, seconds)` gives the glow's
+  keyframes for a power window: up to `GLOW_FLICKERS` dips, each to a seeded low under `GLOW_FLICKER_LOW` and back,
+  drawn from `Alea(\`${robotId}:glow-flicker:${direction}\`)`, then the last step to the target at `seconds`; never
+  more than three dips in any one second, none shorter than `GLOW_FLICKER_MIN_SECONDS`, none at all in a window too
+  short for one. The power handle writes a third level, `--gem-glow-power` (`POWER_GLOW_VAR`), on the root in the same
+  `power-${robotId}` timeline: `down` and `up` run the flicker beside the body's tween; under reduced motion the glow
+  tweens with the body, no dips; `set` writes it at once. `GLOW_FLICKERS`, `GLOW_FLICKER_LOW` and
+  `GLOW_FLICKER_MIN_SECONDS` join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/usePowerMotion.test.tsx`, `glowFlicker`: three dips in a 1 s window; fewer in a short
+    one and none under `GLOW_FLICKER_MIN_SECONDS`; no one-second span holds more than three; it ends on the target at
+    exactly `seconds`; every low is under `GLOW_FLICKER_LOW`; the same robot and direction deep-equal, two robots
+    apart, down and up apart.
+  - The hook, real GSAP: `down(1)` writes `--gem-glow-power` dipping and rising before it ends at 0 at 1 s, while the
+    two body levels fall smoothly as before; `up` mirrors it to 1; reduced motion never rises on the way down; `set`
+    writes the glow at once; a `down` over an `up` mid-flicker starts from where the glow stands; the avatar and cards
+    register nothing, as before.
+
+  **Acceptance criteria:**
+  - [ ] Only the glow flickers; the body's power-down and power-up are unchanged (the existing cases pass unmodified).
+  - [ ] Each robot has its own flicker, and the same robot flickers the same way each time.
+
+  **Mutants:** the dips drawn with `Math.random`; the last step left before `seconds`; reduced motion ignored; four
+  dips in one second; the flicker written on the body's light level.
+
+  **Verification:** `npx vitest run src/components/robot src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 27a.
+
+  **Files:** `src/components/robot/gem/usePowerMotion.ts`, `src/components/robot/gem/usePowerMotion.test.tsx`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+### GATE 2a: the glow's look — STOP, Crawford's eye
+- [ ] `npm test` and `npm run build` pass.
+- [ ] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
+      A/B), and reports the raster time here.
+- [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little and in the
+      company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
+      glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
+      company re-colours without a pop. The six constants are tuned here. Anything he asks for is a new task here,
+      before Phase 9.
+
 ### Phase 9: What goes
 
 - [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
@@ -3587,6 +3678,9 @@ in the break (the called back mid-leave column) and are not counted.
   halo was its only reader); `robotMotionRegistry.ts`'s arc decorator (`registerArcDecorator`, `getArcDecorator`,
   `deleteArcDecorator`). Their tests' halo cases go. The selection glow (`--halo` on `Robot.tsx`, `OceanScene.css`)
   is a different thing and stays. The job decor files' "as haloWaves.ts" comments are reworded.
+
+  **Amended 2026-12-27 (spec §1.15):** the glow (Tasks 27a, 27b) stays: `RobotGem`'s `glow` prop and `g.gem__glow`,
+  and `RobotBody`'s company-colour selector, which the glow and the note cloud read. Only the halo's own pieces go.
 
   **Proof:** Read — a deletion. Then a Look: a robot in the world, the avatar and a card look as they did at rest
   (the halo layer drew nothing at rest), and a selected robot still wears its glow.
@@ -3733,6 +3827,10 @@ looked at again before the docs.
   placement goes; a section on the cover a robot hides behind (the two rows' tables, what counts as solid, the
   mask, `findHideSpot`, `COVER_CELL`, `COVER_STEP`, `EDGE_PREFERENCE`). ROBOT_DESIGN: the halo section goes.
 
+  **Amended 2026-12-27 (spec §1.15):** ROBOT_DESIGN gains a section on the glow: the light behind the world body in its
+  company's colour (its identity colour for a freelancer), its gradient and opacity, the flicker in the power handle
+  (`glowFlicker`, the three-a-second cap, reduced motion), and the constants as tuned at Gate 2a.
+
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
@@ -3783,6 +3881,9 @@ looked at again before the docs.
   becomes three lines and the guardrail, and the acceptance criterion counts four. This task stays a STOP for his
   wording. Task 24h builds the power-down first: his ruling ("Battery dim, full", 2026-12-26) allows it, and the
   guardrail's wording follows here.
+
+  **Amended 2026-12-27 (spec §1.15):** the guardrail's change also names the glow, with the wording proposed in spec
+  §1.15, after the power-down sentence. Tasks 27a and 27b build it first, at his request; the wording follows here.
 
   **Proof:** Read — Crawford's, of the three lines.
 
