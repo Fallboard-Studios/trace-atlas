@@ -751,10 +751,11 @@ export const POWER_UP_SECONDS = 1;
  *  fixed body's own outline, filled, stroked and blurred behind it: the Gaussian blur's standard deviation and how far
  *  the stroke pushes the shape past the body's edge before the blur, both in gem canvas units (the body is about 36
  *  tall, with about 16 to spare above and below); the shape's opacity; and the seconds its colour eases over when the
- *  robot's company or the company's colour changes. Tuned at Gate 2a. */
-export const GLOW_BLUR = 3;
-export const GLOW_SPREAD = 1.5;
-export const GLOW_OPACITY = 0.8;
+ *  robot's company or the company's colour changes. Tuned at Gate 2a (2026-12-27, Crawford: "20% larger and 20%
+ *  darker": the blur and the spread × 1.2 from 3 and 1.5, the opacity × 0.8 from 0.8). */
+export const GLOW_BLUR = 3.6;
+export const GLOW_SPREAD = 1.8;
+export const GLOW_OPACITY = 0.64;
 export const GLOW_RECOLOUR_SECONDS = 0.6;
 
 /** The glow's flicker as a robot powers down or up (usePowerMotion's `glowFlicker`; docs/specs/ROBOTS_OUT_OF_SIGHT.md

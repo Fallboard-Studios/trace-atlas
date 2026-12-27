@@ -3799,6 +3799,9 @@ then his look.
       company re-colours without a pop; the note lights show every note at both tempos, the two taking turns,
       without reading as a strobe, and the lights at rest look right at the floor. The ten constants are tuned here.
       Anything he asks for is a new task here, before Phase 9.
+  - Tuned 2026-12-27 (ahead of the gate, his look): "make the glow 20% larger and 20% darker": `GLOW_BLUR` 3 → 3.6
+    and `GLOW_SPREAD` 1.5 → 1.8 (the reach × 1.2; the spread plus three blur widths, 12.6 units, still fits the
+    canvas's spare 16, as the filter-region test holds), `GLOW_OPACITY` 0.8 → 0.64 (the colour kept: it is identity).
 
 ### Phase 9: What goes
 
