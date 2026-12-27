@@ -2758,7 +2758,7 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   Ran: the Verification files, 334 passed; `build:types` clean; lint 0 errors, the 4 known warnings. Review: APPROVE
   twice, nits only (the header comment re-wrapped; the sim's import, noted above).
 
-- [ ] **Task 24p: `siteAndSpot.ts`, `workLoop.ts` — the slide out's own length**
+- [x] **Task 24p: `siteAndSpot.ts`, `workLoop.ts` — the slide out's own length**
 
   **Description:** Spec §1.14 step 3. A pure `slideRest(spot, park, reach, runSeconds)` in `siteAndSpot.ts`: the point
   `reach × SLIDE_OUT_REACH_MAX` of the way from `short` toward `park`, pulled back so the run past `short` is at most
@@ -2774,8 +2774,8 @@ the slide's wait, then its length, then the other way's search on its own (pure,
     site from `rest`; the no-ready-site slide ends toward the nearest park.
 
   **Acceptance criteria:**
-  - [ ] No slide out is faster than `SWIM_SPEED` unless today's `hidden` → `short` already was.
-  - [ ] The loop and the sim (Task 26) can call the same function.
+  - [x] No slide out is faster than `SWIM_SPEED` unless today's `hidden` → `short` already was.
+  - [x] The loop and the sim (Task 26) can call the same function.
 
   **Mutants:** the cap left out; the line taken toward the site's centre, not its park; `rest` measured from `hidden`.
 
@@ -2788,6 +2788,24 @@ the slide's wait, then its length, then the other way's search on its own (pure,
   `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-26):** `siteAndSpot.ts` exports a pure `slideRest(spot, park, reach, runSeconds)`: from `short`
+  toward `park`, `reach × SLIDE_OUT_REACH_MAX` of the way, the distance past `short` capped at `max(0, runSeconds ×
+  SWIM_SPEED − |short − hidden|)`; nothing past `short` (no reach, the cap at 0, or `short` at the park) gives `short`.
+  `slideOut` works out `rest` from the spot, `parkOf(robot, site)` (the nearest site's park when none is ready) and the
+  run after the wait, tweens `hidden` → `rest`, and `endSlideOut` writes `rest` and sets off from there. The missed cue
+  (`NO_SPREAD`) keeps `short`. New `siteAndSpot.test.ts`: reach 0, reach 1 and 0.5 with time to spare (worked out from
+  the constant, so it can be tuned), a short run at exactly `SWIM_SPEED`, the cap along the park's line, a slide already
+  faster or exactly as fast as a swim, and `short` at the park. New `workLoop.test.ts` cases: the slide ends at `rest`
+  on sine.out and writes it; a fast bar whose run after the wait is too short keeps `short`; Active by then, the swim
+  sets off from `rest`; the no-ready-site slide ends toward the park. Mutants: the cap left out (4 failed), the line
+  toward the site's centre (3), `rest` measured from `hidden` (4; and stepped from `hidden`, 4), and, not named, the
+  cap over `seconds` instead of the run (1); each was put back. **For Gate 1:** in the fixture world the park is only
+  18 units from its spot's `short` (the site's own building is the cover), so the full reach moves `rest` about 11
+  units there; if the spread reads too small at the gate, the reach's line (from `short` to the park) is the thing to
+  look at, not the constant. Ran: the Verification files, 262 passed; `build:types` clean; lint 0 errors, the 4 known
+  warnings. Review: APPROVE twice, nits only (the constant's pin dropped, an import moved, the no-site case's check
+  made a held-site check).
 
 - [ ] **Task 24q: `cover.ts` — `findHideSpot`'s other way, and its cost at 4× CPU throttle**
 

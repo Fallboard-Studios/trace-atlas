@@ -82,6 +82,7 @@ import {
   isReady,
   planFromPark,
   searchFrom,
+  slideRest,
   switchPointFor,
   type Found,
   type Ground,
@@ -136,7 +137,7 @@ export type LifecycleChange = 'recalled' | 'active' | 'docked';
 
 /** A slide out's spread, the cue's two draws (stageCues.ts, spec §1.14): `wait`, the share of SLIDE_OUT_WAIT_SHARE of
  *  its seconds it holds hidden before it slides, and `reach`, the share of SLIDE_OUT_REACH_MAX of the way toward its
- *  site's park it comes (Task 24p). Each in [0, 1). The loop draws neither. */
+ *  site's park it comes past `short` (siteAndSpot.slideRest). Each in [0, 1). The loop draws neither. */
 export interface SlideSpread {
   wait: number;
   reach: number;
@@ -617,14 +618,15 @@ function slideRunning(robotId: string): boolean {
  * (`chooseNextSite` among the ready sites: it comes out in the site's row, so no switch point is asked), is held from
  * here (§7.1 A15) and its job written, as transit does; its spot is the one from that site's park, in that row, with the
  * others' spots taken, held until the slide ends. The row is written and set, then the body is placed at `hidden` and
- * shown (§7.1 A8: only where it is covered), 'emerging', and slides `hidden` → `short` over `seconds` on sine.out (it
+ * shown (§7.1 A8: only where it is covered), 'emerging', and slides `hidden` → `rest` over `seconds` on sine.out (it
  * comes to rest in view). With no body, the same time on a stand-in. Its end is endSlideOut. No ready site (§7.2 Q4):
  * the same toward the nearest site's park, ready or not, with nothing held and no job written; the robot is headed for
  * that site (`headedFor`). A world with no site at all: nothing.
  *
  * Its turn (§1.14 step 2): the timeline first holds the body at `hidden` for `spread.wait × SLIDE_OUT_WAIT_SHARE ×
  * seconds` (a share of the bar, so a fast bar keeps a slide), then slides over what is left, so it still ends at
- * `seconds`. `spread.reach` is Task 24p's.
+ * `seconds`. Its length (§1.14 step 3): `rest` is slideRest's, `spread.reach` of the way it may come from `short`
+ * toward the site's park, no faster than a swim over that run.
  *
  * Powered down coming back (§1.13 step 5): the body is set to the floor before it is shown, and powers up over the
  * slide's last `powerUp` seconds (POWER_UP_SECONDS, or the whole of the run after the wait if that is shorter), so it is
@@ -640,14 +642,15 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number, spread: SlideSpr
   if (!site) return;
   const row = layerOf(site);
   const found = planFromPark(ground, robot, site);
-  const { hidden, short } = found.spot;
+  const { hidden } = found.spot;
+  const rest = slideRest(found.spot, parkOf(robot, site), spread.reach, runFor);
   if (choice) loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
   else loop.headedFor.set(robot.id, site);
   hold(loop, robot.id, found, row);
   const given = choice ? { siteId: site.id, job: choice.job } : {};
   write(loop, robot.id, { activity: 'emerging', ...given, layer: row, position: hidden });
   placeRow(robot, rowScale(row));
-  const done = live(loop, () => endSlideOut(loop, robot.id, site, short));
+  const done = live(loop, () => endSlideOut(loop, robot.id, site, rest));
   const el = bodyOf(robot.id);
   getPowerHandle(robot.id)?.set(0);
   if (el) place(el, { x: hidden.x, y: hidden.y, autoAlpha: 1 });
@@ -656,7 +659,7 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number, spread: SlideSpr
     ? gsap.timeline({ paused: true, onComplete: done }).fromTo(
       el,
       { x: hidden.x, y: hidden.y },
-      { x: short.x, y: short.y, duration: runFor, ease: 'sine.out' },
+      { x: rest.x, y: rest.y, duration: runFor, ease: 'sine.out' },
       waitFor,
     )
     : timed(seconds, done);
@@ -664,11 +667,11 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number, spread: SlideSpr
   tl.play();
 }
 
-/** The slide out's end: at rest at `short`, the spot let go. Active by then, it sets off (setOff); still Undocking, it
- *  waits there, 'emerging', and the 'active' seam sends it (sendOut). */
-function endSlideOut(loop: LoopRun, robotId: string, site: WorkSite, short: Vec2): void {
+/** The slide out's end: at `rest` (slideRest's), the spot let go. Active by then, it sets off (setOff); still
+ *  Undocking, it waits there, 'emerging', and the 'active' seam sends it (sendOut). */
+function endSlideOut(loop: LoopRun, robotId: string, site: WorkSite, rest: Vec2): void {
   loop.spots.delete(robotId);
-  write(loop, robotId, { position: short });
+  write(loop, robotId, { position: rest });
   const robot = robotOf(loop, robotId);
   if (robot?.docking === DockingState.Active) setOff(loop, robot, site);
 }
@@ -721,7 +724,7 @@ function wake(loop: LoopRun, robotId: string, until: number, over: number): void
   tl.play();
 }
 
-/** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at `short` after one,
+/** 'active' for an 'emerging' robot. Mid-slide out: nothing, the slide's end sends it. Waiting at its rest after one,
  *  headed for a site or holding its first: off now (setOff). Holding where adopt left it, with nothing held (Task 23a,
  *  spec §1.6 Adopt): it decides from where it is, as the slide out does — a ready site (transit), else a swim to the
  *  nearest site's park (toPark), else (a world with no site) a wait. */
@@ -1073,7 +1076,7 @@ export function goingHome(robotId: string): boolean {
 
 /**
  * The slide out (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.6), with the seconds until the robot's entrance is heard: its first
- * site held, shown at `hidden` behind cover or past the edge, `hidden` → `short` over `seconds`, then to work once it is
+ * site held, shown at `hidden` behind cover or past the edge, `hidden` → its rest over `seconds`, then to work once it is
  * Active, set dark as it is shown and lit as its entrance is heard (spec §1.13 step 5). Still in view and going home
  * (spec §1.13 step 6): called back (callBack), to end lit on the entrance where it stops. A no-op unless the loop is
  * running, the robot is one of its locale's, Undocking, and `'offstage'` (so not already emerging) or going home (so

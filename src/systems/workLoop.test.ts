@@ -30,6 +30,7 @@ import {
   goingHome,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
+import { slideRest } from './siteAndSpot';
 import { placeDistrict } from './districts';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
@@ -3096,6 +3097,81 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expectAt(el!, spot.hidden);
       expect(distance(get('r1').position, spot.hidden)).toBeLessThan(1e-6);
       expect(get('r1').activity).toBe('emerging');
+    });
+  });
+
+  // Roadmap 107 Task 24p (spec §1.14 step 3): the slide ends at `rest` (siteAndSpot.slideRest, toward the site's park
+  // over the slide's run after its wait), not at `short`, and the robot goes on from there.
+  describe("the slide out's own length (roadmap 107 Task 24p, spec §1.14 step 3)", () => {
+    const expectAt = (p: Vec2, q: Vec2) => {
+      expect(p.x).toBeCloseTo(q.x, 2);
+      expect(p.y).toBeCloseTo(q.y, 2);
+    };
+    /** A wait of half the bar's share and the full reach: a 2 s slide runs 1.5 s. */
+    const SPREAD = { wait: 0.5, reach: 1 };
+    const RUN = 1.5;
+
+    it('the body slides hidden → rest on sine.out and ends there, rest written as its position', () => {
+      const { host, spot, el } = frontOffstage();
+      const rest = slideRest(spot, parkOf(host), SPREAD.reach, RUN);
+      expect(distance(rest, spot.short)).toBeGreaterThan(1); // so the reach shows
+      emergeOnBar('r1', 2, SPREAD);
+      const slide = getTimeline('slide-r1')!;
+      slide.time(0.5 + RUN / 2);
+      const f = sineOut(0.5);
+      expectAt(xy(el!), { x: spot.hidden.x + (rest.x - spot.hidden.x) * f, y: spot.hidden.y + (rest.y - spot.hidden.y) * f });
+
+      slide.progress(1);
+      expectAt(xy(el!), rest);
+      expectAt(get('r1').position, rest);
+      expect(getHeldSpot('r1')).toBeUndefined(); // let go at the slide's end, as before
+      expect(get('r1').activity).toBe('emerging');
+    });
+
+    it('the swim cap is over the run after the wait: a fast bar whose run is too short keeps short', () => {
+      const { host, spot } = frontOffstage();
+      const seconds = 1; // waits 0.25 s, runs 0.75 s
+      expect(slideRest(spot, parkOf(host), 1, 0.75)).toEqual(spot.short); // hidden → short already a swim's pace
+      expect(distance(slideRest(spot, parkOf(host), 1, seconds), spot.short)).toBeGreaterThan(1); // over the whole bar it would reach
+      emergeOnBar('r1', seconds, SPREAD);
+      finish('slide-r1');
+      expectAt(get('r1').position, spot.short);
+    });
+
+    it('Active by then, it sets off to its site from rest', () => {
+      const { host, spot } = frontOffstage();
+      const rest = slideRest(spot, parkOf(host), SPREAD.reach, RUN);
+      emergeOnBar('r1', 2, SPREAD);
+      const slide = getTimeline('slide-r1')!;
+      slide.progress(0.5);
+      land('r1', 'active', 'active');
+      const swimSpy = vi.spyOn(swimModule, 'createSwimTimeline');
+      slide.progress(1);
+
+      expect(get('r1').activity).toBe('transit');
+      expect(swimSpy).toHaveBeenCalledTimes(1);
+      expectAt(swimSpy.mock.calls[0][0].position, rest);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(rest, parkOf(host)) / SWIM_SPEED, 3);
+      swimSpy.mockRestore();
+    });
+
+    it("with no ready site the slide ends toward the nearest site's park", () => {
+      // r1 offstage beside a one-site world whose site rests: r2 has worked it and let it go.
+      const { host, actors } = siteIn('foreground');
+      const park = siteOf(host).park;
+      offstage(actors, { others: [robot('r2', { x: park.x + 40, y: park.y }, { activity: 'waiting', layer: 'foreground' })] });
+      next('r2');
+      finish('swim-r2');
+      finish('work-r2');
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined();
+      const spot = spotFor('foreground', parkOf(host));
+      const rest = slideRest(spot, parkOf(host), SPREAD.reach, RUN);
+      expect(distance(rest, spot.short)).toBeGreaterThan(1);
+
+      emergeOnBar('r1', 2, SPREAD);
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined(); // no site held: the nearest, ready or not
+      finish('slide-r1');
+      expectAt(get('r1').position, rest);
     });
   });
 });

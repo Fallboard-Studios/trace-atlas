@@ -6,8 +6,9 @@
 //
 // The site (chooseSite, chooseAmong: chooseNextSite over the sites that are ready, isReady), with a site's reach
 // (switchPointFor: a layer switch point, layerSwitch.ts). The spot (searchFrom for the swim off, planFromPark for the
-// slide out, heldSpot for what the loop keeps) over the robot's box at its body scale (bodyScaleOf). The robot's row and
-// its park at a site are workSites.ts's (rowOfRobot, rowScale, parkOf).
+// slide out, heldSpot for what the loop keeps) over the robot's box at its body scale (bodyScaleOf), and where the slide
+// out comes to rest (slideRest, §1.14 step 3). The robot's row and its park at a site are workSites.ts's (rowOfRobot,
+// rowScale, parkOf).
 //
 // It reads only its Ground and draws from `ground.rand` (chooseNextSite's seeded stream); nothing here starts a leg,
 // writes the store or reads the scene: it answers, and workLoop.ts holds the spot and starts the leg. It imports nothing
@@ -23,6 +24,7 @@ import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
 import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
+import { SLIDE_OUT_REACH_MAX, SWIM_SPEED } from '../constants';
 import type { Box } from '../types/Box';
 import type { Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -164,6 +166,22 @@ export const searchFrom = (ground: Ground, robot: Robot): Found => searchAt(grou
  *  and ends (spec §1.6). */
 export const planFromPark = (ground: Ground, robot: Robot, site: WorkSite): Found =>
   searchAt(ground, robot, parkOf(robot, site), layerOf(site));
+
+/** Where a slide out comes to rest (spec §1.14 step 3): `reach × SLIDE_OUT_REACH_MAX` of the way from `spot.short`
+ *  toward `park` (the site's park, planFromPark's `from`), pulled back along that line so the run past `short` is at
+ *  most `max(0, runSeconds × SWIM_SPEED − |short − hidden|)`: the slide `hidden` → rest over `runSeconds` is never
+ *  faster than a swim, unless `hidden` → `short` already was (it keeps `short`). `short` at the park gives `short`. The
+ *  line is not checked against cover past `short`, as no swim is. Pure: the loop and the sim share it. */
+export function slideRest(spot: Pick<HideSpot, 'hidden' | 'short'>, park: Vec2, reach: number, runSeconds: number): Vec2 {
+  const { hidden, short } = spot;
+  const dx = park.x - short.x;
+  const dy = park.y - short.y;
+  const length = Math.hypot(dx, dy);
+  const cap = Math.max(0, runSeconds * SWIM_SPEED - Math.hypot(short.x - hidden.x, short.y - hidden.y));
+  const past = Math.min(reach * SLIDE_OUT_REACH_MAX * length, cap);
+  if (past === 0) return { x: short.x, y: short.y };
+  return { x: short.x + (dx / length) * past, y: short.y + (dy / length) * past };
+}
 
 /** `found` as the robot's kept spot in row `row`: a cover one with its box at `hidden` (taken by the others' searches;
  *  spec §7.1 A13), the edge with none, never held. */
