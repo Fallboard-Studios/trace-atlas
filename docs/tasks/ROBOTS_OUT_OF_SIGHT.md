@@ -3978,8 +3978,11 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   `build:types` clean, lint 0 errors (the 4 known warnings). The reviewer approved with no findings.
 
 ### GATE 2a: the glow's look — STOP, Crawford's eye
-- [ ] `npm test` and `npm run build` pass.
-- [ ] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
+- [x] `npm test` and `npm run build` pass.
+  - Run 2026-12-28 at 164c9a12: `npm test` 415 files, 17,952 passed, 1 skipped, exit 0, plus three `onTaskUpdate`
+    worker timeouts (backlog 66; a smoke run of the perf script shared the machine for part of it). `npm run build`
+    clean (the known chunk-size warning).
+- [x] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
       A/B), and with the note lights and without them, with busy parts playing (every world robot now listens, so
       the engine builds note events for the whole fleet), and reports the raster times here.
   - **Amended 2026-12-27 (the review of Tasks 25 to 27d, Considers 1 and 2):**
@@ -3991,6 +3994,39 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     - A flash changes a light's opacity inside the same mover layer as the blurred glow, so it may re-raster the blur
       over the light: the cost spec §1.15 step 4 gave for dropping the pulse. The A/B with and without the note
       lights is read for that, and the result is said here.
+  - **Run 2026-12-28 at 164c9a12 (machine idle, his word).** Headless Chrome, 1707 × 890 at 1.5 (his desktop's full
+    screen), production builds served side by side; Kryndara (`kr1nd4ra` @ 12,68, its own 89 BPM) linked at 40 and
+    160 BPM through `s=` (the bpm minted on the dev server), `?debug`. Each run: power on, 20 s, then a 10 s trace
+    (`perf:trace`) and the HUD's underrun count before and after. Glow off = `.gem__glow { display: none }` injected
+    into the stock build (all 12 hidden, checked); note lights off = a throwaway build with `useNoteLights`'s
+    `enabled` false (reverted, never committed). Scripts and traces in the session scratchpad, not the repo.
+
+    | 10 s window | main busy | of it style recalc | GPU main (raster) | long tasks > 50 ms | underruns in window |
+    |---|---|---|---|---|---|
+    | 160 stock | 5.88 s | 1.42 s | 3.40 s | one, 134 ms | 0 |
+    | 160 stock (again) | 5.83 s | 1.44 s | 3.38 s | one, 131 ms | 0 |
+    | 160 glow off | 5.74 s | 1.42 s | 2.68 s | one, 131 ms | 0 |
+    | 160 note lights off | 4.69 s | 0.40 s | 2.96 s | one, 141 ms | 1 (21 ms) |
+    | 40 stock | 4.34 s | 0.62 s | 2.84 s | none | 2 (43 ms) |
+    | 40 stock (again) | 3.45 s | 0.47 s | 2.28 s | none | 0 |
+    | 40 glow off | 3.44 s | 0.48 s | 1.86 s | none | 0 |
+    | 40 note lights off | 3.25 s | 0.23 s | 2.14 s | none | 0 |
+
+    Read:
+    - The 160 control repeats within 1 %; the first 40 stock run was the noisy one (its main and GPU both above
+      every other 40 row), so the 40 reads are against the second.
+    - **The glow** costs raster, not the main thread: GPU main −0.71 s in 10 s at 160 (−21 %), −0.42 s at 40
+      (−18 %). The main thread is unchanged.
+    - **The note lights** cost the main thread through style recalc, not their listener's JS: recalc 1.42 → 0.40 s
+      at 160 (main −1.2 s, about 12 % of the thread), 0.47 → 0.23 s at 40; `FunctionCall` moves 2.03 → 1.95 s. Each
+      flash writes a custom property on the gem's root, which restyles its subtree.
+    - **A flash re-rasters the glow**, as the review feared, in part: GPU main −0.43 s at 160 (−13 %), −0.14 s at 40
+      (−6 %) with the lights off.
+    - **Against Tone's lookahead:** no long task from either. The one long task (131–141 ms, about 22 s after power
+      on) is in all four 160 runs, lights and glow or not, so it is not theirs. Underruns 0–2 in every window, the
+      lights-off build no better; audio clock ×0.98–1.02, fps 58–63.
+    - Caveat: headless Chrome does not reproduce his laptop's full-screen raster load (2026-10-16), so these are
+      the variants against each other, not his machine's numbers.
 - [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little, steady and in the
       company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
       glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
