@@ -631,7 +631,8 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
   });
 
   it('the blur stays inside the canvas: the body plus the spread and three blur widths fit', () => {
-    for (const g of [gem, getRobotGem(7)]) {
+    // 21286285: the least room at the sides over 5000 seeds (16.003 canvas units), the widest body.
+    for (const g of [gem, getRobotGem(7), getRobotGem(21286285)]) {
       const parts = [g.backing, g.midLeft, g.midRight, g.top];
       const margin = GLOW_SPREAD + 3 * GLOW_BLUR;
       expect(Math.min(...parts.map((p) => p.y)) - margin).toBeGreaterThanOrEqual(0);

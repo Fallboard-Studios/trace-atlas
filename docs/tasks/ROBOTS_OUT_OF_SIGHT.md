@@ -3802,6 +3802,11 @@ then his look.
   - Tuned 2026-12-27 (ahead of the gate, his look): "make the glow 20% larger and 20% darker": `GLOW_BLUR` 3 → 3.6
     and `GLOW_SPREAD` 1.5 → 1.8 (the reach × 1.2; the spread plus three blur widths, 12.6 units, still fits the
     canvas's spare 16, as the filter-region test holds), `GLOW_OPACITY` 0.8 → 0.64 (the colour kept: it is identity).
+  - Then "blur 5 and spread 2.5": 2.5 + 3 × 5 = 17.5 overran the sides on the widest bodies (over 5000 seeds the canvas
+    leaves at least 22 above and below but only 16 at the sides; the fit test's two seeds were not among the widest).
+    Offered a faint cut-off at the edge (about 2.5% of the blur's peak); he ruled "make the sides fit": `GLOW_BLUR` 4.5,
+    `GLOW_SPREAD` 2.5, 16 exactly; the never-clipped rule (spec §1.15 step 1) stands. The fit test now holds seed
+    21286285, the least room at the sides (16.003); blur 5 fails it.
 
 ### Phase 9: What goes
 

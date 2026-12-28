@@ -749,12 +749,13 @@ export const POWER_UP_SECONDS = 1;
 
 /** The glow around a world body (RobotGem's `g.gem__glow`; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2), the
  *  fixed body's own outline, filled, stroked and blurred behind it: the Gaussian blur's standard deviation and how far
- *  the stroke pushes the shape past the body's edge before the blur, both in gem canvas units (the body is about 36
- *  tall, with about 16 to spare above and below); the shape's opacity; and the seconds its colour eases over when the
- *  robot's company or the company's colour changes. Tuned at Gate 2a (2026-12-27, Crawford: "20% larger and 20%
- *  darker": the blur and the spread × 1.2 from 3 and 1.5, the opacity × 0.8 from 0.8). */
-export const GLOW_BLUR = 3.6;
-export const GLOW_SPREAD = 1.8;
+ *  the stroke pushes the shape past the body's edge before the blur, both in gem canvas units (the canvas leaves at
+ *  least 22 to spare above and below the body and 16 at the sides, so the spread plus three blur widths may be 16 at
+ *  most, or the blur is clipped); the shape's opacity; and the seconds its colour eases over when the robot's company
+ *  or the company's colour changes. Tuned at Gate 2a (2026-12-27, Crawford): "20% larger and 20% darker" (the opacity
+ *  0.8 → 0.64), then blur 4.5 and spread 2.5, which fill the sides' 16 exactly. */
+export const GLOW_BLUR = 4.5;
+export const GLOW_SPREAD = 2.5;
 export const GLOW_OPACITY = 0.64;
 export const GLOW_RECOLOUR_SECONDS = 0.6;
 
