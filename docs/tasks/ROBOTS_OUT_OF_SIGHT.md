@@ -4275,6 +4275,97 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     open look named at the tick; the CSS comment no longer quotes a measurement (the numbers stay here). Committed
     on Crawford's word, with no third run.
 
+### Phase 8c: The review's follow-ups (the review of Tasks 25 to 27i, 2026-12-28: APPROVE)
+
+The review, done in a fresh session, read Tasks 25 to 27i since Checkpoint B2 (`757b5454..c20f0bc6`), Tasks 25 to 27d
+for their seams only (they had their own review, Phase 8b). It ran `npm run build:types` (clean), `npm run lint` (0
+errors, the 4 known `react-refresh` warnings) and the tasks' named test files: 36 files, 1,691 passed, 1 skipped, 0
+failed, plus the known `onTaskUpdate` worker timeout (backlog 66). Nothing required. Crawford asked for the Considers
+and the reasonable nits to be taken care of (2026-12-28):
+- Consider 1: the docs task has fallen behind. Task 35's amendment still says the glow has "its gradient" (a blur
+  since Task 27a was revised) and names neither the note lights, nor how a flash reaches them (Task 27h), nor the
+  layer rule (Task 27i). Spec §1.15 step 4 does not record the rule either, so a later change to the lights' markup
+  could lose it with nothing to show it (Task 27j).
+- Consider 2: the rule is scoped to `.mover--robot`. A layer switch's dissolve copy is a `.mover--dissolve` drawing
+  the robot through a `<use>`, and a descendant selector likely does not reach into the `<use>` shadow tree. If so,
+  the copy's lights still flash and re-raster the copy's blurred glow, for the fade, or for a back-to-front copy until
+  the swim arrives (Task 27k). The FYI that the rule added 15 layers, not 24 for 12 robots, is read there too.
+- Nit: `useNoteLights.ts`'s header line 12 runs past the wrap width (Task 27j).
+- Nit left: the full-grid test and the "a few worlds" test check the same number; Phase 9's deletions are the place.
+
+Seams the review checked and found sound: only the Top has lights, so the hook's query never lands on a Mid;
+`RobotBody` passes one `powered` flag to `power`, `useNoteLights` and `usePowerMotion`, and `RobotGem` has no key, so
+no path redraws the light groups at rest; `nearestPark` behaves exactly as the two copies it replaced; the door table
+still prints turn-backs; the audio path's per-note work is unchanged by Task 27h. The power tween still writes three
+properties on the root (`usePowerMotion.ts`), a restyle of the whole body on power-down and power-up only, as Task
+27i's spike noted. Security: nothing on this axis.
+
+- [ ] **Task 27j: the layer rule and the note lights written down — spec §1.15 step 4, Task 35, the hook's header**
+
+  **Description:**
+  - Spec §1.15 step 4's "How it reaches the lights" gains the layer rule: on a world body each note-light group is a
+    compositor layer of its own (`.mover--robot .gem__note-light { will-change: opacity }`, `OceanScene.css`), so a
+    flash is a compositor opacity and does not re-raster the mover's layer and the blurred glow in it (Task 27i). The
+    rule depends on the group the hook writes; a change to the lights' markup keeps both.
+  - Task 35's amendment for ROBOT_DESIGN: the glow's blur (`GLOW_BLUR`, `GLOW_SPREAD`, `GLOW_OPACITY`, the gem's one
+    filter) in place of "its gradient"; the note lights (the Top's two lights taking turns with the robot's own notes,
+    the flash written as the opacity of each light's `data-note-light` group, multiplying the dial); and the layer
+    rule with why.
+  - `useNoteLights.ts`'s header: line 12 rewrapped to the file's width. Comment only.
+
+  **Proof:** No test: docs and a comment (CLAUDE.md). A read of the three against the source.
+
+  **Acceptance criteria:**
+  - [ ] Spec §1.15 step 4 names the layer rule, its selector and why; every name checks against the source.
+  - [ ] Task 35's amendment says blur, not gradient, and names the note lights and the layer rule.
+  - [ ] The hook's header fits its width; nothing else in the file changes.
+
+  **Verification:** a read; `npm run lint`.
+
+  **Dependencies:** Task 27i.
+
+  **Files:** `docs/specs/ROBOTS_OUT_OF_SIGHT.md`, `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`,
+  `src/components/robot/gem/useNoteLights.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 27k: the dissolve copy's lights — measured, then fixed if it pays**
+
+  **Description:** A spike first, as Task 27i, since what Chrome does with a rule inside a `<use>` shadow tree is not
+  known. A layer change is an animation architecture question (CLAUDE.md), so it stops for his ruling before any code.
+
+  **Step 1, the spike (no product change).** Gate 2a's recipe (Task 27i's `measure.mjs`): Kryndara at 160 BPM, the
+  shipped build. A DOM script adds a dissolve copy for several world robots, built as `createCopy` builds one (a
+  `.mover--dissolve` in `.ocean-scene__dissolve`, an `svg.mover__svg` holding a `<use href="#world-robot-…">`),
+  placed over its robot. Record, against the same build without copies:
+  - the compositor layer count, so whether the copies' lights get layers of their own;
+  - GPU main and main busy over a 10 s window;
+  - and, if the copies' lights get no layers, the same with one candidate rule that might reach them (an unscoped
+    `.gem__note-light { will-change: opacity }`, or one scoped to the dissolve layer), with a screenshot that the
+    copy, its glow and its lights draw as the robot's.
+  - Also why the rule added 15 layers to Kryndara, not 24: which world bodies' lights have none (offstage ones, or
+    others), read from the layer tree.
+
+  **Step 2: stop.** Record the table here and stop at Crawford's ruling: a rule shipped and re-measured, or the cost
+  recorded as kept (a copy lives for one fade, or until a back-to-front swim arrives).
+
+  **Proof:** Step 1 is a measurement, recorded here. No test. A rule shipped is CSS only (no RED test, CLAUDE.md): the
+  re-run and a look are its proof.
+
+  **Acceptance criteria:**
+  - [ ] The copies' layer count and GPU main recorded against the same build without copies.
+  - [ ] Why 15 layers, not 24, said.
+  - [ ] Crawford's ruling recorded, and carried out.
+
+  **Verification:** the spike's runs; if a rule ships, `npm run build:types`, `npm run lint`, `npm run build`, the
+  re-run and the dev-server look at Gate 2a box 3.
+
+  **Dependencies:** Task 27j.
+
+  **Files:** the spike: this file only (its scripts are scratch). A rule: `OceanScene.css` and this file.
+
+  **Estimated scope:** S
+
 ### Phase 9: What goes
 
 - [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
