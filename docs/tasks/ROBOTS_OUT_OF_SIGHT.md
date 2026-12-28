@@ -4140,6 +4140,67 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     `power` on without the hook re-running would show its lights at 1 until a note, which cannot happen since
     `RobotBody` ties `enabled` to the same `powered`.
 
+- [ ] **Task 27i: the glow's re-raster under a flash — measured, then fixed if it pays**
+
+  **Description:** Asked for by Crawford 2026-12-28, from Task 27h's A/B. With the note lights on, GPU main runs
+  about 0.4 s in 10 s (12 %) over a build with them off at 160 BPM (3.34 s and 3.48 s against 2.99 s). Task 27h's
+  restyle fix did not move it.
+
+  Why it happens:
+  - Each robot is one compositor layer, its mover `div` (`will-change: transform`, OceanScene.css `.mover`). It holds
+    one `svg`, then the robot's group, `.robot__row` (the back row's scale), `g.gem` (the body-scale dial), and
+    inside that the blurred glow (`g.gem__glow`, the gem's one `feGaussianBlur`) and the Top's two note lights.
+  - A flash changes a light group's opacity, so Chrome re-rasters the tiles under the light. The glow's blur covers
+    those tiles, so the blur runs again on every flash frame.
+
+  This task is a spike first, since nothing yet shows which fix works in Chrome. A layer change is an animation
+  architecture question (CLAUDE.md), so it stops for his ruling before any code.
+
+  **Step 1, the spike (no product change).** Measure each candidate by injecting it into the stock build with Gate
+  2a's recipe: `measure.mjs`'s CSS argument, or a `Runtime.evaluate` of a DOM rearrangement. Kryndara at 160 BPM, 10 s
+  windows, machine idle, stock run twice, a lights-off build as the floor. For each candidate, record GPU main,
+  main busy, `Paint`, the compositor layer count (`LayerTree` or `perf:idle`'s raster-by-layer table), underruns, and
+  a look at a screenshot that the glow and lights still draw. The candidates, cheapest first:
+  - **A. The lights on their own layers:** `.gem__note-light { will-change: opacity }`. If Chrome composites an SVG
+    child's opacity, a flash rasters nothing; if it does not, the rule does nothing.
+  - **B. The glow on its own layer:** `.gem__glow { will-change: transform }`. If Chrome gives an SVG child a layer of
+    its own, the blur is rastered once and a flash re-rasters the body's tiles without it.
+  - **C. The glow in an `svg` of its own:** a sibling `svg` under the body's, inside the same mover, with
+    `will-change: transform` of its own. The spike builds it with a DOM rearrangement: the glow group moved out, and
+    the robot's group transforms copied once. As a product change it is the costly one:
+    - the glow `svg` must carry the back row's scale and the body-scale dial, kept in step, with no pop when either
+      moves (the Visual Mapping guardrail);
+    - a layer switch's dissolve copy (`createCopy`, a `<use>` of the robot's group) would no longer draw the glow;
+    - it adds one layer a robot.
+
+  **Step 2: stop.** Record the spike's table in this task and stop at Crawford's ruling. He picks a candidate (or
+  none: the cost stays, recorded). Then:
+  - **A or B** is a CSS rule in `OceanScene.css`, scoped to `.mover--robot` so only world bodies take it (the gem has
+    no stylesheet of its own), with a comment that says why. Proof: no RED test (CSS only,
+    CLAUDE.md); the A/B re-run with the rule shipped, and a look in the dev server (the glow, the flicker, the lights
+    and the selected company's halo unchanged).
+  - **C** is written as its own task, with RED tests, before it is built.
+
+  **Proof:** Step 1 is a measurement, recorded here with its table. No test.
+
+  **Acceptance criteria:**
+  - [ ] Each candidate measured against the same stock runs and the lights-off floor, its GPU main, main busy, layer
+        count and underruns recorded, and its look checked on a screenshot.
+  - [ ] A candidate that draws wrong (the glow clipped, missing or over the body; a light missing) is recorded as
+        failing, whatever it saves.
+  - [ ] Crawford's ruling recorded; A or B shipped and re-measured, or C written as a task, or the cost recorded as
+        kept.
+
+  **Verification:** the spike's runs (Gate 2a's recipe); if A or B ships, `npm run build:types`, `npm run lint`, the
+  A/B re-run and the dev-server look.
+
+  **Dependencies:** Task 27h.
+
+  **Files:** the spike: this file only (its scripts are scratch). A or B: `src/components/panels/screen/worldView/
+  OceanScene.css` and this file.
+
+  **Estimated scope:** S (the spike); C would be M, as its own task.
+
 ### Phase 9: What goes
 
 - [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
