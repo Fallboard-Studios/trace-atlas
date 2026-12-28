@@ -176,14 +176,15 @@ export const planFromPark = (ground: Ground, robot: LoopRobot, site: WorkSite): 
   searchAt(ground, robot, parkOf(robot, site), layerOf(site));
 
 /** Where a slide out comes to rest (spec §1.14 step 3): `reach × SLIDE_OUT_REACH_MAX` of the way from `spot.short`
- *  toward `park` (the site's park, planFromPark's `from`), pulled back along that line so the run past `short` is at
- *  most `max(0, runSeconds × SWIM_SPEED − |short − hidden|)`: the slide `hidden` → rest over `runSeconds` is never
- *  faster than a swim, unless `hidden` → `short` already was (it keeps `short`). `short` at the park gives `short`. The
- *  line is not checked against cover past `short`, as no swim is. Pure: the loop and the sim share it. */
-export function slideRest(spot: Pick<HideSpot, 'hidden' | 'short'>, park: Vec2, reach: number, runSeconds: number): Vec2 {
+ *  toward `toward` (the slide's aim: its stop-off, spec §1.16, or with none the site's park, planFromPark's `from`),
+ *  pulled back along that line so the run past `short` is at most `max(0, runSeconds × SWIM_SPEED − |short −
+ *  hidden|)`: the slide `hidden` → rest over `runSeconds` is never faster than a swim, unless `hidden` → `short`
+ *  already was (it keeps `short`). `short` at the aim gives `short`. The line is not checked against cover past
+ *  `short`, as no swim is. Pure: the loop and the sim share it. */
+export function slideRest(spot: Pick<HideSpot, 'hidden' | 'short'>, toward: Vec2, reach: number, runSeconds: number): Vec2 {
   const { hidden, short } = spot;
-  const dx = park.x - short.x;
-  const dy = park.y - short.y;
+  const dx = toward.x - short.x;
+  const dy = toward.y - short.y;
   const length = Math.hypot(dx, dy);
   const cap = Math.max(0, runSeconds * SWIM_SPEED - Math.hypot(short.x - hidden.x, short.y - hidden.y));
   const past = Math.min(reach * SLIDE_OUT_REACH_MAX * length, cap);

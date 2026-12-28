@@ -137,8 +137,8 @@ export type LifecycleChange = 'recalled' | 'active' | 'docked';
 
 /** A slide out's spread, the cue's two draws (stageCues.ts, spec §1.14): `wait`, the share of SLIDE_OUT_WAIT_SHARE of
  *  its seconds it holds hidden before it slides, and `reach`, the share of SLIDE_OUT_REACH_MAX of the way toward its
- *  site's park it comes past `short` (siteAndSpot.slideRest). Each in [0, 1). With `to`, the stop-off's two fractions
- *  (spec §1.16, siteAndSpot.stopOff). The loop draws none of them. */
+ *  stop-off (with `to`), else its site's park, it comes past `short` (siteAndSpot.slideRest). Each in [0, 1). With
+ *  `to`, the stop-off's two fractions (spec §1.16, siteAndSpot.stopOff). The loop draws none of them. */
 export interface SlideSpread {
   wait: number;
   reach: number;
@@ -172,8 +172,8 @@ interface LoopRun {
    *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
   headedFor: Map<string, WorkSite>;
   /** The stop-off each robot that slid out with the cue's `to` swims through before its first job, by robot id (spec
-   *  §1.16, stopOff): set or cleared by every slide out, kept until it sets off for it (setOff), and dropped by
-   *  standStill and adopt. */
+   *  §1.16, stopOff): set or cleared by every slide out, taken as the swim to it starts (setOff, whose arrival carries
+   *  the site on), and dropped by standStill and adopt. */
   stopOffs: Map<string, Vec2>;
   /** Each robot going home (goHome, spec §1.13 step 3), by robot id: kept from the call until 'offstage'. An adopt drops
    *  it, and the adopt of a Docked robot that was going home starts it afresh (homeNow). One finishing its job is still

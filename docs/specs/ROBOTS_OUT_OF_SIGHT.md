@@ -742,7 +742,8 @@ line fans out over the screen in place of lining up along an edge or a building.
    from `rest` to the stop-off, `'transit'`, in the site's row (no row switch: the stop-off is in the site's row), its
    job held all the way if it came out to a ready site; at the stop-off it goes on as from `rest` before: to its held
    site (`transit`), or headed for the nearest park (`toPark`). No stop and no bob at the stop-off. It is kept in the
-   loop's run state beside `headedFor`, dropped when it is reached, by `standStill` (going home), by adopt and by stop.
+   loop's run state beside `headedFor`, taken as the swim to it starts (its arrival carries the site on), and dropped
+   by `standStill` (going home), by adopt and by stop.
 5. **The sim** (`lifecycleSim.ts`) does the same, so its numbers (late jobs, stints) count the swim to the stop-off.
 
 **Constant** (one name, tuned at the gate): `SLIDE_OUT_STOP_MARGIN` 100 (scene units).

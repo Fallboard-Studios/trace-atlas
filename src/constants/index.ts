@@ -783,7 +783,8 @@ export const GO_HOME_PAUSE_MAX_SECONDS = 2;
 
 /** The slide out's spread (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14): the most of its bar a robot coming back waits,
  *  hidden, before it slides (its `wait` draw times this share of the seconds to its entrance), and the most of the way
- *  from just clear of its cover toward its first site's park it slides (its `reach` draw times this). Tuned at Gate 1. */
+ *  from just clear of its cover toward its stop-off (spec §1.16), or its first site's park with none, it slides (its
+ *  `reach` draw times this). Tuned at Gate 1. */
 export const SLIDE_OUT_WAIT_SHARE = 0.5;
 export const SLIDE_OUT_REACH_MAX = 0.6;
 /** How far a slide out's stop-off keeps from the world's sides and top, in scene units (siteAndSpot.ts's stopOff,

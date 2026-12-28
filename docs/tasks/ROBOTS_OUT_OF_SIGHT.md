@@ -4510,8 +4510,8 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   - [x] Every slide out with a `to` passes through its stop-off before its first job.
   - [x] The slide's timing and the power-up are unchanged.
 
-  **Mutants:** the slide aimed at the park still; the stop-off skipped when the robot is Active at the slide's end;
-  the stop-off kept after `standStill`.
+  **Mutants:** the slide aimed at the park still; the stop-off skipped when the robot is Active at the slide's end.
+  (The stop-off kept after `standStill` was struck: an equivalent mutant, see the Done line.)
 
   **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
   src/systems/stageCues.test.ts`
