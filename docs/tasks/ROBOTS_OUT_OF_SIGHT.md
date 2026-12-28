@@ -3875,8 +3875,8 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     1531). That test then runs every candidate and prints the door report from the shipped candidate's rows (filtered
     by its label), then `formatReadinessReport` over all the rows and seeds. Its 600 s timeout holds.
 
-  If Crawford would rather cut the test (the placed-worlds test and `sketch:songs` carry the number), that is his word,
-  and this task deletes it instead.
+  **Crawford's ruling (2026-12-28): "narrow it, keep the test".** Cutting it was the other choice, since the
+  placed-worlds test and `sketch:songs` carry the same number. He chose to keep it as a full-world check, narrowed.
 
   **Proof:** No new test: it narrows a test's work, not what it checks. The review's 36-file run passes.
 
