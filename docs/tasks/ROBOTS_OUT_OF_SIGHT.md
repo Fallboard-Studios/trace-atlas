@@ -4335,7 +4335,7 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
   note lights and the layer rule. The first amendment's "gradient" is left as written, since the second corrects it.
   `useNoteLights.ts`'s line 12 is rewrapped, comment only. `npm run lint` 0 errors (the 4 known warnings).
 
-- [ ] **Task 27k: the dissolve copy's lights — measured, then fixed if it pays**
+- [x] **Task 27k: the dissolve copy's lights — measured, then fixed if it pays**
 
   **Description:** A spike first, as Task 27i, since what Chrome does with a rule inside a `<use>` shadow tree is not
   known. A layer change is an animation architecture question (CLAUDE.md), so it stops for his ruling before any code.
@@ -4359,9 +4359,9 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
   re-run and a look are its proof.
 
   **Acceptance criteria:**
-  - [ ] The copies' layer count and GPU main recorded against the same build without copies.
-  - [ ] Why 15 layers, not 24, said.
-  - [ ] Crawford's ruling recorded, and carried out.
+  - [x] The copies' layer count and GPU main recorded against the same build without copies.
+  - [x] Why 15 layers, not 24, said.
+  - [x] Crawford's ruling recorded, and carried out.
 
   **Verification:** the spike's runs; if a rule ships, `npm run build:types`, `npm run lint`, `npm run build`, the
   re-run and the dev-server look at Gate 2a box 3.
@@ -4408,6 +4408,41 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
     comment saying the markup is the scope (only the world body draws the group) and that this reaches a layer
     switch's copy. A copy then holds 2 layers more while it lives. The other choice is to keep the cost: a copy lives
     for one fade, or until a back-to-front swim arrives.
+
+  **Ruled (Crawford, 2026-12-28):** "yes, drop the scope and re-measure".
+
+  **Done (2026-12-28):** `OceanScene.css`'s rule is `.gem__note-light { will-change: opacity }`; its comment says the
+  markup is the scope (only the world body draws the group) and that unscoped it reaches the dissolve copy's `<use>`
+  clones (Task 27k). Spec §1.15 step 4 and Task 35's second amendment name the unscoped selector. No test (CSS only,
+  CLAUDE.md).
+  - Verification: `build:types` clean; lint 0 errors (the 4 known warnings); the build checked for the unscoped rule
+    in the served CSS.
+  - The re-measure: the spike's recipe, the new build (port 4378) against the scoped build (4377), served side by
+    side, one window at a time. The machine was much busier than at the spike (underruns 66 to 502 a window, against
+    1 to 24 then) and got busier through the first five runs, the control last, so a sixth and seventh ran the pair
+    the other way round, the control first:
+
+    | 10 s window, 160 BPM, in run order | layers | GPU main | main busy | `PaintArtifactCompositor::Update` |
+    |---|---|---|---|---|
+    | unscoped, no copies | 62 | 3.49 s | 6.48 s | — |
+    | unscoped, 12 copies | 100 | 6.20 s | 8.42 s | 1.61 s |
+    | unscoped, 12 copies (again) | 100 | 6.31 s | 8.35 s | 1.61 s |
+    | scoped, 12 copies | 75 | 7.35 s | 8.29 s | 1.54 s |
+    | scoped, no copies | 62 | 3.89 s | 6.55 s | — |
+    | scoped, 12 copies (control first) | 75 | 7.19 s | 8.26 s | 1.54 s |
+    | unscoped, 12 copies | 100 | 6.08 s | 8.11 s | 1.57 s |
+
+    Read:
+    - With copies, the unscoped rule takes GPU main from 7.19–7.35 s to 6.08–6.31 s in 10 s (about −1.1 s, −15 %),
+      in both orders. The main thread is within ±0.15 s of the control; compositor update is +0.03 to +0.07 s for the
+      copies' 25 more layers.
+    - Without copies the layer count is 62 for both builds: the world bodies' layers are unchanged, so the 0.4 s GPU
+      gap between the two no-copies rows is the machine's drift, not the rule.
+    - With copies, the 25 more layers are split by DevTools between `circle` nodes and nodes it cannot describe (the
+      `<use>` clones) differently from the spike's runs (20 and 19 here, 15 and 24 then); the total, 100, is the same.
+    - A close-up of a robot overlapped by its copy shows the glow and the lights on both.
+    - Underruns are the busy machine's in every row, not a reading of the rule.
+  - The dev-server look stays with Gate 2a's box 3, which already names a glance at a layer switch.
 
 ### Phase 9: What goes
 
@@ -4632,8 +4667,9 @@ looked at again before the docs.
   `GLOW_OPACITY`. The section also covers the note lights (spec §1.15 step 4): the Top's two lights flash with the
   robot's own notes, taking turns, each flash written by `useNoteLights` as the opacity of that light's inner
   `g.gem__note-light` group (marked `data-note-light`, `left` or `right`), multiplying the lights' dial and never
-  setting it; and the layer rule, `.mover--robot .gem__note-light { will-change: opacity }` in `OceanScene.css`, with
-  why: on its own layer a flash does not re-raster the mover's layer and the blurred glow in it (Tasks 27h and 27i).
+  setting it; and the layer rule, `.gem__note-light { will-change: opacity }` in `OceanScene.css`, with why: on its
+  own layer a flash does not re-raster the mover's layer and the blurred glow in it (Tasks 27h and 27i), and unscoped
+  it reaches a layer switch's dissolve copy too (Task 27k).
 
   **Proof:** Read — human review. No test file.
 

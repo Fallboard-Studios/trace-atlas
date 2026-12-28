@@ -671,9 +671,11 @@ the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
    never sets it**: the dial still decides how bright a light is at its peak, the battery dim reaches it as before, and
    a robot powered down stays dark whatever it plays. Cards and the avatar draw no inner group: their lights are as
    they were. On the world body each note-light group is a compositor layer of its own (amended 2026-12-28, Task 27i:
-   `.mover--robot .gem__note-light { will-change: opacity }` in `OceanScene.css`), so a flash is a compositor opacity:
-   it does not re-raster the robot's mover layer, and the blurred glow in it, on every frame. The rule needs the group
-   the hook writes; a change to the lights' markup keeps both.
+   `.gem__note-light { will-change: opacity }` in `OceanScene.css`), so a flash is a compositor opacity: it does not
+   re-raster the robot's mover layer, and the blurred glow in it, on every frame. The markup is the rule's scope: only
+   the world body draws the group. Unscoped (Task 27k), it also reaches a layer switch's dissolve copy, whose `<use>`
+   clones the group into a shadow tree. The rule needs the group the hook writes; a change to the lights' markup keeps
+   both.
    The motion is one GSAP timeline a robot, `note-lights-${robotId}` in `timelineMap`'s `'world'` scope (it pauses with
    the world on power-off); nothing reaches React or the store. On mount the hook writes the floor on both; with no
    notes the lights rest there. Under reduced motion it writes 1 on both and does not listen. Unmount unsubscribes and
