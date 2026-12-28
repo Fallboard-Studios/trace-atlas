@@ -7,8 +7,9 @@
 // The site (chooseSite, chooseAmong: chooseNextSite over the sites that are ready, isReady), with a site's reach
 // (switchPointFor: a layer switch point, layerSwitch.ts). The spot (searchFrom for the swim off, planFromPark for the
 // slide out, heldSpot for what the loop keeps) over the robot's box at its body scale (bodyScaleOf), and where the slide
-// out comes to rest (slideRest, §1.14 step 3); the slide out's site and spot together (chooseSlideOut, Task 26). The
-// robot's row and its park at a site are workSites.ts's (rowOfRobot, rowScale, parkOf).
+// out comes to rest (slideRest, §1.14 step 3); the slide out's site and spot together (chooseSlideOut, Task 26); and
+// the stop-off it heads for before its first job (stopOff, §1.16). The robot's row and its park at a site are
+// workSites.ts's (rowOfRobot, rowScale, parkOf).
 //
 // It reads only its Ground and draws from `ground.rand` (chooseNextSite's seeded stream); nothing here starts a leg,
 // writes the store or reads the scene: it answers, and workLoop.ts holds the spot and starts the leg. It imports nothing
@@ -21,10 +22,10 @@ import { chooseNextSite, heldJobs, nearest, type HeldJobsRobot } from './siteCho
 import { layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
 import { findHideSpot, type HideSpot, type RowCover } from './cover';
 import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
-import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
+import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
-import { SLIDE_OUT_REACH_MAX, SWIM_SPEED } from '../constants';
+import { SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH } from '../constants';
 import type { Box } from '../types/Box';
 import type { JobType, Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -188,6 +189,19 @@ export function slideRest(spot: Pick<HideSpot, 'hidden' | 'short'>, park: Vec2, 
   const past = Math.min(reach * SLIDE_OUT_REACH_MAX * length, cap);
   if (past === 0) return { x: short.x, y: short.y };
   return { x: short.x + (dx / length) * past, y: short.y + (dy / length) * past };
+}
+
+/** A slide out's stop-off (spec §1.16 step 2): the robot position whose centre is `to.x` of the way across the world
+ *  between SLIDE_OUT_STOP_MARGIN and WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN, and `to.y` of the way from
+ *  SLIDE_OUT_STOP_MARGIN down to the lowest park among `sites` in `site`'s row (`site` among them), so it is never lower
+ *  than where work happens. Not checked against cover, as no swim is. Pure: the loop and the sim share it. */
+export function stopOff(robot: Pick<Robot, 'gemSeed'>, site: WorkSite, sites: Iterable<WorkSite>, to: { x: number; y: number }): Vec2 {
+  const row = layerOf(site);
+  let bottom = site.park.y;
+  for (const s of sites) if (layerOf(s) === row) bottom = Math.max(bottom, s.park.y);
+  const x = SLIDE_OUT_STOP_MARGIN + to.x * (WORLD_WIDTH - 2 * SLIDE_OUT_STOP_MARGIN);
+  const y = SLIDE_OUT_STOP_MARGIN + to.y * (bottom - SLIDE_OUT_STOP_MARGIN);
+  return positionForCentre({ x, y }, getRobotGem(robot.gemSeed));
 }
 
 /** A slide out's site and spot: the site it comes out toward, the job it takes there when that site was ready (held from

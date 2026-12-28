@@ -72,11 +72,15 @@ export function leavesOtherWay(localeId: string, robotId: string, hold: number):
 }
 
 /** A robot coming back's slide out spread (spec §1.14 step 1): `wait`, then `reach`, each in [0, 1), from its own key,
- *  so a group entering on one bar line starts and stops apart. Exported so the loop sim draws the same. */
+ *  so a group entering on one bar line starts and stops apart; and its stop-off's `to` (spec §1.16 step 1), `x` then
+ *  `y`, from a key of its own, so `wait` and `reach` draw as before. Exported so the loop sim draws the same. */
 export function slideOutSpread(localeId: string, robotId: string, hold: number): SlideSpread {
   const draw = Alea(`${localeId}:slide-out:${robotId}:${hold}`);
   const wait = draw();
-  return { wait, reach: draw() };
+  const reach = draw();
+  const drawTo = Alea(`${localeId}:slide-to:${robotId}:${hold}`);
+  const x = drawTo();
+  return { wait, reach, to: { x, y: drawTo() } };
 }
 
 // ========================================

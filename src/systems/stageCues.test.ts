@@ -106,11 +106,15 @@ const pauseOf = (id: string, measure: number): number =>
 const wayOf = (id: string, measure: number, localeId = DEFAULT_LOCALE_ID): boolean =>
   Alea(`${localeId}:leave-way:${id}:${measure}`)() < LEAVE_OTHER_WAY_ODDS;
 
-/** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key. */
+/** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key;
+ *  and its stop-off's `to` (spec §1.16 step 1), `x` then `y`, from a key of its own. */
 const spreadOf = (id: string, hold: number, localeId = DEFAULT_LOCALE_ID) => {
   const draw = Alea(`${localeId}:slide-out:${id}:${hold}`);
   const wait = draw();
-  return { wait, reach: draw() };
+  const reach = draw();
+  const drawTo = Alea(`${localeId}:slide-to:${id}:${hold}`);
+  const x = drawTo();
+  return { wait, reach, to: { x, y: drawTo() } };
 };
 
 // ========================================
@@ -647,6 +651,25 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
       expect(f).toBeLessThan(1);
     }
     expect(spread!.wait).not.toBe(spread!.reach); // drawn in turn, not one draw twice
+  });
+
+  // Roadmap 107 Task 27l (spec §1.16 step 1): the stop-off's `to` is two more draws from a key of its own, so `wait`
+  // and `reach` draw as they did.
+  it("the stop-off's to is its own key's two draws, each in [0, 1); wait and reach are unchanged", () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    const [, , spread] = vi.mocked(emergeOnBar).mock.calls[0];
+    const old = Alea(`${DEFAULT_LOCALE_ID}:slide-out:r1:12`);
+    expect(spread!.wait).toBe(old());
+    expect(spread!.reach).toBe(old());
+    const to = Alea(`${DEFAULT_LOCALE_ID}:slide-to:r1:12`);
+    expect(spread!.to).toEqual({ x: to(), y: to() });
+    for (const f of [spread!.to!.x, spread!.to!.y]) {
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(1);
+    }
+    expect(spread!.to!.x).not.toBe(spread!.to!.y);
   });
 
   it('two robots on one hold draw apart', () => {

@@ -4454,7 +4454,7 @@ found a place to go. His ruling: each picks a seeded spot on screen and heads th
 coming out of buildings ("don't just sit right where you came from, go somewhere"). Spec §1.16 is the rule. The order:
 the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers it.
 
-- [ ] **Task 27l: `stageCues.ts`, `siteAndSpot.ts` — the stop-off's draw and its spot**
+- [x] **Task 27l: `stageCues.ts`, `siteAndSpot.ts` — the stop-off's draw and its spot**
 
   **Description:** Spec §1.16 steps 1 and 2. `slideOutSpread` gains `to: { x, y }`, two fractions from
   `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`; `wait` and `reach` are unchanged. `SlideSpread` gains an optional
@@ -4468,8 +4468,8 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
     the site's row; a site in the other row is not counted; a lone site's park sets the bottom.
 
   **Acceptance criteria:**
-  - [ ] The loop draws nothing; `wait` and `reach` draw as before.
-  - [ ] The spot is never lower than the lowest park in its row and never inside the margins.
+  - [x] The loop draws nothing; `wait` and `reach` draw as before.
+  - [x] The spot is never lower than the lowest park in its row and never inside the margins.
 
   **Mutants:** the lowest park taken over both rows; the margin left off one side; `to` drawn from the slide-out key.
 
@@ -4481,6 +4481,17 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   `src/systems/siteAndSpot.test.ts`, `src/systems/workLoop.ts` (the type), `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** `slideOutSpread` draws `to: { x, y }` from `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`
+  after `wait` and `reach`, whose key is untouched. `SlideSpread` has an optional `to`; nothing in the loop reads it
+  yet. `siteAndSpot.ts` exports a pure `stopOff(robot, site, sites, to)`; `SLIDE_OUT_STOP_MARGIN` (100) is in
+  `constants/index.ts`. The cue tests' `spreadOf` helper now carries `to` (written out in the test, not imported), and
+  a new case pins its key and that `wait` and `reach` draw as before. New `stopOff` cases: (0, 0) at the top-left
+  margin, (1, 1) at the far margin and the front row's lowest park with a lower back park left out, a back site
+  counting the back row only, a lone site's park as the bottom. Mutants: the lowest park over both rows (1 failed),
+  the right margin left off (3), `to` drawn from the slide-out key (10); each was put back. Ran:
+  `stageCues.test.ts`, `siteAndSpot.test.ts`, `workLoop.test.ts`, `lifecycleSim.test.ts`, 415 passed, 1 skipped;
+  `build:types` clean; lint on the touched files clean.
 
 - [ ] **Task 27m: `workLoop.ts` — the slide aims at the stop-off, and the robot swims through it**
 

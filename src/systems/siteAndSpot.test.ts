@@ -5,13 +5,16 @@
 // back so the slide (hidden → rest over its run) is never faster than a swim, unless hidden → short already was.
 import { describe, it, expect } from 'vitest';
 import {
-  bodyScaleOf, chooseAmong, chooseSlideOut, planFromPark, searchFrom, slideRest, type Ground, type SiteSlot,
+  bodyScaleOf, chooseAmong, chooseSlideOut, planFromPark, searchFrom, slideRest, stopOff, type Ground, type SiteSlot,
 } from './siteAndSpot';
 import { coverFromShapes, findHideSpot, type RowCover } from './cover';
 import { parkOf, type WorkSite } from './workSites';
 import { robotBoxAt } from '../animation/layerSwitch';
+import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
-import { COVER_CELL, COVER_STEP, SLIDE_OUT_REACH_MAX, SWIM_SPEED } from '../constants';
+import {
+  COVER_CELL, COVER_STEP, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH,
+} from '../constants';
 import type { Box } from '../types/Box';
 import { JobType, type Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -73,6 +76,39 @@ describe('slideRest (roadmap 107 Task 24p, spec §1.14 step 3)', () => {
     const rest = slideRest(spot, spot.short, 1, LONG);
     expectAt(rest, spot.short);
     expect(Number.isFinite(rest.x) && Number.isFinite(rest.y)).toBe(true);
+  });
+});
+
+// Roadmap 107 Task 27l (spec §1.16 step 2): a slide out's stop-off, a robot position whose centre is `to.x` of the way
+// across the world between the margins and `to.y` of the way from the top margin down to the lowest park in the site's
+// row.
+describe('stopOff (roadmap 107 Task 27l, spec §1.16 step 2)', () => {
+  const robot = { id: 'r1', gemSeed: 20261004 } as unknown as Robot;
+  const gem = getRobotGem(robot.gemSeed);
+  const stub = (id: string, park: Vec2, depth: WorkSite['depth'] = 'foreground') => ({ id, depth, park }) as WorkSite;
+  // Front parks at y 400 and 700; a back park lower than both, at 900, which the front row's spots never reach.
+  const front = stub('f1', { x: 300, y: 400 });
+  const lowFront = stub('f2', { x: 1500, y: 700 });
+  const back = stub('b1', { x: 900, y: 900 }, 'background');
+  const sites = [front, lowFront, back];
+  const M = SLIDE_OUT_STOP_MARGIN;
+
+  it('to (0, 0) is the top-left margin', () => {
+    expectAt(stopOff(robot, front, sites, { x: 0, y: 0 }), positionForCentre({ x: M, y: M }, gem));
+  });
+
+  it("to (1, 1) is the far margin at the lowest park in the site's row, the other row's left out", () => {
+    expectAt(stopOff(robot, front, sites, { x: 1, y: 1 }), positionForCentre({ x: WORLD_WIDTH - M, y: 700 }, gem));
+  });
+
+  it('a back-row site counts the back row only', () => {
+    expectAt(stopOff(robot, back, sites, { x: 0.5, y: 1 }), positionForCentre({ x: WORLD_WIDTH / 2, y: 900 }, gem));
+  });
+
+  it("a lone site's own park sets the bottom", () => {
+    const to = { x: 0.25, y: 0.5 };
+    const centre = { x: M + 0.25 * (WORLD_WIDTH - 2 * M), y: M + 0.5 * (400 - M) };
+    expectAt(stopOff(robot, front, [front], to), positionForCentre(centre, gem));
   });
 });
 

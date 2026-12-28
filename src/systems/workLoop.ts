@@ -136,10 +136,12 @@ export type LifecycleChange = 'recalled' | 'active' | 'docked';
 
 /** A slide out's spread, the cue's two draws (stageCues.ts, spec §1.14): `wait`, the share of SLIDE_OUT_WAIT_SHARE of
  *  its seconds it holds hidden before it slides, and `reach`, the share of SLIDE_OUT_REACH_MAX of the way toward its
- *  site's park it comes past `short` (siteAndSpot.slideRest). Each in [0, 1). The loop draws neither. */
+ *  site's park it comes past `short` (siteAndSpot.slideRest). Each in [0, 1). With `to`, the stop-off's two fractions
+ *  (spec §1.16, siteAndSpot.stopOff). The loop draws none of them. */
 export interface SlideSpread {
   wait: number;
   reach: number;
+  to?: { x: number; y: number };
 }
 
 /** No spread: today's slide, the whole of its seconds, to just clear of its cover. */
