@@ -4493,7 +4493,7 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   `stageCues.test.ts`, `siteAndSpot.test.ts`, `workLoop.test.ts`, `lifecycleSim.test.ts`, 415 passed, 1 skipped;
   `build:types` clean; lint on the touched files clean.
 
-- [ ] **Task 27m: `workLoop.ts` — the slide aims at the stop-off, and the robot swims through it**
+- [x] **Task 27m: `workLoop.ts` — the slide aims at the stop-off, and the robot swims through it**
 
   **Description:** Spec §1.16 steps 3 and 4. With a `to`, `slideOut` works out the stop-off and slides toward it
   (`slideRest` toward the stop-off, not the park), keeping it in a `stopOffs` map beside `headedFor`. `setOff` swims to
@@ -4507,8 +4507,8 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   stop-off.
 
   **Acceptance criteria:**
-  - [ ] Every slide out with a `to` passes through its stop-off before its first job.
-  - [ ] The slide's timing and the power-up are unchanged.
+  - [x] Every slide out with a `to` passes through its stop-off before its first job.
+  - [x] The slide's timing and the power-up are unchanged.
 
   **Mutants:** the slide aimed at the park still; the stop-off skipped when the robot is Active at the slide's end;
   the stop-off kept after `standStill`.

@@ -83,6 +83,7 @@ import {
   nearestPark,
   searchFrom,
   slideRest,
+  stopOff,
   switchPointFor,
   type Found,
   type Ground,
@@ -170,6 +171,10 @@ interface LoopRun {
   /** The site each robot that came out with none ready is headed for, by robot id (spec §1.6 step 1, §7.2 Q4): the
    *  nearest site, ready or not, held by nobody for it. Kept from the slide out until it sets off for that site's park. */
   headedFor: Map<string, WorkSite>;
+  /** The stop-off each robot that slid out with the cue's `to` swims through before its first job, by robot id (spec
+   *  §1.16, stopOff): set or cleared by every slide out, kept until it sets off for it (setOff), and dropped by
+   *  standStill and adopt. */
+  stopOffs: Map<string, Vec2>;
   /** Each robot going home (goHome, spec §1.13 step 3), by robot id: kept from the call until 'offstage'. An adopt drops
    *  it, and the adopt of a Docked robot that was going home starts it afresh (homeNow). One finishing its job is still
    *  'working', so this, not the activity, says it is going home. */
@@ -623,7 +628,8 @@ function slideRunning(robotId: string): boolean {
  * Its turn (§1.14 step 2): the timeline first holds the body at `hidden` for `spread.wait × SLIDE_OUT_WAIT_SHARE ×
  * seconds` (a share of the bar, so a fast bar keeps a slide), then slides over what is left, so it still ends at
  * `seconds`. Its length (§1.14 step 3): `rest` is slideRest's, `spread.reach` of the way it may come from `short`
- * toward the site's park, no faster than a swim over that run.
+ * toward the site's park, no faster than a swim over that run. With the cue's `spread.to` (§1.16) the line runs toward
+ * the stop-off instead (stopOff over the run's sites), kept for setOff, which swims through it first.
  *
  * Powered down coming back (§1.13 step 5): the body is set to the floor before it is shown, and powers up over the
  * slide's last `powerUp` seconds (POWER_UP_SECONDS, or the whole of the run after the wait if that is shorter), so it is
@@ -637,7 +643,10 @@ function slideOut(loop: LoopRun, robot: Robot, seconds: number, spread: SlideSpr
   const { site, job, found } = choice;
   const row = layerOf(site);
   const { hidden } = found.spot;
-  const rest = slideRest(found.spot, parkOf(robot, site), spread.reach, runFor);
+  const via = spread.to ? stopOff(robot, site, loop.sites.values(), spread.to) : undefined;
+  const rest = slideRest(found.spot, via ?? parkOf(robot, site), spread.reach, runFor);
+  if (via) loop.stopOffs.set(robot.id, via);
+  else loop.stopOffs.delete(robot.id);
   if (job) loop.siteState.set(site.id, { heldBy: robot.id, readyAt: 0 }); // readyAt is set on release
   else loop.headedFor.set(robot.id, site);
   hold(loop, robot.id, found, row);
@@ -670,10 +679,21 @@ function endSlideOut(loop: LoopRun, robotId: string, site: WorkSite, rest: Vec2)
   if (robot?.docking === DockingState.Active) setOff(loop, robot, site);
 }
 
-/** Off from a slide out to `site`: headed for it with nothing held (`headedFor`), a swim to its park in its row,
- *  'transit' with no site, and the decision there (a site come ready, else a wait: §1.6 step 1); else to its held site
- *  (transit's leg). */
+/** Off from a slide out to `site`. With a stop-off (spec §1.16 step 4): first a swim to it, 'transit', in the site's
+ *  row, whatever it holds kept, then off again from there. Then: headed for it with nothing held (`headedFor`), a swim
+ *  to its park in its row, 'transit' with no site, and the decision there (a site come ready, else a wait: §1.6 step
+ *  1); else to its held site (transit's leg). */
 function setOff(loop: LoopRun, robot: Robot, site: WorkSite): void {
+  const via = loop.stopOffs.get(robot.id);
+  if (via) {
+    loop.stopOffs.delete(robot.id);
+    write(loop, robot.id, { activity: 'transit' });
+    legTo(loop, robot, via, layerOf(site), () => {
+      const here = robotOf(loop, robot.id);
+      if (here) setOff(loop, here, site);
+    });
+    return;
+  }
   if (loop.headedFor.delete(robot.id)) toPark(loop, robot, site);
   else transit(loop, robot, site, robot.job);
 }
@@ -762,6 +782,7 @@ function standStill(loop: LoopRun, robot: Robot): void {
   killLegs(robot.id);
   abandonSites(loop, robot.id);
   loop.headedFor.delete(robot.id);
+  loop.stopOffs.delete(robot.id);
   settle(loop, robot);
 }
 
@@ -886,6 +907,7 @@ function adopt(loop: LoopRun, robot: Robot): void {
   abandonSites(loop, robot.id);
   loop.spots.delete(robot.id);
   loop.headedFor.delete(robot.id);
+  loop.stopOffs.delete(robot.id);
   loop.homeward.delete(robot.id);
   const current = robotOf(loop, robot.id) ?? robot;
   if (current.activity === 'offstage') {
@@ -955,6 +977,7 @@ export function startWorkLoop(localeId: string, options: WorkLoopOptions = {}): 
     cover: { foreground: getRowCover(localeId, 'foreground'), background: getRowCover(localeId, 'background') },
     spots: new Map(),
     headedFor: new Map(),
+    stopOffs: new Map(),
     homeward: new Map(),
   };
   run = loop;

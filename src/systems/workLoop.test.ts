@@ -30,7 +30,7 @@ import {
   goingHome,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
-import { slideRest } from './siteAndSpot';
+import { slideRest, stopOff } from './siteAndSpot';
 import { placeDistrict } from './districts';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
@@ -58,7 +58,7 @@ import { useAudioStore } from '../stores/audioStore';
 import { AudioEngine } from '../engine/AudioEngine';
 import {
   AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, LAYER_DISSOLVE_SECONDS, POWER_DOWN_SECONDS,
-  POWER_UP_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS,
+  POWER_UP_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS, WORLD_WIDTH,
 } from '../constants';
 import type { Actor } from '../types/Actor';
 import type { Box } from '../types/Box';
@@ -3206,6 +3206,106 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined(); // no site held: the nearest, ready or not
       finish('slide-r1');
       expectAt(get('r1').position, rest);
+    });
+  });
+
+  // Roadmap 107 Task 27m (spec §1.16 steps 3 and 4): with the cue's `to`, the slide aims at the stop-off (siteAndSpot's
+  // stopOff over the run's sites) and the robot swims through it before it goes on to work.
+  describe('the stop-off (roadmap 107 Task 27m, spec §1.16)', () => {
+    const expectAt = (p: Vec2, q: Vec2) => {
+      expect(p.x).toBeCloseTo(q.x, 2);
+      expect(p.y).toBeCloseTo(q.y, 2);
+    };
+    const RUN = 1.5;
+    /** The stop-off of a one-site world for `to`: its site the only site, so the bottom is its own park. */
+    const viaOf = (host: Actor, to: { x: number; y: number }) => stopOff(get('r1'), siteOf(host), [siteOf(host)], to);
+    /** A `to` whose stop-off lies across the world from the park, so a slide toward it and one toward the park part. */
+    const awayFrom = (host: Actor) => ({ x: siteOf(host).park.x < WORLD_WIDTH / 2 ? 0.95 : 0.05, y: 0.1 });
+
+    it("the slide ends on the line toward the stop-off, not the park's", () => {
+      const { host, spot } = frontOffstage();
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      const rest = slideRest(spot, via, 1, RUN);
+      expect(distance(rest, slideRest(spot, parkOf(host), 1, RUN))).toBeGreaterThan(1); // so the aim shows
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      finish('slide-r1');
+      expectAt(get('r1').position, rest);
+    });
+
+    it('Active by its end it swims to the stop-off, its job held, then on to its park and works', () => {
+      const { host, spot } = frontOffstage();
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      const rest = slideRest(spot, via, 1, RUN);
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      const slide = getTimeline('slide-r1')!;
+      slide.progress(0.5);
+      land('r1', 'active', 'active');
+      slide.progress(1);
+
+      expect(get('r1').activity).toBe('transit');
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(rest, via) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+      expect(get('r1').activity).toBe('transit');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(via, parkOf(host)) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('working');
+    });
+
+    it("still Undocking at its end it waits at rest; 'active' then sends it by the stop-off", () => {
+      const { host, spot } = frontOffstage();
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      const rest = slideRest(spot, via, 1, RUN);
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      finish('slide-r1');
+      expect(get('r1').activity).toBe('emerging');
+      expect(getTimeline('swim-r1')).toBeUndefined();
+
+      land('r1', 'active', 'active');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(rest, via) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('working');
+    });
+
+    it("with no ready site: the stop-off, then the nearest site's park, holding nothing", () => {
+      const { host, actors } = siteIn('foreground');
+      const park = siteOf(host).park;
+      offstage(actors, { others: [robot('r2', { x: park.x + 40, y: park.y }, { activity: 'waiting', layer: 'foreground' })] });
+      next('r2');
+      finish('swim-r2');
+      finish('work-r2');
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      finish('slide-r1');
+      land('r1', 'active', 'active');
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+      expect(get('r1').siteId).toBeUndefined();
+      expect(get('r1').activity).toBe('transit');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(via, parkOf(host)) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, parkOf(host));
+    });
+
+    it('sent home on the way to the stop-off, it stands where it is and goes home', () => {
+      const { host } = frontOffstage();
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to: awayFrom(host) });
+      finish('slide-r1');
+      land('r1', 'active', 'active');
+      getTimeline('swim-r1')!.progress(0.5);
+      land('r1', 'docked', 'docked');
+      goHome('r1', 0, 0);
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('powering-down');
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined();
     });
   });
 });
