@@ -9,7 +9,8 @@
 // does not inherit, so a flash restyles that group alone, where a property on the root restyled the whole body). Group
 // opacities multiply, so the flash multiplies the lights' dial and never sets it. Each note, when it leaves the
 // speakers (its `lead`), lifts its light from where it stands to 1 over NOTE_LIGHT_RISE_SECONDS, then eases it back to
-// NOTE_LIGHT_FLOOR over NOTE_LIGHT_FALL_SECONDS. A note that lands mid-flash on its light takes over from the level it finds, so nothing pops.
+// NOTE_LIGHT_FLOOR over NOTE_LIGHT_FALL_SECONDS. A note that lands mid-flash on its light takes over from the level it
+// finds, so nothing pops.
 //
 // Notes are told of before they sound, and a busy part has several told of and not yet sounding, so each note does
 // not simply replace its light's motion at once: each side keeps its flash under way and its notes still to land

@@ -4300,7 +4300,7 @@ still prints turn-backs; the audio path's per-note work is unchanged by Task 27h
 properties on the root (`usePowerMotion.ts`), a restyle of the whole body on power-down and power-up only, as Task
 27i's spike noted. Security: nothing on this axis.
 
-- [ ] **Task 27j: the layer rule and the note lights written down — spec §1.15 step 4, Task 35, the hook's header**
+- [x] **Task 27j: the layer rule and the note lights written down — spec §1.15 step 4, Task 35, the hook's header**
 
   **Description:**
   - Spec §1.15 step 4's "How it reaches the lights" gains the layer rule: on a world body each note-light group is a
@@ -4316,9 +4316,9 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
   **Proof:** No test: docs and a comment (CLAUDE.md). A read of the three against the source.
 
   **Acceptance criteria:**
-  - [ ] Spec §1.15 step 4 names the layer rule, its selector and why; every name checks against the source.
-  - [ ] Task 35's amendment says blur, not gradient, and names the note lights and the layer rule.
-  - [ ] The hook's header fits its width; nothing else in the file changes.
+  - [x] Spec §1.15 step 4 names the layer rule, its selector and why; every name checks against the source.
+  - [x] Task 35's amendment says blur, not gradient, and names the note lights and the layer rule.
+  - [x] The hook's header fits its width; nothing else in the file changes.
 
   **Verification:** a read; `npm run lint`.
 
@@ -4328,6 +4328,12 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
   `src/components/robot/gem/useNoteLights.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-28):** spec §1.15 step 4's "How it reaches the lights" ends with the layer rule, its selector, its
+  file and why, and that the rule needs the group the hook writes. Task 35 gains a second amendment under the first:
+  the blur (`GLOW_SPREAD`, `GLOW_BLUR`, `GLOW_OPACITY`, the one `feGaussianBlur`, checked against `RobotGem.tsx`), the
+  note lights and the layer rule. The first amendment's "gradient" is left as written, since the second corrects it.
+  `useNoteLights.ts`'s line 12 is rewrapped, comment only. `npm run lint` 0 errors (the 4 known warnings).
 
 - [ ] **Task 27k: the dissolve copy's lights — measured, then fixed if it pays**
 
@@ -4583,6 +4589,14 @@ looked at again before the docs.
   **Amended 2026-12-27 (spec §1.15):** ROBOT_DESIGN gains a section on the glow: the light behind the world body in its
   company's colour (its identity colour for a freelancer), its gradient and opacity, the flicker in the power handle
   (`glowFlicker`, the three-a-second cap, reduced motion), and the constants as tuned at Gate 2a.
+
+  **Amended 2026-12-28 (Task 27j, the review of Tasks 25 to 27i):** the glow is a blur, not a gradient: the body's
+  outline filled and stroked `GLOW_SPREAD` past its edge, blurred by `GLOW_BLUR` (the gem's one `feGaussianBlur`), at
+  `GLOW_OPACITY`. The section also covers the note lights (spec §1.15 step 4): the Top's two lights flash with the
+  robot's own notes, taking turns, each flash written by `useNoteLights` as the opacity of that light's inner
+  `g.gem__note-light` group (marked `data-note-light`, `left` or `right`), multiplying the lights' dial and never
+  setting it; and the layer rule, `.mover--robot .gem__note-light { will-change: opacity }` in `OceanScene.css`, with
+  why: on its own layer a flash does not re-raster the mover's layer and the blurred glow in it (Tasks 27h and 27i).
 
   **Proof:** Read — human review. No test file.
 
