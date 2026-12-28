@@ -1511,9 +1511,8 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
 
     it('over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots offstage while visible (the report is printed with LIFECYCLE_SIM_REPORT)', () => {
       const grid = SIM_SEED_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
-      const { rows, seeds } = runReadinessSim({ worlds: grid });
+      const { rows } = runReadinessSim({ worlds: grid, candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
       for (const r of rows) expect(r.offstageWhileVisible).toBe(0);
-      if (process.env.LIFECYCLE_SIM_REPORT) console.log(`\n${formatReadinessReport(rows, seeds)}`);
     }, 120_000);
 
     it('a few worlds at 110 BPM: nobody offstage in view, and the door report has a row', () => {
@@ -1528,10 +1527,11 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       ]);
     }, 120_000);
 
-    it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)('the door report: the full grid at 20, 110 and 200 BPM for 10 minutes', () => {
+    it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)('the door and readiness reports: the full grid, every cooldown candidate, at 20, 110 and 200 BPM for 10 minutes', () => {
       const grid = SIM_SEED_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
-      const { rows } = runReadinessSim({ worlds: grid, candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
-      console.log(`\n${formatDoorReport(rows)}\n\n${formatReadinessReport(rows, [])}`);
+      const { rows, seeds } = runReadinessSim({ worlds: grid });
+      const shipped = rows.filter((r) => r.label === COOLDOWN_CANDIDATES[0].label);
+      console.log(`\n${formatDoorReport(shipped)}\n\n${formatReadinessReport(rows, seeds)}`);
     }, 600_000);
   });
 

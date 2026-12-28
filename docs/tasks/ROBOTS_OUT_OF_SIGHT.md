@@ -3853,7 +3853,7 @@ The seams the review checked hold:
 Security: nothing on this axis. Not checked: the full suite, `npm run build`, the dev server, `perf:trace`, the review's
 own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
 
-- [ ] **Task 27e: `lifecycleSim.test.ts` — the full-grid test on the shipped cooldown; the five-candidate report
+- [x] **Task 27e: `lifecycleSim.test.ts` — the full-grid test on the shipped cooldown; the five-candidate report
   behind `LIFECYCLE_SIM_REPORT`**
 
   **Description:** The test "over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots offstage while
@@ -3881,9 +3881,9 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   **Proof:** No new test: it narrows a test's work, not what it checks. The review's 36-file run passes.
 
   **Acceptance criteria:**
-  - [ ] The full-grid test asserts what it did, over the shipped cooldown, well inside its timeout in a parallel run.
-  - [ ] `LIFECYCLE_SIM_REPORT=1` still prints the five-candidate readiness report and the door report.
-  - [ ] The review's 36-file run (Verification) passes with no timeout.
+  - [x] The full-grid test asserts what it did, over the shipped cooldown, well inside its timeout in a parallel run.
+  - [x] `LIFECYCLE_SIM_REPORT=1` still prints the five-candidate readiness report and the door report.
+  - [x] The review's 36-file run (Verification) passes with no timeout.
 
   **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts src/systems/workLoop.test.ts
   src/systems/workLoop.integration.test.ts src/systems/spawnSystem.test.ts src/systems/siteAndSpot.test.ts
@@ -3894,6 +3894,16 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   **Files:** `src/systems/lifecycleSim.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-28):** the full-grid test runs `runReadinessSim` over `COOLDOWN_CANDIDATES.slice(0, 1)` and checks
+  `offstageWhileVisible === 0` on every row, as before; its title is unchanged and it prints nothing. The
+  `LIFECYCLE_SIM_REPORT` test runs every candidate and prints the door report from the shipped candidate's rows
+  (filtered by `COOLDOWN_CANDIDATES[0].label`), then `formatReadinessReport` over all the rows and, again, their seeds.
+  The 36-file Verification run: 36 files, 1,688 passed, 1 skipped, the full-grid test 31.7 s (it timed out in the
+  review's run), plus the known `onTaskUpdate` worker timeout (backlog 66). The report run: 128.9 s inside its 600 s;
+  the door report reads 12, 927 and 660 turn-backs at 20, 110 and 200 BPM, the review's numbers, and the readiness
+  report has all five candidates' rows and worst-seeds tables. The reviewer's title nit is left: the task keeps the
+  title, and the report is still printed with `LIFECYCLE_SIM_REPORT`.
 
 - [ ] **Task 27f: `songRun.harness.ts` — turn-backs read, not a criterion**
 
