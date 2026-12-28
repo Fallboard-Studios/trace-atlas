@@ -9,7 +9,7 @@ import { facetPaths, linesPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
-import { GLOW_PULSE_VAR } from './useGlowPulse';
+import { NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './useNoteLights';
 import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
@@ -89,6 +89,19 @@ const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 /** A power body's facets and lights read the power tween's two levels (usePowerMotion), 1 when it has written none. */
 const FACET_POWER_STYLE = { opacity: `var(${POWER_FACET_VAR}, 1)` };
 const LIGHT_POWER_STYLE = { opacity: `var(${POWER_LIGHT_VAR}, 1)` };
+/** A power body's note lights (useNoteLights, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4): each light's circles sit
+ *  in an inner group reading its side's flash level, 1 when none is written. Group opacities multiply, so the flash
+ *  multiplies the light's dial (its own group's `lightOpacity`) and never sets it. */
+const NOTE_LIGHT_STYLE = {
+  left: { opacity: `var(${NOTE_LIGHT_LEFT_VAR}, 1)` },
+  right: { opacity: `var(${NOTE_LIGHT_RIGHT_VAR}, 1)` },
+} as const;
+
+/** Each light's side: the one with the smaller x is left, the other right (a tie: the first in the list is left). */
+function lightSides(lights: readonly GemPoint[]): Array<'left' | 'right'> {
+  const leftAt = lights.reduce((best, [x], i) => (x < lights[best][0] ? i : best), 0);
+  return lights.map((_, i) => (i === leftAt ? 'left' : 'right'));
+}
 
 function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWidth, strip, power }: {
   part: GemPart;
@@ -104,12 +117,26 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
 }) {
   const { pts, inner } = part;
   const lines = linesPath(part.lines);
-  const lights = part.lights.map(([x, y], i) => (
-    <g key={i} className="gem__light" opacity={lightOpacity}>
-      <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R} fill={lightColor} opacity={LIGHT_HALO_OPACITY} />
-      <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R} fill={lightColor} />
-    </g>
-  ));
+  const sides = power ? lightSides(part.lights) : null;
+  const lights = part.lights.map(([x, y], i) => {
+    const circles = (
+      <>
+        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R} fill={lightColor} opacity={LIGHT_HALO_OPACITY} />
+        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R} fill={lightColor} />
+      </>
+    );
+    return (
+      <g key={i} className="gem__light" opacity={lightOpacity}>
+        {sides ? (
+          <g className="gem__note-light" style={NOTE_LIGHT_STYLE[sides[i]]}>
+            {circles}
+          </g>
+        ) : (
+          circles
+        )}
+      </g>
+    );
+  });
   // Merged paths, not one element per facet/line: the moving robot layer re-rasterizes every
   // child each frame, so its cost tracks element count (docs/PERFORMANCE.md, Phase 39 Task 9).
   return (
@@ -214,14 +241,14 @@ const bodyOutline = (gem: RobotGemGeometry) =>
  * by Crawford's ruling (2026-12-27: stepped strokes read as bands); its region is the whole canvas in user space, which
  * the body plus the spread and the blur fit inside, so the blur is never clipped. The group carries the colour as its
  * fill and stroke style with a transition, so a recolour eases. The group's opacity is the battery dim times the power
- * handle's glow level times the pulse's level (useGlowPulse, §1.15 step 4), each 1 until written.
+ * handle's glow level (1 until written); no note reaches it (§1.15 step 4: the glow is steady).
  */
 function GlowLayer({ gem, glow }: { gem: RobotGemGeometry; glow: RobotGemGlow }) {
   return (
     <g
       className="gem__glow"
       style={{
-        opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1) * var(${GLOW_PULSE_VAR}, 1))`,
+        opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1))`,
         fill: glow.color,
         stroke: glow.color,
         transition: `fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`,

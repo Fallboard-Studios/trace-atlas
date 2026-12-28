@@ -1,0 +1,281 @@
+// ========================================
+// useNoteLights — the robot's two lights flash with its own notes, taking turns
+// (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27d)
+// ========================================
+// Real GSAP. The lights' timeline is driven by hand through its registered key (`note-lights-${id}`), so no test waits
+// on a frame. What is read is the two levels the timeline writes on the body's root, `--gem-note-light-left` and
+// `--gem-note-light-right`.
+import { useRef } from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, cleanup, act } from '@testing-library/react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+
+vi.unmock('gsap');
+// One GSAP, as in the built app (the real-GSAP useGSAP recipe).
+gsap.registerPlugin(useGSAP);
+
+import { useNoteLights, NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './useNoteLights';
+import { POWER_GLOW_VAR } from './usePowerMotion';
+import { NOTE_LIGHT_FALL_SECONDS, NOTE_LIGHT_FLOOR, NOTE_LIGHT_RISE_SECONDS } from '../../../constants';
+import {
+  getTimeline,
+  getTimelineScope,
+  killAllTimelines,
+  pauseWorldTimelines,
+  resumeWorldTimelines,
+  timelineMap,
+} from '../../../animation/timelineMap';
+import { emitRobotNote, hasRobotNoteListener } from '../../../engine/noteEvents';
+
+// ========================================
+// FIXTURES
+// ========================================
+const KEY = 'note-lights-r1';
+const RISE = NOTE_LIGHT_RISE_SECONDS;
+const FALL = NOTE_LIGHT_FALL_SECONDS;
+const FLOOR = NOTE_LIGHT_FLOOR;
+
+function Harness({ robotId = 'r1', enabled = true }: { robotId?: string; enabled?: boolean }) {
+  const ref = useRef<SVGGElement>(null);
+  useNoteLights({ root: ref, robotId, enabled });
+  return (
+    <svg>
+      <g className="gem" ref={ref} />
+    </svg>
+  );
+}
+
+function root(container: HTMLElement): SVGGElement {
+  const el = container.querySelector<SVGGElement>('g.gem');
+  if (!el) throw new Error('no gem root');
+  return el;
+}
+
+type Side = 'left' | 'right';
+const VAR: Record<Side, string> = { left: NOTE_LIGHT_LEFT_VAR, right: NOTE_LIGHT_RIGHT_VAR };
+
+/** The raw value written on a side, '' when nothing has been. */
+const raw = (container: HTMLElement, side: Side) => root(container).style.getPropertyValue(VAR[side]);
+const light = (container: HTMLElement, side: Side) => Number(raw(container, side));
+
+/** The registered timeline, moved to `seconds` from its start and held there (paused), so the ticker does not carry it
+ *  on before the next read or note. */
+function lightsTo(seconds: number): void {
+  const tl = getTimeline(KEY);
+  if (!tl) throw new Error('no note-lights timeline registered');
+  act(() => {
+    // `pause(seconds)` would suppress the onUpdate that writes the levels; pause, then seek.
+    tl.pause();
+    tl.time(seconds);
+  });
+}
+
+function note(lead: number, robotId = 'r1'): void {
+  act(() => emitRobotNote(robotId, { lead, duration: 0.2, at: 1, note: 'C4' }));
+}
+
+const reduceMotion = () =>
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+
+// ========================================
+// TESTS
+// ========================================
+describe('useNoteLights — the two lights flash with the robot’s own notes, taking turns (§1.15 step 4)', () => {
+  beforeEach(() => {
+    killAllTimelines();
+  });
+
+  afterEach(() => {
+    cleanup();
+    resumeWorldTimelines();
+    killAllTimelines();
+    vi.unstubAllGlobals();
+  });
+
+  it('mounting writes the floor on both sides and listens to its robot’s notes', () => {
+    const { container } = render(<Harness />);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 10);
+    expect(light(container, 'right')).toBeCloseTo(FLOOR, 10);
+    expect(hasRobotNoteListener('r1')).toBe(true);
+  });
+
+  it('a note flashes its light at its lead: the floor until then, 1 by lead + rise, the floor again by lead + rise + fall', () => {
+    const { container } = render(<Harness />);
+    const lead = 0.2;
+    note(lead);
+    expect(getTimelineScope(KEY)).toBe('world');
+    lightsTo(0);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 5);
+    lightsTo(lead - 0.01);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 5);
+    lightsTo(lead + RISE / 2);
+    expect(light(container, 'left')).toBeGreaterThan(FLOOR);
+    lightsTo(lead + RISE);
+    expect(light(container, 'left')).toBeCloseTo(1, 5);
+    lightsTo(lead + RISE + FALL / 2);
+    const mid = light(container, 'left');
+    expect(mid).toBeGreaterThan(FLOOR);
+    expect(mid).toBeLessThan(1);
+    lightsTo(lead + RISE + FALL);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 5);
+  });
+
+  it('a light never goes above 1 or below the floor through a flash', () => {
+    const { container } = render(<Harness />);
+    note(0.15);
+    const end = 0.15 + RISE + FALL;
+    for (let i = 0; i <= 200; i += 1) {
+      lightsTo((end * i) / 200);
+      expect(light(container, 'left')).toBeLessThanOrEqual(1 + 1e-9);
+      expect(light(container, 'left')).toBeGreaterThanOrEqual(FLOOR - 1e-9);
+    }
+  });
+
+  it('notes take turns: left, right, left', () => {
+    const { container } = render(<Harness />);
+    // Three told of together, a beat apart (each light at rest again before its next note).
+    const leads = [0.1, 0.4, 0.7];
+    for (const lead of leads) note(lead);
+    const expected: Side[] = ['left', 'right', 'left'];
+    leads.forEach((lead, i) => {
+      lightsTo(lead + RISE);
+      const lit = expected[i];
+      const other: Side = lit === 'left' ? 'right' : 'left';
+      expect(light(container, lit)).toBeCloseTo(1, 5);
+      expect(light(container, other)).toBeCloseTo(FLOOR, 5);
+    });
+  });
+
+  it('a note on one side leaves the other side’s level alone', () => {
+    const { container } = render(<Harness />);
+    note(0.1);
+    const end = 0.1 + RISE + FALL;
+    for (let i = 0; i <= 50; i += 1) {
+      lightsTo((end * i) / 50);
+      expect(light(container, 'right')).toBeCloseTo(FLOOR, 10);
+    }
+  });
+
+  it('a second note on the same side, landing mid-fall, rises from the level it finds', () => {
+    const { container } = render(<Harness />);
+    note(0.1); // left
+    note(0.1); // right, so the next note is the left's again
+    lightsTo(0.1 + RISE + FALL / 3);
+    const found = light(container, 'left');
+    expect(found).toBeGreaterThan(FLOOR + 0.05);
+    expect(found).toBeLessThan(1 - 0.05);
+    note(0.02); // left
+    // Until it lands the first flash's fall carries on from where it was found, smoothly.
+    lightsTo(0);
+    expect(light(container, 'left')).toBeCloseTo(found, 10);
+    lightsTo(0.02);
+    const landed = light(container, 'left');
+    expect(landed).toBeLessThanOrEqual(found);
+    expect(landed).toBeGreaterThan(FLOOR + 0.05);
+    // From the level it finds when it lands it rises to 1, never dropping first.
+    let last = landed;
+    for (let i = 1; i <= 40; i += 1) {
+      lightsTo(0.02 + (RISE * i) / 40);
+      const v = light(container, 'left');
+      expect(v).toBeGreaterThanOrEqual(last - 1e-9);
+      last = v;
+    }
+    expect(light(container, 'left')).toBeCloseTo(1, 5);
+  });
+
+  it('a note told of before its side’s last note lands does not cancel that flash', () => {
+    const { container } = render(<Harness />);
+    note(0.2); // left
+    note(0.25); // right
+    lightsTo(0.1);
+    // The third, the left's again, is told of now, 0.1 s before the left's first sounds, and sounds 0.4 s from now.
+    note(0.4);
+    lightsTo(0.1 + RISE);
+    expect(light(container, 'left')).toBeCloseTo(1, 5);
+    lightsTo(0.4 + RISE);
+    expect(light(container, 'left')).toBeCloseTo(1, 5);
+    lightsTo(0.4 + RISE + FALL);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 5);
+  });
+
+  it('a fast part shows every note: sixteenths at 160 BPM each reach 1 on their own light and each light is back near its floor before its next note', () => {
+    const { container } = render(<Harness />);
+    const gap = 0.09;
+    const leads = [0.1, 0.1 + gap, 0.1 + 2 * gap, 0.1 + 3 * gap, 0.1 + 4 * gap, 0.1 + 5 * gap];
+    for (const lead of leads) note(lead);
+    leads.forEach((lead, i) => {
+      const side: Side = i % 2 === 0 ? 'left' : 'right';
+      lightsTo(lead + RISE);
+      expect(light(container, side)).toBeCloseTo(1, 5);
+      const next = leads[i + 2];
+      if (next !== undefined) {
+        lightsTo(next - 1e-6);
+        expect(light(container, side)).toBeLessThan(FLOOR + 0.1);
+      }
+    });
+  });
+
+  it('another robot’s note moves nothing', () => {
+    const { container } = render(<Harness />);
+    note(0.1, 'r2');
+    expect(getTimeline(KEY)).toBeUndefined();
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 10);
+    expect(light(container, 'right')).toBeCloseTo(FLOOR, 10);
+  });
+
+  it('writes only the lights’ levels, never the glow’s power level', () => {
+    const { container } = render(<Harness />);
+    note(0.1);
+    lightsTo(0.1 + RISE);
+    expect(root(container).style.getPropertyValue(POWER_GLOW_VAR)).toBe('');
+  });
+
+  it('under reduced motion it writes 1 on both and never listens', () => {
+    reduceMotion();
+    const { container } = render(<Harness />);
+    expect(light(container, 'left')).toBe(1);
+    expect(light(container, 'right')).toBe(1);
+    expect(hasRobotNoteListener('r1')).toBe(false);
+    note(0.1);
+    expect(getTimeline(KEY)).toBeUndefined();
+  });
+
+  it('disabled, it writes nothing and never listens', () => {
+    const { container } = render(<Harness enabled={false} />);
+    expect(raw(container, 'left')).toBe('');
+    expect(raw(container, 'right')).toBe('');
+    expect(hasRobotNoteListener('r1')).toBe(false);
+  });
+
+  it('unmount unsubscribes and leaves no note-lights timeline', () => {
+    const { unmount } = render(<Harness />);
+    note(0.1);
+    expect(getTimeline(KEY)).toBeDefined();
+    unmount();
+    expect(hasRobotNoteListener('r1')).toBe(false);
+    expect([...timelineMap.keys()].filter((k) => k.startsWith('note-lights-'))).toEqual([]);
+  });
+
+  it('the world’s power-off pause holds both levels where they stand', () => {
+    const { container } = render(<Harness />);
+    note(0.1);
+    note(0.12);
+    const tl = getTimeline(KEY)!;
+    // A plain seek, left playing, so the pause below is the world's.
+    act(() => {
+      tl.time(0.12 + RISE + FALL / 4);
+    });
+    expect(tl.paused()).toBe(false);
+    act(() => pauseWorldTimelines());
+    expect(tl.paused()).toBe(true);
+    const held = { left: light(container, 'left'), right: light(container, 'right') };
+    expect(held.left).toBeGreaterThan(FLOOR);
+    expect(held.right).toBeGreaterThan(FLOOR);
+    // A note told of while the world is paused rebuilds the timeline paused, and the levels stay.
+    note(0.1);
+    expect(getTimeline(KEY)?.paused()).toBe(true);
+    expect(light(container, 'left')).toBe(held.left);
+    expect(light(container, 'right')).toBe(held.right);
+  });
+});

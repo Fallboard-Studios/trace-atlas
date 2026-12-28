@@ -3733,7 +3733,7 @@ then his look.
     ruled "use the robot's own lights, and make the glow steady" (spec §1.15 step 4 amended). The pulse's machinery
     (the notes still to land, a note taking over when it lands) moves to the note lights; the glow's pulse goes.
 
-- [ ] **Task 27d: `useNoteLights.ts` — the robot's own two lights flash with its notes, taking turns; the glow steady**
+- [x] **Task 27d: `useNoteLights.ts` — the robot's own two lights flash with its notes, taking turns; the glow steady**
 
   **Description:** Spec §1.15 step 4 as amended 2026-12-27. `useGlowPulse.ts` and its test become `useNoteLights.ts`
   and `useNoteLights.test.tsx` (`git mv`, so the history follows): `useNoteLights({ root, robotId, enabled })`,
@@ -3768,11 +3768,11 @@ then his look.
     and a card write neither; the glow's opacity string is back to the dim times the power level.
 
   **Acceptance criteria:**
-  - [ ] The glow is steady: no note moves it (spec §1.15 step 4).
-  - [ ] A flash multiplies the lights' dial and never sets it: the light's own opacity is `lightOpacity` as before,
+  - [x] The glow is steady: no note moves it (spec §1.15 step 4).
+  - [x] A flash multiplies the lights' dial and never sets it: the light's own opacity is `lightOpacity` as before,
         and the existing light tests pass unmodified.
-  - [ ] Each light shows every other note, and a flash never pops: each note rises from where its light stands.
-  - [ ] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
+  - [x] Each light shows every other note, and a flash never pops: each note rises from where its light stands.
+  - [x] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
 
   **Mutants:** every note on the left light (no turns); the sides found by index, not by x; the flash from the floor
   instead of where it stands; the `lead` ignored; the flash written on the light's own opacity (the dial); reduced
@@ -3787,6 +3787,28 @@ then his look.
   `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** the world body's two lights flash with its robot's own notes, taking turns, and the glow is
+  steady. `useNoteLights({ root, robotId, enabled })`, called by `RobotBody` for `motion === 'world'` alone, listens
+  with `onRobotNote` and hands each note told of to the next light in turn, left first. Each side keeps its own flash
+  under way and notes still to land (runtime only); the pure `flashLevelAt` (the pulse's logic, renamed) gives a light's
+  level, and each note rebuilds the one `note-lights-${robotId}` timeline (`'world'` scope), a clock from now to the
+  later side's rest that writes `--gem-note-light-left` and `--gem-note-light-right` (`NOTE_LIGHT_LEFT_VAR`,
+  `NOTE_LIGHT_RIGHT_VAR`). A flash rises from where its light stands to 1 over `NOTE_LIGHT_RISE_SECONDS` (0.03, sine out)
+  and eases to `NOTE_LIGHT_FLOOR` (0.5) over `NOTE_LIGHT_FALL_SECONDS` (0.15, sine in-out). Mount writes the floor on
+  both; reduced motion writes 1 on both and does not listen; unmount unsubscribes and kills the timeline. `RobotGem`'s
+  `BevelledPart`, given `power`, wraps each light's circles in `g.gem__note-light` reading its side's property (the
+  smaller x is left, a tie the first in `part.lights`); the light's own group keeps `opacity={lightOpacity}`. The glow's
+  opacity is `calc(dim * var(--gem-glow-power, 1))` again; `GLOW_PULSE_VAR` and the `GLOW_PULSE_*` constants are gone.
+  - Moved with `git mv`, but git records no rename: both files changed past its default 50% similarity (two sides and
+    new names; the test file reads as a rename only at `-M30%`), so `git log --follow` stops at this commit; Task 27c's
+    commit, 7208547d, holds their history.
+  - Existing tests changed: the glow's opacity string (RobotGem, RobotBody), the RobotBody world-body listener case
+    (now the note lights' floor on both sides), and the note-cloud case's title ("listens for its note lights alone").
+    The light tests are unmodified.
+  - Mutants, each caught: every note on the left; the sides by index; the flash from the floor; the `lead` ignored;
+    the flash written on the light's own group (the dial); reduced motion ignored; the glow still pulsing; the timeline
+    left alive on unmount.
 
 ### GATE 2a: the glow's look — STOP, Crawford's eye
 - [ ] `npm test` and `npm run build` pass.

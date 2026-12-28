@@ -12,7 +12,7 @@ import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from 
 import { quadPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
-import { GLOW_PULSE_VAR } from './useGlowPulse';
+import { NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './useNoteLights';
 import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
@@ -563,6 +563,74 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
   });
 });
 
+// ========================================
+// NOTE LIGHTS — each of the Top's two lights reads its side's flash level (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4)
+// ========================================
+// useNoteLights writes `--gem-note-light-left` and `--gem-note-light-right` on the root. On a power body each light's
+// circles sit in an inner group reading its side's level; the light's own group keeps the dial (`lightOpacity`), so
+// the flash multiplies the dial and never sets it. The left light is the one with the smaller x.
+describe('RobotGem — the note lights (Task 27d)', () => {
+  const VAR_LEFT = `var(${NOTE_LIGHT_LEFT_VAR}, 1)`;
+  const VAR_RIGHT = `var(${NOTE_LIGHT_RIGHT_VAR}, 1)`;
+
+  function draw(g: typeof gem, power: boolean) {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power={power} />
+      </svg>,
+    );
+    return container;
+  }
+
+  /** Each light's inner group's opacity, keyed by its core circle's cx. */
+  function sidesByX(container: HTMLElement): Array<{ cx: number; opacity: string }> {
+    return [...container.querySelectorAll<SVGGElement>('.gem__light')].map((L) => {
+      const inner = L.querySelectorAll<SVGGElement>(':scope > g.gem__note-light');
+      expect(inner).toHaveLength(1);
+      expect(inner[0].querySelectorAll('circle')).toHaveLength(2);
+      return { cx: Number(inner[0].querySelector('circle')!.getAttribute('cx')), opacity: inner[0].style.getPropertyValue('opacity') };
+    });
+  }
+
+  /** The same gem with its Top's lights in the order given. */
+  const withLights = (lights: GemPart['lights']) => ({ ...gem, top: { ...gem.top, lights } });
+
+  it('a power body’s two lights each hold one inner group, the smaller x reading the left level, the other the right', () => {
+    const [a, b] = gem.top.lights;
+    const [leftPt, rightPt] = a[0] <= b[0] ? [a, b] : [b, a];
+    // Both orders of the same two lights, so the side is found by x, not by place in the list.
+    for (const order of [
+      [leftPt, rightPt],
+      [rightPt, leftPt],
+    ]) {
+      const sides = sidesByX(draw(withLights(order), true));
+      expect(sides).toHaveLength(2);
+      const byX = [...sides].sort((p, q) => p.cx - q.cx);
+      expect(byX.map((s) => s.opacity)).toEqual([VAR_LEFT, VAR_RIGHT]);
+    }
+  });
+
+  it('two lights at the same x: the first in the list is left', () => {
+    const [a, b] = gem.top.lights;
+    const sides = sidesByX(draw(withLights([[a[0], a[1]], [a[0], b[1]]]), true));
+    expect(sides.map((s) => s.opacity)).toEqual([VAR_LEFT, VAR_RIGHT]);
+  });
+
+  it('the light’s own group keeps the dial opacity; the flash sits inside it', () => {
+    const container = draw(gem, true);
+    for (const L of container.querySelectorAll<SVGGElement>('.gem__light')) {
+      expect(L.getAttribute('opacity')).toBe('0.7');
+      expect(L.style.getPropertyValue('opacity')).toBe('');
+    }
+  });
+
+  it('a body without power holds no inner group', () => {
+    const container = draw(gem, false);
+    expect(container.querySelectorAll('.gem__light')).toHaveLength(2);
+    expect(container.querySelectorAll('g.gem__note-light')).toHaveLength(0);
+  });
+});
+
 describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15, Task 27a)', () => {
   const GLOW: RobotGemGlow = { color: '#ae5378', dim: 0.5, filterId: 'glow-r1' };
 
@@ -649,9 +717,9 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
     expect(group.style.getPropertyValue('transition')).toBe(`fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`);
   });
 
-  it("the group's opacity is the battery dim times the glow's power level times its pulse level (Task 27c)", () => {
+  it("the group's opacity is the battery dim times the glow's power level alone: the glow is steady (Task 27d)", () => {
     const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
-    expect(group.style.getPropertyValue('opacity')).toBe(`calc(0.5 * var(${POWER_GLOW_VAR}, 1) * var(${GLOW_PULSE_VAR}, 1))`);
+    expect(group.style.getPropertyValue('opacity')).toBe(`calc(0.5 * var(${POWER_GLOW_VAR}, 1))`);
   });
 
   it('a new colour re-renders the group', () => {

@@ -15,7 +15,7 @@ import type { ArcDecorator } from './gem/useHaloMotion';
 import { NoteCloudLayer } from './notes/NoteCloudLayers';
 import { clearNoteCloudModel, nextDrawnNote } from './notes/noteCloudModel';
 import { noteColor } from './notes/noteRows';
-import { GLOW_PULSE_VAR } from './gem/useGlowPulse';
+import { NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './gem/useNoteLights';
 import { useLocaleStore } from '@/stores/localeStore';
 import { getActiveLocaleId } from '@/utils/localeHelpers';
 import type { Locale } from '@/types/locale';
@@ -25,7 +25,7 @@ import { getArcDecorator, getOrbiterWork, getPowerHandle, clearRobotMotionRegist
 import type { Robot } from '@/types/Robot';
 import type { OscillatorLayer } from '@/types/layeredAudio';
 import { emitRobotNote, hasRobotNoteListener } from '@/engine/noteEvents';
-import { GLOW_PULSE_FLOOR } from '@/constants';
+import { NOTE_LIGHT_FLOOR } from '@/constants';
 import { setWorldState } from '@/systems/worldState';
 
 const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
@@ -748,31 +748,34 @@ describe('RobotBody — the glow (the world body only)', () => {
     expect(glowGroup(card)).toBeNull();
   });
 
-  it("a low battery lowers the glow's opacity (the battery dim times the power level times the pulse level)", () => {
+  it("a low battery lowers the glow's opacity (the battery dim times the power level alone: the glow is steady)", () => {
     const { container: full, unmount } = draw(makeRobot({ batteryLevel: 100 }), false, 'world');
-    expect(glowGroup(full)!.style.getPropertyValue('opacity')).toBe('calc(1 * var(--gem-glow-power, 1) * var(--gem-glow-pulse, 1))');
+    expect(glowGroup(full)!.style.getPropertyValue('opacity')).toBe('calc(1 * var(--gem-glow-power, 1))');
     unmount();
     const { container: low } = draw(makeRobot({ batteryLevel: 5 }), false, 'world');
-    expect(glowGroup(low)!.style.getPropertyValue('opacity')).toBe('calc(0.1 * var(--gem-glow-power, 1) * var(--gem-glow-pulse, 1))');
+    expect(glowGroup(low)!.style.getPropertyValue('opacity')).toBe('calc(0.1 * var(--gem-glow-power, 1))');
   });
 
-  // §1.15 step 4 (Task 27c): the world body's glow swells with its robot's own notes; the avatar and the cards do not
-  // pulse (the avatar listens for its note cloud alone).
-  it('the world body listens to its robot’s notes and rests its glow at the pulse floor; the avatar and a card do not pulse', () => {
-    const pulseOf = (c: HTMLElement) => c.querySelector<SVGGElement>('g.gem')!.style.getPropertyValue(GLOW_PULSE_VAR);
+  // §1.15 step 4 (Task 27d): the world body's two lights flash with its robot's own notes; the avatar and the cards
+  // write neither side (the avatar listens for its note cloud alone).
+  it('the world body listens to its robot’s notes and rests both note lights at the floor; the avatar and a card write neither', () => {
+    const sideOf = (c: HTMLElement, v: string) => c.querySelector<SVGGElement>('g.gem')!.style.getPropertyValue(v);
     const { container: world, unmount } = draw(makeRobot(), false, 'world');
     expect(hasRobotNoteListener('r1')).toBe(true);
-    expect(Number(pulseOf(world))).toBeCloseTo(GLOW_PULSE_FLOOR, 10);
+    expect(Number(sideOf(world, NOTE_LIGHT_LEFT_VAR))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
+    expect(Number(sideOf(world, NOTE_LIGHT_RIGHT_VAR))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
     unmount();
     expect(hasRobotNoteListener('r1')).toBe(false);
     const { container: avatar, unmount: unmountAvatar } = draw(makeRobot(), true, 'avatar');
     emitRobotNote('r1', { lead: 0.2, duration: 0.25, at: 1, note: 'C4' });
-    expect(pulseOf(avatar)).toBe('');
-    expect(timelineMap.has('glow-pulse-r1')).toBe(false);
+    expect(sideOf(avatar, NOTE_LIGHT_LEFT_VAR)).toBe('');
+    expect(sideOf(avatar, NOTE_LIGHT_RIGHT_VAR)).toBe('');
+    expect(timelineMap.has('note-lights-r1')).toBe(false);
     unmountAvatar();
     const { container: card } = draw(makeRobot());
     expect(hasRobotNoteListener('r1')).toBe(false);
-    expect(pulseOf(card)).toBe('');
+    expect(sideOf(card, NOTE_LIGHT_LEFT_VAR)).toBe('');
+    expect(sideOf(card, NOTE_LIGHT_RIGHT_VAR)).toBe('');
   });
 
   it('a robot moved to another company re-renders with the new colour', () => {
@@ -840,7 +843,7 @@ describe('RobotBody — the note cloud is the avatar’s alone', () => {
     expect(container.querySelectorAll('.note')).toHaveLength(1);
   });
 
-  it('a world body draws no cloud: a note places nothing, even inside a cloud box (it listens for its glow alone)', () => {
+  it('a world body draws no cloud: a note places nothing, even inside a cloud box (it listens for its note lights alone)', () => {
     const { container } = drawInCloud(makeRobot(), 'world');
     emitRobotNote('r1', { lead: 0.2, duration: 0.25, at: 1, note: 'C4' });
     expect(container.querySelector('.note')).toBeNull();
