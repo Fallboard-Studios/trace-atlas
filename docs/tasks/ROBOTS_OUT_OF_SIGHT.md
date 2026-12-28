@@ -3810,11 +3810,162 @@ then his look.
     the flash written on the light's own group (the dial); reduced motion ignored; the glow still pulsing; the timeline
     left alive on unmount.
 
+### Phase 8b: The review's follow-ups (the review of Tasks 25 to 27d, 2026-12-27: CHANGES NEEDED)
+
+The review, done in a fresh session, read Tasks 25, 26, 27, 27a, 27b, 27c and 27d, and the two glow tune commits
+(49980293, e2189a05), as one diff: `757b5454..75b79385`, checked out clean at `75b79385`. It ran
+`npm run build:types` (clean), `npm run lint` (0 errors, the 4 known `react-refresh` warnings) and the tasks' named
+test files:
+- `src/systems/lifecycleSim.test.ts`, `workLoop.test.ts`, `workLoop.integration.test.ts`, `spawnSystem.test.ts`,
+  `siteAndSpot.test.ts`, `src/components/robot` and `src/engine/noteEvents.test.ts`;
+- 36 files: 1,687 passed, 1 skipped, 1 failed, plus the known `onTaskUpdate` worker timeout (backlog 66).
+
+It found one thing required: a sim test that times out when the suite runs in parallel (Task 27e), so Gate 2a's first
+box would fail on it. Of its three Considers:
+- Two are costs Gate 2a's `perf:trace` box did not measure, and that box is amended below:
+  - the note lights' listener runs inside the audio scheduling callback for every note of every world robot;
+  - a flash may re-raster the blurred glow over the light.
+- The third is `sketch:songs`' turn-back line, which reports a miss on every run now that Gate 2 accepted the call
+  backs (Task 27f).
+
+Of the nits:
+- `chooseSlideOut`'s copy of `nearestSite` is Task 27g.
+- Two nits are left:
+  - the "a few worlds" test (line 1519) overlaps the placed-worlds test; its door-report row is the only new check;
+  - the file sizes are as at Checkpoint B2 (`lifecycleSim.ts` 1,314 lines, its test 1,578, `workLoop.ts` 1,143).
+    Phase 9 deletes from all three.
+
+Recorded, no task:
+- With the note cloud's preview on, world robots are told of notes one step early, so a note the voice cap later
+  refuses still flashes, as the avatar's cloud already shows it.
+- The sim's call back stands a robot `'emerging'` at once (`giveUpHome`), where the app's `emergeOnBar` powers it up
+  over its seconds. The seconds in view after a call back may read slightly short.
+
+The seams the review checked hold:
+- `chooseSlideOut` is the one choice for the loop and the sim.
+- `firstPlaces` is the one function for spawn and the sim.
+- `goHomePause`, `leavesOtherWay` and `slideOutSpread` are the cue's own draws.
+- The sim's cue mirrors `stageCues.ts`.
+- Nothing of the glow's pulse is left.
+- Only the Top has lights.
+- The measure tick's cost is unchanged.
+
+Security: nothing on this axis. Not checked: the full suite, `npm run build`, the dev server, `perf:trace`, the review's
+own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
+
+- [ ] **Task 27e: `lifecycleSim.test.ts` — the full-grid test on the shipped cooldown; the five-candidate report
+  behind `LIFECYCLE_SIM_REPORT`**
+
+  **Description:** The test "over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots offstage while
+  visible" (line 1512) runs `runReadinessSim` over 121 worlds × 5 cooldown candidates × 3 tempos × 600 s. Since Tasks
+  25 and 26 every leave and every slide out searches real cover:
+  - Alone, the test takes 117.7 s against its 120 s timeout.
+  - In the review's 36-file run it timed out.
+  - `npm test` runs more workers still.
+
+  It checks only `offstageWhileVisible === 0`, which the sim holds by construction:
+  - every write of `'offstage'` sets `visible = false`;
+  - the slide out sets `visible = true` before `'emerging'`;
+  - the placed-worlds test (line 1348) checks the same number on real worlds.
+
+  The candidates matter only to the readiness report it prints under `LIFECYCLE_SIM_REPORT`, so the change is:
+  - The test runs the shipped cooldown alone (`candidates: COOLDOWN_CANDIDATES.slice(0, 1)`, the
+    `COOLDOWN_PER_SITE/MIN/MAX` row), about a fifth of the work. Its title and what it checks stay.
+  - The five-candidate readiness report moves into the `it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)` test (line
+    1531). That test then runs every candidate and prints the door report from the shipped candidate's rows (filtered
+    by its label), then `formatReadinessReport` over all the rows and seeds. Its 600 s timeout holds.
+
+  If Crawford would rather cut the test (the placed-worlds test and `sketch:songs` carry the number), that is his word,
+  and this task deletes it instead.
+
+  **Proof:** No new test: it narrows a test's work, not what it checks. The review's 36-file run passes.
+
+  **Acceptance criteria:**
+  - [ ] The full-grid test asserts what it did, over the shipped cooldown, well inside its timeout in a parallel run.
+  - [ ] `LIFECYCLE_SIM_REPORT=1` still prints the five-candidate readiness report and the door report.
+  - [ ] The review's 36-file run (Verification) passes with no timeout.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/spawnSystem.test.ts src/systems/siteAndSpot.test.ts
+  src/components/robot src/engine/noteEvents.test.ts`, then the report test once with `LIFECYCLE_SIM_REPORT` set.
+
+  **Dependencies:** Task 27d.
+
+  **Files:** `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 27f: `songRun.harness.ts` — turn-backs read, not a criterion**
+
+  **Description:** `sketch:songs` prints "0 turn-backs at each loop tempo (THE_CATALOGUE §5.5)" as MET or MISSED,
+  FLAGGED (line 106). Since spec §1.13 a robot going home is called back if the new song needs it. Gate 2 accepted
+  those call backs (2026-12-27). So the line reads MISSED, FLAGGED at every run (the review's numbers: 12 at 20 BPM,
+  927 at 110, 660 at 200), and a real miss would be lost beside it.
+
+  The change:
+  - The line leaves the criteria.
+  - Turn-backs stay in the report as a reading, the door table's column. The criteria list keeps the chorus and the
+    break.
+  - The header comment (lines 14 to 19) says turn-backs are read, not met, since Gate 2 (roadmap 107).
+  - No spec text changes.
+
+  **Proof:** No test: a sketch script's printed criteria (CLAUDE.md, no RED test for a task with no behaviour). Its
+  proof is a run of `npm run sketch:songs`: no turn-back criterion, and the door table still carries the column.
+
+  **Acceptance criteria:**
+  - [ ] `sketch:songs` prints no MET or MISSED for turn-backs; the count is still in its door table.
+  - [ ] The header comment matches what it prints.
+
+  **Verification:** `npm run sketch:songs`; `npm run build:types`; `npm run lint`.
+
+  **Dependencies:** Task 27e.
+
+  **Files:** `scripts/sketch/songRun.harness.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 27g: `siteAndSpot.ts` — one nearest park, for the slide out and the loop**
+
+  **Description:** `chooseSlideOut` (`siteAndSpot.ts:208`) falls back to the park nearest the robot's centre with
+  `nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), ground.sites.values())`. That is `workLoop.ts`'s
+  `nearestSite` (line 858) written again, and `nearestSite` still has one caller (line 741).
+
+  The change:
+  - One function, exported from `siteAndSpot.ts` beside `chooseSlideOut`, takes the sites and a `LoopRobot` and
+    returns the nearest park, or `null` when there are none.
+  - `chooseSlideOut` and `workLoop.ts`'s caller use it, and `nearestSite` goes.
+  - No behaviour changes.
+
+  **Proof:** No new test: it moves code, not behaviour. The existing slide-out tests (`siteAndSpot.test.ts`,
+  `workLoop.test.ts`) and the sim's pass.
+
+  **Acceptance criteria:**
+  - [ ] One nearest-park function in source; `nearestSite` gone.
+  - [ ] The Verification files pass unmodified.
+
+  **Verification:** `npx vitest run src/systems/siteAndSpot.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/lifecycleSim.test.ts`; `npm run build:types`; `npm run lint`.
+
+  **Dependencies:** Task 27f.
+
+  **Files:** `src/systems/siteAndSpot.ts`, `src/systems/workLoop.ts`
+
+  **Estimated scope:** XS
+
 ### GATE 2a: the glow's look — STOP, Crawford's eye
 - [ ] `npm test` and `npm run build` pass.
 - [ ] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
       A/B), and with the note lights and without them, with busy parts playing (every world robot now listens, so
       the engine builds note events for the whole fleet), and reports the raster times here.
+  - **Amended 2026-12-27 (the review of Tasks 25 to 27d, Considers 1 and 2):**
+    - Raster alone would not show the note lights' cost. Their listener runs synchronously inside `triggerWithCap`,
+      in Tone's scheduling callback. For each note of each world robot it does two `rebase` calls, a sort, a new GSAP
+      timeline and a kill of the old one: about 160 a second for 12 robots at sixteenths at 200 BPM. So the note
+      lights' A/B also reports long tasks and audio underruns (the `?debug` HUD's count), against Tone's 100 ms
+      lookahead.
+    - A flash changes a light's opacity inside the same mover layer as the blurred glow, so it may re-raster the blur
+      over the light: the cost spec §1.15 step 4 gave for dropping the pulse. The A/B with and without the note
+      lights is read for that, and the result is said here.
 - [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little, steady and in the
       company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
       glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
