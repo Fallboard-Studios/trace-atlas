@@ -715,6 +715,44 @@ tuned here. Claude runs `npm run perf:trace` on a dense world with the glow and 
 and without them, with busy parts playing (every world robot now listens, so the engine builds note events for the
 whole fleet), and reports the raster times beside the look.
 
+### 1.16 Somewhere to go: the stop-off (amended 2026-12-28)
+
+**Why.** Ahead of Gate 2a's look Crawford saw robots coming back from the sides gather in a column along the edge of
+the screen before they found a place to go, since an edge's `short` is just inside the edge at the robot's own height
+and §1.14's reach, capped at a swim over the bar, moves it little. His ruling: each picks a seeded spot on screen and
+heads there first, so there is no column; and "that should happen with buildings as well, don't just sit right where
+you came from, go somewhere."
+
+**What a viewer meets.** A robot coming back slides out from behind its cover or past the edge toward a spot of its
+own somewhere in the world, swims on to that spot, and only then goes to its first job. A group coming back on one bar
+line fans out over the screen in place of lining up along an edge or a building.
+
+1. **The draw** (`stageCues.ts`). The cue that sends an `'offstage'` Undocking robot its slide out also draws two
+   fractions, `x` then `y`, each in [0, 1), from `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`, a key of its
+   own, so §1.14's `wait` and `reach` do not move. They join the spread: `spread = { wait, reach, to: { x, y } }`.
+   The loop draws nothing. The missed cue, a robot called back mid-leave and adopt have no `to` and no stop-off.
+2. **The spot** (`siteAndSpot.ts`'s `stopOff(robot, site, sites, to)`, pure, shared by the loop and the sim). A centre
+   in the site's row: `x` from `SLIDE_OUT_STOP_MARGIN` to `WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN`; `y` from
+   `SLIDE_OUT_STOP_MARGIN` down to the lowest park among the world's sites in that row (the robot's own site's park
+   among them), so the spot is never lower than where work happens. Returned as a robot position (`positionForCentre`).
+   It is not checked against cover: a robot may pass behind a building on its way, as a swim does.
+3. **The slide** (`workLoop.ts`'s `slideOut`). The slide's line runs toward the stop-off in place of the site's park:
+   `rest = slideRest(spot, stopOff, reach, run)` (§1.14 step 3, its cap unchanged). With no `to`, the park, as before.
+4. **On from the slide** (`setOff`). Active at the slide's end, or at the `'active'` seam after it, the robot swims
+   from `rest` to the stop-off, `'transit'`, in the site's row (no row switch: the stop-off is in the site's row), its
+   job held all the way if it came out to a ready site; at the stop-off it goes on as from `rest` before: to its held
+   site (`transit`), or headed for the nearest park (`toPark`). No stop and no bob at the stop-off. It is kept in the
+   loop's run state beside `headedFor`, dropped when it is reached, by `standStill` (going home), by adopt and by stop.
+5. **The sim** (`lifecycleSim.ts`) does the same, so its numbers (late jobs, stints) count the swim to the stop-off.
+
+**Constant** (one name, tuned at the gate): `SLIDE_OUT_STOP_MARGIN` 100 (scene units).
+
+**Boundaries.** The slide's timing, wait, power-up and silence are §1.14's, unchanged; only its line's far end and the
+leg after it change. The stop-off's swim is an ordinary `swim-${robotId}` leg in the `'world'` scope.
+
+**The gate** (adds to §1.14's, at Gate 2a's look). A group coming back from one side does not form a column at the
+edge, and one coming out of buildings does not sit beside them; each robot heads somewhere of its own and then to work.
+
 ---
 
 ## 2. Target File Structure

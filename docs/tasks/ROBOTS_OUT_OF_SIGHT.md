@@ -4033,6 +4033,9 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
       company re-colours without a pop; the note lights show every note at both tempos, the two taking turns,
       without reading as a strobe, and the lights at rest look right at the floor. The ten constants are tuned here.
       Anything he asks for is a new task here, before Phase 9.
+  - Added 2026-12-28 (Phase 8d, spec §1.16): a group coming back from a side does not form a column at the edge, and
+    one coming out of buildings does not sit beside them; each heads to a stop-off of its own, then to work.
+    `SLIDE_OUT_STOP_MARGIN` is tuned here.
   - Tuned 2026-12-27 (ahead of the gate, his look): "make the glow 20% larger and 20% darker": `GLOW_BLUR` 3 → 3.6
     and `GLOW_SPREAD` 1.5 → 1.8 (the reach × 1.2; the spread plus three blur widths, 12.6 units, still fits the
     canvas's spare 16, as the filter-region test holds), `GLOW_OPACITY` 0.8 → 0.64 (the colour kept: it is identity).
@@ -4443,6 +4446,91 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
     - A close-up of a robot overlapped by its copy shows the glow and the lights on both.
     - Underruns are the busy machine's in every row, not a reading of the rule.
   - The dev-server look stays with Gate 2a's box 3, which already names a glance at a layer switch.
+
+### Phase 8d: Somewhere to go (ruled 2026-12-28, spec §1.16)
+
+Ahead of Gate 2a's look Crawford saw robots coming back from the sides gather in a column along the edge before they
+found a place to go. His ruling: each picks a seeded spot on screen and heads there first; and the same for robots
+coming out of buildings ("don't just sit right where you came from, go somewhere"). Spec §1.16 is the rule. The order:
+the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers it.
+
+- [ ] **Task 27l: `stageCues.ts`, `siteAndSpot.ts` — the stop-off's draw and its spot**
+
+  **Description:** Spec §1.16 steps 1 and 2. `slideOutSpread` gains `to: { x, y }`, two fractions from
+  `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`; `wait` and `reach` are unchanged. `SlideSpread` gains an optional
+  `to`. A pure `stopOff(robot, site, sites, to)` in `siteAndSpot.ts` gives the robot position whose centre is `x` of the
+  way across the world between the margins and `y` of the way from the top margin down to the lowest park among
+  `sites` in the site's row. `SLIDE_OUT_STOP_MARGIN` (100) joins `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: the spread's `to` is its key's two draws; `wait` and `reach` are unchanged.
+  - `src/systems/siteAndSpot.test.ts`: `to` (0, 0) is the top-left margin, (1, 1) the far margin at the lowest park in
+    the site's row; a site in the other row is not counted; a lone site's park sets the bottom.
+
+  **Acceptance criteria:**
+  - [ ] The loop draws nothing; `wait` and `reach` draw as before.
+  - [ ] The spot is never lower than the lowest park in its row and never inside the margins.
+
+  **Mutants:** the lowest park taken over both rows; the margin left off one side; `to` drawn from the slide-out key.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/siteAndSpot.test.ts`
+
+  **Dependencies:** Task 27k.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/siteAndSpot.ts`,
+  `src/systems/siteAndSpot.test.ts`, `src/systems/workLoop.ts` (the type), `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 27m: `workLoop.ts` — the slide aims at the stop-off, and the robot swims through it**
+
+  **Description:** Spec §1.16 steps 3 and 4. With a `to`, `slideOut` works out the stop-off and slides toward it
+  (`slideRest` toward the stop-off, not the park), keeping it in a `stopOffs` map beside `headedFor`. `setOff` swims to
+  the stop-off first (`'transit'`, the site's row), then on as before. `standStill`, adopt and stop drop it. No `to`
+  (the missed cue): as before.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: the slide ends on the line toward the stop-off; Active at its
+  end, the robot swims to the stop-off and then to its site's park, its job held throughout; with no ready site, the
+  stop-off then the nearest park; still Undocking at the slide's end, it waits at `rest` and the `'active'` seam sends
+  it via the stop-off; going home during the swim to the stop-off stands it still and drops it; the missed cue has no
+  stop-off.
+
+  **Acceptance criteria:**
+  - [ ] Every slide out with a `to` passes through its stop-off before its first job.
+  - [ ] The slide's timing and the power-up are unchanged.
+
+  **Mutants:** the slide aimed at the park still; the stop-off skipped when the robot is Active at the slide's end;
+  the stop-off kept after `standStill`.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/stageCues.test.ts`
+
+  **Dependencies:** Task 27l.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 27n: `lifecycleSim.ts` — the sim swims through the stop-off**
+
+  **Description:** Spec §1.16 step 5. The sim's `slideOut` reads the spread's `to` (from `slideOutSpread`, as the cue
+  does), aims its slide at the stop-off, and its `setOff` swims there first, then on as before.
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: a robot coming back passes through its stop-off before its
+  first job; the missed cue's has none.
+
+  **Acceptance criteria:**
+  - [ ] The sim and the loop take the same path out.
+
+  **Mutants:** the sim's slide aimed at the park; the stop-off swim left out.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** Task 27m.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** S
 
 ### Phase 9: What goes
 
