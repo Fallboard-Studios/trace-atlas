@@ -3943,7 +3943,7 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   this task; plus the known `onTaskUpdate` worker timeout (backlog 66). `build:types` clean, lint 0 errors (the 4
   known warnings). The reviewer's blank-lines nit (lines 62-63) is outside the diff and left.
 
-- [ ] **Task 27g: `siteAndSpot.ts` — one nearest park, for the slide out and the loop**
+- [x] **Task 27g: `siteAndSpot.ts` — one nearest park, for the slide out and the loop**
 
   **Description:** `chooseSlideOut` (`siteAndSpot.ts:208`) falls back to the park nearest the robot's centre with
   `nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), ground.sites.values())`. That is `workLoop.ts`'s
@@ -3959,8 +3959,8 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   `workLoop.test.ts`) and the sim's pass.
 
   **Acceptance criteria:**
-  - [ ] One nearest-park function in source; `nearestSite` gone.
-  - [ ] The Verification files pass unmodified.
+  - [x] One nearest-park function in source; `nearestSite` gone.
+  - [x] The Verification files pass unmodified.
 
   **Verification:** `npx vitest run src/systems/siteAndSpot.test.ts src/systems/workLoop.test.ts
   src/systems/workLoop.integration.test.ts src/systems/lifecycleSim.test.ts`; `npm run build:types`; `npm run lint`.
@@ -3970,6 +3970,12 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   **Files:** `src/systems/siteAndSpot.ts`, `src/systems/workLoop.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-28):** `nearestPark(sites, robot)` is exported from `siteAndSpot.ts` beside `chooseSlideOut`: `nearest`
+  over the sites from the robot's centre, null with no site. `chooseSlideOut`'s fallback and `workLoop.ts`'s `sendOut`
+  (with `loop.sites.values()`) call it; `nearestSite` is gone, and with it `workLoop.ts`'s imports of `nearest` and
+  `robotCentre`. The four Verification files, unmodified: 347 passed, 1 skipped (the full-grid test 25.0 s).
+  `build:types` clean, lint 0 errors (the 4 known warnings). The reviewer approved with no findings.
 
 ### GATE 2a: the glow's look — STOP, Crawford's eye
 - [ ] `npm test` and `npm run build` pass.

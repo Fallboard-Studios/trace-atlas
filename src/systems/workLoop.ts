@@ -71,7 +71,7 @@
 import gsap from 'gsap';
 import Alea from 'alea';
 
-import { nearest, siteCooldown } from './siteChoice';
+import { siteCooldown } from './siteChoice';
 import { eligibleWorkSites, layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { getRowCover, type HideSpot, type RowCover } from './cover';
@@ -80,6 +80,7 @@ import {
   chooseSite,
   chooseSlideOut,
   heldSpot,
+  nearestPark,
   searchFrom,
   slideRest,
   switchPointFor,
@@ -94,7 +95,6 @@ import { getOrbiterWork, getPowerHandle } from '../animation/robotMotionRegistry
 import { buildJobTimeline } from '../animation/jobMoves/buildJobTimeline';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { decorTier } from '../animation/jobMoves/decor/decorTier';
-import { robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { GEM_CANVAS_H, gemWidth, getRobotGem } from '../components/robot/gem/polygon';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -738,7 +738,7 @@ function sendOut(loop: LoopRun, robot: Robot): void {
     transit(loop, here, choice.site, choice.job, choice.point);
     return;
   }
-  const closest = nearestSite(loop, here);
+  const closest = nearestPark(loop.sites.values(), here);
   if (closest) toPark(loop, here, closest);
   else wait(loop, here);
 }
@@ -853,12 +853,6 @@ function backToWork(loop: LoopRun, robot: Robot): void {
 // ========================================
 // DECISIONS
 // ========================================
-/** The site whose park is nearest the robot's centre, ready or not: siteChoice.ts's `nearest` over the run's sites.
- *  Null in a world with no site. */
-function nearestSite(loop: LoopRun, robot: Robot): WorkSite | null {
-  return nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), loop.sites.values());
-}
-
 /** The decision, from wherever the robot is: a ready site, else a wait. Whatever its docking (spec §1.13): Recalled
  *  changes nothing the loop does, and a Docked robot goes home only when the stage cues call goHome. */
 function resume(loop: LoopRun, robot: Robot): void {

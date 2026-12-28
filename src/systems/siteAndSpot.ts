@@ -199,13 +199,19 @@ export interface SlideOutChoice {
   found: Found;
 }
 
+/** The site whose park is nearest the robot's centre, ready or not: siteChoice.ts's `nearest` over `sites`. Null when
+ *  there is no site. The slide out's fallback and the loop's, when no site is ready. */
+export function nearestPark(sites: Iterable<WorkSite>, robot: LoopRobot): WorkSite | null {
+  return nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), sites);
+}
+
 /** The slide out's site and spot (spec §1.6 steps 1 and 2, roadmap 107 Task 26), for the loop and the sim: a ready site
- *  by chooseAmong (ready at the ground's clock), else the site whose park is nearest the robot's centre (§7.2 Q4); then
- *  planFromPark. Null in a world with no site. */
+ *  by chooseAmong (ready at the ground's clock), else nearestPark (§7.2 Q4); then planFromPark. Null in a world with no
+ *  site. */
 export function chooseSlideOut(ground: Ground, robot: LoopRobot): SlideOutChoice | null {
   const t = ground.now();
   const choice = chooseAmong(ground, robot, [...ground.sites.values()], (s) => isReady(ground, s.id, t));
-  const site = choice ? ground.sites.get(choice.siteId)! : nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), ground.sites.values());
+  const site = choice ? ground.sites.get(choice.siteId)! : nearestPark(ground.sites.values(), robot);
   if (!site) return null;
   return { site, job: choice ? choice.job : null, found: planFromPark(ground, robot, site) };
 }
