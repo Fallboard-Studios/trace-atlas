@@ -34,6 +34,7 @@ import {
   heldSpot,
   searchFrom,
   slideRest,
+  stopOff,
   switchPointFor,
   type Choice,
   type Ground,
@@ -591,8 +592,9 @@ interface SimRobot extends LoopRobot {
   leg?: Leg;
   home?: Homeward;
   /** The site a slide out came out toward, kept until it sets off: held for it (`held`), or headed for with nothing
-   *  held (no site was ready). */
-  comingTo?: { site: WorkSite; held: boolean };
+   *  held (no site was ready); and the stop-off it swims through first (`via`, spec §1.16), cleared as it sets off
+   *  for it, the rest kept until it reaches it. */
+  comingTo?: { site: WorkSite; held: boolean; via?: Vec2 };
   /** The spot it hid at, kind and `hidden` point, while 'offstage' after a leave. */
   hiddenOn?: string;
   /** When the current activity ends; Infinity while it waits on the lifecycle. */
@@ -842,21 +844,22 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   /** The slide out (workLoop.ts's slideOut) over `seconds` with the cue's `spread`: chooseSlideOut's site and spot, the
    *  site held and its job taken when it was ready (else headed for it, nothing held), the spot held until the slide
    *  ends; shown at `hidden` in the site's row, 'emerging'; it waits `spread.wait × SLIDE_OUT_WAIT_SHARE × seconds`,
-   *  then slides to slideRest's point by `seconds`. A world with no site: it stays hidden, as the loop's does. Whether
-   *  it came out. */
-  const slideOut = (r: SimRobot, t: number, seconds: number, spread: { wait: number; reach: number }): boolean => {
+   *  then slides to slideRest's point by `seconds`, toward its stop-off with the spread's `to` (spec §1.16), else toward
+   *  the site's park. A world with no site: it stays hidden, as the loop's does. Whether it came out. */
+  const slideOut = (r: SimRobot, t: number, seconds: number, spread: { wait: number; reach: number; to?: Vec2 }): boolean => {
     const choice = chooseSlideOut(groundAt(t), r);
     if (!choice) return false;
     const { site, job, found } = choice;
     const waitFor = spread.wait * SLIDE_OUT_WAIT_SHARE * seconds;
-    const rest = slideRest(found.spot, parkOf(r, site), spread.reach, seconds - waitFor);
+    const via = spread.to ? stopOff(r, site, world.sites.values(), spread.to) : undefined;
+    const rest = slideRest(found.spot, via ?? parkOf(r, site), spread.reach, seconds - waitFor);
     if (job) {
       siteState.set(site.id, { heldBy: r.id, readyAt: 0 });
       if (r.job && job !== r.job) result.switches++;
       r.job = job;
       r.siteId = site.id;
     }
-    r.comingTo = { site, held: job !== null };
+    r.comingTo = { site, held: job !== null, via };
     spots.set(r.id, heldSpot(found, layerOf(site)));
     r.layer = layerOf(site);
     r.position = { ...found.spot.hidden };
@@ -878,10 +881,17 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     if (docking(r) === DockingState.Active) setOff(r, t);
   };
 
-  /** Off from a slide out (workLoop.ts's setOff): to its held site (transit), or, headed for a site with nothing held, a
-   *  swim to its park, 'transit' with no site, and the decision there. */
+  /** Off from a slide out (workLoop.ts's setOff): with a stop-off, first a swim to it, 'transit', in the site's row
+   *  (its arrival sets off again: `finish`); then to its held site (transit), or, headed for a site with nothing held,
+   *  a swim to its park, 'transit' with no site, and the decision there. */
   const setOff = (r: SimRobot, t: number) => {
-    const { site, held } = r.comingTo!;
+    const { site, held, via } = r.comingTo!;
+    if (via) {
+      r.comingTo = { site, held };
+      legTo(r, via, layerOf(site), t);
+      setActivity(r, 'transit', t);
+      return;
+    }
     r.comingTo = undefined;
     if (held) {
       transit(r, { site, job: r.job }, t);
@@ -967,6 +977,10 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     switch (r.activity) {
       case 'transit':
         if (land(r, t)) return;
+        if (r.comingTo) {
+          setOff(r, t); // at its stop-off: on to its site
+          return;
+        }
         if (!r.siteId) {
           next(r, t); // at the park it was headed for with nothing held: the decision there
           return;

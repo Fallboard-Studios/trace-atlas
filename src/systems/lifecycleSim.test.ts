@@ -68,7 +68,7 @@ import { eligibleWorkSites, type WorkSite } from './workSites';
 import { coverFromShapes, rowCovers } from './cover';
 import { midgroundSilhouettes } from './midgroundSilhouettes';
 import { buildTerrainProfile } from './terrainProfile';
-import { bodyScaleOf, heldSpot, planFromPark, slideRest, type Ground, type HeldSpot } from './siteAndSpot';
+import { bodyScaleOf, heldSpot, planFromPark, slideRest, stopOff, type Ground, type HeldSpot } from './siteAndSpot';
 import { goHomePause, leavesOtherWay, slideOutSpread } from './stageCues';
 import { robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
@@ -1185,7 +1185,10 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       return s.wait > 0.3 && s.reach > 0.3;
     })!;
 
-    it("slides out in its Undocking bar: the first site held and its job taken, from `hidden` on the cue, to the cue's spread's rest on the entrance, then to work", () => {
+    /** r0's stop-off in the covered world for its hold of 5 (spec §1.16), as the loop's slideOut works it out. */
+    const viaFor = (locale: string) => stopOff(r0At(HIDDEN_AT), a, covered.sites.values(), slideOutSpread(locale, 'r0', 5).to!);
+
+    it("slides out in its Undocking bar: the first site held and its job taken, from `hidden` on the cue, toward its stop-off to the spread's rest on the entrance, then by the stop-off to work", () => {
       const step = holds({ 4: { r0: [DockingState.Undocking, 5] }, 5: { r0: [DockingState.Active] } });
       const { result, trace } = runScenario({
         world: covered, roster: [snap('r0', DockingState.Docked)], bodies: bodiesAt({ r0: HIDDEN_AT }), step, bpm: BPM, seconds: 40, localeId: SPREAD_LOCALE,
@@ -1194,16 +1197,18 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       const spread = slideOutSpread(SPREAD_LOCALE, 'r0', 5);
       const run = BAR - spread.wait * SLIDE_OUT_WAIT_SHARE * BAR;
       const park = parkFor(a.park);
-      const rest = slideRest(found.spot, park, spread.reach, run);
+      const via = viaFor(SPREAD_LOCALE);
+      const rest = slideRest(found.spot, via, spread.reach, run);
       expect(found.spot.kind).toBe('cover');
       expect(distance(rest, found.spot.short)).toBeGreaterThan(1); // the reach is seen
+      expect(distance(rest, slideRest(found.spot, park, spread.reach, run))).toBeGreaterThan(1); // the aim is seen
       const [, emerging, transit, working] = eventsOf(trace, 'r0');
       expect(emerging).toMatchObject({ t: 4 * BAR, activity: 'emerging', visible: true, position: found.spot.hidden, spot: heldSpot(found, 'foreground') });
       expect(transit).toMatchObject({ activity: 'transit', siteId: 'a', job: VENT, visible: true });
       expect(transit.t).toBeCloseTo(5 * BAR);
       expect(transit.position.x).toBeCloseTo(rest.x, 6);
       expect(transit.position.y).toBeCloseTo(rest.y, 6);
-      expect(working.t).toBeCloseTo(5 * BAR + distance(rest, park) / SWIM_SPEED);
+      expect(working.t).toBeCloseTo(5 * BAR + (distance(rest, via) + distance(via, park)) / SWIM_SPEED);
       expect(result.stints).toBe(1);
       expect(result.lateEntrances).toBe(0);
       expect(result.offstageWhileVisible).toBe(0);
@@ -1218,9 +1223,11 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       expect(r0.slice(0, 4).map((e) => [e.activity, e.t])).toEqual([['offstage', 0], ['emerging', 4 * BAR], ['transit', 7 * BAR], ['working', expect.any(Number)]]);
       const spread = slideOutSpread(SPREAD_LOCALE, 'r0', 5);
       const found = slideSpot(covered, a);
-      const rest = slideRest(found.spot, parkFor(a.park), spread.reach, BAR - spread.wait * SLIDE_OUT_WAIT_SHARE * BAR);
+      const via = viaFor(SPREAD_LOCALE);
+      const rest = slideRest(found.spot, via, spread.reach, BAR - spread.wait * SLIDE_OUT_WAIT_SHARE * BAR);
       expect(r0[2].position.x).toBeCloseTo(rest.x, 6);
       expect(r0[2].position.y).toBeCloseTo(rest.y, 6);
+      expect(r0[3].t).toBeCloseTo(7 * BAR + (distance(rest, via) + distance(via, parkFor(a.park))) / SWIM_SPEED);
     });
 
     it('no ready site: it slides out toward the nearest site\'s park with nothing held, and at Active swims there and decides', () => {
@@ -1249,6 +1256,9 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       expect(emerging).toMatchObject({ t: 5, activity: 'emerging', visible: true, position: found.spot.hidden });
       expect(transit).toMatchObject({ activity: 'transit', siteId: 'a', position: found.spot.short });
       expect(transit.t).toBeCloseTo(5 + half);
+      // No stop-off (spec §1.16 step 1): straight from short to the park.
+      const working = eventsOf(trace, 'r0')[3];
+      expect(working.t).toBeCloseTo(5 + half + distance(found.spot.short, parkFor(a.park)) / SWIM_SPEED);
       expect(result.lateEntrances).toBe(1);
       expect(result.stints).toBe(1);
       expect(result.offstageWhileVisible).toBe(0);

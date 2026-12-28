@@ -4539,7 +4539,7 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   `workLoop.integration.test.ts`, `stageCues.test.ts`, 352 passed; `build:types` clean; lint on the touched files
   clean.
 
-- [ ] **Task 27n: `lifecycleSim.ts` — the sim swims through the stop-off**
+- [x] **Task 27n: `lifecycleSim.ts` — the sim swims through the stop-off**
 
   **Description:** Spec §1.16 step 5. The sim's `slideOut` reads the spread's `to` (from `slideOutSpread`, as the cue
   does), aims its slide at the stop-off, and its `setOff` swims there first, then on as before.
@@ -4548,7 +4548,7 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   first job; the missed cue's has none.
 
   **Acceptance criteria:**
-  - [ ] The sim and the loop take the same path out.
+  - [x] The sim and the loop take the same path out.
 
   **Mutants:** the sim's slide aimed at the park; the stop-off swim left out.
 
@@ -4559,6 +4559,18 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** The sim's `comingTo` carries `via`. Its `slideOut` works out the stop-off from the spread's
+  `to` (`stopOff` over the world's sites), aims `slideRest` at it, and keeps it; `setOff` with a `via` clears it and
+  swims there (`'transit'`, `legTo` in the site's row), and the transit's arrival, still `comingTo`, sets off again,
+  on as before. The missed cue's spread has no `to`. The slide-out tests now expect the new path, since the trace's
+  only events are activity changes and both legs are `'transit'`: the slide comes to rest on the line toward the
+  stop-off (checked to differ from the park's), and the first job starts after the swim rest → stop-off → park, for a
+  robot Active at the slide's end and one set off later; the missed cue's job starts after the straight swim from
+  `short`. Mutants: the slide aimed at the park (2 failed), the stop-off swim left out (2); each was put back. The
+  sim's recorded numbers (Task 27's report, Gate 2) predate the stop-off; it lengthens each first trip, which they
+  do not show. Ran: `npx vitest run src/systems`, 45 files, 3,355 passed, 1 skipped, plus the known `onTaskUpdate`
+  worker timeout (backlog 66); `build:types` clean; `npm run lint` 0 errors, the 4 known warnings.
 
 ### Phase 9: What goes
 
