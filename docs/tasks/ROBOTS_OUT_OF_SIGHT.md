@@ -4042,6 +4042,70 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     `GLOW_SPREAD` 2.5, 16 exactly; the never-clipped rule (spec §1.15 step 1) stands. The fit test now holds seed
     21286285, the least room at the sides (16.003); blur 5 fails it.
 
+- [ ] **Task 27h: `useNoteLights.ts`, `RobotGem.tsx` — a flash written on its light, not on the root**
+
+  **Description:** Asked for by Crawford 2026-12-28, from Gate 2a's perf A/B. Each flash frame writes
+  `--gem-note-light-left` or `--gem-note-light-right` on the gem's root (`g.gem`). A custom property inherits, so the
+  write restyles the whole body's subtree. The A/B measured `Document::recalcStyle` at 1.42 s in 10 s at 160 BPM with
+  the lights and 0.40 s without, about 12 % of the main thread. The listener's own JS barely moved (`FunctionCall`
+  2.03 → 1.95 s).
+
+  The change writes each light's level on its own inner group, as an opacity, which does not inherit:
+  - `RobotGem`'s `BevelledPart`, given `power`, draws each light's inner `g.gem__note-light` with a `data-note-light`
+    of `left` or `right` (the side found by x, as now). It has no `style` and no opacity of its own, so it reads 1
+    until the hook writes it, the same as the property's fallback 1 today. React never writes the group's opacity,
+    so a re-render does not undo a write.
+  - `useNoteLights` writes each side's level as `style.opacity` on that side's `g.gem__note-light` under the root. It
+    finds the group once, and finds it again when the one it holds is no longer connected (a re-render that redraws
+    the Top's lights). A side with no group writes nothing. The floor on mount, 1 under reduced motion, the timeline,
+    the turns and the flash's shape are unchanged.
+  - `NOTE_LIGHT_LEFT_VAR` and `NOTE_LIGHT_RIGHT_VAR` go. The root carries no note-light property.
+  - Spec §1.15 step 4's "How it reaches the lights" paragraph is amended in the same commit: each light's level is the
+    opacity of its inner group, written by the hook, in place of a property on the root. The rest of the paragraph
+    stands: the light's own group keeps its dial opacity (`lightOpacity`), group opacities multiply, so the flash
+    multiplies the dial and never sets it, and cards and the avatar draw no inner group.
+
+  Whether the glow's re-raster under a flash also drops (GPU main −13 % at 160 BPM with the lights off) is not
+  claimed. The group's opacity still changes inside the mover layer that holds the blurred glow. The re-run says.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/useNoteLights.test.tsx`: its reads move from the root's property to the side's
+    group's `style.opacity`, with every case kept (turns, the flash from where it stands, the `lead`, two sixteenths
+    at 160 BPM, reduced motion, disabled, unmount, the pause). New cases:
+    - the root's style carries no `--gem-note-light-` property after mount and after a flash;
+    - the light's own group (`g.gem__light`) keeps the `opacity` attribute it was given, never `style.opacity`;
+    - a re-render that replaces the Top's light groups is written on the new groups at the next frame, not the old.
+  - `src/components/robot/gem/RobotGem.test.tsx`: a power body's two lights each hold one `g.gem__note-light` with
+    `data-note-light` `left` or `right` (the smaller x is left; a tie, the first in `part.lights`). Neither has a
+    `style` or an `opacity`. A body without `power` holds none.
+  - `src/components/robot/RobotBody.test.tsx`: the world body's two note-light groups read the floor; the avatar and
+    a card hold no note-light group.
+
+  **Acceptance criteria:**
+  - [ ] No flash writes on the root: a flash restyles its own group only.
+  - [ ] Every behaviour of Task 27d holds: turns, no pop, the `lead`, the floor at rest, reduced motion, the pause,
+        the flash multiplying the dial. Its cases pass with their reads moved, and the light tests are unmodified.
+  - [ ] A re-render that redraws the lights does not strand the flash on detached groups.
+  - [ ] Gate 2a's note-lights A/B, re-run on Kryndara at 160 BPM against a build with the lights off (the same
+        recipe, recorded at the gate), shows the style recalc gap closed or nearly. The GPU reading is reported as
+        found.
+
+  **Mutants:** the level still written on the root; written on `g.gem__light` (the dial); the sides swapped; the
+  group held after a re-render (no reconnect check); the group drawn with an `opacity` or `style` of its own (React
+  overwriting the write on re-render).
+
+  **Verification:** `npx vitest run src/components/robot src/engine/noteEvents.test.ts`; `npm run build:types`;
+  `npm run lint`; then the A/B: `npm run build`, a throwaway lights-off build, both served, `perf:trace` on 10 s
+  windows at 160 BPM with the stock build run twice, the machine idle.
+
+  **Dependencies:** Task 27g.
+
+  **Files:** `src/components/robot/gem/useNoteLights.ts`, `src/components/robot/gem/useNoteLights.test.tsx`,
+  `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.test.tsx`, `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** S
+
 ### Phase 9: What goes
 
 - [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
