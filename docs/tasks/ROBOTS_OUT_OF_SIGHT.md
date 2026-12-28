@@ -3905,7 +3905,7 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   report has all five candidates' rows and worst-seeds tables. The reviewer's title nit is left: the task keeps the
   title, and the report is still printed with `LIFECYCLE_SIM_REPORT`.
 
-- [ ] **Task 27f: `songRun.harness.ts` — turn-backs read, not a criterion**
+- [x] **Task 27f: `songRun.harness.ts` — turn-backs read, not a criterion**
 
   **Description:** `sketch:songs` prints "0 turn-backs at each loop tempo (THE_CATALOGUE §5.5)" as MET or MISSED,
   FLAGGED (line 106). Since spec §1.13 a robot going home is called back if the new song needs it. Gate 2 accepted
@@ -3923,8 +3923,8 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   proof is a run of `npm run sketch:songs`: no turn-back criterion, and the door table still carries the column.
 
   **Acceptance criteria:**
-  - [ ] `sketch:songs` prints no MET or MISSED for turn-backs; the count is still in its door table.
-  - [ ] The header comment matches what it prints.
+  - [x] `sketch:songs` prints no MET or MISSED for turn-backs; the count is still in its door table.
+  - [x] The header comment matches what it prints.
 
   **Verification:** `npm run sketch:songs`; `npm run build:types`; `npm run lint`.
 
@@ -3933,6 +3933,15 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   **Files:** `scripts/sketch/songRun.harness.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-28):** the per-tempo "0 turn-backs" line is gone from the criteria; the criteria list keeps the
+  opener's chorus and the break's first bars, then the songs over 7 minutes. The header comment says the door table's
+  turn-backs are a reading, since a robot going home is called back when the new song needs it (spec §1.13), as Gate 2
+  accepted; the "late members under 5 %" clause went with it. The `sketch:songs` run (69 s): the door table reads 12,
+  927 and 660 turn-backs at 20, 110 and 200 BPM, the review's numbers, and no criterion names them; the break's
+  criterion MET; the opener's chorus MISSED as before (25 BPM 134 s, 40 BPM 84 s, 80 and 160 BPM 84 s), unchanged by
+  this task; plus the known `onTaskUpdate` worker timeout (backlog 66). `build:types` clean, lint 0 errors (the 4
+  known warnings). The reviewer's blank-lines nit (lines 62-63) is outside the diff and left.
 
 - [ ] **Task 27g: `siteAndSpot.ts` — one nearest park, for the slide out and the loop**
 
