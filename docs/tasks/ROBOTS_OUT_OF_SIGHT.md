@@ -4372,6 +4372,43 @@ properties on the root (`usePowerMotion.ts`), a restyle of the whole body on pow
 
   **Estimated scope:** S
 
+  **Spike (2026-12-28, at ebcbd121):** Gate 2a's recipe with Task 27i's `measure.mjs`, its layer count extended to name
+  each layer's node (`DOM.describeNode`). Headless Chrome, 1707 × 890 at 1.5, Kryndara at 160 BPM
+  (`s=1.q1ZKUrIyNDOoBQA`), `?debug`, the shipped build served from the scratchpad; power on, 20 s, the DOM script, 3 s,
+  the layer count, then a 10 s trace. The DOM script adds one dissolve copy for each of the 12 world robots, built as
+  `createCopy` builds one and placed with its robot's mover transform once (so the copies stay put as the robots
+  swim on). 12 copies at once is far more than a layer switch makes (one robot's), so the copies' rows are read
+  against each other, not against the no-copies row. Scripts, traces and shots are in the session scratchpad.
+
+  | 10 s window, 160 BPM | layers | note-light layers | GPU main | main busy | underruns in window |
+  |---|---|---|---|---|---|
+  | shipped, no copies | 62 | 14 | 2.96 s | 5.54 s | 1 |
+  | 12 copies | 75 | 14 | 5.08 s | 6.66 s | 14 |
+  | 12 copies (again) | 75 | 14 | 5.10 s | 6.66 s | 11 |
+  | 12 copies, `.gem__note-light { will-change: opacity }` unscoped | 100 | 14 + 24 in the copies | 4.44 s | 6.85 s | 12 |
+  | the same (again) | 100 | 14 + 24 in the copies | 4.50 s | 6.90 s | 24 |
+
+  Read:
+  - **The copies' lights get no layers under the shipped rule**, as the review thought: the 12 copies add 12 mover
+    layers (and a sheet's) and no light layer. `.mover--robot .gem__note-light` does not reach into a `<use>` shadow
+    tree.
+  - **An unscoped rule does reach them:** 24 more layers, on nodes DevTools cannot describe (the `<use>` clones), 2 a
+    copy. GPU main falls 0.6 s in 10 s with 12 copies (5.08 and 5.10 s to 4.44 and 4.50 s, −12 %); the main thread
+    pays 0.2 s, about 0.08 s of it `PaintArtifactCompositor::Update` for 24 more layers. For one copy that is 2 layers.
+  - The full screenshot shows each copy drawn as its robot is, glow and lights, with the rule on.
+  - **Why 15 layers, not 24 (Task 27i's count):** 5 of Kryndara's 12 robots were offstage, their movers
+    `visibility: hidden` and opacity 0, and a hidden element is not composited. The 7 in view have 2 light layers
+    each, 14. The 15th of Task 27i's 47 → 62 is not identified: this run's 62 matches, but Task 27i's 47 was never
+    broken down by node.
+  - **Scope:** only `RobotBody` passes `power` to `RobotGem`, and only for the world body (`motion === 'world'`), and
+    only a power body draws a `g.gem__note-light`. So an unscoped rule reaches the world bodies and their copies and
+    nothing else: the `.mover--robot` scope adds nothing but the miss.
+  - Underruns rose with 12 copies in every run, rule or not (11 to 24), and do not separate the rule.
+  - **Claude's recommendation:** drop the scope: `.gem__note-light { will-change: opacity }` in `OceanScene.css`, the
+    comment saying the markup is the scope (only the world body draws the group) and that this reaches a layer
+    switch's copy. A copy then holds 2 layers more while it lives. The other choice is to keep the cost: a copy lives
+    for one fade, or until a back-to-front swim arrives.
+
 ### Phase 9: What goes
 
 - [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
