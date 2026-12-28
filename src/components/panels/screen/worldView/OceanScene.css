@@ -77,6 +77,14 @@
   display: block;
 }
 
+/* A world robot's two note lights, each on a layer of its own (docs/tasks/ROBOTS_OUT_OF_SIGHT.md Task 27i). A flash
+   writes the light's opacity many times a second; in the mover's one layer that re-rasters the tiles under the
+   light, and the blurred glow's blur with them. On its own layer the flash is a compositor opacity, rastering
+   nothing (the A/B is in the task). World bodies only; cards and the avatar draw no note-light group. */
+.mover--robot .gem__note-light {
+  will-change: opacity;
+}
+
 /* The stack, back to front (sceneStack.ts's SCENE_SLOTS): one z-index per slot, so a row switch is a
    write to data-scene-slot. Sheets and movers wear the same attribute. */
 [data-scene-slot='back'] {

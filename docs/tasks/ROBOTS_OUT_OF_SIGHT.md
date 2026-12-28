@@ -4140,7 +4140,8 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     `power` on without the hook re-running would show its lights at 1 until a note, which cannot happen since
     `RobotBody` ties `enabled` to the same `powered`.
 
-- [ ] **Task 27i: the glow's re-raster under a flash — measured, then fixed if it pays**
+- [x] **Task 27i: the glow's re-raster under a flash — measured, then fixed if it pays** (verification open: the
+      dev-server look, at Gate 2a box 3)
 
   **Description:** Asked for by Crawford 2026-12-28, from Task 27h's A/B. With the note lights on, GPU main runs
   about 0.4 s in 10 s (12 %) over a build with them off at 160 BPM (3.34 s and 3.48 s against 2.99 s). Task 27h's
@@ -4184,11 +4185,11 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   **Proof:** Step 1 is a measurement, recorded here with its table. No test.
 
   **Acceptance criteria:**
-  - [ ] Each candidate measured against the same stock runs and the lights-off floor, its GPU main, main busy, layer
+  - [x] Each candidate measured against the same stock runs and the lights-off floor, its GPU main, main busy, layer
         count and underruns recorded, and its look checked on a screenshot.
-  - [ ] A candidate that draws wrong (the glow clipped, missing or over the body; a light missing) is recorded as
+  - [x] A candidate that draws wrong (the glow clipped, missing or over the body; a light missing) is recorded as
         failing, whatever it saves.
-  - [ ] Crawford's ruling recorded; A or B shipped and re-measured, or C written as a task, or the cost recorded as
+  - [x] Crawford's ruling recorded; A or B shipped and re-measured, or C written as a task, or the cost recorded as
         kept.
 
   **Verification:** the spike's runs (Gate 2a's recipe); if A or B ships, `npm run build:types`, `npm run lint`, the
@@ -4200,6 +4201,79 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   OceanScene.css` and this file.
 
   **Estimated scope:** S (the spike); C would be M, as its own task.
+
+  **Spike (2026-12-28, at 6ea21eea):** Gate 2a's recipe. Headless Chrome, 1707 × 890 at 1.5, Kryndara at 160 BPM
+  (`s=1.q1ZKUrIyNDOoBQA`), `?debug`, power on, 20 s, the candidate injected, 3 s, the layer count (`LayerTree`), then
+  a 10 s trace. The stock build is HEAD's; the floor is Task 27h's lights-off build (it carries the `data-note-light`
+  mark, `enabled` false). A and B are `measure.mjs`'s CSS argument, scoped to `.mover--robot`. C is a DOM script:
+  each world robot's `g.gem__glow` moved into a new `svg` prepended to its mover (`position: absolute`,
+  `z-index: -1`, `will-change: transform`), its group given the glow parent's screen matrix against the new `svg`'s.
+  After each window, close-ups at 4× of the three robots nearest the centre. Scripts, traces and shots are in the
+  session scratchpad, not the repo.
+
+  | 10 s window, 160 BPM | GPU main | main busy | `Paint` | `PaintArtifactCompositor::Update` | style recalc | layers | underruns in window | look |
+  |---|---|---|---|---|---|---|---|---|
+  | stock | 3.88 s | 5.32 s | 0.47 s | 0.87 s | 0.45 s | 47 | 18 | — |
+  | stock (again) | 3.80 s | 5.18 s | 0.49 s | 0.87 s | 0.43 s | 47 | 35 | — |
+  | note lights off (floor) | 3.18 s | 5.03 s | 0.46 s | 0.83 s | 0.43 s | 47 | 10 | — |
+  | A, `.gem__note-light { will-change: opacity }` | 3.22 s | 5.11 s | 0.47 s | 0.89 s | 0.40 s | 62 | 21 | as stock |
+  | B, `.gem__glow { will-change: transform }` | 3.06 s | 5.36 s | 0.51 s | 0.95 s | 0.42 s | 61 | 30 | as stock |
+  | C, the glow in its own `svg` | 3.08 s | 5.37 s | 0.50 s | 0.93 s | 0.41 s | 61 | 38 | **fails** |
+  | C (again, the matrix fixed) | 3.00 s | 5.26 s | 0.49 s | 0.90 s | 0.43 s | 61 | 23 | **fails** |
+
+  Read:
+  - The stock pair repeats within 2 % (GPU main 3.88 s, 3.80 s) and sits about 0.66 s over the floor: Task 27h's gap
+    (0.4 s) again, a little wider on a busier machine.
+  - **A** brings GPU main to the floor (3.22 s against 3.18 s) and leaves the main thread as stock (5.11 s, inside the
+    stock pair). Chrome does composite an SVG child's `will-change: opacity`: 15 more layers. The close-ups show the
+    glow and both lights as stock, a light caught mid-flash at 0.8.
+  - **B** goes a little under the floor (3.06 s), but the main thread pays about 0.1 s of compositor update for its
+    14 new layers (`PaintArtifactCompositor::Update` 0.95 s against 0.87 s). The look is as stock.
+  - **C** fails the look. Its glow draws as a wide haze, several times the stock glow's reach, behind and around the
+    body. The geometry is not the cause: a probe read each moved glow path's screen box as identical to stock's on
+    every robot sampled. The cause was not found, because C as a product change was the costly one anyway (the
+    scale dials kept in step, the dissolve copy, a layer a robot). Its GPU reading (3.00–3.08 s) is about B's.
+  - **Underruns do not separate the candidates.** Every window had them, the floor included (10 to 38), with the
+    audio clock at ×0.76–0.91 after the window, against Gate 2a's 0–2 and ×0.98–1.02 on 2026-12-28 morning. The
+    machine is busier now than then; the main-thread and GPU columns are read against each other, not against
+    Gate 2a's.
+  - The one ~140 ms long task, about 1.7 s into each trace (about 25 s after power on), is in every run, the floor
+    included, as at Gate 2a.
+  - **Claude's recommendation: A.** It closes the gap with no main-thread cost, as one CSS rule. The cost is a small
+    layer per light. B costs main-thread time to save GPU time below what the lights cost. A does not cover the
+    power flicker's re-raster, which is rare (power on and off only).
+
+  **Ruled (Crawford, 2026-12-28):** "Ship the note lights' will-change opacity rule": candidate A.
+
+  **Done (2026-12-28):** `OceanScene.css` gives `.mover--robot .gem__note-light` `will-change: opacity`, with a comment
+  that says why, after `.mover__svg`. World bodies only; cards and the avatar draw no note-light group. No test (CSS
+  only, CLAUDE.md).
+  - Verification: `build:types` clean; lint 0 errors (the 4 known warnings); `npm run build` clean, the served CSS
+    checked for the rule.
+  - The A/B, re-run on the shipped build with the spike's recipe. The control is the same build with the rule
+    cancelled by injected CSS (`will-change: auto !important`); the floor is the lights-off build. The machine was
+    quiet this time (underruns 0–1 a window, clock ×0.95–1.01):
+
+    | 10 s window, 160 BPM | GPU main | main busy | `PaintArtifactCompositor::Update` | layers | underruns |
+    |---|---|---|---|---|---|
+    | shipped (the rule) | 2.88 s | 4.95 s | 0.85 s | 62 | 1 (21 ms) |
+    | shipped (again) | 2.91 s | 5.02 s | 0.87 s | 62 | 0 |
+    | the rule cancelled | 3.39 s | 4.83 s | 0.79 s | 47 | 0 |
+    | note lights off (floor) | 2.98 s | 4.79 s | 0.80 s | 47 | 0 |
+
+    GPU main falls 0.5 s in 10 s (−15 %) to the floor or a little under it. The main thread reads 0.1–0.2 s over the
+    cancelled run, about 0.07 s of it compositor update for the 15 new layers, inside the spike's spread between
+    stock runs (0.14 s). The ~135 ms long task about 25 s after power on is in every run, as before.
+  - The look: the shipped build's 4× close-ups show the glow and both lights as the stock build's, a light caught
+    mid-flash. **The dev-server look waits for Gate 2a's box 3** (his look): the flicker and a selected company's
+    halo over the glow, which that box names, plus one glance at a layer switch, since the dissolve copy (`createCopy`,
+    a `<use>` of the robot's group) may give its copied lights the same layers while it runs.
+  - Reviewer, first run: APPROVE, no must fix. Three nits: the dev-server look not yet done (said above); the
+    dissolve copy not covered by the re-run (added to the look); `npm test` not run (not asked for a CSS-only task).
+  - Reviewer, second run: CHANGES NEEDED, one must fix: the first run's line above read as written before any
+    review. It was the first run's real verdict, so it is relabelled, not removed. Two nits, both acted on: the
+    open look named at the tick; the CSS comment no longer quotes a measurement (the numbers stay here). Committed
+    on Crawford's word, with no third run.
 
 ### Phase 9: What goes
 
