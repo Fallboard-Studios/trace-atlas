@@ -4522,6 +4522,23 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
 
   **Estimated scope:** M
 
+  **Done (2026-12-28):** The run keeps `stopOffs` beside `headedFor`. `slideOut` works out the stop-off from the
+  cue's `to` (`stopOff` over the run's sites), aims `slideRest` at it in place of the park, and sets or clears the
+  entry on every slide out, so the missed cue (no `to`) has none. `setOff`, the one path out of a slide (its end, or
+  the `'active'` seam through `sendOut`), swims to the stop-off first (`'transit'`, `legTo` in the site's row, what it
+  holds kept), then calls itself again from there and goes on as before. `standStill` and adopt drop the entry. New
+  `workLoop.test.ts` cases, in a one-site world with a `to` across the world from the park: the slide ends on the line
+  toward the stop-off; Active at its end, a swim to the stop-off with its job held, then to the park, then work; still
+  Undocking, it waits at `rest` and `'active'` sends it by the stop-off; with no ready site, the stop-off then the
+  park, holding nothing; sent home on the way to the stop-off, it stands and powers down (this one passed before the
+  change: it pins that the new leg is an ordinary swim that going home kills). The Task 24p tests, with no `to`, still
+  pass unchanged: the slide and the swim aim at the park. Mutants: the slide aimed at the park (3 failed), the
+  stop-off dropped at the slide's end when Active (1); each was put back. The plan's third mutant (the stop-off kept
+  after `standStill`) cannot fail a test: every slide out sets or clears the entry and only `setOff` reads it, so a
+  stale one is never read; the drops in `standStill` and adopt are tidiness. Ran: `workLoop.test.ts`,
+  `workLoop.integration.test.ts`, `stageCues.test.ts`, 352 passed; `build:types` clean; lint on the touched files
+  clean.
+
 - [ ] **Task 27n: `lifecycleSim.ts` — the sim swims through the stop-off**
 
   **Description:** Spec §1.16 step 5. The sim's `slideOut` reads the spread's `to` (from `slideOutSpread`, as the cue
