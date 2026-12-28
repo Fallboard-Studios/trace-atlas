@@ -662,12 +662,15 @@ the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
    never from the floor (no pop); a note told of before its light's last note lands takes over when it lands, not
    when it is told of (notes are told of before they sound, and a busy part has several told of and not yet sounding).
 
-   **How it reaches the lights.** Each light's level is a CSS custom property on the root, `--gem-note-light-left` and
-   `--gem-note-light-right`. On the world body (`power` on) each light's circles sit in an inner group whose opacity is
-   its side's property (fallback 1); the light's own group keeps its dial opacity (`lightOpacity`), and the lights
-   group keeps the power level. Group opacities multiply, so **the flash multiplies the lights' dial and never sets
-   it**: the dial still decides how bright a light is at its peak, the battery dim reaches it as before, and a robot
-   powered down stays dark whatever it plays. Cards and the avatar draw no inner group: their lights are as they were.
+   **How it reaches the lights.** On the world body (`power` on) each light's circles sit in an inner group marked
+   with its side (`data-note-light`, `left` or `right`), and the hook writes the light's level as that group's own
+   opacity (amended 2026-12-28, Task 27h: it was a custom property on the root, which inherits, so every flash frame
+   restyled the whole body; Gate 2a's A/B measured it at about 12 % of the main thread at 160 BPM). The group has no
+   opacity of its own, so it reads 1 until written; the light's own group keeps its dial opacity (`lightOpacity`), and
+   the lights group keeps the power level. Group opacities multiply, so **the flash multiplies the lights' dial and
+   never sets it**: the dial still decides how bright a light is at its peak, the battery dim reaches it as before, and
+   a robot powered down stays dark whatever it plays. Cards and the avatar draw no inner group: their lights are as
+   they were.
    The motion is one GSAP timeline a robot, `note-lights-${robotId}` in `timelineMap`'s `'world'` scope (it pauses with
    the world on power-off); nothing reaches React or the store. On mount the hook writes the floor on both; with no
    notes the lights rest there. Under reduced motion it writes 1 on both and does not listen. Unmount unsubscribes and

@@ -4042,7 +4042,7 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     `GLOW_SPREAD` 2.5, 16 exactly; the never-clipped rule (spec §1.15 step 1) stands. The fit test now holds seed
     21286285, the least room at the sides (16.003); blur 5 fails it.
 
-- [ ] **Task 27h: `useNoteLights.ts`, `RobotGem.tsx` — a flash written on its light, not on the root**
+- [x] **Task 27h: `useNoteLights.ts`, `RobotGem.tsx` — a flash written on its light, not on the root**
 
   **Description:** Asked for by Crawford 2026-12-28, from Gate 2a's perf A/B. Each flash frame writes
   `--gem-note-light-left` or `--gem-note-light-right` on the gem's root (`g.gem`). A custom property inherits, so the
@@ -4082,11 +4082,11 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     a card hold no note-light group.
 
   **Acceptance criteria:**
-  - [ ] No flash writes on the root: a flash restyles its own group only.
-  - [ ] Every behaviour of Task 27d holds: turns, no pop, the `lead`, the floor at rest, reduced motion, the pause,
+  - [x] No flash writes on the root: a flash restyles its own group only.
+  - [x] Every behaviour of Task 27d holds: turns, no pop, the `lead`, the floor at rest, reduced motion, the pause,
         the flash multiplying the dial. Its cases pass with their reads moved, and the light tests are unmodified.
-  - [ ] A re-render that redraws the lights does not strand the flash on detached groups.
-  - [ ] Gate 2a's note-lights A/B, re-run on Kryndara at 160 BPM against a build with the lights off (the same
+  - [x] A re-render that redraws the lights does not strand the flash on detached groups.
+  - [x] Gate 2a's note-lights A/B, re-run on Kryndara at 160 BPM against a build with the lights off (the same
         recipe, recorded at the gate), shows the style recalc gap closed or nearly. The GPU reading is reported as
         found.
 
@@ -4105,6 +4105,40 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   `src/components/robot/RobotBody.test.tsx`, `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** each flash is written as `style.opacity` on its side's `g.gem__note-light`, which `RobotGem`
+  marks `data-note-light` (`NOTE_LIGHT_ATTR`) `left` or `right` (the side by x, as before), with no opacity or style of
+  its own. `useNoteLights` finds each side's group once under the root and again when the one it holds is no longer
+  connected, then forgets what it last wrote, so a redrawn group is written even at an unchanged level. Reduced
+  motion writes 1 on both groups. `NOTE_LIGHT_LEFT_VAR` and `NOTE_LIGHT_RIGHT_VAR` are gone. Spec §1.15 step 4's "How
+  it reaches the lights" is amended.
+  - Existing tests changed: `useNoteLights.test.tsx`'s reads moved from the root's properties to the side's group
+    (every case kept; the harness now draws the two light groups, right first, so a side is found by its mark, not by
+    order); `RobotGem.test.tsx`'s two side tests read the mark, not the `var()` string; `RobotBody.test.tsx`'s
+    world-body case reads the groups, and the avatar and a card hold none. The light tests are unmodified.
+  - New cases: nothing on the root after mount or a flash; the light's own group keeps its `opacity` attribute and is
+    never written; a re-render that redraws the lights is written on the new groups, the floor included.
+  - Mutants, each caught: still written on the root; written on `g.gem__light`; the sides swapped; no reconnect
+    check; the inner group drawn with a style of its own. Plus one of mine: the last value not forgotten on a reconnect
+    (the redrawn group left at 1).
+  - Verification: `src/components/robot` and `noteEvents.test.ts`, 31 files, 1,036 passed; `build:types` clean; lint
+    0 errors (the 4 known warnings).
+  - The A/B, re-run on Kryndara at 160 BPM with Gate 2a's recipe, machine idle, the served bundle checked for the new
+    mark:
+
+    | 10 s window, 160 BPM | main busy | of it style recalc | GPU main | long tasks > 50 ms | underruns |
+    |---|---|---|---|---|---|
+    | stock, before (Gate 2a) | 5.88 s, 5.83 s | 1.42 s, 1.44 s | 3.40 s, 3.38 s | one, ~130 ms | 0 |
+    | stock, Task 27h | 4.82 s, 4.94 s | 0.42 s, 0.42 s | 3.34 s, 3.48 s | one, 134 / 141 ms | 0 |
+    | note lights off | 4.68 s | 0.40 s | 2.99 s | one, 145 ms | 0 |
+
+    The style recalc gap is closed (0.42 s against 0.40 s off), and the main thread is within 0.2 s of the lights-off
+    build. The GPU reading is unchanged: a flash still re-rasters in the mover layer with the blurred glow, about
+    0.4 s in 10 s (12 %) over the lights-off build, as before. The ~135 ms long task about 22 s after power on is in
+    every run, lights or not.
+  - Reviewer: APPROVE, no must fix. Two nits: the line wraps in the spec and the hook's header, fixed; a body turning
+    `power` on without the hook re-running would show its lights at 1 until a note, which cannot happen since
+    `RobotBody` ties `enabled` to the same `powered`.
 
 ### Phase 9: What goes
 

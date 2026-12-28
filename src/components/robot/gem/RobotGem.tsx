@@ -9,7 +9,7 @@ import { facetPaths, linesPath } from './gemPaths';
 import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
-import { NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './useNoteLights';
+import { NOTE_LIGHT_ATTR } from './useNoteLights';
 import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
 
 // ========================================
@@ -89,13 +89,6 @@ const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 /** A power body's facets and lights read the power tween's two levels (usePowerMotion), 1 when it has written none. */
 const FACET_POWER_STYLE = { opacity: `var(${POWER_FACET_VAR}, 1)` };
 const LIGHT_POWER_STYLE = { opacity: `var(${POWER_LIGHT_VAR}, 1)` };
-/** A power body's note lights (useNoteLights, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4): each light's circles sit
- *  in an inner group reading its side's flash level, 1 when none is written. Group opacities multiply, so the flash
- *  multiplies the light's dial (its own group's `lightOpacity`) and never sets it. */
-const NOTE_LIGHT_STYLE = {
-  left: { opacity: `var(${NOTE_LIGHT_LEFT_VAR}, 1)` },
-  right: { opacity: `var(${NOTE_LIGHT_RIGHT_VAR}, 1)` },
-} as const;
 
 /** Each light's side: the one with the smaller x is left, the other right (a tie: the first in the list is left). */
 function lightSides(lights: readonly GemPoint[]): Array<'left' | 'right'> {
@@ -128,7 +121,11 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
     return (
       <g key={i} className="gem__light" opacity={lightOpacity}>
         {sides ? (
-          <g className="gem__note-light" style={NOTE_LIGHT_STYLE[sides[i]]}>
+          // A power body's note light (useNoteLights, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27h): the
+          // hook writes its side's flash level here as the group's own opacity, which does not inherit, so a flash
+          // restyles this group alone. No opacity or style of its own: it reads 1 until written, and a re-render never
+          // undoes a write. Group opacities multiply, so the flash multiplies the dial (`lightOpacity`), never sets it.
+          <g className="gem__note-light" {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
             {circles}
           </g>
         ) : (

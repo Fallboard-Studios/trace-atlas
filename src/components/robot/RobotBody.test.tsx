@@ -15,7 +15,7 @@ import type { ArcDecorator } from './gem/useHaloMotion';
 import { NoteCloudLayer } from './notes/NoteCloudLayers';
 import { clearNoteCloudModel, nextDrawnNote } from './notes/noteCloudModel';
 import { noteColor } from './notes/noteRows';
-import { NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './gem/useNoteLights';
+import { NOTE_LIGHT_ATTR } from './gem/useNoteLights';
 import { useLocaleStore } from '@/stores/localeStore';
 import { getActiveLocaleId } from '@/utils/localeHelpers';
 import type { Locale } from '@/types/locale';
@@ -756,26 +756,25 @@ describe('RobotBody — the glow (the world body only)', () => {
     expect(glowGroup(low)!.style.getPropertyValue('opacity')).toBe('calc(0.1 * var(--gem-glow-power, 1))');
   });
 
-  // §1.15 step 4 (Task 27d): the world body's two lights flash with its robot's own notes; the avatar and the cards
-  // write neither side (the avatar listens for its note cloud alone).
-  it('the world body listens to its robot’s notes and rests both note lights at the floor; the avatar and a card write neither', () => {
-    const sideOf = (c: HTMLElement, v: string) => c.querySelector<SVGGElement>('g.gem')!.style.getPropertyValue(v);
+  // §1.15 step 4 (Tasks 27d, 27h): the world body's two lights flash with its robot's own notes, each written on its
+  // own note-light group; the avatar and the cards hold no note-light group (the avatar listens for its note cloud alone).
+  it('the world body listens to its robot’s notes and rests both note lights at the floor; the avatar and a card hold no note light', () => {
+    const sideOf = (c: HTMLElement, side: string) =>
+      c.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${side}"]`)!.style.getPropertyValue('opacity');
     const { container: world, unmount } = draw(makeRobot(), false, 'world');
     expect(hasRobotNoteListener('r1')).toBe(true);
-    expect(Number(sideOf(world, NOTE_LIGHT_LEFT_VAR))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
-    expect(Number(sideOf(world, NOTE_LIGHT_RIGHT_VAR))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
+    expect(Number(sideOf(world, 'left'))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
+    expect(Number(sideOf(world, 'right'))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
     unmount();
     expect(hasRobotNoteListener('r1')).toBe(false);
     const { container: avatar, unmount: unmountAvatar } = draw(makeRobot(), true, 'avatar');
     emitRobotNote('r1', { lead: 0.2, duration: 0.25, at: 1, note: 'C4' });
-    expect(sideOf(avatar, NOTE_LIGHT_LEFT_VAR)).toBe('');
-    expect(sideOf(avatar, NOTE_LIGHT_RIGHT_VAR)).toBe('');
+    expect(avatar.querySelectorAll('g.gem__note-light')).toHaveLength(0);
     expect(timelineMap.has('note-lights-r1')).toBe(false);
     unmountAvatar();
     const { container: card } = draw(makeRobot());
     expect(hasRobotNoteListener('r1')).toBe(false);
-    expect(sideOf(card, NOTE_LIGHT_LEFT_VAR)).toBe('');
-    expect(sideOf(card, NOTE_LIGHT_RIGHT_VAR)).toBe('');
+    expect(card.querySelectorAll('g.gem__note-light')).toHaveLength(0);
   });
 
   it('a robot moved to another company re-renders with the new colour', () => {

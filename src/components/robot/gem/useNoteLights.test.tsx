@@ -3,8 +3,8 @@
 // (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27d)
 // ========================================
 // Real GSAP. The lights' timeline is driven by hand through its registered key (`note-lights-${id}`), so no test waits
-// on a frame. What is read is the two levels the timeline writes on the body's root, `--gem-note-light-left` and
-// `--gem-note-light-right`.
+// on a frame. What is read is the two levels the timeline writes as the opacity of each side's own group,
+// `g.gem__note-light[data-note-light="left|right"]` (Task 27h: never a property on the root, which restyles the body).
 import { useRef } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
@@ -15,7 +15,7 @@ vi.unmock('gsap');
 // One GSAP, as in the built app (the real-GSAP useGSAP recipe).
 gsap.registerPlugin(useGSAP);
 
-import { useNoteLights, NOTE_LIGHT_LEFT_VAR, NOTE_LIGHT_RIGHT_VAR } from './useNoteLights';
+import { useNoteLights, NOTE_LIGHT_ATTR } from './useNoteLights';
 import { POWER_GLOW_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_FALL_SECONDS, NOTE_LIGHT_FLOOR, NOTE_LIGHT_RISE_SECONDS } from '../../../constants';
 import {
@@ -36,12 +36,21 @@ const RISE = NOTE_LIGHT_RISE_SECONDS;
 const FALL = NOTE_LIGHT_FALL_SECONDS;
 const FLOOR = NOTE_LIGHT_FLOOR;
 
-function Harness({ robotId = 'r1', enabled = true }: { robotId?: string; enabled?: boolean }) {
+/** A body's root holding the Top's two lights as RobotGem draws them on a power body: each light's own group keeps
+ *  the dial (`opacity`), and its inner group is the side's. `generation` as the lights' key redraws them (a re-render
+ *  that replaces the groups). */
+function Harness({ robotId = 'r1', enabled = true, generation = 0 }: { robotId?: string; enabled?: boolean; generation?: number }) {
   const ref = useRef<SVGGElement>(null);
   useNoteLights({ root: ref, robotId, enabled });
   return (
     <svg>
-      <g className="gem" ref={ref} />
+      <g className="gem" ref={ref}>
+        {(['right', 'left'] as const).map((side) => (
+          <g key={`${generation}-${side}`} className="gem__light" opacity={0.7}>
+            <g className="gem__note-light" {...{ [NOTE_LIGHT_ATTR]: side }} />
+          </g>
+        ))}
+      </g>
     </svg>
   );
 }
@@ -53,11 +62,20 @@ function root(container: HTMLElement): SVGGElement {
 }
 
 type Side = 'left' | 'right';
-const VAR: Record<Side, string> = { left: NOTE_LIGHT_LEFT_VAR, right: NOTE_LIGHT_RIGHT_VAR };
 
-/** The raw value written on a side, '' when nothing has been. */
-const raw = (container: HTMLElement, side: Side) => root(container).style.getPropertyValue(VAR[side]);
+function group(container: HTMLElement, side: Side): SVGGElement {
+  const el = container.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${side}"]`);
+  if (!el) throw new Error(`no ${side} note light`);
+  return el;
+}
+
+/** The raw opacity written on a side's group, '' when nothing has been. */
+const raw = (container: HTMLElement, side: Side) => group(container, side).style.getPropertyValue('opacity');
 const light = (container: HTMLElement, side: Side) => Number(raw(container, side));
+
+/** The note-light custom properties on the root's style: none, since Task 27h. */
+const rootLightProps = (container: HTMLElement) =>
+  [...root(container).style].filter((p) => p.startsWith('--gem-note-light'));
 
 /** The registered timeline, moved to `seconds` from its start and held there (paused), so the ticker does not carry it
  *  on before the next read or note. */
@@ -229,6 +247,43 @@ describe('useNoteLights — the two lights flash with the robot’s own notes, t
     note(0.1);
     lightsTo(0.1 + RISE);
     expect(root(container).style.getPropertyValue(POWER_GLOW_VAR)).toBe('');
+  });
+
+  // Task 27h: a property on the root inherits, so every flash frame restyled the whole body (Gate 2a's A/B).
+  it('writes nothing on the root: no note-light property after mount or through a flash', () => {
+    const { container } = render(<Harness />);
+    expect(rootLightProps(container)).toEqual([]);
+    note(0.1);
+    lightsTo(0.1 + RISE);
+    expect(light(container, 'left')).toBeCloseTo(1, 5);
+    expect(rootLightProps(container)).toEqual([]);
+  });
+
+  it('the light’s own group keeps its dial opacity and is never written', () => {
+    const { container } = render(<Harness />);
+    note(0.1);
+    note(0.12);
+    lightsTo(0.12 + RISE);
+    for (const L of container.querySelectorAll<SVGGElement>('g.gem__light')) {
+      expect(L.getAttribute('opacity')).toBe('0.7');
+      expect(L.style.getPropertyValue('opacity')).toBe('');
+    }
+  });
+
+  it('a re-render that redraws the lights is written on the new groups, the floor included, never the old', () => {
+    const { container, rerender } = render(<Harness />);
+    const oldLeft = group(container, 'left');
+    note(0.1);
+    rerender(<Harness generation={1} />);
+    const newLeft = group(container, 'left');
+    expect(newLeft).not.toBe(oldLeft);
+    // The level is the same floor the old group was last given: it is still written on the new one.
+    lightsTo(0.05);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 10);
+    expect(light(container, 'right')).toBeCloseTo(FLOOR, 10);
+    lightsTo(0.1 + RISE);
+    expect(light(container, 'left')).toBeCloseTo(1, 5);
+    expect(Number(oldLeft.style.getPropertyValue('opacity'))).toBeCloseTo(FLOOR, 10);
   });
 
   it('under reduced motion it writes 1 on both and never listens', () => {

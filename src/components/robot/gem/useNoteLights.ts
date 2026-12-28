@@ -4,11 +4,12 @@
 // The world body's two lights, in the top of its body, flash with its robot's own notes, taking turns. The hook
 // listens with `onRobotNote` (audio to picture only: it is handed what a note is, never the engine) and hands the
 // notes to the lights in turn: the first note told of to the left light, the next to the right, and so on, so each
-// light has every other note and twice the time between its notes. It writes each light's level on the body's root,
-// `--gem-note-light-left` and `--gem-note-light-right`, which RobotGem's inner light groups read as their opacity (it
-// multiplies the lights' dial and never sets it). Each note, when it leaves the speakers (its `lead`), lifts its light
-// from where it stands to 1 over NOTE_LIGHT_RISE_SECONDS, then eases it back to NOTE_LIGHT_FLOOR over
-// NOTE_LIGHT_FALL_SECONDS. A note that lands mid-flash on its light takes over from the level it finds, so nothing pops.
+// light has every other note and twice the time between its notes. It writes each light's level as the opacity of
+// that light's own inner group, `g.gem__note-light[data-note-light="left|right"]` under the root (Task 27h: an opacity
+// does not inherit, so a flash restyles that group alone, where a property on the root restyled the whole body). Group
+// opacities multiply, so the flash multiplies the lights' dial and never sets it. Each note, when it leaves the
+// speakers (its `lead`), lifts its light from where it stands to 1 over NOTE_LIGHT_RISE_SECONDS, then eases it back to
+// NOTE_LIGHT_FLOOR over NOTE_LIGHT_FALL_SECONDS. A note that lands mid-flash on its light takes over from the level it finds, so nothing pops.
 //
 // Notes are told of before they sound, and a busy part has several told of and not yet sounding, so each note does
 // not simply replace its light's motion at once: each side keeps its flash under way and its notes still to land
@@ -34,7 +35,7 @@ import { prefersReducedMotion } from '../../../utils/reducedMotion';
 // TYPES
 // ========================================
 export interface UseNoteLightsOptions {
-  /** `g.gem` — the root the two light levels are written on. */
+  /** `g.gem` — the root whose two note-light groups the levels are written on. */
   root: RefObject<SVGGElement | null>;
   robotId: string;
   /** The world body alone; the avatar and cards pass `false`: nothing is written or listened to. */
@@ -60,11 +61,10 @@ type Side = 'left' | 'right';
 // ========================================
 // CONSTANTS
 // ========================================
-/** The CSS custom properties RobotGem's inner light groups read as their opacity (1 until this hook writes them). */
-export const NOTE_LIGHT_LEFT_VAR = '--gem-note-light-left';
-export const NOTE_LIGHT_RIGHT_VAR = '--gem-note-light-right';
+/** The attribute RobotGem marks each note-light group with, `left` or `right`: the group this hook writes that side's
+ *  level on, as its opacity (1 until written). */
+export const NOTE_LIGHT_ATTR = 'data-note-light';
 
-const VARS: Record<Side, string> = { left: NOTE_LIGHT_LEFT_VAR, right: NOTE_LIGHT_RIGHT_VAR };
 const FLASH_SECONDS = NOTE_LIGHT_RISE_SECONDS + NOTE_LIGHT_FALL_SECONDS;
 
 // ========================================
@@ -122,11 +122,28 @@ function restsAt(state: NoteLightState): number {
 export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions): void {
   useLayoutEffect(() => {
     if (!enabled) return;
-    const el = root.current;
-    if (!el) return;
+    if (!root.current) return;
+    // Each side's group, found once and found again when the one held has left the document (a re-render that redrew
+    // the Top's lights); with it, what was last written on it, so a redrawn group is written even at the same level.
+    const held: Record<Side, { el: SVGGElement | null; value: string }> = {
+      left: { el: null, value: '' },
+      right: { el: null, value: '' },
+    };
+    const write = (side: Side, level: number) => {
+      const slot = held[side];
+      if (!slot.el?.isConnected) {
+        slot.el = root.current?.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${side}"]`) ?? null;
+        slot.value = '';
+        if (!slot.el) return;
+      }
+      const value = String(level);
+      if (value === slot.value) return;
+      slot.value = value;
+      slot.el.style.opacity = value;
+    };
     if (prefersReducedMotion()) {
-      el.style.setProperty(NOTE_LIGHT_LEFT_VAR, '1');
-      el.style.setProperty(NOTE_LIGHT_RIGHT_VAR, '1');
+      write('left', 1);
+      write('right', 1);
       return;
     }
     const key = `note-lights-${robotId}`;
@@ -134,13 +151,6 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
     let lights: Record<Side, NoteLightState> = { left: rest(), right: rest() };
     let turn: Side = 'left';
     let timeline: gsap.core.Timeline | null = null;
-    const written: Record<Side, string> = { left: '', right: '' };
-    const write = (side: Side, level: number) => {
-      const value = String(level);
-      if (value === written[side]) return;
-      written[side] = value;
-      root.current?.style.setProperty(VARS[side], value);
-    };
     write('left', NOTE_LIGHT_FLOOR);
     write('right', NOTE_LIGHT_FLOOR);
 
