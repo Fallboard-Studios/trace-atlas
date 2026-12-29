@@ -12,7 +12,7 @@ import { gemPalette, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
-import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_SCALE } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_COUNT, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // FIXTURES
@@ -114,10 +114,10 @@ describe('RobotGem — draw-only renderer (docs/specs/GEM_POLYGON_ROBOTS.md §1.
     });
   });
 
-  it('exactly two lights, only inside the top, carrying lightOpacity', () => {
+  it('exactly four lights (NOTE_LIGHT_COUNT), only inside the top, carrying lightOpacity', () => {
     const container = draw(palette, 0.37);
     const lights = container.querySelectorAll('.gem__light');
-    expect(lights).toHaveLength(2);
+    expect(lights).toHaveLength(NOTE_LIGHT_COUNT);
     lights.forEach((L) => {
       expect(L.closest('.gem__top')).not.toBeNull();
       expect(L.getAttribute('opacity')).toBe('0.37');
@@ -450,13 +450,13 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
 });
 
 // ========================================
-// NOTE LIGHTS — each of the Top's two lights reads its side's flash level (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4)
+// NOTE LIGHTS — each of the Top's four lights reads its own flash level (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4)
 // ========================================
-// On a power body each light's circles sit in an inner group marked with its side, which useNoteLights writes its
-// level on as the group's own opacity (Task 27h). RobotGem gives the group no opacity or style, so it reads 1 until
-// written and a re-render never undoes a write. The light's own group keeps the dial (`lightOpacity`), so the flash
-// multiplies the dial and never sets it. The left light is the one with the smaller x.
-describe('RobotGem — the note lights (Tasks 27d, 27h)', () => {
+// On a power body each light's circles sit in an inner group marked with its number from the left (Task 33g), which
+// useNoteLights writes its level on as the group's own opacity (Task 27h). RobotGem gives the group no opacity or
+// style, so it reads 1 until written and a re-render never undoes a write. The light's own group keeps the dial
+// (`lightOpacity`), so the flash multiplies the dial and never sets it.
+describe('RobotGem — the note lights (Tasks 27d, 27h, 33g)', () => {
   function draw(g: typeof gem, power: boolean) {
     const { container } = render(
       <svg>
@@ -466,40 +466,46 @@ describe('RobotGem — the note lights (Tasks 27d, 27h)', () => {
     return container;
   }
 
-  /** Each light's inner group's side, keyed by its core circle's cx. The group carries no opacity or style. */
-  function sidesByX(container: HTMLElement): Array<{ cx: number; side: string | null }> {
+  /** Each light's inner group's number, with its core circle's centre. The group carries no opacity or style. */
+  function sidesByX(container: HTMLElement): Array<{ cx: number; cy: number; side: string | null }> {
     return [...container.querySelectorAll<SVGGElement>('.gem__light')].map((L) => {
       const inner = L.querySelectorAll<SVGGElement>(':scope > g.gem__note-light');
       expect(inner).toHaveLength(1);
       expect(inner[0].querySelectorAll('circle')).toHaveLength(2);
       expect(inner[0].getAttribute('style')).toBeNull();
       expect(inner[0].getAttribute('opacity')).toBeNull();
-      return { cx: Number(inner[0].querySelector('circle')!.getAttribute('cx')), side: inner[0].getAttribute(NOTE_LIGHT_ATTR) };
+      const circle = inner[0].querySelector('circle')!;
+      return { cx: Number(circle.getAttribute('cx')), cy: Number(circle.getAttribute('cy')), side: inner[0].getAttribute(NOTE_LIGHT_ATTR) };
     });
   }
 
   /** The same gem with its Top's lights in the order given. */
   const withLights = (lights: GemPart['lights']) => ({ ...gem, top: { ...gem.top, lights } });
 
-  it('a power body’s two lights each hold one inner group, the smaller x marked left, the other right', () => {
-    const [a, b] = gem.top.lights;
-    const [leftPt, rightPt] = a[0] <= b[0] ? [a, b] : [b, a];
-    // Both orders of the same two lights, so the side is found by x, not by place in the list.
-    for (const order of [
-      [leftPt, rightPt],
-      [rightPt, leftPt],
-    ]) {
+  it('a power body’s four lights each hold one inner group, numbered 0 to 3 by x, whatever the list’s order', () => {
+    const byXPts: GemPart['lights'] = [[5, 5], [10, 8], [15, 3], [20, 9]];
+    // Three orders of the same four lights, so the number is found by x, not by place in the list.
+    for (const order of [byXPts, [...byXPts].reverse(), [byXPts[2], byXPts[0], byXPts[3], byXPts[1]]]) {
       const sides = sidesByX(draw(withLights(order), true));
-      expect(sides).toHaveLength(2);
+      expect(sides).toHaveLength(4);
       const byX = [...sides].sort((p, q) => p.cx - q.cx);
-      expect(byX.map((s) => s.side)).toEqual(['left', 'right']);
+      expect(byX.map((s) => s.side)).toEqual(['0', '1', '2', '3']);
     }
   });
 
-  it('two lights at the same x: the first in the list is left', () => {
-    const [a, b] = gem.top.lights;
-    const sides = sidesByX(draw(withLights([[a[0], a[1]], [a[0], b[1]]]), true));
-    expect(sides.map((s) => s.side)).toEqual(['left', 'right']);
+  it('two lights at the same x: the smaller y has the lower number', () => {
+    const sides = sidesByX(draw(withLights([[10, 9], [10, 4], [20, 5], [5, 5]]), true));
+    expect(sides.map((s) => [s.cx, s.cy, s.side])).toEqual([
+      [10, 9, '2'],
+      [10, 4, '1'],
+      [20, 5, '3'],
+      [5, 5, '0'],
+    ]);
+  });
+
+  it('the seeded gem’s own four lights are numbered 0 to 3 once each', () => {
+    const sides = sidesByX(draw(gem, true));
+    expect(sides.map((s) => s.side).sort()).toEqual(['0', '1', '2', '3']);
   });
 
   it('the light’s own group keeps the dial opacity; the flash sits inside it', () => {
@@ -510,9 +516,9 @@ describe('RobotGem — the note lights (Tasks 27d, 27h)', () => {
     }
   });
 
-  it('a body without power holds no inner group', () => {
+  it('a body without power draws four lights and holds no inner group', () => {
     const container = draw(gem, false);
-    expect(container.querySelectorAll('.gem__light')).toHaveLength(2);
+    expect(container.querySelectorAll('.gem__light')).toHaveLength(NOTE_LIGHT_COUNT);
     expect(container.querySelectorAll('g.gem__note-light')).toHaveLength(0);
   });
 

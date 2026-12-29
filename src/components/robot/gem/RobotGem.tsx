@@ -75,10 +75,17 @@ const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 const FACET_POWER_STYLE = { opacity: `var(${POWER_FACET_VAR}, 1)` };
 const LIGHT_POWER_STYLE = { opacity: `var(${POWER_LIGHT_VAR}, 1)` };
 
-/** Each light's side: the one with the smaller x is left, the other right (a tie: the first in the list is left). */
-function lightSides(lights: readonly GemPoint[]): Array<'left' | 'right'> {
-  const leftAt = lights.reduce((best, [x], i) => (x < lights[best][0] ? i : best), 0);
-  return lights.map((_, i) => (i === leftAt ? 'left' : 'right'));
+/** Each light's number from the left, as a string for `data-note-light` (Task 33g): by x, then the smaller y, then
+ *  the order in the list. */
+function lightOrder(lights: readonly GemPoint[]): string[] {
+  const byPlace = lights
+    .map((_, i) => i)
+    .sort((a, b) => lights[a][0] - lights[b][0] || lights[a][1] - lights[b][1] || a - b);
+  const order: string[] = [];
+  byPlace.forEach((at, n) => {
+    order[at] = String(n);
+  });
+  return order;
 }
 
 function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWidth, strip, power }: {
@@ -95,7 +102,7 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
 }) {
   const { pts, inner } = part;
   const lines = linesPath(part.lines);
-  const sides = power ? lightSides(part.lights) : null;
+  const sides = power ? lightOrder(part.lights) : null;
   // A power body's note lights (Task 33e): NOTE_LIGHT_SCALE times the size, and the circles take their colour from
   // their group, whose fill the note lights hook writes with each note.
   const size = sides ? NOTE_LIGHT_SCALE : 1;
@@ -111,11 +118,11 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
       <g key={i} className="gem__light" opacity={lightOpacity}>
         {sides ? (
           // A power body's note light (useNoteLights, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27h): the
-          // hook writes its side's flash level here as the group's own opacity, which does not inherit, so a flash
-          // restyles this group alone. No opacity or style of its own: it reads 1 until written, and a re-render never
-          // undoes a write. Group opacities multiply, so the flash multiplies the dial (`lightOpacity`), never sets it.
-          // Its fill attribute is the light colour before any note; the hook's fill style (the note's colour, Task 33e)
-          // outranks it.
+          // hook writes this light's flash level here (found by its number, Task 33g) as the group's own opacity, which
+          // does not inherit, so a flash restyles this group alone. No opacity or style of its own: it reads 1 until
+          // written, and a re-render never undoes a write. Group opacities multiply, so the flash multiplies the dial
+          // (`lightOpacity`), never sets it. Its fill attribute is the light colour before any note; the hook's fill
+          // style (the note's colour, Task 33e) outranks it.
           <g className="gem__note-light" fill={lightColor} {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
             {circles}
           </g>

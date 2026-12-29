@@ -5294,7 +5294,7 @@ Crawford, at Gate 3: "let's increase the number of lights on the robots to four"
 ruled ping-pong (0, 1, 2, 3, 2, 1, 0, …, from the left) and the 2× size kept, to be tuned at the look. Spec §1.15
 step 4 amended ("Four lights, in ping-pong"), with the CLAUDE.md wording it proposes.
 
-- [ ] **Task 33g: `polygon.ts`, `RobotGem.tsx`, `useNoteLights.ts` — four lights on the Top, flashing in ping-pong**
+- [x] **Task 33g: `polygon.ts`, `RobotGem.tsx`, `useNoteLights.ts` — four lights on the Top, flashing in ping-pong**
 
   **Description:** `NOTE_LIGHT_COUNT` (4) in `src/constants/index.ts`. `genLights(R, inner, count)` lists every set
   of `count` inner vertices with no two neighbours round the outline (ring distance 2 or more), draws one with
@@ -5308,15 +5308,15 @@ step 4 amended ("Four lights, in ping-pong"), with the CLAUDE.md wording it prop
   header comments in both files and `NOTE_LIGHT_ATTR`'s doc say four and numbered, not left and right.
 
   **Acceptance criteria:**
-  - [ ] Every seeded gem's Top has four lights and no other part has any; no two of the four sit on neighbouring
+  - [x] Every seeded gem's Top has four lights and no other part has any; no two of the four sit on neighbouring
         inner vertices, and each is inside the face.
-  - [ ] `pingPongLight` gives 0, 1, 2, 3, 2, 1, 0, 1 for k = 0 … 7 at n = 4; 0, 1, 0, 1 at n = 2; 0 at n = 1.
-  - [ ] A power body's four note-light groups are numbered `0` to `3` in order of x, whatever the list's order; a tie
+  - [x] `pingPongLight` gives 0, 1, 2, 3, 2, 1, 0, 1 for k = 0 … 7 at n = 4; 0, 1, 0, 1 at n = 2; 0 at n = 1.
+  - [x] A power body's four note-light groups are numbered `0` to `3` in order of x, whatever the list's order; a tie
         in x goes to the smaller y.
-  - [ ] Eight notes told of in a row land on lights 0, 1, 2, 3, 2, 1, 0, 1 (each its light's flash and colour, the
+  - [x] Eight notes told of in a row land on lights 0, 1, 2, 3, 2, 1, 0, 1 (each its light's flash and colour, the
         others untouched by that note).
-  - [ ] On mount all four rest at the floor; under reduced motion all four read 1.
-  - [ ] Cards and the avatar draw four lights at the plain size, with no note-light group.
+  - [x] On mount all four rest at the floor; under reduced motion all four read 1.
+  - [x] Cards and the avatar draw four lights at the plain size, with no note-light group.
 
   **Mutants:** the cycle as a wrap (0, 1, 2, 3, 0, …) in place of ping-pong; the neighbour rule dropped (any four
   vertices); the numbering by list order in place of x.
@@ -5337,6 +5337,23 @@ step 4 amended ("Four lights, in ping-pong"), with the CLAUDE.md wording it prop
   `src/constants/index.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-29):** As described. `genLights` lists the spread sets with `spreadIndexSets` (steps of two, and the
+  last and first at least two apart across the join) and `makePart` draws the part again if it gets fewer lights than
+  asked; for seed 20261004 only `top.lights` moved in `gem.fixture.json` (+10/−2), the outline and every other part
+  the same. `RobotGem`'s `lightOrder` numbers the lights; the hook keeps arrays of `NOTE_LIGHT_COUNT` and a `told`
+  counter for `pingPongLight`. Tests: the two geometry cases in `robotGem.test.ts` now check four, pairwise; in
+  `RobotGem.test.tsx` the left/right cases became numbering by x over three list orders, a tie in x going to the
+  smaller y, and the seeded gem's four numbered once each; `useNoteLights.test.tsx` draws four groups out of order,
+  the turns case is the eight-note ping-pong, the same-light and told-before cases use light 2, the sixteenths case
+  checks each light's next note in the cycle, and two `pingPongLight` cases are new; `RobotBody.test.tsx` rests all
+  four at the floor. Mutants: the wrap (5 failed), the neighbour rule dropped (2 failed; the wrap-join check alone
+  dropped, 2 failed), the numbering by list order (2 failed); put back. Ran: the Verification files, 464 passed;
+  `src/components/robot` and `worldView`, 1,243 passed; `build:types` clean; lint clean (the four old warnings).
+  Reviewer APPROVE twice; nits taken: stale "two lights" comments in `src/constants/index.ts`, `polygon.ts` and
+  `RobotBody.tsx` (a comment only, outside the Files line), the pause case's title and names, two rewrapped comments,
+  a `NOTE_LIGHT_COUNT` for a literal 4, and the `expect(NOTE_LIGHT_COUNT).toBe(4)` lines dropped (a constant against
+  itself). Its Look and `perf:trace` wait for Gate 3; ROBOT_DESIGN.md waits for Task 35.
 
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40

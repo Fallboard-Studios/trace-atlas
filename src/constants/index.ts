@@ -720,19 +720,23 @@ export const GLOW_FLICKERS = 3;
 export const GLOW_FLICKER_LOW = 0.3;
 export const GLOW_FLICKER_MIN_SECONDS = 0.12;
 
-/** The note lights: the Top's two lights flash with the robot's own notes, taking turns (useNoteLights;
+/** The note lights: the Top's four lights flash with the robot's own notes, in ping-pong (useNoteLights;
  *  docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4): the level a light rests at between its notes (the flash's share of
  *  the light, which multiplies the lights' dial; 1 at a note's peak); the seconds a flash takes to rise to 1 from where
- *  its light stands, once the note leaves the speakers; and the seconds it then takes to ease back to the floor. Each
- *  light has every other note, so rise plus fall (0.18 s) fits sixteenths at 160 BPM (0.19 s a light). Tuned at Gate 2a. */
+ *  its light stands, once the note leaves the speakers; and the seconds it then takes to ease back to the floor. A
+ *  light's nearest two notes are two notes apart, so rise plus fall (0.18 s) fits sixteenths at 160 BPM (0.19 s).
+ *  Tuned at Gate 2a. */
 export const NOTE_LIGHT_FLOOR = 0.5;
 export const NOTE_LIGHT_RISE_SECONDS = 0.03;
 export const NOTE_LIGHT_FALL_SECONDS = 0.15;
 
 /** The note lights' colour and size (§1.15 step 4, amended 2026-12-29): each light wears its note's colour, the pitch
  *  classes laid round the colour wheel in fifths at this saturation and lightness (percent), and on the world body the
- *  two lights are drawn this many times the size of a card's or the avatar's, halo and core both. Tuned at Gate 3. */
+ *  lights are drawn this many times the size of a card's or the avatar's, halo and core both. Tuned at Gate 3. */
 export const NOTE_LIGHT_SCALE = 2;
+/** How many lights the Top is seeded with (§1.15 step 4, amended 2026-12-29, Task 33g): no two on neighbouring inner
+ *  vertices; on the world body they flash with the robot's notes in ping-pong, numbered from the left. */
+export const NOTE_LIGHT_COUNT = 4;
 export const NOTE_LIGHT_SATURATION = 100;
 export const NOTE_LIGHT_LIGHTNESS = 70;
 

@@ -148,7 +148,7 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   const glow: RobotGemGlow | undefined = powered
     ? { color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY), dim: dimOpacity, filterId: `glow-${robot.id}` }
     : undefined;
-  // The note lights (§1.15 step 4), world only: the Top's two lights flash with the robot's own notes, taking turns,
+  // The note lights (§1.15 step 4), world only: the Top's four lights flash with the robot's own notes, in ping-pong,
   // fed by note events. The glow stays steady.
   useNoteLights({ root: gemRef, robotId: robot.id, enabled: powered });
 

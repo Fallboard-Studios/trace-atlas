@@ -1,29 +1,29 @@
 // ========================================
-// useNoteLights (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27d)
+// useNoteLights (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Tasks 27d, 33g)
 // ========================================
-// The world body's two lights, in the top of its body, flash with its robot's own notes, taking turns. The hook
-// listens with `onRobotNote` (audio to picture only: it is handed what a note is, never the engine) and hands the
-// notes to the lights in turn: the first note told of to the left light, the next to the right, and so on, so each
-// light has every other note and twice the time between its notes. It writes each light's level as the opacity of
-// that light's own inner group, `g.gem__note-light[data-note-light="left|right"]` under the root (Task 27h: an opacity
-// does not inherit, so a flash restyles that group alone, where a property on the root restyled the whole body). Group
-// opacities multiply, so the flash multiplies the lights' dial and never sets it. Each note, when it leaves the
-// speakers (its `lead`), lifts its light from where it stands to 1 over NOTE_LIGHT_RISE_SECONDS, then eases it back to
-// NOTE_LIGHT_FLOOR over NOTE_LIGHT_FALL_SECONDS. A note that lands mid-flash on its light takes over from the level it
-// finds, so nothing pops.
+// The world body's NOTE_LIGHT_COUNT (four) lights, in the top of its body, flash with its robot's own notes, in
+// ping-pong. The hook listens with `onRobotNote` (audio to picture only: it is handed what a note is, never the engine)
+// and hands the notes to the lights numbered from the left by `pingPongLight`: 0, 1, 2, 3, 2, 1, 0, 1, and on, so the
+// nearest two notes on one light are two notes apart, twice the time between notes. It writes each light's level as
+// the opacity of that light's own inner group, `g.gem__note-light[data-note-light="0".."3"]` under the root (Task 27h:
+// an opacity does not inherit, so a flash restyles that group alone, where a property on the root restyled the whole
+// body). Group opacities multiply, so the flash multiplies the lights' dial and never sets it. Each note, when it
+// leaves the speakers (its `lead`), lifts its light from where it stands to 1 over NOTE_LIGHT_RISE_SECONDS, then eases
+// it back to NOTE_LIGHT_FLOOR over NOTE_LIGHT_FALL_SECONDS. A note that lands mid-flash on its light takes over from
+// the level it finds, so nothing pops.
 //
 // Notes are told of before they sound, and a busy part has several told of and not yet sounding, so each note does
-// not simply replace its light's motion at once: each side keeps its flash under way and its notes still to land
+// not simply replace its light's motion at once: each light keeps its flash under way and its notes still to land
 // (runtime only, never React or the store), and `flashLevelAt` works out a light's level at any moment from them. Each
 // note rebuilds the robot's one timeline, `note-lights-${robotId}` in timelineMap's `'world'` scope (it pauses with
-// the world), whose clock runs from now to the later side's rest and writes both levels as it goes.
+// the world), whose clock runs from now to the last light's rest and writes every level as it goes.
 //
 // Each light wears its note's colour (§1.15 step 4, amended 2026-12-29, Task 33e): `noteLightColour` lays the twelve
-// pitch classes round the colour wheel in fifths, and the timeline writes a side's colour as its group's `fill` style
+// pitch classes round the colour wheel in fifths, and the timeline writes a light's colour as its group's `fill` style
 // (the circles inherit it) when the note lands, with its flash; `.gem__note-light`'s fill transition eases the change.
 // At rest a light keeps its last note's colour; before its first note it wears the group's own fill attribute.
 //
-// Under reduced motion it writes 1 on both and does not listen. It calls no engine, schedules nothing and reads no
+// Under reduced motion it writes 1 on every light and does not listen. It calls no engine, schedules nothing and reads no
 // transport (Strict Separation).
 
 // ========================================
@@ -33,6 +33,7 @@ import { useLayoutEffect, type RefObject } from 'react';
 import gsap from 'gsap';
 
 import {
+  NOTE_LIGHT_COUNT,
   NOTE_LIGHT_FALL_SECONDS,
   NOTE_LIGHT_FLOOR,
   NOTE_LIGHT_LIGHTNESS,
@@ -48,7 +49,7 @@ import { prefersReducedMotion } from '../../../utils/reducedMotion';
 // TYPES
 // ========================================
 export interface UseNoteLightsOptions {
-  /** `g.gem` — the root whose two note-light groups the levels are written on. */
+  /** `g.gem` — the root whose note-light groups the levels are written on. */
   root: RefObject<SVGGElement | null>;
   robotId: string;
   /** The world body alone; the avatar and cards pass `false`: nothing is written or listened to. */
@@ -78,16 +79,16 @@ export interface NoteLightState {
   pending: PendingNote[];
 }
 
-type Side = 'left' | 'right';
-
 // ========================================
 // CONSTANTS
 // ========================================
-/** The attribute RobotGem marks each note-light group with, `left` or `right`: the group this hook writes that side's
- *  level on, as its opacity (1 until written). */
+/** The attribute RobotGem marks each note-light group with, the light's number from the left (`0` to
+ *  NOTE_LIGHT_COUNT − 1, Task 33g): the group this hook writes that light's level on, as its opacity (1 until written). */
 export const NOTE_LIGHT_ATTR = 'data-note-light';
 
 const FLASH_SECONDS = NOTE_LIGHT_RISE_SECONDS + NOTE_LIGHT_FALL_SECONDS;
+/** The lights' numbers, 0 to NOTE_LIGHT_COUNT − 1. */
+const LIGHTS = Array.from({ length: NOTE_LIGHT_COUNT }, (_, i) => i);
 
 // ========================================
 // HELPERS
@@ -100,6 +101,14 @@ export function noteLightColour(note: string): string | null {
   if (pc === null) return null;
   const hue = ((pc * 7) % 12) * 30;
   return `hsl(${hue}, ${NOTE_LIGHT_SATURATION}%, ${NOTE_LIGHT_LIGHTNESS}%)`;
+}
+
+/** The light the k-th note told of goes to, of `n` numbered from the left (§1.15 step 4, Task 33g): ping-pong across
+ *  the Top and back, 0, 1, … n − 1, n − 2, … 1, then 0 again, a cycle of 2(n − 1) with no jump; 0 when n is 1. Pure. */
+export function pingPongLight(k: number, n: number): number {
+  if (n <= 1) return 0;
+  const p = k % (2 * (n - 1));
+  return p < n ? p : 2 * (n - 1) - p;
 }
 
 const sineOut = (p: number) => Math.sin((p * Math.PI) / 2);
@@ -165,17 +174,14 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
   useLayoutEffect(() => {
     if (!enabled) return;
     if (!root.current) return;
-    // Each side's group, found once and found again when the one held has left the document (a re-render that redrew
+    // Each light's group, found once and found again when the one held has left the document (a re-render that redrew
     // the Top's lights); with it, what was last written on it, so a redrawn group is written even at the same level and
     // colour. A null colour writes none: the group keeps its own fill attribute.
-    const held: Record<Side, { el: SVGGElement | null; value: string; fill: string | null }> = {
-      left: { el: null, value: '', fill: null },
-      right: { el: null, value: '', fill: null },
-    };
-    const write = (side: Side, level: number, colour: string | null = null) => {
-      const slot = held[side];
+    const held = LIGHTS.map(() => ({ el: null as SVGGElement | null, value: '', fill: null as string | null }));
+    const write = (light: number, level: number, colour: string | null = null) => {
+      const slot = held[light];
       if (!slot.el?.isConnected) {
-        slot.el = root.current?.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${side}"]`) ?? null;
+        slot.el = root.current?.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${light}"]`) ?? null;
         slot.value = '';
         slot.fill = null;
         if (!slot.el) return;
@@ -191,32 +197,27 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
       }
     };
     if (prefersReducedMotion()) {
-      write('left', 1);
-      write('right', 1);
+      for (const light of LIGHTS) write(light, 1);
       return;
     }
     const key = `note-lights-${robotId}`;
     const rest = (): NoteLightState => ({ level: NOTE_LIGHT_FLOOR, colour: null, flash: null, pending: [] });
-    let lights: Record<Side, NoteLightState> = { left: rest(), right: rest() };
-    let turn: Side = 'left';
+    let lights: NoteLightState[] = LIGHTS.map(rest);
+    let told = 0; // notes told of so far: the next goes to pingPongLight(told)
     let timeline: gsap.core.Timeline | null = null;
-    write('left', NOTE_LIGHT_FLOOR);
-    write('right', NOTE_LIGHT_FLOOR);
+    for (const light of LIGHTS) write(light, NOTE_LIGHT_FLOOR);
 
     const unsubscribe = onRobotNote(robotId, ({ lead, note }) => {
-      // Where both lights stand now, on a clock restarted here; then the new note joins its light's notes to land.
+      // Where every light stands now, on a clock restarted here; then the new note joins its light's notes to land.
       const now = timeline ? timeline.time() : 0;
-      const side = turn;
-      turn = side === 'left' ? 'right' : 'left';
-      const left = rebase(lights.left, now);
-      const right = rebase(lights.right, now);
-      const mine = side === 'left' ? left : right;
+      const mine = pingPongLight(told++, NOTE_LIGHT_COUNT);
       const landing: PendingNote = { start: Math.max(0, lead), colour: noteLightColour(note) };
-      const withNote: NoteLightState = { ...mine, pending: [...mine.pending, landing].sort((a, b) => a.start - b.start) };
-      const next: Record<Side, NoteLightState> =
-        side === 'left' ? { left: withNote, right } : { left, right: withNote };
+      const next = lights.map((state, light) => {
+        const seen = rebase(state, now);
+        return light === mine ? { ...seen, pending: [...seen.pending, landing].sort((a, b) => a.start - b.start) } : seen;
+      });
       lights = next;
-      const end = Math.max(restsAt(next.left), restsAt(next.right));
+      const end = Math.max(...next.map(restsAt));
       const clock = { t: 0 };
       const tl = gsap.timeline();
       tl.to(clock, {
@@ -224,8 +225,7 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
         duration: end,
         ease: 'none',
         onUpdate: () => {
-          write('left', flashLevelAt(next.left, clock.t), flashColourAt(next.left, clock.t));
-          write('right', flashLevelAt(next.right, clock.t), flashColourAt(next.right, clock.t));
+          next.forEach((state, light) => write(light, flashLevelAt(state, clock.t), flashColourAt(state, clock.t)));
         },
       });
       timeline = tl;

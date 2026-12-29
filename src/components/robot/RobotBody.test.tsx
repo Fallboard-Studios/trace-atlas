@@ -649,15 +649,15 @@ describe('RobotBody — the glow (the world body only)', () => {
     expect(glowGroup(low)!.style.getPropertyValue('opacity')).toBe('calc(0.1 * var(--gem-glow-power, 1))');
   });
 
-  // §1.15 step 4 (Tasks 27d, 27h): the world body's two lights flash with its robot's own notes, each written on its
-  // own note-light group; the avatar and the cards hold no note-light group (the avatar listens for its note cloud alone).
-  it('the world body listens to its robot’s notes and rests both note lights at the floor; the avatar and a card hold no note light', () => {
+  // §1.15 step 4 (Tasks 27d, 27h, 33g): the world body's four lights flash with its robot's own notes, each written on
+  // its own note-light group; the avatar and the cards hold no note-light group (the avatar listens for its note cloud
+  // alone).
+  it('the world body listens to its robot’s notes and rests all four note lights at the floor; the avatar and a card hold no note light', () => {
     const sideOf = (c: HTMLElement, side: string) =>
       c.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${side}"]`)!.style.getPropertyValue('opacity');
     const { container: world, unmount } = draw(makeRobot(), false, 'world');
     expect(hasRobotNoteListener('r1')).toBe(true);
-    expect(Number(sideOf(world, 'left'))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
-    expect(Number(sideOf(world, 'right'))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
+    for (const side of ['0', '1', '2', '3']) expect(Number(sideOf(world, side))).toBeCloseTo(NOTE_LIGHT_FLOOR, 10);
     unmount();
     expect(hasRobotNoteListener('r1')).toBe(false);
     const { container: avatar, unmount: unmountAvatar } = draw(makeRobot(), true, 'avatar');
