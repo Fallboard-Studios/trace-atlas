@@ -4943,10 +4943,110 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   label unpinned) fixed; `content.test.ts`'s `fill()` example still passes 'Docked' / 'Charging' as its own inputs,
   left (off the Files line). Its Look waits for him.
 
+### Phase 10a: The review's follow-ups (Checkpoint C's review of Tasks 25 to 33, 2026-12-28: APPROVE)
+
+The review, done in a fresh session at `3c3c0879`, read Tasks 25 to 33 since Checkpoint B2 (`757b5454..3c3c0879`),
+Tasks 25 to 27i for their seams only (Phase 8c reviewed them). It ran `npm run build:types` (clean), `npm run lint` (0
+errors, the 4 known `react-refresh` warnings) and the tasks' test folders plus `src/engine`: 178 files, 10,308 passed,
+1 skipped, 2 failed, both STACK_TRACE_ERROR timeouts under load (`AudioEngine.test.ts`, `songMap.test.ts`), which pass
+alone (646 of 646). Nothing required. Crawford asked for the Considers and the nits worth doing to be taken care of
+(2026-12-28):
+- Consider 1: the stop-off's cost to a robot's first job is unmeasured. `chooseSlideOut` picks the site first and
+  finds cover from its park, so a robot comes out near its site; the stop-off is drawn over the whole world (spec
+  §1.16 step 2), so it may cross the world and back, its site held, before it works: up to about 2 × 1,700 / 120 ≈
+  28 s in the front row. The spec allows it, but Task 27n's Done line says the sim's numbers do not show it, and Task
+  27q re-ran only the leaves (Task 33a).
+- Consider 2: Checkpoint C's second box said the re-run's rows match Gate 2's, but Tasks 27n and 27q moved them on
+  purpose. Fixed with this record: the box now reads against Task 27q's band spot rows.
+- Nit: the loop's stop-off tests run in a one-site world, so which sites the loop hands `stopOff` (and `bandSpot`) is
+  not pinned in the loop (Task 33b).
+- Nit: the full-grid sim test and the "a few worlds" one check the same number (Phase 8c's nit left); the second is
+  the only check of `formatDoorReport`'s table (Task 33c).
+- FYI left: the sim's most-on-one-spot now keys on the exact end position, so an edge leave's band exit is practically
+  never shared; the number is right, it now reads cover only.
+
+Seams the review checked and found sound: the sim's `standStill` clears `comingTo` and the loop's `standStill` and
+adopt drop `stopOffs`, so a robot sent home on the way to its stop-off leaves nothing stale; the band leave's second
+swim starts in the first's callback, reading the robot afresh, and a call back kills the `swim-` key; `nearestExit`'s
+top uses `nearestEdge`'s box offsets; nothing reads `stationId`; Task 32's non-comment lines are test titles, the
+deleted field and the deleted slot; the halo deletion left no dead import. The measure tick is untouched, the cue tick
+adds one `Alea` a leave and a slide, and the audio path changed in comments only. Security: nothing on this axis.
+
+- [ ] **Task 33a: the stop-off's cost to the first job — measured**
+
+  **Description:** A measurement, no product change. A scratch harness runs the loop sim as `runReadinessSim` runs it
+  (the 121 placed worlds, the shipped cooldown, 20, 110 and 200 BPM, ten minutes) with `trace`, and reads from the
+  activity events, per tempo: the seconds from a robot setting off from its slide (its first activity after
+  `'emerging'`) to its first `'working'` (median, p90, longest), the stints that go home before they work, and the share
+  of time out on shift spent working. Run on `5d8f70e0` (the sim before the stop-off, Task 27m's loop) and on this
+  commit (the stop-off and the band spot), the same harness copied into each. Record the table here and stop for
+  Crawford's ruling: kept as built, or the stop-off drawn nearer the site (a spec change, §1.16).
+
+  **Proof:** No test: a measurement, recorded here. Its scripts are scratch.
+
+  **Acceptance criteria:**
+  - [ ] Both runs recorded per tempo, from the same harness, with no constant changed.
+  - [ ] Crawford's ruling recorded.
+
+  **Verification:** the two runs.
+
+  **Dependencies:** none.
+
+  **Files:** this file only.
+
+  **Estimated scope:** S
+
+- [ ] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
+
+  **Description:** Two loop cases in a world with two sites in the front row, the other's park lower than the robot's
+  site's: the slide's stop-off comes to rest on the line toward `stopOff` over both sites (its bottom the lower park),
+  and an edge leave's first swim ends at `bandSpot` over both sites. Tests only.
+
+  **Proof:** Tests that pass on the code as it is; each is shown to pin the loop by a mutant that hands the one site
+  alone (`[site]` for `stopOff`, the robot's site for `bandSpot`), which must fail it.
+
+  **Acceptance criteria:**
+  - [ ] Both cases fail with the loop handing one site, and pass as built.
+
+  **Mutants:** `stopOff` over `[site]` in `slideOut`; `bandSpot` over the robot's site alone in `swimOff`.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** none.
+
+  **Files:** `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 33c: `lifecycleSim.test.ts` — the door report's table on a row, not a second sim run**
+
+  **Description:** The "a few worlds at 110 BPM" test runs the sim again for what the full-grid test already checks
+  (nobody offstage in view); its one check of its own is `formatDoorReport`'s table. It becomes a `formatDoorReport`
+  case on a written row (`readinessRow`, as `formatOutOfSightReport`'s case does), with no sim run.
+
+  **Proof:** The new case, shown to pin the table by a mutant in `formatDoorReport` (a column dropped), which must fail.
+
+  **Acceptance criteria:**
+  - [ ] No test runs the sim only to check that nobody is offstage in view twice.
+  - [ ] `formatDoorReport`'s table is still pinned.
+
+  **Mutants:** `formatDoorReport`'s longest-Docked-visible column dropped.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** none.
+
+  **Files:** `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** XS
+
 ### Checkpoint C: what goes
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Gate 2's (the deletions moved no number).
-- [ ] `/checkpoint-review` of Tasks 25 to 33 in a fresh session.
+- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Task 27q's band spot rows (Results: the sim
+      with the band spot), since the deletions move no number. **Amended 2026-12-28 (Checkpoint C's review, Consider
+      2):** it said Gate 2's, which Tasks 27n and 27q moved on purpose.
+- [x] `/checkpoint-review` of Tasks 25 to 33 in a fresh session. **Done (2026-12-28), at `3c3c0879`
+      (`757b5454..3c3c0879`):** APPROVE, nothing required. Phase 10a's tasks come before this checkpoint's other boxes.
 
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
