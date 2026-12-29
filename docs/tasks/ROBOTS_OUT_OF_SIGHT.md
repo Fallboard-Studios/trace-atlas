@@ -5415,7 +5415,7 @@ were two changes, each written and built before the pass: the desk avatar's note
 
 ### Phase 11: Docs
 
-- [ ] **Task 34: `docs/ROBOT_LIFECYCLE.md` — the activity machine, rewritten**
+- [x] **Task 34: `docs/ROBOT_LIFECYCLE.md` — the activity machine, rewritten**
 
   **Description:** The sections Charging Stations, Recall, Turn-back, Roster Creation, Audibility, Mounts and
   Headless Sims (spec §1.12) are rewritten to the shipped behaviour: the activity values, working until it's time,
@@ -5426,8 +5426,8 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] The doc names no station; every function, constant and activity it names exists in the source as written.
-  - [ ] All 82 of today's "station" lines are gone or reworded.
+  - [x] The doc names no station; every function, constant and activity it names exists in the source as written.
+  - [x] All 82 of today's "station" lines are gone or reworded.
 
   **Verification:** Manual review against `workLoop.ts`, `stageCues.ts`, `cover.ts`, `spawnSystem.ts`,
   `robotAudibility.ts`.
@@ -5437,6 +5437,18 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Files:** `docs/ROBOT_LIFECYCLE.md`
 
   **Estimated scope:** M (docs only)
+
+  **Done (2026-12-29):** The Charging Stations and Turn-back sections became "Out of Sight" (the stage cues, cover,
+  Recall, going home, coming back, called back); the activity machine, the seam, the work loop, the sims, Roster
+  Creation, Audibility, Mounts, Known gaps and Testing Notes follow the source. Where this Description says "working
+  until it's time" and "the slide in on the last bar", spec §1.13 replaced both, and the doc follows §1.13. "station"
+  is left only in the file names of three links to old specs and plans; names missing from the source are only in
+  passages marked as history. The old finding that a robot's last notes are heard in the break after a tempo drag is
+  dropped: by the code the dock is silent and a robot recalled late still docks on its bar line (read, not listened
+  to). Review: approved with five nits, then one must fix in older text of Mounts (it said nothing calls
+  `AudioEngine.killAll()`; `tearDownPausedWorld` does) and a nit; both corrected, with no third review (Crawford's
+  yes). Left: `Robot.ts`'s comment on `activity` says an Active robot spawns `'emerging'`; the code writes
+  `'waiting'`. No test (docs only). Ran: `build:types` clean; lint clean (the four old warnings).
 
 - [ ] **Task 35: `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`**
 
