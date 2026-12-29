@@ -5157,10 +5157,15 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   report behind `LIFECYCLE_SIM_REPORT`); `build:types` clean; lint on the file clean.
 
 ### Checkpoint C: what goes
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Task 33d's (Results: the sim with the stop-off
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. **Done (2026-12-29), at `3aac32f6`:**
+      `build:types` clean; lint 0 errors, the same 4 `react-refresh/only-export-components` warnings; `build` clean
+      (the standing chunk-size and dynamic-import notes). `npm test`: 407 files, 17,786 passed, 1 skipped, 0 failed, in
+      334 s; exit 1 from one unhandled error, the known `onTaskUpdate` worker timeout (backlog 66).
+- [x] `npm run sketch:out-of-sight` re-run on this commit; the rows match Task 33d's (Results: the sim with the stop-off
       near the job). **Amended 2026-12-28 (Checkpoint C's review, Consider 2):** it said Gate 2's, which Tasks 27n and
-      27q moved on purpose. **Amended 2026-12-29:** Task 33d moved them again (the stop-off near the job).
+      27q moved on purpose. **Amended 2026-12-29:** Task 33d moved them again (the stop-off near the job). **Done
+      (2026-12-29), at `3aac32f6`:** every row of the three tempos matches Task 33d's; its two tests passed; a world's
+      cover took 0.007 s to build (median), the longest 0.027 to 0.028 s.
 - [x] `/checkpoint-review` of Tasks 25 to 33 in a fresh session. **Done (2026-12-28), at `3c3c0879`
       (`757b5454..3c3c0879`):** APPROVE, nothing required. Phase 10a's tasks come before this checkpoint's other boxes.
 
