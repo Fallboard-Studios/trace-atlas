@@ -5224,6 +5224,45 @@ step 4 amended. Gate 3 looks at it with the rest.
   guardrail do not name the note lights yet (Tasks 35 and 37); a colour change repaints the light's layer, where a
   flash was compositor-only, and the halo is now 4× the area: Gate 3 watches its cost.
 
+### Phase 10c: The note cloud in the note's colour (ruled 2026-12-29, at Gate 3)
+
+Crawford, at Gate 3, of the note cloud by the desk avatar: "i think its color comes from the company it's in, but
+instead i'd rather each note to get the color it would get with the new colored lights." Today every bar wears one
+colour (`noteColor`: the company's, else the identity hue's complement), passed to `useNoteCloud` as `color` and read
+when a bar is placed. Each bar takes its own note's colour instead, the one the note lights give it (Task 33e).
+
+- [ ] **Task 33f: `useNoteCloud.ts` — each bar in its note's colour**
+
+  **Description:** When a bar is placed, `useNoteCloud` sets its `backgroundColor` to `noteLightColour(event.note)`
+  (imported from `useNoteLights.ts`: the one colour by fifths, `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS`),
+  so a bar's colour belongs to its note and never changes once placed. A note `noteLightColour` cannot read falls back
+  to the `color` option as today (`noteColor`), so that option and its caller in `RobotBody.tsx` stay. The hot
+  overlay (`NOTE_HOT_COLOR`) is unchanged. `RobotBody.tsx`'s note-cloud comment is reworded to say the bars take
+  their notes' colours.
+
+  **Acceptance criteria:**
+  - [ ] A `C4` bar and a `G4` bar placed one after the other wear hue 0 and hue 30 (`noteLightColour`'s strings), in
+        the order they were placed.
+  - [ ] A bar's colour is the note's, not the `color` option's, for a robot in a company.
+  - [ ] A note that does not parse (`X9`) gets the `color` option's colour.
+  - [ ] A change to the `color` option never recolours a bar already placed.
+
+  **Mutants:** the bar given `colorRef.current` again; the fallback dropped (an unreadable note's bar given no
+  colour).
+
+  **Verification:** `npx vitest run src/components/robot/notes src/components/robot/RobotBody.test.tsx src/components/robot/gem/useNoteLights.test.tsx`;
+  `npm run build:types`; `npm run lint`.
+
+  **Look (Gate 3):** the desk avatar's cloud: bars in their notes' colours, matching the world's lights for the same
+  robot; readable against the panel; the hot overlay still reads as "now".
+
+  **Dependencies:** Task 33e.
+
+  **Files:** `src/components/robot/notes/useNoteCloud.ts`, `src/components/robot/notes/useNoteCloud.test.tsx`,
+  `src/components/robot/RobotBody.tsx`
+
+  **Estimated scope:** XS
+
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
 and 160 BPM, on desktop and on a portrait phone, and judges:
@@ -5251,6 +5290,7 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
   about 22 s after power-on, is in every run of both builds (Gate 2a's). Underruns in the windows 0–3, no pattern (new
   1, 0, 0; before 0, 0, 3); fps 59–62. The close-up screenshots show the new build's lights coloured and twice the
   size. Caveat as at Gate 2a: headless, so the builds against each other, not his laptop's numbers.
+- the note cloud by the desk avatar (Task 33f, ruled at this gate): each bar in its note's colour, as the lights.
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.
