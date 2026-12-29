@@ -717,6 +717,11 @@ whole fleet), and reports the raster times beside the look.
 
 ### 1.16 Somewhere to go: the stop-off (amended 2026-12-28)
 
+> **Amended 2026-12-29 (Checkpoint C's review, Task 33a):** the stop-off is drawn near the robot's site, within
+> `SLIDE_OUT_STOP_REACH` of its park, in place of anywhere in the world (step 2). Measured over the grid, the spot
+> anywhere had a robot coming back swim about 9.5 s (median; longest 28 to 39 s) before its first job, where it worked
+> within about half a second, its site held all the way. Crawford's ruling: "near the job".
+
 **Why.** Ahead of Gate 2a's look Crawford saw robots coming back from the sides gather in a column along the edge of
 the screen before they found a place to go, since an edge's `short` is just inside the edge at the robot's own height
 and §1.14's reach, capped at a swim over the bar, moves it little. His ruling: each picks a seeded spot on screen and
@@ -724,18 +729,22 @@ heads there first, so there is no column; and "that should happen with buildings
 you came from, go somewhere."
 
 **What a viewer meets.** A robot coming back slides out from behind its cover or past the edge toward a spot of its
-own somewhere in the world, swims on to that spot, and only then goes to its first job. A group coming back on one bar
-line fans out over the screen in place of lining up along an edge or a building.
+own near its first job, swims on to that spot, and only then goes to work. A group coming back on one bar line fans
+out around the buildings it works at in place of lining up along an edge or a building.
 
 1. **The draw** (`stageCues.ts`). The cue that sends an `'offstage'` Undocking robot its slide out also draws two
    fractions, `x` then `y`, each in [0, 1), from `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`, a key of its
    own, so §1.14's `wait` and `reach` do not move. They join the spread: `spread = { wait, reach, to: { x, y } }`.
    The loop draws nothing. The missed cue, a robot called back mid-leave and adopt have no `to` and no stop-off.
 2. **The spot** (`siteAndSpot.ts`'s `stopOff(robot, site, sites, to)`, pure, shared by the loop and the sim). A centre
-   in the site's row: `x` from `SLIDE_OUT_STOP_MARGIN` to `WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN`; `y` from
-   `SLIDE_OUT_STOP_MARGIN` down to the lowest park among the world's sites in that row (the robot's own site's park
-   among them), so the spot is never lower than where work happens. Returned as a robot position (`positionForCentre`).
-   It is not checked against cover: a robot may pass behind a building on its way, as a swim does.
+   in the site's row, near the site's park (its centre, `site.park`): `x` from `park.x − SLIDE_OUT_STOP_REACH` to
+   `park.x + SLIDE_OUT_STOP_REACH`, kept between `SLIDE_OUT_STOP_MARGIN` and `WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN`;
+   `y` from `park.y − SLIDE_OUT_STOP_REACH` to `park.y + SLIDE_OUT_STOP_REACH`, kept at least
+   `SLIDE_OUT_STOP_MARGIN` from the top and no lower than the lowest park among the world's sites in that row (the
+   robot's own site's park among them), so the spot is never lower than where work happens. `to.x` and `to.y` are how
+   far along each range. Returned as a robot position (`positionForCentre`). It is not checked against cover: a robot
+   may pass behind a building on its way, as a swim does. *(Amended 2026-12-29: it was the whole world between the
+   margins.)*
 3. **The slide** (`workLoop.ts`'s `slideOut`). The slide's line runs toward the stop-off in place of the site's park:
    `rest = slideRest(spot, stopOff, reach, run)` (§1.14 step 3, its cap unchanged). With no `to`, the park, as before.
 4. **On from the slide** (`setOff`). Active at the slide's end, or at the `'active'` seam after it, the robot swims
@@ -746,7 +755,8 @@ line fans out over the screen in place of lining up along an edge or a building.
    by `standStill` (going home), by adopt and by stop.
 5. **The sim** (`lifecycleSim.ts`) does the same, so its numbers (late jobs, stints) count the swim to the stop-off.
 
-**Constant** (one name, tuned at the gate): `SLIDE_OUT_STOP_MARGIN` 100 (scene units).
+**Constants** (tuned at the gate): `SLIDE_OUT_STOP_MARGIN` 100 (scene units); `SLIDE_OUT_STOP_REACH` 300 (scene units,
+added 2026-12-29: a swim of at most about 3.5 s from the stop-off back to its park at `SWIM_SPEED`; tuned at Gate 3).
 
 **Boundaries.** The slide's timing, wait, power-up and silence are §1.14's, unchanged; only its line's far end and the
 leg after it change. The stop-off's swim is an ordinary `swim-${robotId}` leg in the `'world'` scope.

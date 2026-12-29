@@ -4986,7 +4986,7 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
 
   **Acceptance criteria:**
   - [x] Both runs recorded per tempo, from the same harness, with no constant changed.
-  - [ ] Crawford's ruling recorded.
+  - [x] Crawford's ruling recorded.
 
   **Verification:** the two runs.
 
@@ -5026,6 +5026,44 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
 
   **Stop: Crawford's ruling.** Kept as built (the spread across the screen is what §1.16 asked for, and Gate 3 judges
   how it reads), or the stop-off drawn nearer the robot's site (a spec change to §1.16 step 2, then a task).
+
+  **Ruled (Crawford, 2026-12-29):** "near the job". Spec §1.16 step 2 is amended: the stop-off lies within
+  `SLIDE_OUT_STOP_REACH` (300 scene units, Claude's starting value, tuned at Gate 3) of its site's park, inside the
+  margins and no lower than the row's lowest park. Built as Task 33d.
+
+- [ ] **Task 33d: `siteAndSpot.ts` — the stop-off near the job**
+
+  **Description:** Spec §1.16 step 2 as amended 2026-12-29. `stopOff(robot, site, sites, to)` keeps its signature: its
+  centre's `x` runs from `park.x − SLIDE_OUT_STOP_REACH` to `park.x + SLIDE_OUT_STOP_REACH` (the site's park centre),
+  kept between `SLIDE_OUT_STOP_MARGIN` and `WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN`; its `y` from `park.y −
+  SLIDE_OUT_STOP_REACH` to `park.y + SLIDE_OUT_STOP_REACH`, kept at least `SLIDE_OUT_STOP_MARGIN` from the top and no
+  lower than the lowest park among `sites` in the site's row. `SLIDE_OUT_STOP_REACH` (300) joins
+  `constants/index.ts`. The loop and the sim call `stopOff` as before and change nothing. Then the scratch harness of
+  Task 33a re-run on the new commit, its rows recorded here beside Task 33a's.
+
+  **Proof:** RED test — `src/systems/siteAndSpot.test.ts`: `to` (0, 0) and (1, 1) are the park's centre less and plus
+  the reach on each axis for a site well inside the world; a site near the left keeps the margin; a site near the top
+  keeps the top margin; a lower park in the row lets `y` reach `park.y + reach` and no lower park keeps it at
+  `park.y`; a site in the other row is not counted; the spot is never more than the reach from the park on either axis.
+  The loop's and the sim's stop-off tests read `stopOff` itself and should pass unchanged.
+
+  **Acceptance criteria:**
+  - [ ] The stop-off's centre is within `SLIDE_OUT_STOP_REACH` of its site's park on each axis, inside the margins, and
+        never lower than the row's lowest park.
+  - [ ] The loop and the sim are unchanged; their tests pass.
+  - [ ] The re-run's set off → first work recorded beside Task 33a's rows.
+
+  **Mutants:** the reach left off one side (`park.x` in place of `park.x − reach`); the side margin clamp left off; the
+  lowest park left out of `y`'s bottom (`park.y + reach` alone).
+
+  **Verification:** `npx vitest run src/systems/siteAndSpot.test.ts src/systems/workLoop.test.ts
+  src/systems/lifecycleSim.test.ts src/systems/stageCues.test.ts`; the harness run.
+
+  **Dependencies:** Task 33a's ruling.
+
+  **Files:** `src/systems/siteAndSpot.ts`, `src/systems/siteAndSpot.test.ts`, `src/constants/index.ts`, this file
+
+  **Estimated scope:** S
 
 - [x] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
 
