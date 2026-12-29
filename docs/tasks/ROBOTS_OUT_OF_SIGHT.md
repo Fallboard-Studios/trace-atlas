@@ -4791,7 +4791,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   (Task 32). Ran: `build:types` clean; `npm run lint` 0 errors, the 4 known warnings; `npm test` 409 of 410 files,
   1 failed among the known `onTaskUpdate` worker timeouts (backlog 66), then a re-run with 0 failed.
 
-- [ ] **Task 30: the halo waves — deleted**
+- [x] **Task 30: the halo waves — deleted**
 
   **Description:** Delete `haloWaves.ts`, `haloWavesMotion.ts`, `useHaloMotion.ts`, `haloRipple.ts` and their tests
   (`src/components/robot/gem/`); `RobotGem.tsx`'s `HaloLayer`, its `halo` prop and `RobotGemHalo`; `RobotBody.tsx`'s
@@ -4807,9 +4807,9 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   (the halo layer drew nothing at rest), and a selected robot still wears its glow.
 
   **Acceptance criteria:**
-  - [ ] None of the four modules exists; `RobotGem` takes no `halo` (spec §1.9).
-  - [ ] The orbiter work registry (`registerOrbiterWork` and its pair) is untouched and its tests pass.
-  - [ ] The selection glow still shows.
+  - [x] None of the four modules exists; `RobotGem` takes no `halo` (spec §1.9).
+  - [x] The orbiter work registry (`registerOrbiterWork` and its pair) is untouched and its tests pass.
+  - [x] The selection glow still shows.
 
   **Verification:** `npm run build:types`; `npx vitest run src/components/robot src/animation`.
 
@@ -4821,6 +4821,22 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `src/animation/timelineMap.ts` (comment), `src/animation/jobMoves/decor/*.ts` (six comments)
 
   **Estimated scope:** M (deletions)
+
+  **Done (2026-12-28):** Deleted `haloWaves.ts`, `haloWavesMotion.ts`, `useHaloMotion.ts`, `haloRipple.ts` and the
+  tests of three; `RobotGem` loses `HaloLayer`, the `halo` prop and `RobotGemHalo`; `RobotBody` loses the halo
+  object, the `useHaloMotion` call and the decorator's registration, and keeps the company-colour selector (the glow
+  and the note cloud read it). The registry is two maps: its exports test lists seven names, and the independence
+  case now deletes a power handle. Tests: `RobotGem.test.tsx`'s halo cases became two (nothing between the backing
+  and mid--left, in motion mode and on a card), the DOM order drops `defs` and `waves`, the palette case loses its
+  `url(#` exemption; `RobotBody.test.tsx`'s halo colour, markup and decorator cases became one (no context draws
+  waves or starts a `halo-` timeline). Files outside the Files line, each forced by the deletion:
+  `sceneToOrbiterLocal.test.tsx`, `useOrbiterMotion.test.tsx`, `useOrbiterMotion.size.test.tsx` and
+  `usePowerMotion.test.tsx` drop the `halo` prop; `workLoop.test.ts` and `workLoop.integration.test.ts` drop their
+  arc-decorator spies and the never-called checks on them; `RobotScreen.test.tsx`'s avatar case read the
+  `halo-avatar` id, and now reads the `orbiters-avatar-r1` timeline key (a mutant giving the avatar
+  `motion="world"` failed it; put back). `timelineMap.ts` still says "station arcs" (Task 32). Ran: the Verification
+  command plus the workLoop and RobotScreen tests, 58 files, 2,269 passed; `build:types` clean; `npm run lint` 0
+  errors, the 4 known warnings. The Look (world, avatar and card at rest; a selected robot's glow) waits for Crawford.
 
 - [ ] **Task 31: `idle-paint.mjs` — the perf harness drops the stations**
 

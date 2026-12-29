@@ -54,7 +54,6 @@ function Harness({ size }: { size: number }) {
         lightOpacity={0.7}
         scale={1}
         orbiters={{ size: d.size, count: d.count, cornerOrder: PLAN.cornerOrder, motion: true }}
-        halo={{ color: '#41ad9f', gradientId: 'halo-world-r1' }}
       />
     </svg>
   );

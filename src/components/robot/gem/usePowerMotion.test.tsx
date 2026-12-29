@@ -67,7 +67,6 @@ function Harness({ dimOpacity = 1, context = 'world', enabled = true, robotId = 
           lightOpacity={0.7}
           scale={1}
           orbiters={{ size: 1, count: 1, cornerOrder: PLAN.cornerOrder, motion: true }}
-          halo={{ color: '#41ad9f', gradientId: `halo-world-${robotId}` }}
           power
         />
       </svg>

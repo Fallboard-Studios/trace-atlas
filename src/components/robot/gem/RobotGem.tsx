@@ -4,9 +4,8 @@
 import { memo, type Ref } from 'react';
 
 import { gemWidth, GEM_CANVAS_H, type GemPart, type GemPoint, type RobotGem as RobotGemGeometry } from './polygon';
-import { GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalette';
+import { type GemPalette, type GemPartPaint } from './gemPalette';
 import { facetPaths, linesPath } from './gemPaths';
-import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
@@ -26,18 +25,6 @@ export interface RobotGemOrbiters {
   count: 1 | 2 | 3 | 4;
   cornerOrder: readonly number[];
   motion: boolean;
-}
-
-/** The halo RobotBody computes (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.1/§1.4): the colour of the triangular
- *  waves drawn on a station arc — the company colour, else the robot's identity colour. `gradientId` is per rendered
- *  instance (`halo-${context}-${robotId}`) and prefixes the waves' trail gradients: the world and the avatar show one
- *  robot at once and a shared id would paint the wrong gradient.
- *  Amendment (2026-10-06, Crawford): the halo appears only during a spawn/despawn arc, so `RobotGem` renders its
- *  markup only in the motion contexts (world/avatar, `orbiters.motion`) — cards get none. The old gradient ellipse and
- *  its volume/envelope dial are gone (2026-10-12); nothing here is sized by audio. */
-export interface RobotGemHalo {
-  color: string;
-  gradientId: string;
 }
 
 /** The glow RobotBody computes for the world body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15): a soft light around the
@@ -61,8 +48,6 @@ interface RobotGemProps {
   scale: number;
   /** Orbiter dials and layout (docs/specs/ORBITING_POLYGONS.md §1.1–§1.3). */
   orbiters: RobotGemOrbiters;
-  /** The gradient halo behind the Mids (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.4). */
-  halo: RobotGemHalo;
   /** The world body, which has a power handle (usePowerMotion, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4): each
    *  bevelled part draws a flat underlay beneath its facets, the facets read the facet power level and the lights the
    *  light power level. Cards and the avatar leave it off and draw as before. */
@@ -265,63 +250,18 @@ function GlowLayer({ gem, glow }: { gem: RobotGemGeometry; glow: RobotGemGlow })
   );
 }
 
-/**
- * The halo subtree: the waves' trail gradients (`<defs>`) and `g.gem__waves`, the lines themselves —
- * `RobotGem` only ever mounts this when `orbiters.motion` is true (cards never spawn/despawn, so cards never render
- * a halo at all, Phase 41 amendment). Every attribute `playHaloWaves` writes (`d`, `opacity`, `stroke-width`, the trail
- * strips) is a constant prop here, so a re-render never rewrites what GSAP owns. `data-cx`/`data-cy` carry the canvas
- * centre the waves grow from.
- */
-function HaloLayer({ cx, cy, halo }: { cx: number; cy: number; halo: RobotGemHalo }) {
-  return (
-    <>
-      <defs>
-        {/* The waves' trails: for each of the two colours (the halo's, and the counter wave's), a gradient for each half
-            of the trail behind a line (haloWaves.ts `trailGradient`, in objectBoundingBox units). The trail shapes
-            themselves are made by `playHaloWaves` for the length of a run, not drawn at rest. */}
-        {([['trail', halo.color], ['trail-counter', GEM_LIGHT_COLOR]] as const).flatMap(([name, color]) =>
-          WAVE_TRAIL_SIDES.map((side) => {
-            const v = trailGradient(side);
-            return (
-              <linearGradient key={`${name}-${side}`} id={`${halo.gradientId}-${name}-${side}`} className="gem__wave-trail-gradient" x1={v.x1} y1={v.y1} x2={v.x2} y2={v.y2}>
-                <stop offset="0%" stopColor={color} stopOpacity={1} />
-                <stop offset="100%" stopColor={color} stopOpacity={0} />
-              </linearGradient>
-            );
-          }),
-        )}
-      </defs>
-      {/* The triangular waves (haloWaves.ts): empty, invisible paths until `playHaloWaves` writes their `d`,
-          opacity and stroke width each frame of a station arc. */}
-      <g className="gem__waves" data-cx={cx} data-cy={cy} data-trail-id={`${halo.gradientId}-trail`} data-trail-counter-id={`${halo.gradientId}-trail-counter`} fill="none" stroke={halo.color} strokeWidth={WAVE_LINE_WIDTH} strokeLinejoin="miter">
-        {Array.from({ length: WAVE_PATH_COUNT }, (_, i) => (
-          <path
-            key={i}
-            className={i === WAVE_COUNTER_INDEX ? 'gem__wave gem__wave--counter' : 'gem__wave'}
-            data-wave={i}
-            d=""
-            opacity={0}
-            // The counter wave (travelling inward) wears the gem's light colour, not the halo's.
-            stroke={i === WAVE_COUNTER_INDEX ? GEM_LIGHT_COLOR : undefined}
-          />
-        ))}
-      </g>
-    </>
-  );
-}
-
 // ========================================
 // COMPONENT
 // ========================================
 /**
- * RobotGem — draw-only memo for a gem polygon robot (Roadmap Phase 39/40/41). Z order is DOM order:
- * backing, halo (its <defs> trail gradients then the waves), mid--left, mid--right, docked orbiters, top
- * — the waves read as light from behind the body, orbiters sit nestled between Mid and Top (Phase 40
- * amendment). Geometry from getRobotGem, colours from gemPalette, orbiter dials/layout and the halo (Phase 41)
- * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). No SVG
- * filter anywhere: the trails are plain linear gradients (spec Assumption 5).
+ * RobotGem — draw-only memo for a gem polygon robot (Roadmap Phase 39/40). Z order is DOM order:
+ * the glow (world body only), backing, mid--left, mid--right, docked orbiters, top — orbiters sit nestled between Mid
+ * and Top (Phase 40 amendment). Geometry from getRobotGem, colours from gemPalette, orbiter dials/layout and the glow
+ * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). The glow's
+ * blur is the gem's one SVG filter. (Phase 41's halo waves, drawn behind the Mids on a station arc, went with the
+ * stations: roadmap 107 Task 30.)
  */
-export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, power, glow, ref }: RobotGemProps) {
+export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, power, glow, ref }: RobotGemProps) {
   const cx = gemWidth(gem) / 2;
   const cy = GEM_CANVAS_H / 2;
   const { backing } = gem;
@@ -339,7 +279,6 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
           strokeWidth={BACKING_STROKE_WIDTH}
         />
       </g>
-      {orbiters.motion && <HaloLayer cx={cx} cy={cy} halo={halo} />}
       <BevelledPart
         part={gem.midLeft}
         paint={palette.midLeft}

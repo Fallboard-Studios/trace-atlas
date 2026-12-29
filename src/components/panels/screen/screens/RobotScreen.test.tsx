@@ -2280,12 +2280,13 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
     expect(quads).toHaveLength(getRobotGem(seed).top.pts.length);
   });
 
-  it('the avatar is the avatar render context: halo and waves under avatar ids, a docked orbiter, both Mids', () => {
+  it('the avatar is the avatar render context: its orbiter timeline under the avatar key, all four orbiter copies, both Mids', () => {
     selectRobot(makeRobot());
     const { container } = render(<RobotScreen />);
     const avatar = column(container)!;
-    expect(avatar.querySelector('g.gem__waves')!.getAttribute('data-trail-id')).toBe('halo-avatar-r1-trail');
-    expect(avatar.querySelector('.gem__orbiter')).not.toBeNull();
+    expect(getTimeline('orbiters-avatar-r1')).toBeDefined();
+    expect(getTimeline('orbiters-world-r1')).toBeUndefined();
+    expect(avatar.querySelectorAll('.gem__orbiter')).toHaveLength(4);
     expect(avatar.querySelector('.gem__mid--left')).not.toBeNull();
     expect(avatar.querySelector('.gem__mid--right')).not.toBeNull();
   });

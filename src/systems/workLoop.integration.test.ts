@@ -20,7 +20,7 @@ import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
 import { recallLeadBars, tickRobotLifecycle } from './robotSystems';
 import { placeDistrict } from './districts';
 import { getTimeline, killAllTimelines } from '../animation/timelineMap';
-import { registerArcDecorator, registerOrbiterWork, clearRobotMotionRegistry } from '../animation/robotMotionRegistry';
+import { registerOrbiterWork, clearRobotMotionRegistry } from '../animation/robotMotionRegistry';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { getRobotGem } from '../components/robot/gem/polygon';
@@ -182,8 +182,6 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
   row.setAttribute('class', 'robot__row');
   const locals = [0, 1].map(() => row.appendChild(document.createElementNS(SVG_NS, 'g')).appendChild(document.createElementNS(SVG_NS, 'g')));
   registerOrbiterWork('r1', { lock: () => locals, unlock: () => {} });
-  const decorate = vi.fn();
-  registerArcDecorator('r1', decorate);
 
   const trace: Event[] = [];
   const charging: ChargingSeen[] = [];
@@ -251,7 +249,7 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
   /** The Transport's sixteenth count so far. */
   const sixteenths = () => sixteenth;
 
-  return { el, row, trace, charging, decorate, runUntil, activity, measureSeconds, unsubscribe, castOut, castIn, sixteenths };
+  return { el, row, trace, charging, runUntil, activity, measureSeconds, unsubscribe, castOut, castIn, sixteenths };
 }
 
 /** `wanted` appears in order (not necessarily adjacent) among the trace's activities. */
@@ -364,9 +362,6 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       expect(sim.charging).toEqual([{ hidden: true }]);
       // Every job ran its full length — a recall mid-job lets it finish.
       for (const w of workStretches(sim.trace)) expect(w.length).toBeGreaterThanOrEqual(jobDuration(bpm) - 2 * DT);
-      // No halo ripple anywhere in the cycle: adopt plays no arc (roadmap 107 Task 23), and neither the slide behind
-      // cover (Task 14) nor the slide out (Tasks 18 to 21) carries one.
-      expect(sim.decorate).not.toHaveBeenCalled();
       if (bpm >= 110) {
         // A measure is shorter than a job here, so the recall lands mid-job.
         const recall = sim.trace.slice(recalledFrom).find((e) => e.docking === 'recalled')!;

@@ -7,7 +7,7 @@
 // A chord's base line wears the robot's identity and its glow line the light colour, through a gradient
 // bright at both ends. Ported from the sketch's `acousticSurvey`.
 //
-// Pure state, thin builder, as haloWaves.ts: `pingArc`, `chordPairs`, `chordState` and `surveyWindow`
+// Pure state, thin builder: `pingArc`, `chordPairs`, `chordState` and `surveyWindow`
 // are the maths; `addSurveyDecor` makes the nodes once and writes them from the decoration's one write
 // hook (ctx.run). The arcs are time-anchored (each is centred on its orbiter's fan target, a fixed
 // point the orbiter only pulses at); the chords read the orbiters' live centres (ctx.pose), so they

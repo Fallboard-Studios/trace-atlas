@@ -5,12 +5,11 @@ import { createRef } from 'react';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 
-import { RobotGem, type RobotGemOrbiters, type RobotGemHalo, type RobotGemGlow } from './RobotGem';
+import { RobotGem, type RobotGemOrbiters, type RobotGemGlow } from './RobotGem';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY } from './gemLines';
 import { getRobotGem, gemWidth, GEM_CANVAS_H, type GemPart } from './polygon';
-import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalette';
+import { gemPalette, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
-import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
 import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
@@ -40,22 +39,10 @@ const ALL_FOUR_STATIC: RobotGemOrbiters = {
   motion: false,
 };
 
-/** A default halo for the cases that are not about it. */
-const HALO_LEGACY: RobotGemHalo = {
-  color: '#41ad9f',
-  gradientId: 'halo-test-r1',
-};
-
-function draw(
-  p: GemPalette = palette,
-  lightOpacity = 0.7,
-  scale = 0.9,
-  orbiters: RobotGemOrbiters = ALL_FOUR_STATIC,
-  halo: RobotGemHalo = HALO_LEGACY,
-) {
+function draw(p: GemPalette = palette, lightOpacity = 0.7, scale = 0.9, orbiters: RobotGemOrbiters = ALL_FOUR_STATIC) {
   const { container } = render(
     <svg>
-      <RobotGem gem={gem} palette={p} lightOpacity={lightOpacity} scale={scale} orbiters={orbiters} halo={halo} />
+      <RobotGem gem={gem} palette={p} lightOpacity={lightOpacity} scale={scale} orbiters={orbiters} />
     </svg>,
   );
   return container;
@@ -145,9 +132,7 @@ describe('RobotGem — draw-only renderer (docs/specs/GEM_POLYGON_ROBOTS.md §1.
     draw().querySelectorAll('[fill], [stroke]').forEach((el) => {
       for (const attr of ['fill', 'stroke']) {
         const v = el.getAttribute(attr);
-        // The halo's trail strips fill from a gradient reference; its colour is the halo prop's stop-color
-        // (asserted in the halo cases), the one colour that bypasses the palette on purpose.
-        if (v !== null && !v.startsWith('url(#')) expect(allowed.has(v)).toBe(true);
+        if (v !== null) expect(allowed.has(v)).toBe(true);
       }
     });
   });
@@ -181,7 +166,7 @@ describe('RobotGem — draw-only renderer (docs/specs/GEM_POLYGON_ROBOTS.md §1.
     const ref = createRef<SVGGElement>();
     const { container } = render(
       <svg>
-        <RobotGem ref={ref} gem={gem} palette={palette} lightOpacity={0.5} scale={1} orbiters={ALL_FOUR_STATIC} halo={HALO_LEGACY} />
+        <RobotGem ref={ref} gem={gem} palette={palette} lightOpacity={0.5} scale={1} orbiters={ALL_FOUR_STATIC} />
       </svg>,
     );
     expect(ref.current).toBe(container.querySelector('g.gem'));
@@ -311,119 +296,22 @@ describe('RobotGem — body lines: one fixed width and lit strips', () => {
 });
 
 // ========================================
-// HALO — the triangular waves (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.1b/§1.4)
+// NO HALO — the halo waves went with the stations (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.9, roadmap 107 Task 30)
 // ========================================
-describe('RobotGem — halo: the triangular waves behind the Mids (Phase 41)', () => {
-  const HALO: RobotGemHalo = { color: '#ae5378', gradientId: 'halo-world-r1' };
-  const W = gemWidth(gem);
-
-  it('on cards (motion: false) the halo never renders — no defs, no waves (amendment: halo only appears during a spawn/despawn arc)', () => {
-    const container = draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO);
-    expect(container.querySelector('defs')).toBeNull();
-    expect(container.querySelector('.gem__waves')).toBeNull();
-  });
-
-  it('draws no gradient ellipse and no radial gradient: the volume/envelope halo was removed (2026-10-12)', () => {
-    const container = draw(palette, 0.7, 0.9, MOTION, HALO);
-    expect(container.querySelector('.gem__halo')).toBeNull();
-    expect(container.querySelector('.gem__ripple')).toBeNull();
-    expect(container.querySelector('radialGradient')).toBeNull();
-  });
-
-  it('the waves sit directly after the backing and its defs, and before mid--left (motion mode)', () => {
-    const root = draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('g.gem')!;
-    const kids = [...root.children];
-    const backingAt = kids.findIndex((c) => c.classList.contains('gem__backing'));
-    expect(kids[backingAt + 1].tagName).toBe('defs');
-    expect(kids[backingAt + 2].classList.contains('gem__waves')).toBe(true);
-    expect(kids[backingAt + 3].classList.contains('gem__mid--left')).toBe(true);
-  });
-
-  it('on cards, nothing sits between the backing and mid--left — no defs, no waves', () => {
-    const root = draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO).querySelector('g.gem')!;
-    const kids = [...root.children];
+describe('RobotGem — no halo waves (roadmap 107 Task 30)', () => {
+  it('in motion mode nothing sits between the backing and mid--left: no defs, no waves, no trail gradients', () => {
+    const container = draw(palette, 0.7, 0.9, MOTION);
+    const kids = [...container.querySelector('g.gem')!.children];
     const backingAt = kids.findIndex((c) => c.classList.contains('gem__backing'));
     expect(kids[backingAt + 1].classList.contains('gem__mid--left')).toBe(true);
+    expect(container.querySelector('.gem__waves, .gem__wave')).toBeNull();
+    expect(container.querySelector('defs, linearGradient')).toBeNull();
   });
 
-  it('the waves centre on the canvas (data-cx, data-cy), where the gem scales about', () => {
-    const group = draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('g.gem__waves')!;
-    expect(group.getAttribute('data-cx')).toBe(String(W / 2));
-    expect(group.getAttribute('data-cy')).toBe(String(GEM_CANVAS_H / 2));
-  });
-
-  it('no <filter> anywhere (spec Assumption 5)', () => {
-    expect(draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('filter')).toBeNull();
-  });
-
-  it('a new halo colour re-renders the waves and their trails (nothing freezes the markup: GSAP only writes attributes React leaves constant)', () => {
-    const { container, rerender } = render(
-      <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO} />
-      </svg>,
-    );
-    expect(container.querySelector('g.gem__waves')!.getAttribute('stroke')).toBe('#ae5378');
-    rerender(
-      <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={{ ...HALO, color: '#123456' }} />
-      </svg>,
-    );
-    expect(container.querySelector('g.gem__waves')!.getAttribute('stroke')).toBe('#123456');
-    expect(container.querySelector('linearGradient[id="halo-world-r1-trail-right"]')!.querySelector('stop')!.getAttribute('stop-color')).toBe('#123456');
-  });
-
-  it('two RobotGems with different gradientIds produce two sets of trail gradients, each group naming its own', () => {
-    const { container } = render(
-      <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={{ ...HALO, gradientId: 'halo-world-r1' }} />
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={{ ...HALO, color: '#123456', gradientId: 'halo-avatar-r1' }} />
-      </svg>,
-    );
-    const groups = [...container.querySelectorAll('g.gem__waves')];
-    expect(groups.map((g) => g.getAttribute('data-trail-id'))).toEqual(['halo-world-r1-trail', 'halo-avatar-r1-trail']);
-    expect(groups.map((g) => g.getAttribute('stroke'))).toEqual(['#ae5378', '#123456']);
-    expect(container.querySelector('linearGradient[id="halo-avatar-r1-trail-right"]')).not.toBeNull();
-  });
-
-  it('triangular waves (haloWaves.ts): the outward waves and the counter wave, all empty, invisible paths in the halo colour, only in the motion contexts (world/avatar)', () => {
-    const group = draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('g.gem__waves')!;
-    expect(group.getAttribute('stroke')).toBe(HALO.color);
-    const paths = [...group.querySelectorAll('path.gem__wave')];
-    expect(paths).toHaveLength(WAVE_PATH_COUNT);
-    // the last one, the counter wave, wears the gem's light colour; the rest take the group's halo colour
-    expect(paths[WAVE_COUNTER_INDEX].getAttribute('stroke')).toBe(GEM_LIGHT_COLOR);
-    expect(paths.filter((p) => p.hasAttribute('stroke'))).toHaveLength(1);
-    paths.forEach((p) => {
-      expect(p.getAttribute('d')).toBe('');
-      expect(p.getAttribute('opacity')).toBe('0');
-    });
-    expect(draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO).querySelector('g.gem__waves')).toBeNull();
-  });
-
-  it('the waves trails: a gradient for each half of the tail, in the halo colour and the counter wave own, named by the group; no filter anywhere', () => {
-    const container = draw(palette, 0.7, 0.9, MOTION, HALO);
-    const group = container.querySelector('g.gem__waves')!;
-    const gradient = (base: string, side: string) => container.querySelector(`linearGradient[id="${base}-${side}"]`)!;
-    const trailId = group.getAttribute('data-trail-id')!;
-    const counterId = group.getAttribute('data-trail-counter-id')!;
-    for (const [base, color] of [[trailId, HALO.color], [counterId, GEM_LIGHT_COLOR]] as const) {
-      for (const side of WAVE_TRAIL_SIDES) {
-        const g = gradient(base, side);
-        expect(g).not.toBeNull();
-        const v = trailGradient(side);
-        expect([g.getAttribute('x1'), g.getAttribute('y1'), g.getAttribute('x2'), g.getAttribute('y2')]).toEqual([v.x1, v.y1, v.x2, v.y2].map(String));
-        expect([...g.querySelectorAll('stop')].map((s) => s.getAttribute('stop-opacity'))).toEqual(['1', '0']);
-        expect(g.querySelector('stop')!.getAttribute('stop-color')).toBe(color);
-      }
-    }
-    // none of the trail strips exist at rest: they are made for the length of a run
-    expect(container.querySelector('.gem__wave-trail')).toBeNull();
-    expect(container.querySelector('filter')).toBeNull();
-    expect(draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO).querySelector('linearGradient')).toBeNull();
-  });
-
-  it('the halo adds no g.gem__part to the element-count case', () => {
-    expect(partGroups(draw())).toHaveLength(8);
+  it('on cards, nothing sits between the backing and mid--left either', () => {
+    const kids = [...draw().querySelector('g.gem')!.children];
+    const backingAt = kids.findIndex((c) => c.classList.contains('gem__backing'));
+    expect(kids[backingAt + 1].classList.contains('gem__mid--left')).toBe(true);
   });
 });
 
@@ -447,12 +335,10 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
     );
   });
 
-  it('DOM order: backing, defs, waves, mid--left, mid--right, 4 orbiters, top', () => {
+  it('DOM order: backing, mid--left, mid--right, 4 orbiters, top', () => {
     const container = draw(palette, 0.7, 0.9, MOTION);
     const root = container.querySelector('g.gem')!;
     const roles = [...root.children].map((c) => {
-      if (c.tagName === 'defs') return 'defs';
-      if (c.classList.contains('gem__waves')) return 'waves';
       if (c.classList.contains('gem__orbiter')) return 'orbiter';
       if (c.classList.contains('gem__backing')) return 'backing';
       if (c.classList.contains('gem__mid--left')) return 'mid--left';
@@ -460,7 +346,7 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
       if (c.classList.contains('gem__top')) return 'top';
       return 'unknown';
     });
-    expect(roles).toEqual(['backing', 'defs', 'waves', 'mid--left', 'mid--right', 'orbiter', 'orbiter', 'orbiter', 'orbiter', 'top']);
+    expect(roles).toEqual(['backing', 'mid--left', 'mid--right', 'orbiter', 'orbiter', 'orbiter', 'orbiter', 'top']);
   });
 
   it('no .gem__orbiter or .gem__orbiter-local carries a transform, style, display or opacity attribute; the inner corner group keeps its translate', () => {
@@ -489,7 +375,7 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
     });
   });
 
-  it('motion: false output is unchanged (DOM order and class list) except the halo, which the amendment removes from cards entirely', () => {
+  it('motion: false output keeps the same DOM order and class list as motion mode, with only the shown orbiters', () => {
     const container = draw();
     const root = container.querySelector('g.gem')!;
     expect([...root.children].map((c) => c.getAttribute('class') ?? c.tagName)).toEqual([
@@ -518,7 +404,7 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
   function drawPowered(power: boolean) {
     const { container } = render(
       <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power={power} />
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} power={power} />
       </svg>,
     );
     return container;
@@ -574,7 +460,7 @@ describe('RobotGem — the note lights (Tasks 27d, 27h)', () => {
   function draw(g: typeof gem, power: boolean) {
     const { container } = render(
       <svg>
-        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power={power} />
+        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} power={power} />
       </svg>,
     );
     return container;
@@ -637,7 +523,7 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
   function drawGlow(glow?: RobotGemGlow, g = gem) {
     const { container } = render(
       <svg>
-        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={glow} />
+        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} power glow={glow} />
       </svg>,
     );
     return container;
@@ -725,12 +611,12 @@ describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.
   it('a new colour re-renders the group', () => {
     const { container, rerender } = render(
       <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={GLOW} />
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} power glow={GLOW} />
       </svg>,
     );
     rerender(
       <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power glow={{ ...GLOW, color: '#123456' }} />
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} power glow={{ ...GLOW, color: '#123456' }} />
       </svg>,
     );
     const group = container.querySelector<SVGGElement>('g.gem__glow')!;

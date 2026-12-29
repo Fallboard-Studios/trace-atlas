@@ -2,13 +2,13 @@
 // inspectionDecor (docs/specs/JOB_DECORATION.md §1.5, Task 9)
 // ========================================
 // Structural Inspection's decoration: a short bright trail behind each orbiter as it runs the site's
-// outline (INSPECT_TRAIL_SEGMENTS line segments that thin and fade toward the tail, the halo waves'
-// tail laid along a path), and at each interior vertex of the outline a small tick, square to the
+// outline (INSPECT_TRAIL_SEGMENTS line segments that thin and fade toward the tail), and at each
+// interior vertex of the outline a small tick, square to the
 // path, left by the lead as it passes and fading over INSPECT_TICK_LIFE seconds. The first two trail
 // segments wear the light colour, the rest the robot's identity; ticks wear the light colour.
 // Ported from the sketch's `structuralInspection`.
 //
-// Pure state, thin builder, as haloWaves.ts: `trailSegments` and `tickAt` are the maths on a route and
+// Pure state, thin builder: `trailSegments` and `tickAt` are the maths on a route and
 // a time; `addInspectionDecor` makes the nodes once and writes them from the decoration's one write
 // hook (ctx.run). Both are time-anchored: an orbiter runs its route at constant speed from the start
 // the plan gives it, so its place is `polyAt(route, (t - start) / run)` without reading it back. The

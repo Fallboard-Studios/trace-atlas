@@ -7,7 +7,7 @@
 // fades out as the move ends. The drops, the glow and the valve's outline wear the light colour; the
 // valve's inner square wears the robot's identity. Ported from the sketch's `fluidMonitoring`.
 //
-// Pure state, thin builder, as haloWaves.ts: `dropAt`, `valveAngle`, `valveState` and `fluidWindow`
+// Pure state, thin builder: `dropAt`, `valveAngle`, `valveState` and `fluidWindow`
 // are the maths; `addFluidDecor` makes the nodes once and writes them from the decoration's one write
 // hook (ctx.run). Both halves are time-anchored (the lead runs the pipe at constant speed from the
 // start the plan gives it, and the valve sits at a fixed point), so nothing reads a live orbiter. The

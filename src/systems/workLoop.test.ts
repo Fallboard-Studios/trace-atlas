@@ -40,7 +40,7 @@ import {
   getTimeline, getTimelineScope, killAllTimelines, timelineMap,
 } from '../animation/timelineMap';
 import {
-  registerOrbiterWork, registerArcDecorator, registerPowerHandle, clearRobotMotionRegistry,
+  registerOrbiterWork, registerPowerHandle, clearRobotMotionRegistry,
 } from '../animation/robotMotionRegistry';
 import * as buildJobTimelineModule from '../animation/jobMoves/buildJobTimeline';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
@@ -710,13 +710,6 @@ function startFor(row: Row, kind: 'cover' | 'edge', also: (position: Vec2) => bo
   throw new Error(`no ${kind} start in the ${row} row`);
 }
 
-/** Register a spy as the robot's arc decorator (RobotBody's halo ripple). */
-function decorate(id: string) {
-  const fn = vi.fn();
-  registerArcDecorator(id, fn);
-  return fn;
-}
-
 /** The lifecycle tick's write, then its seam call — the order robotSystems.ts uses. */
 function land(id: string, docking: DockingState, to: 'recalled' | 'active' | 'docked') {
   useLocaleStore.getState().updateRobot(LOCALE, id, { docking });
@@ -809,12 +802,11 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(timelineMap.size).toBe(0);
     });
 
-    it("an adopted Active 'emerging' robot is shown at its position and decides: to a site, with no arc and no halo ripple", () => {
+    it("an adopted Active 'emerging' robot is shown at its position and decides: to a site, with no arc", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], [robot('r1', { x: 300, y: 300 }, { activity: 'emerging' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       const { el } = mount('r1');
-      const deco = decorate('r1');
       gsap.set(el, { autoAlpha: 0, immediateRender: true });
       const at = get('r1').position;
       onRobotMounted(LOCALE, 'r1');
@@ -824,7 +816,6 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(xy(el).y).toBeCloseTo(at.y, 3);
       expect(get('r1').activity).toBe('transit');
       expect(get('r1').siteId).toBe(a.id);
-      expect(deco).not.toHaveBeenCalled();
     });
 
     it('an adopted Recalled robot in view decides as an Active one: to a site, shown, no spot held (roadmap 107 Task 24j)', () => {
@@ -958,13 +949,11 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       setRobots([robot('r1', OFFSTAGE, { docking: 'undocking', activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
-      const deco = decorate('r1');
       onRobotMounted(LOCALE, 'r1');
       land('r1', 'active', 'active');
       expect(get('r1').activity).toBe('emerging');
       expect(getTimeline('slide-r1')!.duration()).toBeCloseTo((8 * 60) / BPM / 4, 6);
       expect(getTimeline('station-r1')).toBeUndefined();
-      expect(deco).not.toHaveBeenCalled();
     });
 
     it('next() leaves a robot going home alone; the step in flight decides (roadmap 107 Task 24j)', () => {
@@ -2360,7 +2349,6 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
 
   it("a 'world' timeline keyed slide-, of the given seconds: shown at hidden, then hidden → short on sine.out, never faded or scaled on the way", () => {
     const { spot, el } = frontOffstage();
-    const deco = decorate('r1');
     emergeOnBar('r1', SECONDS);
 
     const slide = getTimeline('slide-r1')!;
@@ -2381,7 +2369,6 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(get('r1').activity).toBe('emerging');
       expect(getHeldSpot('r1')).toEqual(spot); // held until the slide ends
     }
-    expect(deco).not.toHaveBeenCalled(); // no halo ripple
     expect(getTimeline('station-r1')).toBeUndefined();
   });
 
@@ -2850,7 +2837,6 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
 
     it("'active' on an 'offstage' robot: shown at hidden, its first site held, a slide of half a bar hidden → short on sine.out, then the swim to its site and work", () => {
       const { host, spot, el } = frontOffstage();
-      const deco = decorate('r1');
       land('r1', 'active', 'active');
 
       const slide = getTimeline('slide-r1')!;
@@ -2875,9 +2861,8 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       finish('swim-r1');
       expect(get('r1').position).toEqual(parkOf(host));
       expect(get('r1').activity).toBe('working');
-      // No station arc and no halo ripple on the way.
+      // No station arc on the way.
       expect(getTimeline('station-r1')).toBeUndefined();
-      expect(deco).not.toHaveBeenCalled();
     });
 
     it.each([60, 73, 200])('at %s BPM the slide is half a bar at that tempo', (bpm) => {

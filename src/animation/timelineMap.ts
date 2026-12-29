@@ -12,7 +12,7 @@ type Timeline = ReturnType<typeof gsap.timeline>;
 
 /**
  * Who a timeline belongs to (docs/specs/OFF_SCREEN.md assumption 3). `'world'` is everything that moves in the world —
- * swims, job moves, station arcs, halo waves, orbiters, bubbles, the deck camera — and pauses as one set when the
+ * swims, job moves, station arcs, orbiters, bubbles, the deck camera — and pauses as one set when the
  * power rocker pauses the world; `'ui'` (the default) is the tablet's own chrome — the rocker, the nav, cabinet
  * pops — which keeps running while the world is paused.
  */

@@ -11,7 +11,6 @@ import { gemPalette } from './gem/gemPalette';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY } from './gem/gemLines';
 import { GEM_FACET_CONTRAST } from './gem/gemShading';
 import { orbiterPlan } from './gem/orbiterMotion';
-import type { ArcDecorator } from './gem/useHaloMotion';
 import { NoteCloudLayer } from './notes/NoteCloudLayers';
 import { clearNoteCloudModel, nextDrawnNote } from './notes/noteCloudModel';
 import { noteColor } from './notes/noteRows';
@@ -21,7 +20,7 @@ import { getActiveLocaleId } from '@/utils/localeHelpers';
 import type { Locale } from '@/types/locale';
 import { useUIStore } from '@/stores/uiStore';
 import { timelineMap, killAllTimelines } from '@/animation/timelineMap';
-import { getArcDecorator, getOrbiterWork, getPowerHandle, clearRobotMotionRegistry } from '@/animation/robotMotionRegistry';
+import { getOrbiterWork, getPowerHandle, clearRobotMotionRegistry } from '@/animation/robotMotionRegistry';
 import type { Robot } from '@/types/Robot';
 import type { OscillatorLayer } from '@/types/layeredAudio';
 import { emitRobotNote, hasRobotNoteListener } from '@/engine/noteEvents';
@@ -386,9 +385,9 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
     });
   });
 
-  // Phase 41 (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.5, Task 7): the halo and body-line memos,
-  // the company-colour selector, and the static wiring into RobotGem.
-  describe('halo and body lines (Phase 41, Task 7)', () => {
+  // Phase 41 (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.5, Task 7): the body lines, the company-colour selector, and
+  // the static wiring into RobotGem. (Its halo went in roadmap 107 Task 30.)
+  describe('body lines and the company colour (Phase 41, Task 7)', () => {
     const localeId = getActiveLocaleId();
     const COMPANY = { id: 'c1', name: 'Acme', color: '#ae5378', robotIds: [] as string[] };
 
@@ -403,76 +402,18 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
       ...overrides,
     }) as Robot['lfoLinks'];
 
-    // The halo is the triangular waves (g.gem__waves): their colour is the halo colour, on the group's stroke and in
-    // the halo-coloured trail gradients. Nothing audio sizes it (the volume/envelope ellipse was removed 2026-10-12).
-    const wavesEl = (c: HTMLElement) => c.querySelector('g.gem__waves')!;
-    const trailStopColor = (c: HTMLElement, id: string) => c.querySelector(`linearGradient[id="${id}"]`)!.querySelector('stop')!.getAttribute('stop-color');
     const lineWidth = (c: HTMLElement, sel: string) => c.querySelector(`${sel} .gem__lines`)!.getAttribute('stroke-width');
 
-    describe('halo colour (company, else identity)', () => {
-      it('a robot in a company with colour #ae5378 draws its halo in that colour', () => {
-        useLocaleStore.getState().addCompany(localeId, COMPANY);
-        const { container } = draw(makeRobot({ companyId: 'c1' }), false, 'world');
-        expect(wavesEl(container).getAttribute('stroke')).toBe('#ae5378');
-        expect(trailStopColor(container, 'halo-world-r1-trail-right')).toBe('#ae5378');
-      });
-
-      it('companyId undefined → identityColor (freelance glows in its own card colour)', () => {
-        useLocaleStore.getState().addCompany(localeId, COMPANY);
-        const { container } = draw(makeRobot({ identityColor: '#428d95' }), false, 'world');
-        expect(wavesEl(container).getAttribute('stroke')).toBe('#428d95');
-      });
-
-      it('a companyId with no matching company → identityColor', () => {
-        const { container } = draw(makeRobot({ companyId: 'ghost', identityColor: '#428d95' }), false, 'world');
-        expect(wavesEl(container).getAttribute('stroke')).toBe('#428d95');
-      });
-
-      it('a company colour change reaches an already-mounted halo (nothing freezes its markup any more)', () => {
-        useLocaleStore.getState().addCompany(localeId, COMPANY);
-        const { container } = draw(makeRobot({ companyId: 'c1' }), false, 'world');
-        act(() => { useLocaleStore.getState().updateCompany(localeId, 'c1', { color: '#123456' }); });
-        expect(wavesEl(container).getAttribute('stroke')).toBe('#123456');
-        expect(trailStopColor(container, 'halo-world-r1-trail-right')).toBe('#123456');
-      });
-    });
-
-    describe('halo markup (world/avatar only — amendment: the halo never renders on cards)', () => {
-      it('cards (no motion) render no halo at all', () => {
-        const { container } = draw(makeRobot());
-        expect(container.querySelector('.gem__waves')).toBeNull();
+    // The halo waves went with the stations (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.9, roadmap 107 Task 30); the glow
+    // (§1.15) is what wears the company colour now, and its cases are below.
+    it('no context draws halo waves or starts a halo timeline: the world, the avatar and a card', () => {
+      for (const motion of ['world', 'avatar', undefined] as const) {
+        const { container } = draw(makeRobot({ id: 'r-nohalo' }), false, motion);
+        expect(container.querySelector('.gem__waves, .gem__wave')).toBeNull();
         expect(container.querySelector('linearGradient')).toBeNull();
-      });
-
-      it('nothing audio sizes or shapes the halo: volume and envelope edits leave its markup identical', () => {
-        const robot = makeRobot({ masterVolume: 0 });
-        const quiet = draw(robot, false, 'world').container;
-        const before = wavesEl(quiet).outerHTML;
         cleanup();
-        const loud = draw({ ...robot, masterVolume: 1, audioAttributes: { ...robot.audioAttributes, adsr: { ...ADSR, attack: 4 } } }, false, 'world').container;
-        expect(wavesEl(loud).outerHTML).toBe(before);
-      });
-
-      it('there is no gradient ellipse and no radial gradient any more', () => {
-        const { container } = draw(makeRobot(), false, 'world');
-        expect(container.querySelector('.gem__halo')).toBeNull();
-        expect(container.querySelector('radialGradient')).toBeNull();
-      });
-
-      it('the waves centre on the canvas and carry halo-world-<id> / halo-avatar-<id> ids', () => {
-        const { container: world } = render(<svg><RobotBody robot={makeRobot({ id: 'r9' })} motion="world" /></svg>);
-        expect(wavesEl(world).getAttribute('data-trail-id')).toBe('halo-world-r9-trail');
-        expect(Number(wavesEl(world).getAttribute('data-cx'))).toBeGreaterThan(0);
-        cleanup();
-        const { container: avatar } = render(<svg><RobotBody robot={makeRobot({ id: 'r9' })} motion="avatar" /></svg>);
-        expect(wavesEl(avatar).getAttribute('data-trail-id')).toBe('halo-avatar-r9-trail');
-      });
-
-      it('motion undefined → no .gem__waves and no halo timeline key (cards never render the halo)', () => {
-        const { container } = draw(makeRobot({ id: 'r-static' }));
-        expect(container.querySelector('.gem__waves')).toBeNull();
-        expect([...timelineMap.keys()].some((k) => k.startsWith('halo-'))).toBe(false);
-      });
+      }
+      expect([...timelineMap.keys()].some((k) => k.startsWith('halo-'))).toBe(false);
     });
 
     describe('boundary lines are one fixed width (backlog 85)', () => {
@@ -520,14 +461,7 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
       });
     });
 
-    describe('motion wiring: useHaloMotion and decorateArc into useOrbiterMotion (Phase 41, Task 13)', () => {
-      it('motion="world": a volume or envelope edit registers no halo key — only a station arc starts the waves', () => {
-        const robot = makeRobot({ id: 'r1', masterVolume: 0.5 });
-        const { rerender } = render(<svg><RobotBody robot={robot} motion="world" /></svg>);
-        rerender(<svg><RobotBody robot={{ ...robot, masterVolume: 0.9, audioAttributes: { ...robot.audioAttributes, adsr: { ...ADSR, attack: 3 } } }} motion="world" /></svg>);
-        expect([...timelineMap.keys()].some((k) => k.startsWith('halo-'))).toBe(false);
-      });
-
+    describe('motion wiring (Phase 41, Task 13)', () => {
       it('motion="world": an edit to a link depth, Note Variance or Pitch Repeat registers no flicker timeline, nothing flickers any more', () => {
         const robot = makeRobot({ id: 'r1', lfoLinks: links({ 'layer0.gain': { lane: 'a', depth: 0 } }), noteVariance: { active: true, value: 0 }, pitchRepeat: 0 });
         const { rerender } = render(<svg><RobotBody robot={robot} motion="world" /></svg>);
@@ -535,37 +469,18 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
         expect([...timelineMap.keys()].some((k) => k.startsWith('flicker-'))).toBe(false);
       });
 
-      it('without motion: no halo keys, ever, cards stay fully static', () => {
-        const robot = makeRobot({ id: 'r1', masterVolume: 0.5, lfoLinks: links({ 'layer0.gain': { lane: 'a', depth: 0 } }) });
-        const { rerender } = render(<svg><RobotBody robot={robot} /></svg>);
-        rerender(<svg><RobotBody robot={{ ...robot, masterVolume: 0.9, lfoLinks: links({ 'layer0.gain': { lane: 'a', depth: 80 } }) }} /></svg>);
-        expect([...timelineMap.keys()].some((k) => k.startsWith('halo-'))).toBe(false);
-      });
-
       describe('the motion registry (Phase 43 Task 17, spec §1.8)', () => {
         beforeEach(() => clearRobotMotionRegistry());
 
-        it('motion="world" registers its decorateArc and the orbiter work lock under the robot id', () => {
+        it('motion="world" registers the orbiter work lock under the robot id', () => {
           draw(makeRobot({ id: 'r-reg' }), false, 'world');
-          expect(typeof getArcDecorator('r-reg')).toBe('function');
           expect(getOrbiterWork('r-reg')).toBeDefined();
-        });
-
-        it('the registered decorateArc is useHaloMotion’s own — the triangular waves play on a timeline of their own (haloWaves.ts), leaving the arc timeline alone', () => {
-          draw(makeRobot({ id: 'r-reg' }), false, 'world');
-          const arcTl = { to: vi.fn() };
-          expect(timelineMap.has('halo-waves-world-r-reg')).toBe(false);
-          getArcDecorator('r-reg')!('spawn', 1, arcTl as unknown as Parameters<ArcDecorator>[2]);
-          expect(arcTl.to).not.toHaveBeenCalled();
-          expect(timelineMap.has('halo-waves-world-r-reg')).toBe(true);
         });
 
         it('motion="avatar" and cards (no motion) never register', () => {
           draw(makeRobot({ id: 'r-avatar' }), false, 'avatar');
           draw(makeRobot({ id: 'r-card' }));
-          expect(getArcDecorator('r-avatar')).toBeUndefined();
           expect(getOrbiterWork('r-avatar')).toBeUndefined();
-          expect(getArcDecorator('r-card')).toBeUndefined();
           expect(getOrbiterWork('r-card')).toBeUndefined();
         });
 
@@ -589,61 +504,40 @@ describe('RobotBody — composes RobotGem (Phase 39, Task 7)', () => {
         });
 
         it("both are registered by the time the parent Robot's mount (layout) effect runs (Phase 43 Task 23)", () => {
-          // Robot.tsx's useGSAP mount calls onRobotMounted, which plays the exit arc at once and
-          // reads the decorator then — a passive-effect registration would miss the first arc.
+          // Robot.tsx's useGSAP mount calls onRobotMounted, which can lock the orbiters or set the power at once — a
+          // passive-effect registration would miss it.
           const seen: unknown[] = [];
           function Parent({ children }: { children: React.ReactNode }) {
             useLayoutEffect(() => {
-              seen.push(getArcDecorator('r-mount'), getOrbiterWork('r-mount'), getPowerHandle('r-mount'));
+              seen.push(getOrbiterWork('r-mount'), getPowerHandle('r-mount'));
             }, []);
             return <g>{children}</g>;
           }
           render(<svg><Parent><RobotBody robot={makeRobot({ id: 'r-mount' })} motion="world" /></Parent></svg>);
-          expect(typeof seen[0]).toBe('function');
-          expect(seen[1]).toBeDefined();
+          expect(seen[0]).toBeDefined();
           // The power handle too (Task 24h): adopt sets a robot that was going home dark inside that mount (§1.13 step 9).
-          expect(seen[2]).toBeDefined();
+          expect(seen[1]).toBeDefined();
         });
 
-        it('unmount deregisters both', () => {
+        it('unmount deregisters the orbiter work', () => {
           const { unmount } = draw(makeRobot({ id: 'r-reg' }), false, 'world');
           unmount();
-          expect(getArcDecorator('r-reg')).toBeUndefined();
           expect(getOrbiterWork('r-reg')).toBeUndefined();
         });
 
         it('unmounting the avatar of a robot leaves its world registration in place', () => {
           const robot = makeRobot({ id: 'r-both' });
           draw(robot, false, 'world');
-          const decorate = getArcDecorator('r-both');
           const work = getOrbiterWork('r-both');
           draw(robot, false, 'avatar').unmount();
-          expect(getArcDecorator('r-both')).toBe(decorate);
           expect(getOrbiterWork('r-both')).toBe(work);
         });
 
-        // A card (a roster tile, a company member) is handed the world context, so it shares the world
-        // body's waves key. Leaving the roster mid-arc unmounted twelve cards, each killing its robot's
-        // run; a killed run never clears what it drew, so the last frame rode the robot from then on.
-        it('unmounting a card of a robot leaves its world body’s waves running', () => {
-          const robot = makeRobot({ id: 'r-both' });
-          draw(robot, false, 'world');
-          getArcDecorator('r-both')!('spawn', 1, { to: vi.fn() } as unknown as Parameters<ArcDecorator>[2]);
-          const waves = timelineMap.get('halo-waves-world-r-both');
-          expect(waves).toBeDefined();
-
-          draw(robot).unmount();
-
-          expect(timelineMap.get('halo-waves-world-r-both') === waves).toBe(true);
-        });
-
-        it('an audio edit re-renders without re-registering — the same decorator and control stay', () => {
+        it('an audio edit re-renders without re-registering — the same control stays', () => {
           const robot = makeRobot({ id: 'r-reg', masterVolume: 0.5 });
           const { rerender } = render(<svg><RobotBody robot={robot} motion="world" /></svg>);
-          const decorate = getArcDecorator('r-reg');
           const work = getOrbiterWork('r-reg');
           rerender(<svg><RobotBody robot={{ ...robot, masterVolume: 0.9, rhythmicDensity: 80 }} motion="world" /></svg>);
-          expect(getArcDecorator('r-reg')).toBe(decorate);
           expect(getOrbiterWork('r-reg')).toBe(work);
         });
       });
