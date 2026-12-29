@@ -2568,12 +2568,6 @@ describe('spawnSystem', () => {
       expect(spread).toBeGreaterThan(WORLDS.length * 2);
     });
 
-    it('writes no stationId on any robot', () => {
-      for (const c of WORLDS.slice(0, 3)) {
-        for (const r of firstBar(c).robots) expect(r.stationId, `${keyOf(c)} ${r.id}`).toBeUndefined();
-      }
-    });
-
     it("with more Active robots than sites, the later ones in roster order are 'waiting' at their spawn points", () => {
       let waiting = 0;
       for (const c of WORLDS) {
@@ -2643,11 +2637,10 @@ describe('spawnSystem', () => {
       expect(useLocaleStore.getState().getLocaleById('no-such-locale')).toBeUndefined();
     });
 
-    it("spawnRobot alone (no roster) leaves stationId and siteId unset; Active starts 'waiting', Docked 'offstage'", () => {
+    it("spawnRobot alone (no roster) leaves siteId unset; Active starts 'waiting', Docked 'offstage'", () => {
       spawnRobot(DEFAULT_LOCALE_ID);
       spawnRobot(DEFAULT_LOCALE_ID, { docking: DockingState.Docked, batteryLevel: 40 });
       const [active, docked] = roster();
-      expect(active.stationId).toBeUndefined();
       expect(active.activity).toBe('waiting');
       expect(active.siteId).toBeUndefined();
       expect(docked.activity).toBe('offstage');

@@ -34,7 +34,6 @@ import { bandSpot, slideRest, stopOff, type LeaveTo } from './siteAndSpot';
 import { placeDistrict } from './districts';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
-import { getStations } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
 import { findHideSpot, getRowCover, nearestExit } from './cover';
 import {
@@ -678,7 +677,9 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
 // ========================================
 // TASK 23 — STATIONS, RECALL AND MOUNTS
 // ========================================
-const stations = () => getStations(LOCALE);
+/** An offstage robot's left-behind position, mid-world. Any point does: no case here hangs on it (checked at 1300, 500).
+ *  (It stands where the fixture world's first station port was with site `a` registered.) */
+const OFFSTAGE: Vec2 = { x: 814, y: 277 };
 const setRobots = (robots: Robot[]) => useLocaleStore.getState().setLocaleData(LOCALE, { robots });
 const robots = () => useLocaleStore.getState().getLocaleById(LOCALE)!.robots;
 const xy = (el: Element) => ({ x: Number(gsap.getProperty(el, 'x')), y: Number(gsap.getProperty(el, 'y')) });
@@ -740,11 +741,6 @@ function workingAtA() {
 }
 
 describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6/§1.7)', () => {
-  it('the fixture world has at least two stations', () => {
-    registerLocale([sitesForSwitch().a], []);
-    expect(stations().length).toBeGreaterThanOrEqual(2);
-  });
-
   describe('onRobotMounted and adopt, with no station (roadmap 107 Task 23, spec §1.6)', () => {
     /** The world's first bar as placeRosterAtStart writes it (Task 22): r1 Active, 'transit' at a's park with a's job;
      *  r2 Docked, 'offstage' below the world in the back row; r3 Active, 'emerging', mid-world, with the same job. Sites
@@ -909,7 +905,6 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       expect(getSiteState(a.id)).toEqual({ heldBy: undefined, readyAt: 140 + siteCooldown(1) });
       expect(get('r1').siteId).toBeUndefined();
-      expect(get('r1').stationId).toBeUndefined();
       expect(get('r1').activity).toBe('waiting'); // its one site resting
       expect(getHeldSpot('r1')).toBeUndefined();
     });
@@ -960,8 +955,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
     it("'active' while charging: the missed cue's slide out, no station arc (roadmap 107 Task 21)", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
-      const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'undocking', activity: 'offstage', stationId: s.id })]);
+      setRobots([robot('r1', OFFSTAGE, { docking: 'undocking', activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
       const deco = decorate('r1');
@@ -996,8 +990,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
   it("a robot with no mounted body still takes the missed cue's half bar (roadmap 107 Task 21)", () => {
     const { a } = sitesForSwitch();
     registerLocale([a], []);
-    const s = stations()[0];
-    setRobots([robot('r1', s.port, { activity: 'offstage', stationId: s.id })]);
+    setRobots([robot('r1', OFFSTAGE, { activity: 'offstage' })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
     next('r1'); // Active and still 'offstage': the missed cue
     expect(get('r1').activity).toBe('emerging');
@@ -1038,12 +1031,11 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(cameraSpies().length).toBeGreaterThan(0);
     });
 
-    it.each(['active', 'recalled', 'docked'] as const)('%s calls nothing on the camera, with a loop running and a station robot', (to) => {
+    it.each(['active', 'recalled', 'docked'] as const)('%s calls nothing on the camera, with a loop running and an offstage robot', (to) => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
-      const s = stations()[0];
       setRobots([
-        robot('r1', s.port, { activity: 'offstage', stationId: s.id }),
+        robot('r1', OFFSTAGE, { activity: 'offstage' }),
         robot('r2', { x: 400, y: 400 }, { activity: 'working' }), // a working robot: the old cut preferred it
       ]);
       startWorkLoop(LOCALE, { now, backHosts: false, rand: () => 0 });
@@ -2099,8 +2091,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
   describe('no exit into the back row (roadmap 107 Task 23; once Task 34b)', () => {
     it("no body, 'active' on it: the missed cue's slide out in its front site's row, no arc and no back row (roadmap 107 Task 21)", () => {
       registerLocale([frontSite().actor], []);
-      const s = stations()[0];
-      setRobots([robot('r1', s.port, { stationId: s.id, activity: 'offstage' })]);
+      setRobots([robot('r1', OFFSTAGE, { activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       onLifecycleChange(LOCALE, 'r1', 'active');
       expect(get('r1').activity).toBe('emerging');

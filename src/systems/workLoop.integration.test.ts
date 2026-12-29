@@ -19,13 +19,11 @@ import { startStageCues, stopStageCues } from './stageCues';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
 import { recallLeadBars, tickRobotLifecycle } from './robotSystems';
 import { placeDistrict } from './districts';
-import { getStations } from './stations';
 import { getTimeline, killAllTimelines } from '../animation/timelineMap';
 import { registerArcDecorator, registerOrbiterWork, clearRobotMotionRegistry } from '../animation/robotMotionRegistry';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { getRobotGem } from '../components/robot/gem/polygon';
-import { chargingColorsKey } from '../components/stations/stationOccupancy';
 import { setRef, clearRefs } from '../utils/refs';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -126,7 +124,6 @@ interface Event {
 /** What a 'offstage' landing looked like at the moment it was written. */
 interface ChargingSeen {
   hidden: boolean;
-  lit: string;
 }
 
 const get = (id: string) => useLocaleStore.getState().getRobotById(LOCALE, id)!;
@@ -142,22 +139,24 @@ interface SimulateOptions {
 }
 
 /**
- * The world with r1 (mounted, Active and in view at a station's port, so adopt sends it to a site: roadmap 107 Task 23)
- * and two body-less companions at the other port.
+ * The world with r1 (mounted, Active and in view where a station's port was, so adopt sends it to a site: roadmap 107 Task 23)
+ * and two body-less companions where the other port was.
  * Returns the stepping controls and r1's trace.
  */
 function simulate(bpm: number, { company = false, start, song, bodies }: SimulateOptions = {}) {
   useAudioStore.setState({ bpm });
   const locale = WORLD_LOCALE;
   useLocaleStore.setState({ locales: { [LOCALE]: { ...locale, id: LOCALE, name: LOCALE, actors: WORLD, robots: [] } } });
-  const [s0, s1] = getStations(LOCALE);
+  // Where the two stations' ports were in this world (roadmap 107 Task 29): r1 at the first, two companions at the other.
+  const s0 = { x: 1473, y: 359 };
+  const s1 = { x: 429, y: 550 };
   // With `company` (roadmap 94 Task 25), r1 to r3 are one company and a freelancer, r4, stays out beside them.
   const co = company ? { companyId: 'co' } : {};
   const robots = [
-    robot('r1', s0.port, { activity: 'emerging', stationId: s0.id, ...co }),
-    robot('r2', s1.port, { activity: 'emerging', stationId: s1.id, compositionSeed: 0.25, ...co }),
-    robot('r3', s1.port, { activity: 'emerging', stationId: s1.id, compositionSeed: 0.75, ...co }),
-    ...(company ? [robot('r4', s0.port, { activity: 'emerging', stationId: s0.id, compositionSeed: 0.125 })] : []),
+    robot('r1', s0, { activity: 'emerging', ...co }),
+    robot('r2', s1, { activity: 'emerging', compositionSeed: 0.25, ...co }),
+    robot('r3', s1, { activity: 'emerging', compositionSeed: 0.75, ...co }),
+    ...(company ? [robot('r4', s0, { activity: 'emerging', compositionSeed: 0.125 })] : []),
   ].map((r) => ({ ...r, ...start?.(r.id) }));
   // Every robot cast by one long section (roadmap 97) unless the case lays its own: nobody is recalled until a case
   // takes r1 out of the cast.
@@ -196,7 +195,6 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
     if (r.activity === 'offstage' && last?.activity !== 'offstage') {
       charging.push({
         hidden: el.style.visibility === 'hidden' && Number(gsap.getProperty(el, 'opacity')) === 0,
-        lit: chargingColorsKey(useLocaleStore.getState().getLocaleById(LOCALE)!.robots, r.stationId!),
       });
     }
   };
@@ -342,13 +340,8 @@ afterEach(() => {
 // TESTS
 // ========================================
 describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () => {
-  it('the fixture world has at least two stations', () => {
-    sim = simulate(110);
-    expect(getStations(LOCALE).length).toBeGreaterThanOrEqual(2);
-  });
-
   it.each([20, 110, 200])(
-    'at %i BPM: works → recalled → finishes → docks → powers down → leaves → offstage (hidden, slot lit) → undocks → slides out → works',
+    'at %i BPM: works → recalled → finishes → docks → powers down → leaves → offstage (hidden) → undocks → slides out → works',
     (bpm) => {
       sim = simulate(bpm);
       expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
@@ -367,8 +360,8 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       const firstReturn = sim.trace.find((e) => e.activity === 'powering-down')!;
       expect(firstReturn.docking).toBe('docked');
       expect(sim.trace.find((e) => e.activity === 'leaving')!.docking).not.toBe('active');
-      // Inside: hidden, its slot lit in its colour.
-      expect(sim.charging).toEqual([{ hidden: true, lit: COLOR }]);
+      // Out of sight: hidden.
+      expect(sim.charging).toEqual([{ hidden: true }]);
       // Every job ran its full length — a recall mid-job lets it finish.
       for (const w of workStretches(sim.trace)) expect(w.length).toBeGreaterThanOrEqual(jobDuration(bpm) - 2 * DT);
       // No halo ripple anywhere in the cycle: adopt plays no arc (roadmap 107 Task 23), and neither the slide behind

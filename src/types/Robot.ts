@@ -278,8 +278,6 @@ export interface Robot {
    *  Active → 'emerging'), the work loop's from then on. Live only — never replayed. Neither
    *  audibility (isDockMuted reads the docking alone) nor the docking machine reads it. */
   activity: RobotActivity;
-  /** The station the robot is in, heading to, or last left (spec §1.6). Assigned at locale load. */
-  stationId?: string;
   /** The actor id of the work site the robot holds — heading to or working at (spec §1.7). */
   siteId?: string;
   /**

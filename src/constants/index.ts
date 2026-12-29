@@ -434,39 +434,6 @@ export const WORLD_MARGIN = 100;
 export const PARK_CLEARANCE = 70;
 
 /**
- * Charging stations per world (stations.ts, docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6): 2–3,
- * seeded. The minimum times STATION_CAPACITY must hold the whole roster at load.
- */
-export const STATION_COUNT_MIN = 2;
-export const STATION_COUNT_MAX = 3;
-/** Robots one station holds — six slot lights. */
-export const STATION_CAPACITY = 6;
-/** Every pair of station centres is at least this far apart (scene units). */
-export const STATION_MIN_SPACING = 480;
-/** Where a station centre may sit: clear of the edges, above the midground roofs. */
-export const STATION_X_RANGE: readonly [number, number] = [240, 1680];
-export const STATION_Y_RANGE: readonly [number, number] = [220, 560];
-/**
- * The station's box, centred on its centre, which must overlap no host's bounds. 200 × 200 from
- * the station sketch (Task 0a, 2026-10-07; was a 160 × 120 placeholder). The gem's back layer
- * fills 0.95 of its half short side (components/stations/stationGem.ts).
- */
-export const STATION_BOX_W = 200;
-export const STATION_BOX_H = 200;
-/**
- * Drawn shapes per station, all three fragments plus the halo and ripple circles — the measured
- * ceiling of components/stations/stationPaint.ts (Phase 43 Task 20). The spec's 16 predates the
- * station design: Task 0a's four layers can't share paths (robots draw between them), and each
- * lit slot is its stored robot's own colour. Crawford chose facet shading by overlay (one light +
- * one dark path per layer, so a lit slot costs one path, not three), 2026-10-07: 19 empty, 25 at
- * five or six stored. A stored robot is hidden (~30 shapes out of the raster), so each lit slot
- * is a net saving; Task 26's idle-paint gate judges the rest.
- */
-export const STATION_SHAPE_BUDGET = 25;
-/** The station's static halo and its ripple ring, scene units (Task 0a verdict: 60, was 52). */
-export const STATION_HALO_RADIUS = 60;
-
-/**
  * A work site's rest after a robot leaves it, in seconds: siteCooldown(n) = clamp(n ×
  * COOLDOWN_PER_SITE, COOLDOWN_MIN, COOLDOWN_MAX) for n eligible sites (siteChoice.ts, spec §1.7).
  * More buildings, longer rest, so work spreads; few buildings, short rest, so robots don't starve.
@@ -483,10 +450,6 @@ export const COOLDOWN_MAX = 30;
 /** A waiting robot's one finite bob before it asks for a site again, in seconds (spec §1.7). */
 export const WAIT_RETRY_SECONDS = 2;
 
-/** A station enter or exit arc — scale + autoAlpha at the port, the ripple's one whole cycle — in
- *  seconds (spec §1.6/§1.7). 1.0 from the station sketch (Task 0a; was 0.9), landed at Task 20. */
-export const STATION_ARC_SECONDS = 1;
-
 /** How long a cancelled station fade takes to bring a robot's bus back to its regular volume, in seconds: a turn-back
  *  or an exit (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long enough to be a ramp, short enough
  *  that a robot swimming off is at full volume before it has left the port. The gate hears it. */
@@ -501,13 +464,6 @@ export const EXIT_FADE_MIN_STEPS = 8;
  *  (stageCues.ts; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 1): robots leaving together fade or play out together.
  *  Tuned at Gate 1. */
 export const EXIT_FADE_ODDS = 0.5;
-
-/** A robot's scale at the station port, where it vanishes on entry and appears on exit (spec §1.6,
- *  the station sketch's 0.15 — superseding §1.7's first-draft 0.4). */
-export const STATION_PORT_SCALE = 0.15;
-
-/** A station arc under reduced motion: an opacity fade in place, no scale, no ripple (spec §1.6). */
-export const STATION_REDUCED_ARC_SECONDS = 0.3;
 
 /**
  * Job time (spec §1.9): jobDuration(bpm) runs from JOB_BASE_MAX_SECONDS at 20 BPM to

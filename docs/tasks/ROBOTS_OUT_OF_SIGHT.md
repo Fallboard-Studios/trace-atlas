@@ -4754,7 +4754,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   put back. Ran: the Verification command, 17 files, 345 passed; `build:types` clean; `npm run lint` 0 errors, the 4
   known warnings. The Look (a dense world, no station, robots by the same buildings) waits for Crawford.
 
-- [ ] **Task 29: `stations.ts`, `src/components/stations/`, `stationRipple.ts` — deleted**
+- [x] **Task 29: `stations.ts`, `src/components/stations/`, `stationRipple.ts` — deleted**
 
   **Description:** Delete `src/systems/stations.ts` and its test, `src/components/stations/` (`ChargingStation`,
   `stationGem`, `stationOccupancy`, `stationPaint` and their tests), `src/animation/stationRipple.ts` and its test,
@@ -4766,8 +4766,8 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   **Proof:** Read — a deletion; `npm run build:types` proves no reader is left. No test.
 
   **Acceptance criteria:**
-  - [ ] None of the files, the field or the constants exists; nothing imports them.
-  - [ ] No other seeded draw moves: a world's actors and robots are the same before and after (every station draw
+  - [x] None of the files, the field or the constants exists; nothing imports them.
+  - [x] No other seeded draw moves: a world's actors and robots are the same before and after (every station draw
         was its own named key, spec §1.1) — checked by the existing spawn and placement tests passing unmodified.
 
   **Verification:** `npm run build:types`; `npm test`.
@@ -4779,6 +4779,17 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `src/systems/workLoop.integration.test.ts`, `src/systems/lifecycleSim.test.ts`)
 
   **Estimated scope:** M (deletions)
+
+  **Done (2026-12-28):** Deleted `stations.ts`, `src/components/stations/` (four modules, three tests),
+  `stationRipple.ts` and the tests of both; `Robot.stationId` and the thirteen constants are gone. The station
+  fixtures went: `workLoop.test.ts` puts its offstage robot at `OFFSTAGE` (the old first port; the cases pass at
+  another point too), `workLoop.integration.test.ts` writes the two old ports in by hand (logged from `getStations`
+  before the delete) and its `charging` record loses `lit`; both lose their "at least two stations" test.
+  `spawnSystem.test.ts`'s only edits are its `stationId` checks (one test, one assertion), which no longer type-check;
+  no placement or draw assertion changed. `lifecycleSim.test.ts` named no station. Left for later tasks: the halo
+  files' comments (Task 30), `idle-paint.mjs`'s selectors (Task 31), `cover.ts`'s "as `getStations` caches"
+  (Task 32). Ran: `build:types` clean; `npm run lint` 0 errors, the 4 known warnings; `npm test` 409 of 410 files,
+  1 failed among the known `onTaskUpdate` worker timeouts (backlog 66), then a re-run with 0 failed.
 
 - [ ] **Task 30: the halo waves — deleted**
 
