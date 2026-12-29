@@ -1621,14 +1621,14 @@ describe('RobotScreen — each section reaches the robot as before (moved from R
         expect(chairOf()).toBe('false');
       });
 
-      it('a member home in its station is not out: the second of two, its lead home, is no chair', () => {
+      it('a member home out of sight is not out: the second of two, its lead home, is no chair', () => {
         seedCompany([HOME, OUT]);
         select('m2');
         render(<RobotScreen />);
         expect(chairOf()).toBe('false');
       });
 
-      it('a store write that docks the lead into charging flips its chair to false on the next render', () => {
+      it('a store write that docks the lead out of sight flips its chair to false on the next render', () => {
         seedCompany([OUT, OUT]);
         select('m2');
         render(<RobotScreen />);
@@ -2401,7 +2401,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
       expect(metaValues(container)[0]).toBe('Auto');
     });
 
-    it('reads Auto for a robot in its station', () => {
+    it('reads Auto for a robot docked out of sight', () => {
       selectRobot(makeRobot('r1', { docking: 'docked', activity: 'offstage', audioMode: 'none' }));
       const { container } = render(<RobotScreen />);
       expect(metaValues(container)[0]).toBe('Auto');
@@ -2441,7 +2441,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
       expect(lightState(container)).toEqual(['highlight', 'true']);
     });
 
-    it('is a dim green under another robot Solo, and dim in the station unless soloed there', () => {
+    it('is a dim green under another robot Solo, and dim while docked unless soloed', () => {
       useLocaleStore.getState().addRobot(localeId, makeRobot('r2'));
       selectRobot(makeRobot('r1', { docking: 'docked', activity: 'offstage' }));
       const { container } = render(<RobotScreen />);

@@ -74,7 +74,7 @@ export function rampOrSet(param: RampableParam, target: number, rampSeconds: num
 
 /**
  * Ramp `param` to `target` over `seconds` from `time` — `rampOrSet`'s sibling for a ramp whose length is its own, not
- * one tick (a station fade over half to one measure, docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). With no ramp, a
+ * one tick (an exit fade over half to one measure, docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). With no ramp, a
  * timed point at the ramp's end; with neither, assign (headless / test stubs).
  */
 export function rampOver(param: RampableParam, target: number, seconds: number, time: number): void {

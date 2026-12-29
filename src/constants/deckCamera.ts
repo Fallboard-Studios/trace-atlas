@@ -1,5 +1,5 @@
-/** How long the camera stays on a followed robot before letting go, unless the robot docks first
- *  (docs/specs/DECK_CAMERA_FOLLOW.md §1.6). */
+/** How long the camera stays on a followed robot before letting go, unless the robot powers down,
+ *  leaves or is out of sight first (docs/specs/DECK_CAMERA_FOLLOW.md §1.6). */
 export const DECK_CAMERA_FOLLOW_MS = 20000;
 
 /** The rest after a follow ends, or after the user lets go of the scroller, before the camera picks

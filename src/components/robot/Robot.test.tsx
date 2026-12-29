@@ -215,7 +215,7 @@ describe('Robot mount transform (Phase 40 Task 7b — no flip)', () => {
   });
 
   // Phase 53 Task 13 (spec §1.4): the position is the mover's, not the group's. The wrapper is what
-  // the swim, the bob, the station arc and the camera read and write, so it is what gets placed.
+  // the swim, the bob, the slide behind cover and the camera read and write, so it is what gets placed.
   it('the mount gsap.set targets the mover wrapper, never the .robot group', () => {
     const setSpy = vi.spyOn(gsap, 'set');
     const { container } = renderRobot({ id: 'r1' });

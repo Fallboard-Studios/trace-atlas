@@ -630,9 +630,9 @@ describe('robotSystems', () => {
     });
 
     // Play until in the Station T9 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 5, §1.5): every Active landing
-    // cancels the robot's station fade, so a robot exiting its station or turning back mid-fade sounds at its regular
-    // volume. The cancel is a no-op with no fade live, so it is called unconditionally.
-    describe('the station fade', () => {
+    // cancels the robot's exit fade, so a robot coming out or turning back mid-fade sounds at its regular volume. The
+    // cancel is a no-op with no fade live, so it is called unconditionally.
+    describe('the exit fade', () => {
       it('cancels the robot\'s fade once, with its id, before the seam', () => {
         const robot = makeRobot({ id: 'homebound', docking: DockingState.Undocking, job: undefined });
         setupLocaleWithRobots([robot]);
@@ -769,9 +769,9 @@ describe('robotSystems', () => {
       expect(seam).not.toHaveBeenCalled();
     });
 
-    // Play until in the Station T9 (§1.5): the Docked landing leaves the fade alone (the fade is the homebound robot's
-    // way into the station); nor does the tick's Docked landing cancel one.
-    it('never cancels a station fade, directly or from the tick', () => {
+    // Play until in the Station T9 (§1.5): the Docked landing leaves the fade alone (the fade is the Recalled robot's
+    // exit, to the bar line it docks on); nor does the tick's Docked landing cancel one.
+    it('never cancels an exit fade, directly or from the tick', () => {
       const robot = makeRobot({ id: 'landing', docking: DockingState.Recalled, dockingHoldUntilMeasure: 10, batteryLevel: 5 });
       setupLocaleWithRobots([robot]);
       const cancel = vi.spyOn(AudioEngine, 'cancelExitFade');

@@ -351,9 +351,9 @@ describe('the loudness floor follows an edit, and a quiet step costs nothing (ba
 });
 
 // ========================================
-// TASK 11: THE LIFT WITH THE DIPS AND THE STATION FADE
+// TASK 11: THE LIFT WITH THE DIPS AND THE EXIT FADE
 // ========================================
-describe('the loudness floor with the dips and the station fade (backlog 96 Task 11, spec §1.7, F16)', () => {
+describe('the loudness floor with the dips and the exit fade (backlog 96 Task 11, spec §1.7, F16)', () => {
   it('sits a lifted robot under a live Highlight of another at its Volume times the dip times its lift', async () => {
     const quiet = robot('q', QUIET);
     const { AudioEngine, buses, step, builtAt } = await setUp([quiet, robot('l', LOUD)]);
@@ -372,7 +372,7 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     expect(builtAt('q')).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
   });
 
-  it('writes nothing to a lifted robot under a station fade, and a cancelled fade ramps it to its Volume times its lift', async () => {
+  it('writes nothing to a lifted robot under an exit fade, and a cancelled fade ramps it to its Volume times its lift', async () => {
     const quiet = robot('q', QUIET);
     const { AudioEngine, buses, step, put, writes } = await setUp([quiet]);
     step(1);
@@ -388,7 +388,7 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     expect(from).toBe(TIME + 0.5);
   });
 
-  it('takes no first lift for a robot under a station fade', async () => {
+  it('takes no first lift for a robot under an exit fade', async () => {
     const { AudioEngine, buses, step, writes } = await setUp([robot('b', BURIED)]);
     AudioEngine.scheduleExitFade('b', TIME - 1, 2);
     const bus = buses.get('b')!;
@@ -442,7 +442,7 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
   /** A company member out (Active, in transit). */
   const member = (id: string, audio: Record<string, unknown> = LOUD, extra: Record<string, unknown> = {}) =>
     robot(id, audio, { companyId: 'co', ...extra });
-  /** Home in its station: no seat. */
+  /** Home, out of sight: no seat. */
   const HOME = { docking: 'docked', activity: 'offstage' };
   /** Louder than LOUD: three loud sawtooths. */
   const LOUDER = { layers: [saw(0.9), saw(0.9), saw(0.9)] };
@@ -798,7 +798,7 @@ describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §
     expect(builtAt('b')).toBeCloseTo((behind() * 24) / 48, 12);
   });
 
-  it('a robot with a station fade is left to it: neither its fade in\'s first point nor its ramps are written', async () => {
+  it('a robot with an exit fade is left to it: neither its fade in\'s first point nor its ramps are written', async () => {
     const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
     const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
     bar(1, 1, 8);
@@ -934,7 +934,7 @@ describe('the song\'s share on every bus (THE_CATALOGUE Task 26, spec §1.12, §
 // ========================================
 // docs/specs/THE_CATALOGUE.md §1.12, §1.13 (A15): where a master fade meets something else. The break after it holds
 // every bus at 0; the next song's first step puts each bus back as a point, so its first note is at its level; a voice
-// built in mid-fade is built at the share; a robot on its station fade is left to it; a world change starts at 1.
+// built in mid-fade is built at the share; a robot on its exit fade is left to it; a world change starts at 1.
 describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)', () => {
   /** A master fade's ending chorus of four bars from bar 0, f in front and b behind; its faded break on bars 4 to 6;
    *  the next song's first section from bar 7, f in front. */
@@ -1000,7 +1000,7 @@ describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)'
     expect(builtAt('f')).toBe(0);
   });
 
-  it('a robot with a station fade recorded is not written by the share', async () => {
+  it('a robot with an exit fade recorded is not written by the share', async () => {
     const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('x', LOUD)], FADE);
     bar(0, 1, 8);
     AudioEngine.scheduleExitFade('x', timeOf(0, 9), 1);

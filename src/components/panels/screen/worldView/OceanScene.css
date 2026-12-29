@@ -124,7 +124,7 @@
 /* Robot styling */
 .robot {
   /* Re-enables clicks inside the click-blind stack, in either robot row. SVG's `auto` hits only
-     painted, visible shapes, so a charging robot (visibility: hidden) takes none. */
+     painted, visible shapes, so a robot out of sight (visibility: hidden) takes none. */
   pointer-events: auto;
   transition: filter 0.2s ease;
 }

@@ -515,7 +515,7 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
     expect(getTimeline('bob-wait-r1')!.duration()).toBeCloseTo(WAIT_RETRY_SECONDS, 6);
   });
 
-  it('a charging robot that is not Active is left alone by next()', () => {
+  it('an offstage robot that is not Active is left alone by next()', () => {
     const { a } = sitesForSwitch();
     registerLocale([a], [robot('r1', siteOf(a).park, { docking: 'docked', activity: 'offstage' })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
@@ -675,7 +675,7 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
 });
 
 // ========================================
-// TASK 23 — STATIONS, RECALL AND MOUNTS
+// TASK 23 — RECALL AND MOUNTS
 // ========================================
 /** An offstage robot's left-behind position, mid-world. Any point does: no case here hangs on it (checked at 1300, 500).
  *  (It stands where the fixture world's first station port was with site `a` registered.) */
@@ -733,7 +733,7 @@ function workingAtA() {
   return { a, ...m };
 }
 
-describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6/§1.7)', () => {
+describe('workLoop — recall and mounts (Phase 43 Task 23, spec §1.6/§1.7)', () => {
   describe('onRobotMounted and adopt, with no station (roadmap 107 Task 23, spec §1.6)', () => {
     /** The world's first bar as placeRosterAtStart writes it (Task 22): r1 Active, 'transit' at a's park with a's job;
      *  r2 Docked, 'offstage' below the world in the back row; r3 Active, 'emerging', mid-world, with the same job. Sites
@@ -942,8 +942,8 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
 
   });
 
-  describe('entering and charging', () => {
-    it("'active' while charging: the missed cue's slide out, no station arc (roadmap 107 Task 21)", () => {
+  describe('coming out from offstage', () => {
+    it("'active' while offstage: the missed cue's slide out, no station arc (roadmap 107 Task 21)", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
       setRobots([robot('r1', OFFSTAGE, { docking: 'undocking', activity: 'offstage' })]);
@@ -1644,7 +1644,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
         expect(pose(copy)).toEqual(pose(el)); // ...together
       });
 
-      // The live bug: leaving a station and heading for a front site is a back → front leg. The copy
+      // The live bug: leaving the back row for a front site is a back → front leg. The copy
       // fades in over one second and then stays, opaque, until the swim — several seconds more —
       // arrives. After the fade ends nothing but the mirror moves it.
       it('back → front: the copy keeps following after its fade has ended, until the swim arrives', () => {

@@ -342,7 +342,7 @@ import { spellOf } from './songForm';
  * reserveVoice's adsr parameter is required (Roadmap Phase 9), so every call needs one. */
 const TEST_ADSR = { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 };
 
-/** The activity a test robot rests in for its docking state: in its station ('offstage') when Docked or Undocking, out
+/** The activity a test robot rests in for its docking state: out of sight ('offstage') when Docked or Undocking, out
  *  at work otherwise. The dock's silence reads the docking alone (roadmap 107, §1.13 step 2); the fixture keeps a
  *  robot whole. */
 const restingActivity = (docking: string): string => (docking === 'docked' || docking === 'undocking' ? 'offstage' : 'transit');
@@ -1515,7 +1515,7 @@ describe('AudioEngine - audioMode enforcement (solo/mute/highlight)', () => {
       expect(active).toBe(0.8);
     });
 
-    it('a soloed robot in the station is heard, and the robots out of it are silenced by its solo', async () => {
+    it('a soloed docked robot is heard, and the robots out are silenced by its solo', async () => {
       const [soloed, other] = await velocities(
         [robotAt('s', 'solo', 'docked'), robotAt('o', 'none', 'active')],
         [{ robotId: 's', note: 'C8' }, { robotId: 'o', note: 'D8' }],
@@ -1524,7 +1524,7 @@ describe('AudioEngine - audioMode enforcement (solo/mute/highlight)', () => {
       expect(other).toBeUndefined();
     });
 
-    it('a highlighted robot, in the station or out of it, changes no other robot\'s velocity', async () => {
+    it('a highlighted robot, docked or out, changes no other robot\'s velocity', async () => {
       const [whileDocked] = await velocities(
         [robotAt('h', 'highlight', 'docked'), robotAt('o', 'none', 'active')],
         [{ robotId: 'o', note: 'C7' }],
@@ -2516,10 +2516,10 @@ describe('AudioEngine.setHighlightedRobots — the Highlight dip is one bus-gain
   });
 });
 
-// Play until in the Station T7 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): a homebound robot's bus ramps to silence
+// Play until in the Station T7 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): a Recalled robot's bus ramps to silence
 // over the fade it was given, and stays silent once the fade has run its course (the fade factor in busGainTarget). The
 // Tone mock's now() is 0, so a fade ending at or before 0 has completed and one ending after 0 is live.
-describe('AudioEngine.scheduleExitFade / cancelExitFade — the station fade', () => {
+describe('AudioEngine.scheduleExitFade / cancelExitFade — the exit fade', () => {
   type BusGain = { gain: { value: number; rampTo?: ReturnType<typeof vi.fn> } };
   const layered: any[] = [{ type: 'sine', gain: 0.8, detune: 0, phase: 0 }];
 
@@ -2603,7 +2603,8 @@ describe('AudioEngine.scheduleExitFade / cancelExitFade — the station fade', (
     expect(await lastBuiltBusGain()).toBe(0);
   });
 
-  // Backlog 84, after Checkpoint B: the station fade's arc ends when its audio is heard, not a lookahead early.
+  // Backlog 84, after Checkpoint B: the stage cues time a robot's moves to when the bar line is heard, not a lookahead
+  // early.
   describe('secondsUntilHeard — from the context clock to a scheduled time leaving the speakers', () => {
     afterEach(() => {
       delete (rawContextMock as any).currentTime;
@@ -8462,7 +8463,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       });
 
       it('at a handover each company has its own lead, lifted over its own chairs, and a docked first member leaves the lead to the next out', async () => {
-        // The leaving company on its way home (Active, returning); the arriving one out, its first member still charging.
+        // The leaving company on its way home (Active, leaving); the arriving one out, its first member still docked.
         const RETURNING = { docking: 'active', activity: 'leaving' };
         const robots = [
           voiced(member('l1', 'leaving', RETURNING), LOUD),

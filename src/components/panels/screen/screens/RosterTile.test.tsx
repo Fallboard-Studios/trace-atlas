@@ -240,7 +240,7 @@ describe('RosterTile — the mode light', () => {
     expect(lightState(container)).toEqual(['mute', 'false']);
   });
 
-  it('is dim in the station, in the robot own colour, and lit once the robot is soloed there', () => {
+  it('is dim while docked, in the robot own colour, and lit once the robot is soloed', () => {
     addRobots(makeRobot('r0', { docking: 'docked', activity: 'offstage', audioMode: 'highlight' }));
     const { container } = renderTile('r0');
     expect(lightState(container)).toEqual(['highlight', 'false']);

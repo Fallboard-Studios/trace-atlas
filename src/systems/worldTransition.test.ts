@@ -213,7 +213,7 @@ describe('worldTransition', () => {
       expect(subscribeToMeasure).toHaveBeenCalledTimes(2);
     });
 
-    it('also restarts the audio swells tick and the station fade tick (their own 16n schedules, not subscribeToMeasure) on a second call', async () => {
+    it('also restarts the audio swells tick and the stage cues tick (their own 16n schedules, not subscribeToMeasure) on a second call', async () => {
       const { scheduleRepeat } = await import('../engine/beatClock');
       initializeLocale(DEFAULT_LOCALE_ID);
       initializeLocale(DEFAULT_LOCALE_ID);
@@ -837,7 +837,7 @@ describe('worldTransition', () => {
       expect(swellsStop.mock.invocationCallOrder[0]).toBeLessThan(swellsStart.mock.invocationCallOrder[0]);
     });
 
-    it('a paused world replaced by a rebuild stops the station fade tick with the work loop, before killAll (backlog 84 Task 11)', () => {
+    it('a paused world replaced by a rebuild stops the stage cues tick with the work loop, before killAll (backlog 84 Task 11)', () => {
       initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
       setWorldState('paused');
       const workStop = vi.spyOn(workLoopModule, 'stopWorkLoop');

@@ -90,7 +90,7 @@ describe('isRobotAudible', () => {
       }
     });
 
-    it('a soloed robot is heard in the station', () => {
+    it('a soloed robot is heard while docked', () => {
       expect(isRobotAudible('solo', true, DockingState.Docked)).toBe(true);
       expect(isRobotAudible('solo', true, DockingState.Undocking)).toBe(true);
     });
@@ -127,7 +127,7 @@ describe('isRobotEmitting (monitor mode spec §1.5: the light is lit only while 
     }
   });
 
-  it('is false in the station unless soloed; a soloed robot in its station that is sounding is true', () => {
+  it('is false while docked unless soloed; a soloed docked robot that is sounding is true', () => {
     for (const docking of [DockingState.Docked, DockingState.Undocking]) {
       expect(isRobotEmitting('none', false, docking, true)).toBe(false);
       expect(isRobotEmitting('highlight', false, docking, true)).toBe(false);

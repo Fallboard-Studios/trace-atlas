@@ -271,7 +271,7 @@ export interface Robot {
    */
   exitsAtMeasure?: number;
   /** Taken with a site by the work loop (chooseNextSite) and kept across sites until none ready
-   *  hosts it. Undefined until the first site. Not cleared on the way home — stale while charging,
+   *  hosts it. Undefined until the first site. Not cleared on the way home — stale while out of sight,
    *  and heldJobs ignores it there. */
   job?: JobType;
   /** The work loop's visual state (spec §1.2). Set at spawn from `docking` (Docked → 'offstage',

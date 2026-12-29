@@ -2,7 +2,7 @@
 // TYPES
 // ========================================
 /**
- * Any element a ref can name: an SVG group (a station fragment, the body of a robot before its
+ * Any element a ref can name: an SVG group (the body of a robot before its
  * mover) or an HTML wrapper (a robot's mover, the dissolve slot) — docs/specs/PER_MOVER_COMPOSITOR_LAYERS.md §1.4.
  */
 export type RefElement = SVGElement | HTMLElement;

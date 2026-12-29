@@ -129,7 +129,7 @@ describe('seatsAt', () => {
     ]);
   });
 
-  it('an Undocking member (still in its station) is not yet out', () => {
+  it('an Undocking member (out only on its Active landing) is not yet out', () => {
     const roster = [bot('r1', 'a', DockingState.Undocking), bot('r2', 'a')];
     expect(rows(seatsAt(roster))).toEqual([['r2', 'lead', 'r2']]);
   });

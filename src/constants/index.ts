@@ -450,14 +450,14 @@ export const COOLDOWN_MAX = 30;
 /** A waiting robot's one finite bob before it asks for a site again, in seconds (spec §1.7). */
 export const WAIT_RETRY_SECONDS = 2;
 
-/** How long a cancelled station fade takes to bring a robot's bus back to its regular volume, in seconds: a turn-back
- *  or an exit (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long enough to be a ramp, short enough
- *  that a robot swimming off is at full volume before it has left the port. The gate hears it. */
+/** How long a cancelled exit fade takes to bring a robot's bus back to its regular volume, in seconds: a Solo, a
+ *  turn-back or the robot's next Active landing (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long
+ *  enough to be a ramp, short enough that a robot back on stage is at full volume almost at once. The gate hears it. */
 export const EXIT_FADE_RECOVER_SECONDS = 0.5;
 
-/** The fewest sixteenths left to the bar line for a homebound robot's station fade to start at once, inclusive: half
- *  a measure (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, assumption A3). With fewer left the robot holds at
- *  its port, still playing, and the bar-line tick starts it over the whole measure. The gate's to move. */
+/** The fewest sixteenths left to the bar line, inclusive, for a Recalled robot's exit to be rolled on its last bar:
+ *  half a measure (docs/specs/PLAY_UNTIL_IN_THE_STATION.md assumption A3; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13
+ *  step 1, stageCues.ts). The missed cue's slide out lasts as long (workLoop.ts). The gate's to move. */
 export const EXIT_FADE_MIN_STEPS = 8;
 
 /** The odds that an exit fades over its last bar rather than playing to the end, rolled once per bar line from the seed

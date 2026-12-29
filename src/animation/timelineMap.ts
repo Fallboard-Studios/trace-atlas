@@ -12,7 +12,7 @@ type Timeline = ReturnType<typeof gsap.timeline>;
 
 /**
  * Who a timeline belongs to (docs/specs/OFF_SCREEN.md assumption 3). `'world'` is everything that moves in the world —
- * swims, job moves, station arcs, orbiters, bubbles, the deck camera — and pauses as one set when the
+ * swims, job moves, the slides behind cover, orbiters, bubbles, the deck camera — and pauses as one set when the
  * power rocker pauses the world; `'ui'` (the default) is the tablet's own chrome — the rocker, the nav, cabinet
  * pops — which keeps running while the world is paused.
  */
@@ -72,8 +72,7 @@ export function pauseWorldTimelines(): void {
 }
 
 /** Play again every world timeline pauseWorldTimelines() paused (and none it did not), and end the paused span. Each
- *  carries on in the direction it was going: `resume()`, not `play()`, which would turn a reversed one forward (a
- *  station arc a turn-back reverses, backlog 84). */
+ *  carries on in the direction it was going: `resume()`, not `play()`, which would turn a reversed one forward. */
 export function resumeWorldTimelines(): void {
   worldPaused = false;
   pausedByWorld.forEach((id) => {

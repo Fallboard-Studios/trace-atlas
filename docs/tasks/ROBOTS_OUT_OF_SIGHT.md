@@ -4866,7 +4866,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `npm run lint` 0 errors, the 4 known warnings. Left: `docs/PERFORMANCE.md`'s station columns (Task 36) and
   ANIMATION_SYSTEM's and BUILDING_DESIGN's station layers (Task 35).
 
-- [ ] **Task 32: comments and names that still speak of a station**
+- [x] **Task 32: comments and names that still speak of a station**
 
   **Description:** A sweep of `src/` and `scripts/` for "station", "port", "berth", "dock" and "charging" in
   comments and test titles that describe behaviour that is gone (`robotSystems.ts`'s seam comments,
@@ -4877,8 +4877,8 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   **Proof:** Read — comments only. No test.
 
   **Acceptance criteria:**
-  - [ ] No comment in `src/` describes a station, a port or a charging robot as something that exists.
-  - [ ] No identifier changes.
+  - [x] No comment in `src/` describes a station, a port or a charging robot as something that exists.
+  - [x] No identifier changes.
 
   **Verification:** `npm run build:types`, `npm run lint`.
 
@@ -4887,6 +4887,17 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   **Files:** the files named above (comments only)
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** 36 files, comments, JSDoc and test titles only; the sweep reached past the Files line (the
+  screen tests' titles, `OceanScene.css`, `refs.ts`, `timelineMap.ts`, `cover.ts`, `districts.ts`, `Robot.ts`,
+  `worldTransition.ts`, the work loop's tests), as the Description's sweep asks. "Station fade" reads "exit fade"
+  throughout; "in the station" reads "docked" or "out of sight"; `EXIT_FADE_MIN_STEPS`'s and
+  `EXIT_FADE_RECOVER_SECONDS`'s comments describe the exit's roll and the slide; `secondsUntilHeard`'s names the stage
+  cues. `audioBudgetSystem.ts` needed nothing. Left as they are: past-tense notes ("went with the stations"), spec
+  file names (`PLAY_UNTIL_IN_THE_STATION.md`), absence checks (`station-r1`, `[data-station-id]`), identifiers
+  (`ChargingSeen`, `charging`, the `'station-front-1'` test key) and `probe.ts`'s copy (Task 33). Found: nothing calls
+  `gemMidLitFace` now (its comment says so), a cut for Crawford. `build:types` clean; `npm run lint` 0 errors, the 4
+  known warnings. Reviewer: APPROVE twice; its nits (a long comment line, the deck camera's let-go wording) fixed.
 
 ### Phase 10: The words
 

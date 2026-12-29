@@ -178,7 +178,7 @@ let nothingSolid: RowCover | undefined;
 
 /**
  * A locale's mask for one robot row, from its placed actors and its ground. Both rows are built on the first ask for
- * either and cached per placed `actors` array (as `getStations` caches): a re-placed world builds anew. An unknown
+ * either and cached per placed `actors` array: a re-placed world builds anew. An unknown
  * locale has nothing solid in it.
  */
 export function getRowCover(localeId: string, row: CoverRow): RowCover {

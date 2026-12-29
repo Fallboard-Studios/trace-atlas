@@ -902,7 +902,7 @@ describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
     expect(seatsOf([robot('A', 'c1'), robot('B', 'c1', HOME)])).toEqual(['seats A L']);
   });
 
-  it('leaves out freelancers and members home in their station, the next member out taking the lead', () => {
+  it('leaves out freelancers and members home out of sight, the next member out taking the lead', () => {
     const roster = [robot('F', undefined), robot('A', 'c1', HOME), robot('B', 'c1'), robot('G', undefined), robot('C', 'c1')];
     expect(seatsOf(roster)).toEqual(['seats B L · C 2']);
   });
