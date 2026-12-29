@@ -5028,7 +5028,7 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   robot is steered. Mutant: `stopOff` over `[site]` (1 failed: the stop-off 54 units higher); put back. Ran:
   `workLoop.test.ts`, 245 passed; `build:types` clean; lint on the file clean.
 
-- [ ] **Task 33c: `lifecycleSim.test.ts` — the door report's table on a row, not a second sim run**
+- [x] **Task 33c: `lifecycleSim.test.ts` — the door report's table on a row, not a second sim run**
 
   **Description:** The "a few worlds at 110 BPM" test runs the sim again for what the full-grid test already checks
   (nobody offstage in view); its one check of its own is `formatDoorReport`'s table. It becomes a `formatDoorReport`
@@ -5037,8 +5037,8 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   **Proof:** The new case, shown to pin the table by a mutant in `formatDoorReport` (a column dropped), which must fail.
 
   **Acceptance criteria:**
-  - [ ] No test runs the sim only to check that nobody is offstage in view twice.
-  - [ ] `formatDoorReport`'s table is still pinned.
+  - [x] No test runs the sim only to check that nobody is offstage in view twice.
+  - [x] `formatDoorReport`'s table is still pinned.
 
   **Mutants:** `formatDoorReport`'s longest-Docked-visible column dropped.
 
@@ -5049,6 +5049,12 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   **Files:** `src/systems/lifecycleSim.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-28):** The "a few worlds at 110 BPM" test is gone. A `formatDoorReport` describe beside
+  `formatOutOfSightReport`'s prints two written rows (`readinessRow`), the first with values off the defaults (3
+  turn-backs, 1 offstage visible, 4.26 s shown as 4.3 s) so a column read from the wrong field shows. Mutant: the
+  longest-Docked-visible column dropped (1 failed); put back. Ran: `lifecycleSim.test.ts`, 75 passed, 1 skipped (the
+  report behind `LIFECYCLE_SIM_REPORT`); `build:types` clean; lint on the file clean.
 
 ### Checkpoint C: what goes
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.

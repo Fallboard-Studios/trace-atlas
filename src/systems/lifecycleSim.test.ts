@@ -1548,18 +1548,6 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       for (const r of rows) expect(r.offstageWhileVisible).toBe(0);
     }, 120_000);
 
-    it('a few worlds at 110 BPM: nobody offstage in view, and the door report has a row', () => {
-      const few = SIM_SEED_COORDS.filter((_, i) => i % 30 === 0).map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
-      const { rows } = runReadinessSim({ worlds: few, bpms: [110], candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
-      expect(rows).toHaveLength(1);
-      expect(rows[0].offstageWhileVisible).toBe(0);
-      expect(formatDoorReport(rows).split('\n')).toEqual([
-        '| BPM | Turn-backs | Offstage visible | Longest Docked visible |',
-        '|---|---|---|---|',
-        `| 110 | ${rows[0].turnBacks} | 0 | ${rows[0].longestDockedVisible.toFixed(1)} s |`,
-      ]);
-    }, 120_000);
-
     it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)('the door and readiness reports: the full grid, every cooldown candidate, at 20, 110 and 200 BPM for 10 minutes', () => {
       const grid = SIM_SEED_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
       const { rows, seeds } = runReadinessSim({ worlds: grid });
@@ -1588,6 +1576,20 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
         '| 20 | 3.1, 5.2, 9.0 | 2 | 1 | 0 | 25.0 % (3 of 12) | 2 |',
         '| 110 | 2.0, 4.1, 6.5 | 0 | 0 | 4 | 25.0 % (10 of 40) | 3 |',
         '| 200 | 0.0, 0.0, 0.0 | 0 | 0 | 0 | 0.0 % (0 of 0) | 0 |',
+      ]);
+    });
+  });
+
+  // Roadmap 107 Task 33c (Checkpoint C's review): the door report's table on written rows; the full-grid test above is
+  // the sim's check that nobody is offstage in view.
+  describe('formatDoorReport', () => {
+    it('prints a row a tempo: turn-backs, robots offstage while visible, the longest Docked visible', () => {
+      const rows = [readinessRow(20, { turnBacks: 3, offstageWhileVisible: 1, longestDockedVisible: 4.26 }), readinessRow(110)];
+      expect(formatDoorReport(rows).split('\n')).toEqual([
+        '| BPM | Turn-backs | Offstage visible | Longest Docked visible |',
+        '|---|---|---|---|',
+        '| 20 | 3 | 1 | 4.3 s |',
+        '| 110 | 0 | 0 | 0.0 s |',
       ]);
     });
   });
