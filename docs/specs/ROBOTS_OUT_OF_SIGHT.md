@@ -696,6 +696,22 @@ the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
    body the two lights are drawn `NOTE_LIGHT_SCALE` (2) times the size of the lights on cards and the avatar, halo and
    core both; those keep their size and colour.
 
+   **Four lights, in ping-pong** (amended 2026-12-29, Crawford at Gate 3: "let's increase the number of lights on the
+   robots to four"; ruled ping-pong for the order and the 2× size kept, to be tuned at the look). The Top is seeded
+   with `NOTE_LIGHT_COUNT` (4) lights, where it had two: four inner vertices of the Top, no two of them neighbours
+   round the outline, each pulled `LIGHT_PULL` toward the vertex mean as before (`genLights` in `polygon.ts` lists
+   every such set of four and draws one, so a Top of 8 to 12 vertices always has one; the Top is the last part drawn,
+   so no other part's draw moves, though a Top whose four lights do not fit is drawn again, and `gem.fixture.json` is
+   re-pinned). It is one geometry, so cards and the avatar draw four lights too, at their plain size, unflashing. On the
+   world body the four are numbered from the left (`data-note-light` `0` to `3`, by x, the smaller y first on a tie,
+   then the order in the list), where they were `left` and `right`, and the notes go to them in **ping-pong**: 0, 1, 2,
+   3, 2, 1, 0, 1, and on, one light a note, the turn running across the Top and back with no jump. A middle light has
+   two notes in every six and an end light one; the nearest two notes on one light are two notes apart, as with two
+   lights taking turns, so sixteenths at 160 BPM still leave about 0.19 s between a light's notes, room for a full
+   flash. Everything else in this step holds for each of the four: the flash, the takeover from where a light stands,
+   the colour by fifths, the size, its own group and compositor layer (four a robot now, where there were two; the
+   look's `perf:trace` checks the cost), the floor on mount, 1 under reduced motion.
+
 **Boundaries.** The glow's colour and shape are identity (its company's colour or its own, its seeded contour): no
 audio or composition setting reaches them, and no note does (step 4: the glow is steady). The note lights' flash
 follows the robot's own notes only, through the engine's note events, so audio flows to the picture and never back;
@@ -710,10 +726,10 @@ docs task. Proposed, added after the power-down sentence (amended 2026-12-27 for
 is a soft, steady light round the world body's contour, in its company's colour or its own identity colour for a
 freelancer: identity, not audio. It goes out and comes on with the power-down and the power-up, flickering,
 re-colours by a tween, and never changes the body's geometry, colour or dials. The note lights are the fourth overlay:
-in the world, the Top's two lights flash with the robot's own notes, taking turns, each in its note's colour (the
-pitch classes round the colour wheel by fifths), fed only by the engine's note events, so audio flows to the picture
-and never back. A flash multiplies the lights' dial and never sets it, and rises, fades and changes colour without a
-pop." (Amended 2026-12-29 for the note's colour.) The guardrail's own sentence on the note cloud ("It never changes the body's geometry,
+in the world, the Top's four lights flash with the robot's own notes, taking turns across the Top and back, each in
+its note's colour (the pitch classes round the colour wheel by fifths), fed only by the engine's note events, so audio
+flows to the picture and never back. A flash multiplies the lights' dial and never sets it, and rises, fades and
+changes colour without a pop." (Amended 2026-12-29 for the note's colour, and again for the four lights.) The guardrail's own sentence on the note cloud ("It never changes the body's geometry,
 colour or dials") stays as written for the cloud. Crawford approves the wording there.
 
 **First cuts, tuned at the glow's look:** `GLOW_BLUR` 3, `GLOW_SPREAD` 1.5 (canvas units), `GLOW_OPACITY` 0.8 (the blur of
@@ -721,7 +737,8 @@ colour or dials") stays as written for the cloud. Crawford approves the wording 
 `GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12, `NOTE_LIGHT_FLOOR` 0.5,
 `NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15 (they replace Task 27c's `GLOW_PULSE_FLOOR`,
 `GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`). Amended 2026-12-29 (step 4's note colour, tuned at Gate 3):
-`NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70.
+`NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70. Amended again 2026-12-29 (step 4's
+four lights): `NOTE_LIGHT_COUNT` 4.
 
 **The look** (stop, Crawford's eye). In a dense world on desktop at about 40 and 160 BPM: is the glow little, steady
 and in the company's colour; does the flicker read as a light catching and dying, not a strobe; do the body's
@@ -872,7 +889,7 @@ src/components/
 ├── stations/                     # DELETED
 ├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; the glow (§1.15); comments
 ├── robot/gem/usePowerMotion.ts   # §1.13 step 4; the glow's flicker (§1.15 step 3)
-├── robot/gem/useNoteLights.ts    # NEW (§1.15 step 4): the Top's two lights flash with the robot's notes, taking turns
+├── robot/gem/useNoteLights.ts    # NEW (§1.15 step 4): the Top's four lights flash with the robot's notes, in ping-pong
 │                                 #   (replaces Task 27c's useGlowPulse.ts, DELETED; the glow is steady)
 ├── robot/gem/haloWaves.ts, haloWavesMotion.ts, useHaloMotion.ts, haloRipple.ts   # DELETED
 └── panels/screen/worldView/OceanScene.tsx, OceanScene.css, sceneStack.ts      # the stations' layers and slot go

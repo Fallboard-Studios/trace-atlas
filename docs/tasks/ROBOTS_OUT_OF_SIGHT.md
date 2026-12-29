@@ -5288,6 +5288,56 @@ deleted, and an unreadable note keeps the colour of the bar before it (as a ligh
   any readable note"), and the Task 13 keep-its-colour case overlaps the new never-changes case. ROBOT_DESIGN.md's
   note-cloud colour line waits for Task 35.
 
+### Phase 10d: Four note lights, in ping-pong (ruled 2026-12-29, at Gate 3)
+
+Crawford, at Gate 3: "let's increase the number of lights on the robots to four". Asked the order and the size, he
+ruled ping-pong (0, 1, 2, 3, 2, 1, 0, …, from the left) and the 2× size kept, to be tuned at the look. Spec §1.15
+step 4 amended ("Four lights, in ping-pong"), with the CLAUDE.md wording it proposes.
+
+- [ ] **Task 33g: `polygon.ts`, `RobotGem.tsx`, `useNoteLights.ts` — four lights on the Top, flashing in ping-pong**
+
+  **Description:** `NOTE_LIGHT_COUNT` (4) in `src/constants/index.ts`. `genLights(R, inner, count)` lists every set
+  of `count` inner vertices with no two neighbours round the outline (ring distance 2 or more), draws one with
+  `pick`, and pulls each `LIGHT_PULL` toward the vertex mean; the Top's spec asks `lights: NOTE_LIGHT_COUNT`.
+  `gem.fixture.json` is re-pinned from the new generator (the Top is drawn last, so only the Top can change).
+  `RobotGem`'s `lightSides` becomes `lightOrder`: each light's number from the left (by x, then the smaller y, then
+  the list's order), written as `data-note-light` `0` to `count − 1` on a power body. `useNoteLights` keeps one
+  slot and one `NoteLightState` per light in arrays of `NOTE_LIGHT_COUNT`, finds each group by its number, and hands
+  the k-th note told of to `pingPongLight(k, NOTE_LIGHT_COUNT)`, a pure helper: the place in a 0 … n − 1 … 1 cycle of
+  length 2(n − 1) (0 when n is 1). On mount and under reduced motion it writes every light, as it wrote both. The
+  header comments in both files and `NOTE_LIGHT_ATTR`'s doc say four and numbered, not left and right.
+
+  **Acceptance criteria:**
+  - [ ] Every seeded gem's Top has four lights and no other part has any; no two of the four sit on neighbouring
+        inner vertices, and each is inside the face.
+  - [ ] `pingPongLight` gives 0, 1, 2, 3, 2, 1, 0, 1 for k = 0 … 7 at n = 4; 0, 1, 0, 1 at n = 2; 0 at n = 1.
+  - [ ] A power body's four note-light groups are numbered `0` to `3` in order of x, whatever the list's order; a tie
+        in x goes to the smaller y.
+  - [ ] Eight notes told of in a row land on lights 0, 1, 2, 3, 2, 1, 0, 1 (each its light's flash and colour, the
+        others untouched by that note).
+  - [ ] On mount all four rest at the floor; under reduced motion all four read 1.
+  - [ ] Cards and the avatar draw four lights at the plain size, with no note-light group.
+
+  **Mutants:** the cycle as a wrap (0, 1, 2, 3, 0, …) in place of ping-pong; the neighbour rule dropped (any four
+  vertices); the numbering by list order in place of x.
+
+  **Verification:** `npx vitest run src/components/robot/gem src/components/robot/RobotBody.test.tsx src/components/robot/notes`;
+  `npm run build:types`; `npm run lint`.
+
+  **Look (Gate 3):** four lights on the Top, the ping-pong at about 40 and 160 BPM, crowding at 2× (`NOTE_LIGHT_SCALE`
+  is tuned here); cards and the avatar with four. Claude runs `npm run perf:trace` at 160 BPM beside it, against the
+  build before this task (four compositor layers a robot where there were two).
+
+  **Dependencies:** Task 33e.
+
+  **Files:** `src/components/robot/gem/polygon.ts`, `src/components/robot/gem/robotGem.test.ts`,
+  `src/components/robot/gem/gem.fixture.json`, `src/components/robot/gem/RobotGem.tsx`,
+  `src/components/robot/gem/RobotGem.test.tsx`, `src/components/robot/gem/useNoteLights.ts`,
+  `src/components/robot/gem/useNoteLights.test.tsx`, `src/components/robot/RobotBody.test.tsx`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** M
+
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
 and 160 BPM, on desktop and on a portrait phone, and judges:
@@ -5316,6 +5366,8 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
   1, 0, 0; before 0, 0, 3); fps 59–62. The close-up screenshots show the new build's lights coloured and twice the
   size. Caveat as at Gate 2a: headless, so the builds against each other, not his laptop's numbers.
 - the note cloud by the desk avatar (Task 33f, ruled at this gate): each bar in its note's colour, as the lights.
+- four note lights in ping-pong (Task 33g, ruled at this gate): crowding at 2×, the turn across and back; Claude runs
+  `npm run perf:trace` beside it.
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.
@@ -5369,6 +5421,10 @@ looked at again before the docs.
   complement at `NOTE_COMPLEMENT_S` / `NOTE_COMPLEMENT_L`) is rewritten: each bar wears its note's colour,
   `noteLightColour`, the note lights' wheel by fifths; an unreadable note keeps the last bar's colour, `NOTE_HOT_COLOR`
   before any.
+
+  **Amended 2026-12-29 (Task 33g):** the Top has four lights (`NOTE_LIGHT_COUNT`), no two on neighbouring inner
+  vertices, in every render context; the note lights' section says four, numbered from the left (`data-note-light`
+  `0` to `3`), flashing in ping-pong (`pingPongLight`), where it said two taking turns left and right.
 
   **Proof:** Read — human review. No test file.
 
