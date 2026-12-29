@@ -4027,7 +4027,7 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
       lights-off build no better; audio clock ×0.98–1.02, fps 58–63.
     - Caveat: headless Chrome does not reproduce his laptop's full-screen raster load (2026-10-16), so these are
       the variants against each other, not his machine's numbers.
-- [ ] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little, steady and in the
+- [x] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little, steady and in the
       company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
       glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
       company re-colours without a pop; the note lights show every note at both tempos, the two taking turns,
@@ -4046,6 +4046,12 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
     Offered a faint cut-off at the edge (about 2.5% of the blur's peak); he ruled "make the sides fit": `GLOW_BLUR` 4.5,
     `GLOW_SPREAD` 2.5, 16 exactly; the never-clipped rule (spec §1.15 step 1) stands. The fit test now holds seed
     21286285, the least room at the sides (16.003); blur 5 fails it.
+
+**Passed (2026-12-28), at `cca8f112`:** Crawford: "ok i'm giving my visual approval for the current gate." No task
+asked for. The constants stay as they stand: `GLOW_BLUR` 4.5, `GLOW_SPREAD` 2.5, `GLOW_OPACITY` 0.64,
+`GLOW_RECOLOUR_SECONDS` 0.6, `GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12,
+`NOTE_LIGHT_FLOOR` 0.5, `NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15, `SLIDE_OUT_STOP_MARGIN` 100,
+`LEAVE_BAND` 200. Next: Phase 9, Task 28.
 
 - [x] **Task 27h: `useNoteLights.ts`, `RobotGem.tsx` — a flash written on its light, not on the root**
 
