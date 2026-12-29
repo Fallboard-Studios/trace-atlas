@@ -5236,6 +5236,21 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
 - the note lights (Task 33e): each in its note's colour, by fifths, twice the size; `NOTE_LIGHT_SCALE`,
   `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS` are tuned here. Claude runs `npm run perf:trace` at 160 BPM
   beside the look (a colour change repaints the light's layer, where Task 27i's flash was compositor-only).
+  **Run 2026-12-29 at `78fb37c3` (machine quiet, his word):** Gate 2a's method (headless Chrome, 1707 × 890 at 1.5,
+  Kryndara at 160 BPM, `s=1.q1ZKUrIyNDOoBQA`, `?debug`; power on, 20 s, then a 10 s trace). Production builds of this
+  commit and of the code before Task 33e (its five source files from `36ee3ccb`), served side by side, three runs
+  each, taking turns. Seconds of the 10 s window, mean of three (range):
+
+  | build | main busy | style recalc | PaintArtifactCompositor | GPU main (raster) | raster workers | long tasks > 50 ms |
+  |---|---|---|---|---|---|---|
+  | Task 33e | 4.34 (4.32–4.36) | 0.42 (0.41–0.42) | 0.82 | 2.49 (2.43–2.54) | 1.05 | one, 131–138 ms |
+  | before | 4.30 (4.29–4.31) | 0.38 (0.37–0.38) | 0.83 | 2.54 (2.50–2.57) | 1.07 | one, 130–137 ms |
+
+  Read: the colour costs about 0.04 s of style recalc in 10 s (under 1 % of the main thread); raster is unchanged
+  (GPU main within the runs' spread, a hair lower), so the 2× halo and the fill change do not show. The one long task,
+  about 22 s after power-on, is in every run of both builds (Gate 2a's). Underruns in the windows 0–3, no pattern (new
+  1, 0, 0; before 0, 0, 3); fps 59–62. The close-up screenshots show the new build's lights coloured and twice the
+  size. Caveat as at Gate 2a: headless, so the builds against each other, not his laptop's numbers.
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.
