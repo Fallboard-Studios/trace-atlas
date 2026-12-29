@@ -3195,7 +3195,8 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
     const RUN = 1.5;
     /** The stop-off of a one-site world for `to`: its site the only site, so the bottom is its own park. */
     const viaOf = (host: Actor, to: { x: number; y: number }) => stopOff(get('r1'), siteOf(host), [siteOf(host)], to);
-    /** A `to` whose stop-off lies across the world from the park, so a slide toward it and one toward the park part. */
+    /** A `to` whose stop-off lies near one end of its reach across from the park (toward the world's middle), so a
+     *  slide toward it and one toward the park part. */
     const awayFrom = (host: Actor) => ({ x: siteOf(host).park.x < WORLD_WIDTH / 2 ? 0.95 : 0.05, y: 0.1 });
 
     it("the slide ends on the line toward the stop-off, not the park's", () => {

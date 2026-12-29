@@ -5031,7 +5031,7 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   `SLIDE_OUT_STOP_REACH` (300 scene units, Claude's starting value, tuned at Gate 3) of its site's park, inside the
   margins and no lower than the row's lowest park. Built as Task 33d.
 
-- [ ] **Task 33d: `siteAndSpot.ts` — the stop-off near the job**
+- [x] **Task 33d: `siteAndSpot.ts` — the stop-off near the job**
 
   **Description:** Spec §1.16 step 2 as amended 2026-12-29. `stopOff(robot, site, sites, to)` keeps its signature: its
   centre's `x` runs from `park.x − SLIDE_OUT_STOP_REACH` to `park.x + SLIDE_OUT_STOP_REACH` (the site's park centre),
@@ -5048,10 +5048,10 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   The loop's and the sim's stop-off tests read `stopOff` itself and should pass unchanged.
 
   **Acceptance criteria:**
-  - [ ] The stop-off's centre is within `SLIDE_OUT_STOP_REACH` of its site's park on each axis, inside the margins, and
+  - [x] The stop-off's centre is within `SLIDE_OUT_STOP_REACH` of its site's park on each axis, inside the margins, and
         never lower than the row's lowest park.
-  - [ ] The loop and the sim are unchanged; their tests pass.
-  - [ ] The re-run's set off → first work recorded beside Task 33a's rows.
+  - [x] The loop and the sim are unchanged; their tests pass.
+  - [x] The re-run's set off → first work recorded beside Task 33a's rows.
 
   **Mutants:** the reach left off one side (`park.x` in place of `park.x − reach`); the side margin clamp left off; the
   lowest park left out of `y`'s bottom (`park.y + reach` alone).
@@ -5064,6 +5064,37 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   **Files:** `src/systems/siteAndSpot.ts`, `src/systems/siteAndSpot.test.ts`, `src/constants/index.ts`, this file
 
   **Estimated scope:** S
+
+  **Done (2026-12-29):** `stopOff` keeps its signature; its centre's ranges are `park.x ± SLIDE_OUT_STOP_REACH` inside
+  the side margins and `park.y ± SLIDE_OUT_STOP_REACH` inside the top margin and no lower than the row's lowest park.
+  `SLIDE_OUT_STOP_REACH` (300) is in `constants/index.ts`. The `stopOff` describe is rewritten for the new rule (RED, 8
+  failed on the missing constant): both corners of the reach, a lone site's own park as the bottom, a lower park
+  nearer than the reach as the bottom, the other row left out both ways, both side margins, the top margin, and a
+  spread of 100 draws all within the reach of the park. The loop's, the sim's and the cue's tests pass unchanged (434
+  passed, 1 skipped, with `workLoop.integration.test.ts`); Task 33b's case still tells the two bottoms apart. One
+  comment in `workLoop.test.ts` (off the Files line) said the stop-off lay "across the world from the park"; it now
+  says what its `to` does. Mutants: the reach left off the left side (6 failed), the left margin clamp left off (1),
+  the row's lowest park left out of the bottom (4); each was put back. `build:types` clean; lint on the four files
+  clean. (`prettier --check` flags `siteAndSpot.ts` and its test, as it did before this task; not reformatted.)
+
+  Task 33a's harness on this commit:
+
+  | BPM | Run | Slide outs | Set off → first work, s (median, p90, longest) | Home before work | Working share of time out |
+  |---|---|---|---|---|---|
+  | 20 | before the stop-off (`5d8f70e0`) | 1389 | 0.4, 2.6, 8.1 | 0 | 79.4 % |
+  | 20 | anywhere (`1410dba9`) | 1389 | 9.4, 18.8, 28.5 | 0 | 77.8 % |
+  | 20 | near the job (this task) | 1389 | 3.6, 5.7, 13.1 | 0 | 78.8 % |
+  | 110 | before the stop-off | 3408 | 0.5, 3.3, 14.2 | 0 | 75.6 % |
+  | 110 | anywhere | 3433 | 9.6, 20.9, 31.1 | 0 | 72.2 % |
+  | 110 | near the job | 3405 | 3.6, 6.0, 14.9 | 0 | 74.6 % |
+  | 200 | before the stop-off | 3291 | 0.7, 3.7, 14.1 | 0 | 67.4 % |
+  | 200 | anywhere | 3290 | 9.9, 21.5, 39.0 | 0 | 64.7 % |
+  | 200 | near the job | 3280 | 3.9, 6.5, 15.4 | 0 | 66.6 % |
+
+  Near the job, a robot coming back swims about 3.6 to 3.9 s (median) before its first job, a third of the time it
+  took with the spot anywhere; the longest is 13 to 15 s, about what it was before the stop-off. Working is within 0.6
+  to 1.0 points of before. `npm run sketch:out-of-sight` re-run too, its rows in Results (the sim with the stop-off near
+  the job), since the change moves the leaves' numbers that Checkpoint C's sketch box reads against.
 
 - [x] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
 
@@ -5127,9 +5158,9 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
 
 ### Checkpoint C: what goes
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Task 27q's band spot rows (Results: the sim
-      with the band spot), since the deletions move no number. **Amended 2026-12-28 (Checkpoint C's review, Consider
-      2):** it said Gate 2's, which Tasks 27n and 27q moved on purpose.
+- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Task 33d's (Results: the sim with the stop-off
+      near the job). **Amended 2026-12-28 (Checkpoint C's review, Consider 2):** it said Gate 2's, which Tasks 27n and
+      27q moved on purpose. **Amended 2026-12-29:** Task 33d moved them again (the stop-off near the job).
 - [x] `/checkpoint-review` of Tasks 25 to 33 in a fresh session. **Done (2026-12-28), at `3c3c0879`
       (`757b5454..3c3c0879`):** APPROVE, nothing required. Phase 10a's tasks come before this checkpoint's other boxes.
 
@@ -5610,3 +5641,21 @@ the longest (a robot crossing the world to the far side's band, as spec §1.17's
 robots in view at the next song at 20, 110 and 200 BPM. Only the edge's leaves (about one in eight) change; the rest
 moves only through the run's draws. Both runs ended with the known `onTaskUpdate` worker timeout (backlog 66), the
 harness's two tests passed.
+
+### Results: the sim with the stop-off near the job (Task 33d)
+
+Run 2026-12-29 on `feature/robots-out-of-sight-cleanup` with Task 33d's change, the same `npm run sketch:out-of-sight`
+table (one run; its two tests passed). Task 27q's band spot rows repeated for reference. No other constant was changed.
+
+| BPM | Run | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|---|
+| 20 | band spot (Task 27q) | 8.9, 15.6, 28.2 | 1 | 9 | 0 | 13.8 % (96 of 695) | 1 |
+| 20 | stop-off near the job | 8.8, 15.5, 26.9 | 0 | 16 | 0 | 14.7 % (102 of 694) | 1 |
+| 110 | band spot | 7.6, 13.4, 26.3 | 1036 | 919 | 0 | 12.2 % (292 of 2391) | 2 |
+| 110 | stop-off near the job | 7.7, 13.7, 26.1 | 1035 | 927 | 0 | 12.4 % (294 of 2380) | 1 |
+| 200 | band spot | 6.5, 12.1, 24.4 | 754 | 665 | 0 | 12.5 % (274 of 2198) | 2 |
+| 200 | stop-off near the job | 6.5, 12.4, 23.9 | 777 | 676 | 0 | 12.2 % (267 of 2183) | 1 |
+
+The leaves barely move (medians within 0.1 s, the longest within 1.3 s): the stop-off is on the way out, not the way
+home, so it reaches these numbers only through where robots stand when the music sends them home. A world's cover
+took 0.011 s to build (median), the longest 0.036 to 0.040 s.

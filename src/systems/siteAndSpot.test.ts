@@ -14,7 +14,7 @@ import { robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import {
-  COVER_CELL, COVER_STEP, LEAVE_BAND, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH,
+  COVER_CELL, COVER_STEP, LEAVE_BAND, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SLIDE_OUT_STOP_REACH, SWIM_SPEED, WORLD_WIDTH,
 } from '../constants';
 import type { Box } from '../types/Box';
 import { JobType, type Robot } from '../types/Robot';
@@ -80,36 +80,68 @@ describe('slideRest (roadmap 107 Task 24p, spec §1.14 step 3)', () => {
   });
 });
 
-// Roadmap 107 Task 27l (spec §1.16 step 2): a slide out's stop-off, a robot position whose centre is `to.x` of the way
-// across the world between the margins and `to.y` of the way from the top margin down to the lowest park in the site's
-// row.
-describe('stopOff (roadmap 107 Task 27l, spec §1.16 step 2)', () => {
+// Roadmap 107 Task 27l, amended by Task 33d (spec §1.16 step 2 as amended 2026-12-29): a slide out's stop-off, near its
+// job. A robot position whose centre is `to.x` of the way along park.x ± SLIDE_OUT_STOP_REACH, kept inside the side
+// margins, and `to.y` of the way along park.y ± SLIDE_OUT_STOP_REACH, kept inside the top margin and no lower than the
+// lowest park in the site's row.
+describe('stopOff (roadmap 107 Tasks 27l and 33d, spec §1.16 step 2)', () => {
   const robot = { id: 'r1', gemSeed: 20261004 } as unknown as Robot;
   const gem = getRobotGem(robot.gemSeed);
   const stub = (id: string, park: Vec2, depth: WorkSite['depth'] = 'foreground') => ({ id, depth, park }) as WorkSite;
-  // Front parks at y 400 and 700; a back park lower than both, at 900, which the front row's spots never reach.
-  const front = stub('f1', { x: 300, y: 400 });
-  const lowFront = stub('f2', { x: 1500, y: 700 });
-  const back = stub('b1', { x: 900, y: 900 }, 'background');
-  const sites = [front, lowFront, back];
   const M = SLIDE_OUT_STOP_MARGIN;
+  const R = SLIDE_OUT_STOP_REACH;
+  // A front site well inside the world, a front park far lower than it, and a back park lower still, which the front
+  // row's spots never reach.
+  const mid = stub('f1', { x: 900, y: 500 });
+  const lowFront = stub('f2', { x: 1200, y: 500 + R + 200 });
+  const back = stub('b1', { x: 600, y: 500 + R + 400 }, 'background');
+  const sites = [mid, lowFront, back];
+  const at = (x: number, y: number) => positionForCentre({ x, y }, gem);
 
-  it('to (0, 0) is the top-left margin', () => {
-    expectAt(stopOff(robot, front, sites, { x: 0, y: 0 }), positionForCentre({ x: M, y: M }, gem));
+  it('to (0, 0) is the park less the reach on each axis', () => {
+    expectAt(stopOff(robot, mid, sites, { x: 0, y: 0 }), at(900 - R, 500 - R));
   });
 
-  it("to (1, 1) is the far margin at the lowest park in the site's row, the other row's left out", () => {
-    expectAt(stopOff(robot, front, sites, { x: 1, y: 1 }), positionForCentre({ x: WORLD_WIDTH - M, y: 700 }, gem));
+  it("to (1, 1) is the park plus the reach on each axis, a lower park in the row letting it reach that far", () => {
+    expectAt(stopOff(robot, mid, sites, { x: 1, y: 1 }), at(900 + R, 500 + R));
   });
 
-  it('a back-row site counts the back row only', () => {
-    expectAt(stopOff(robot, back, sites, { x: 0.5, y: 1 }), positionForCentre({ x: WORLD_WIDTH / 2, y: 900 }, gem));
+  it("a lone site's own park is the bottom", () => {
+    expectAt(stopOff(robot, mid, [mid], { x: 0.5, y: 1 }), at(900, 500));
+    expectAt(stopOff(robot, mid, [mid], { x: 0.5, y: 0.5 }), at(900, 500 - R / 2));
   });
 
-  it("a lone site's own park sets the bottom", () => {
-    const to = { x: 0.25, y: 0.5 };
-    const centre = { x: M + 0.25 * (WORLD_WIDTH - 2 * M), y: M + 0.5 * (400 - M) };
-    expectAt(stopOff(robot, front, [front], to), positionForCentre(centre, gem));
+  it('a lower park in the row closer than the reach is the bottom', () => {
+    const near = stub('f3', { x: 1300, y: 500 + R / 3 });
+    expectAt(stopOff(robot, mid, [mid, near], { x: 0.5, y: 1 }), at(900, 500 + R / 3));
+  });
+
+  it("the other row's parks are left out", () => {
+    expectAt(stopOff(robot, mid, [mid, back], { x: 0.5, y: 1 }), at(900, 500));
+    expectAt(stopOff(robot, back, sites, { x: 0.5, y: 1 }), at(600, 500 + R + 400));
+  });
+
+  it('a site near a side keeps the side margin', () => {
+    const left = stub('l', { x: 150, y: 500 });
+    const right = stub('r', { x: WORLD_WIDTH - 150, y: 500 });
+    expectAt(stopOff(robot, left, [left], { x: 0, y: 1 }), at(M, 500));
+    expectAt(stopOff(robot, left, [left], { x: 1, y: 1 }), at(150 + R, 500));
+    expectAt(stopOff(robot, right, [right], { x: 1, y: 1 }), at(WORLD_WIDTH - M, 500));
+    expectAt(stopOff(robot, right, [right], { x: 0, y: 1 }), at(WORLD_WIDTH - 150 - R, 500));
+  });
+
+  it('a site near the top keeps the top margin', () => {
+    const high = stub('h', { x: 900, y: 150 });
+    expectAt(stopOff(robot, high, [high], { x: 0.5, y: 0 }), at(900, M));
+  });
+
+  it('over a spread of draws the spot is never more than the reach from the park on either axis', () => {
+    const park = at(900, 500);
+    for (let i = 0; i < 100; i++) {
+      const p = stopOff(robot, mid, sites, { x: (i * 37) % 100 / 100, y: (i * 61) % 100 / 100 });
+      expect(Math.abs(p.x - park.x)).toBeLessThanOrEqual(R + 1e-9);
+      expect(Math.abs(p.y - park.y)).toBeLessThanOrEqual(R + 1e-9);
+    }
   });
 });
 

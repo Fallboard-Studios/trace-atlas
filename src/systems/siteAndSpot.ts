@@ -25,7 +25,7 @@ import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
-import { LEAVE_BAND, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH } from '../constants';
+import { LEAVE_BAND, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SLIDE_OUT_STOP_REACH, SWIM_SPEED, WORLD_WIDTH } from '../constants';
 import type { Box } from '../types/Box';
 import type { JobType, Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -192,17 +192,22 @@ export function slideRest(spot: Pick<HideSpot, 'hidden' | 'short'>, toward: Vec2
   return { x: short.x + (dx / length) * past, y: short.y + (dy / length) * past };
 }
 
-/** A slide out's stop-off (spec §1.16 step 2): the robot position whose centre is `to.x` of the way across the world
- *  between SLIDE_OUT_STOP_MARGIN and WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN, and `to.y` of the way from
- *  SLIDE_OUT_STOP_MARGIN down to the lowest park among `sites` in `site`'s row (`site` among them), so it is never lower
- *  than where work happens. Not checked against cover, as no swim is. Pure: the loop and the sim share it. */
+/** A slide out's stop-off, near its job (spec §1.16 step 2, amended 2026-12-29): the robot position whose centre is
+ *  `to.x` of the way along `site.park.x ± SLIDE_OUT_STOP_REACH`, kept between SLIDE_OUT_STOP_MARGIN and WORLD_WIDTH −
+ *  SLIDE_OUT_STOP_MARGIN, and `to.y` of the way along `site.park.y ± SLIDE_OUT_STOP_REACH`, kept at least
+ *  SLIDE_OUT_STOP_MARGIN from the top and no lower than the lowest park among `sites` in `site`'s row (`site` among
+ *  them), so it is never lower than where work happens. Not checked against cover, as no swim is. Pure: the loop and
+ *  the sim share it. */
 export function stopOff(robot: Pick<Robot, 'gemSeed'>, site: WorkSite, sites: Iterable<WorkSite>, to: { x: number; y: number }): Vec2 {
   const row = layerOf(site);
-  let bottom = site.park.y;
+  const { park } = site;
+  let bottom = park.y;
   for (const s of sites) if (layerOf(s) === row) bottom = Math.max(bottom, s.park.y);
-  const x = SLIDE_OUT_STOP_MARGIN + to.x * (WORLD_WIDTH - 2 * SLIDE_OUT_STOP_MARGIN);
-  const y = SLIDE_OUT_STOP_MARGIN + to.y * (bottom - SLIDE_OUT_STOP_MARGIN);
-  return positionForCentre({ x, y }, getRobotGem(robot.gemSeed));
+  const left = Math.max(SLIDE_OUT_STOP_MARGIN, park.x - SLIDE_OUT_STOP_REACH);
+  const right = Math.min(WORLD_WIDTH - SLIDE_OUT_STOP_MARGIN, park.x + SLIDE_OUT_STOP_REACH);
+  const top = Math.max(SLIDE_OUT_STOP_MARGIN, park.y - SLIDE_OUT_STOP_REACH);
+  const low = Math.min(bottom, park.y + SLIDE_OUT_STOP_REACH);
+  return positionForCentre({ x: left + to.x * (right - left), y: top + to.y * (low - top) }, getRobotGem(robot.gemSeed));
 }
 
 /** A leave's band spot (spec §1.17 step 2): the robot position whose centre lies in the band of three strips LEAVE_BAND
