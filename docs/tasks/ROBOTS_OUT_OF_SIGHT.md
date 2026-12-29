@@ -4036,6 +4036,8 @@ own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
   - Added 2026-12-28 (Phase 8d, spec §1.16): a group coming back from a side does not form a column at the edge, and
     one coming out of buildings does not sit beside them; each heads to a stop-off of its own, then to work.
     `SLIDE_OUT_STOP_MARGIN` is tuned here.
+  - Added 2026-12-28 (Phase 8e, spec §1.17): a group leaving by the edge does not form a column at the side; each swims
+    to a spot of its own along the band and leaves by the edge nearest it, some by the top. `LEAVE_BAND` is tuned here.
   - Tuned 2026-12-27 (ahead of the gate, his look): "make the glow 20% larger and 20% darker": `GLOW_BLUR` 3 → 3.6
     and `GLOW_SPREAD` 1.5 → 1.8 (the reach × 1.2; the spread plus three blur widths, 12.6 units, still fits the
     canvas's spare 16, as the filter-region test holds), `GLOW_OPACITY` 0.8 → 0.64 (the colour kept: it is identity).
@@ -4571,6 +4573,104 @@ the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers
   sim's recorded numbers (Task 27's report, Gate 2) predate the stop-off; it lengthens each first trip, which they
   do not show. Ran: `npx vitest run src/systems`, 45 files, 3,355 passed, 1 skipped, plus the known `onTaskUpdate`
   worker timeout (backlog 66); `build:types` clean; `npm run lint` 0 errors, the 4 known warnings.
+
+### Phase 8e: A way out of its own (ruled 2026-12-28, spec §1.17)
+
+Ahead of Gate 2a's look Crawford saw robots leaving by the edge gather in a column at the side of the screen. His
+ruling: a robot leaving by the edge first swims to a seeded spot in the outer 200 units of the world, then leaves by
+the edge nearest it; the edge's leaves only, by the left, right or top, the band in scene units. Spec §1.17 is the
+rule. The order: the draw, the spot and the way out (pure), then the loop, then the sim. Gate 2a's look covers it.
+
+- [ ] **Task 27o: `stageCues.ts`, `siteAndSpot.ts`, `cover.ts` — the band spot's draw, the spot and the way out**
+
+  **Description:** Spec §1.17 steps 1 to 3. A `leaveTo(localeId, robotId, hold)` in `stageCues.ts`, exported for the
+  sim, draws `{ along, depth }` from `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`. A pure
+  `bandSpot(robot, row, sites, to)` in `siteAndSpot.ts` walks the band (up the left strip from the lowest park in the
+  row, across the top, down the right) and gives the robot position at that centre. A pure `nearestExit(box, from)` in
+  `cover.ts` gives the `hidden` of the nearest of the left, right and top edges. `LEAVE_BAND` (200) joins
+  `constants/index.ts`. Nothing calls them yet.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: `leaveTo` is its key's two draws, and `goHomePause` and `leavesOtherWay` are
+    unchanged.
+  - `src/systems/siteAndSpot.test.ts`: `along` 0 is the left strip at the row's lowest park; the walk's turn points
+    reach the top-left and top-right corners of the top strip; `along` near 1 is the right strip near the bottom;
+    `depth` 0 is on the edge and near 1 nearly `LEAVE_BAND` in; a site in the other row is not counted.
+  - `src/systems/cover.test.ts`: a point near the left, the right and the top each leaves by that edge, its `hidden`
+    the box wholly past it; a tie goes left, then right, then top.
+
+  **Acceptance criteria:**
+  - [ ] The spot's centre is never more than `LEAVE_BAND` in from the left, right or top, and never lower than the
+        lowest park in its row.
+  - [ ] The way out is never the bottom.
+
+  **Mutants:** the walk's top strip left out (side strips only); the bottom taken over both rows; the top left out of
+  `nearestExit`; `leaveTo` drawn from the leave-way key.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/siteAndSpot.test.ts
+  src/systems/cover.test.ts`
+
+  **Dependencies:** Task 27n.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/siteAndSpot.ts`,
+  `src/systems/siteAndSpot.test.ts`, `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 27p: `workLoop.ts`, `stageCues.ts` — the edge's leave swims by its band spot**
+
+  **Description:** Spec §1.17 steps 1 and 4. `goHome` takes a fifth argument, `to`, kept on `Homeward`; the cue passes
+  `leaveTo`. `swimOff`: when the search gives the edge and there is a `to`, swim to `bandSpot`, then to
+  `nearestExit(box, spot)`, both `'leaving'`, then `endHome` at that `hidden`. Cover, and the edge with no `to` (adopt's
+  `homeNow`), as before.
+
+  **Proof:** RED test —
+  - `src/systems/workLoop.test.ts`: a robot whose search gives the edge swims to its band spot, then out past the edge
+    nearest it (a spot in the top strip leaves by the top), ending `'offstage'` there; one whose search gives cover
+    swims straight to it as before; with no `to`, straight to the edge's `hidden`; called back during the swim to the
+    band spot, it stops where it is.
+  - `src/systems/stageCues.test.ts`: the cue's `goHome` call carries `leaveTo`'s draw.
+
+  **Acceptance criteria:**
+  - [ ] Every edge leave with a `to` passes through its band spot.
+  - [ ] The pause, power-down and cover's leaves are unchanged.
+
+  **Mutants:** the band spot swum to on a cover leave too; the second swim aimed at the search's edge `hidden` in place
+  of `nearestExit`'s; the cue's `to` left off.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/stageCues.test.ts`
+
+  **Dependencies:** Task 27o.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/stageCues.ts`,
+  `src/systems/stageCues.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 27q: `lifecycleSim.ts` — the sim leaves by the band spot**
+
+  **Description:** Spec §1.17 step 5. The sim's `goHome` takes `leaveTo`'s draw, as the cue does; its `swimOff`, on the
+  edge, swims to the band spot and then to `nearestExit`, and `endHome` counts the way out's `hidden` for the
+  most-on-one-spot. Then re-run `npm run sketch:out-of-sight` and record its rows beside Gate 2's in Results (the
+  seconds from silence to hidden and the robots in view at the next song are expected to grow; spec §1.17's cost).
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: a robot leaving by the edge passes through its band spot
+  before it is hidden, and is hidden past the edge nearest that spot; a robot leaving by cover is as before.
+
+  **Acceptance criteria:**
+  - [ ] The sim and the loop take the same way out.
+  - [ ] The re-run's rows are recorded, Gate 2's beside them, with no number re-tuned to match.
+
+  **Mutants:** the band spot swim left out; the most-on-one-spot counted at the search's edge `hidden`.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`; `npm run sketch:out-of-sight`
+
+  **Dependencies:** Task 27p.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`, this file's Results
+
+  **Estimated scope:** S
 
 ### Phase 9: What goes
 

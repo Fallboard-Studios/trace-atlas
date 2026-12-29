@@ -754,6 +754,63 @@ leg after it change. The stop-off's swim is an ordinary `swim-${robotId}` leg in
 **The gate** (adds to §1.14's, at Gate 2a's look). A group coming back from one side does not form a column at the
 edge, and one coming out of buildings does not sit beside them; each robot heads somewhere of its own and then to work.
 
+### 1.17 A way out of its own: the leave's band spot (amended 2026-12-28)
+
+**Why.** Ahead of Gate 2a's look Crawford saw robots leaving by the edge gather in a column at the side of the screen,
+since the edge's `hidden` is just past the nearer side at the robot's own height, so a group leaving from one part of
+the world makes for one strip of the edge. His ruling: a robot leaving by the edge first swims to a seeded spot in the
+outer 200 units of the world, then leaves by the edge nearest that spot. His answers the same day: the edge's leaves
+only (a robot hiding behind a building still does); it may leave by the left, right or top edge, never the bottom; the
+band is 200 scene units, the same on every screen ("if the outer 200px means the entire world such as on phones so be
+it").
+
+**What a viewer meets.** A robot going home powers down as before. When the nearer edge beats the nearest building, it
+swims, dark, to a spot of its own near the left, right or top of the world, anywhere along the band, and from there out
+past the edge nearest that spot. A group leaving by the edge spreads out over the band and leaves by different places,
+some up and out of the water, in place of lining up along one side.
+
+1. **The draw** (`stageCues.ts`). The cue that sends a Docked robot home also draws two fractions, `along` then `depth`,
+   each in [0, 1), from `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`, a key of its own, so the pause and the
+   other way do not move. It passes them as `goHome(robotId, seconds, pause, otherWay, to)`, `to = { along, depth }`.
+   The loop draws nothing. Adopt's going home at once (§1.13 step 9) has no `to`, and leaves by the edge as before.
+2. **The spot** (`siteAndSpot.ts`'s `bandSpot(robot, row, sites, to)`, pure, shared by the loop and the sim). The band
+   is three strips `LEAVE_BAND` deep: the left (`x` from 0 to `LEAVE_BAND`), the top (`y` from 0 to `LEAVE_BAND`,
+   between the two side strips) and the right. The side strips run from the top down to `bottom`, the lowest park
+   among the world's sites in the robot's row, as the stop-off's do (§1.16 step 2), so the spot is never lower than
+   where work happens; there is no bottom strip. `along` walks the band's length, `2 × bottom + WORLD_WIDTH − 2 ×
+   LEAVE_BAND`, up the left strip from `bottom`, across the top, and down the right; `depth` is how far in from that
+   strip's edge, `depth × LEAVE_BAND`. The point is the robot's centre, returned as a robot position
+   (`positionForCentre`). It is not checked against cover, as no swim is. On a phone the band covers what the screen
+   shows of the world, or all of it; so be it.
+3. **The way out** (`cover.ts`'s `nearestExit(box, from)`, pure). The nearest of the left, right and top edges from
+   `from`: the left and right as `nearestEdge`'s `hidden` (the box wholly past the side at `from`'s height), the top
+   the box wholly above `y = 0` at `from`'s `x`; the run to each is the straight distance from `from`. Ties go left,
+   then right, then top. `.ocean-scene` clips the stage at its own box, so a robot past the top is gone as one past a
+   side is. `findHideSpot` is unchanged: its edge is still the nearer side, and it is that edge's run that cover is
+   weighed against (§1.3).
+4. **The swim off** (`workLoop.ts`'s `swimOff`). The search is as before. When it gives cover, as before. When it gives
+   the edge and the robot's going home has a `to`, the robot swims from where it is to its band spot, then on from it
+   to `nearestExit(box, spot)`, both `'leaving'`, in its own row (no row switch), with no stop and no bob at the spot;
+   at the second swim's end, `endHome` at that `hidden`. The edge is never held, as before. With no `to`, straight to
+   the edge's `hidden`, as before. A robot called back during either swim stops where it is (§1.13 step 6, unchanged).
+5. **The sim** (`lifecycleSim.ts`) does the same, so its numbers (seconds from silence to hidden, robots in view at the
+   next song) count both swims; its most-on-one-spot counts the way out's `hidden`.
+
+**Constant** (one name, tuned at the gate): `LEAVE_BAND` 200 (scene units).
+
+**Boundaries.** The leave's pause, power-down and silence are §1.13's, unchanged; only the edge's swim changes. Both
+swims are ordinary `swim-${robotId}` legs in the `'world'` scope. Cover's leaves, the other way and the slide out do not
+change.
+
+**The cost to watch.** The spot is anywhere along the band, so a robot near one side may cross the world to the other:
+about 1,700 units, some 14 seconds at `SWIM_SPEED` (120), where the edge's leave was a few seconds. The sim's
+seconds from silence to hidden and its robots still in view at the next song (Gate 2's numbers) grow; the task that
+builds the sim re-runs `npm run sketch:out-of-sight` and reports them beside Gate 2's.
+
+**The gate** (adds to §1.16's, at Gate 2a's look). A group leaving by the edge does not form a column at the side; each
+swims to a spot of its own along the band and leaves by the edge nearest it, some by the top. `LEAVE_BAND` is tuned
+here.
+
 ---
 
 ## 2. Target File Structure
