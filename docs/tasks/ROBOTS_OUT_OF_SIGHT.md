@@ -5233,7 +5233,7 @@ when a bar is placed. Each bar takes its own note's colour instead, the one the 
 **Ruled the same day:** the old colour goes with it: `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` are
 deleted, and an unreadable note keeps the colour of the bar before it (as a light keeps its colour past one).
 
-- [ ] **Task 33f: `useNoteCloud.ts` — each bar in its note's colour; `noteColor` deleted**
+- [x] **Task 33f: `useNoteCloud.ts` — each bar in its note's colour; `noteColor` deleted**
 
   **Description:** When a bar is placed, `useNoteCloud` sets its `backgroundColor` to `noteLightColour(event.note)`
   (imported from `useNoteLights.ts`: the one colour by fifths, `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS`),
@@ -5249,13 +5249,13 @@ deleted, and an unreadable note keeps the colour of the bar before it (as a ligh
   overlay is unchanged.
 
   **Acceptance criteria:**
-  - [ ] A `C4` bar and a `G4` bar placed one after the other wear hue 0 and hue 30 (`noteLightColour`'s strings), in
+  - [x] A `C4` bar and a `G4` bar placed one after the other wear hue 0 and hue 30 (`noteLightColour`'s strings), in
         the order they were placed.
-  - [ ] A company member's bar and a freelancer's bar for the same note wear the same colour, the note's.
-  - [ ] A note that does not parse (`X9`) after a `G4` wears the `G4`'s colour; as the first note it wears
+  - [x] A company member's bar and a freelancer's bar for the same note wear the same colour, the note's.
+  - [x] A note that does not parse (`X9`) after a `G4` wears the `G4`'s colour; as the first note it wears
         `NOTE_HOT_COLOR`.
-  - [ ] A placed bar's colour never changes as later notes arrive.
-  - [ ] `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` no longer exist; `useNoteCloud` takes no `color`.
+  - [x] A placed bar's colour never changes as later notes arrive.
+  - [x] `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` no longer exist; `useNoteCloud` takes no `color`.
 
   **Mutants:** the bar given one fixed colour for every note; the fallback dropped (an unreadable note's bar given no
   colour); the last colour not carried (an unreadable note after a `G4` given `NOTE_HOT_COLOR`).
@@ -5273,6 +5273,20 @@ deleted, and an unreadable note keeps the colour of the bar before it (as a ligh
   `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-29):** As described. The hook keeps `lastColour` in its listener's effect, starting at
+  `NOTE_HOT_COLOR`, and sets each new bar's `backgroundColor` to `noteLightColour(event.note) ?? lastColour` once; the
+  re-size comment's "a colour edit" line is now "any other re-render". New cases: four in `useNoteCloud.test.tsx`
+  (C4 then G4 in their own colours, X9 after G4, X9 first, a placed bar unchanged past four more notes); rewritten: the
+  Task 13 C4 case (its note's colour), the colour-change case ("a placed bar keeps its note's colour through a
+  re-render and later notes"), the Task 24 colour-edit case (a re-render that changes only the pixel starts no fade),
+  and `RobotBody.test.tsx`'s two (a freelancer's and a company member's C4 both in `noteLightColour('C4')`); the four
+  `noteColor` cases deleted with it. Mutants: one fixed colour (4 failed), the fallback dropped (2 failed), the last
+  colour not carried (1 failed); put back. Ran: the Verification files, 231 passed; `build:types` clean; lint clean
+  (the four old `react-refresh` warnings in `Scenery.tsx` and `gemShape.tsx`). Reviewer APPROVE twice; nits: a retitle
+  taken (the pixel-only re-render); left: the colour resets with the effect (the bars clear with it, so it is "before
+  any readable note"), and the Task 13 keep-its-colour case overlaps the new never-changes case. ROBOT_DESIGN.md's
+  note-cloud colour line waits for Task 35.
 
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40

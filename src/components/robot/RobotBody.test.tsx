@@ -13,8 +13,7 @@ import { GEM_FACET_CONTRAST } from './gem/gemShading';
 import { orbiterPlan } from './gem/orbiterMotion';
 import { NoteCloudLayer } from './notes/NoteCloudLayers';
 import { clearNoteCloudModel, nextDrawnNote } from './notes/noteCloudModel';
-import { noteColor } from './notes/noteRows';
-import { NOTE_LIGHT_ATTR } from './gem/useNoteLights';
+import { NOTE_LIGHT_ATTR, noteLightColour } from './gem/useNoteLights';
 import { useLocaleStore } from '@/stores/localeStore';
 import { getActiveLocaleId } from '@/utils/localeHelpers';
 import type { Locale } from '@/types/locale';
@@ -711,23 +710,28 @@ describe('RobotBody — the note cloud is the avatar’s alone', () => {
     setWorldState('cold');
   });
 
-  it('the avatar listens, and a note lands on its cloud in the freelancer complement colour', () => {
+  /** The note's colour as the DOM reads it back from a style. */
+  function noteCss(note: string): string {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = noteLightColour(note)!;
+    return probe.style.backgroundColor;
+  }
+
+  it('the avatar listens, and a freelancer\'s C4 lands on its cloud in the note\'s colour', () => {
     const { container } = drawInCloud(makeRobot({ identityColor: '#428d95' }), 'avatar');
     expect(hasRobotNoteListener('r1')).toBe(true);
     emitRobotNote('r1', { lead: 0.2, duration: 0.25, at: 1, note: 'C4' });
     const bar = container.querySelector('.note-layer--front .note') as HTMLElement;
     expect(bar).not.toBeNull();
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = noteColor('#428d95', undefined);
-    expect(bar.style.backgroundColor).toBe(probe.style.backgroundColor);
+    expect(bar.style.backgroundColor).toBe(noteCss('C4'));
   });
 
-  it('a company member\'s notes wear the company colour', () => {
+  it('a company member\'s C4 wears the note\'s colour too, not the company\'s', () => {
     useLocaleStore.getState().addCompany(getActiveLocaleId(), { id: 'cn', name: 'Notes', color: '#123456', robotIds: [] });
     const { container } = drawInCloud(makeRobot({ companyId: 'cn' }), 'avatar');
     emitRobotNote('r1', { lead: 0.2, duration: 0.25, at: 1, note: 'C4' });
     const bar = container.querySelector('.note-layer--front .note') as HTMLElement;
-    expect(bar.style.backgroundColor).toBe('rgb(18, 52, 86)');
+    expect(bar.style.backgroundColor).toBe(noteCss('C4'));
   });
 
   it('the avatar places a note at any battery level (no bands on the robot screen)', () => {

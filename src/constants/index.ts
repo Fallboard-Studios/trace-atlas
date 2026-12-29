@@ -539,9 +539,6 @@ export const NOTE_NOW = 0.225;
 /** The layers' mask (§1.4): clear at the left edge, rising to full strength at NOTE_DIM_FROM of the width, where a
  *  sounded note fades out on its way off the roll. */
 export const NOTE_DIM_FROM = 0.3;
-/** A freelancer's notes wear its identity hue's complement at this saturation and lightness (§1.3). */
-export const NOTE_COMPLEMENT_S = 100;
-export const NOTE_COMPLEMENT_L = 70;
 /** How far ahead of its sound a note is known when it comes from the trigger (§1.4): about a fifth of a second (the
  *  transport's lookahead, MIN_LEAD and the output's latency). Every note has this lead before any preview. */
 export const NOTE_KNOWN_AHEAD_SECONDS = 0.2;

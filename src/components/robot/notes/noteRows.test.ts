@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GEM_CANVAS_H, gemWidth, getRobotGem, type GemPart, type RobotGem } from '../gem/polygon';
-import { noteColor, noteLength, noteMask, noteRowGeometry, noteThickness, rollBox } from './noteRows';
+import { noteLength, noteMask, noteRowGeometry, noteThickness, rollBox } from './noteRows';
 
 /** A part with only the box the roll reads. */
 const part = (x: number, y: number, w: number, h: number): GemPart => ({ x, y, w, h, pts: [], inner: [], lines: [], lights: [] });
@@ -195,24 +195,6 @@ describe('noteRows: a bar’s length (§1.3)', () => {
 
   it('a 10 s note is 0.8 of the width', () => {
     expect(noteLength(10, 200, 4)).toBeCloseTo(160, 10);
-  });
-});
-
-describe('noteRows: a note’s colour (§1.3)', () => {
-  it('a robot in a company wears the company’s colour as it is', () => {
-    expect(noteColor('#ff8000', '#3a7bd5')).toBe('#3a7bd5');
-  });
-
-  it('a freelancer at hue 30 gets hue 210, S 100, L 70', () => {
-    expect(noteColor('#ff8000', undefined)).toBe('hsl(210, 100%, 70%)'); // #ff8000 is hue 30.1
-  });
-
-  it('hue 300 wraps round to 120', () => {
-    expect(noteColor('#ff00ff', undefined)).toBe('hsl(120, 100%, 70%)');
-  });
-
-  it('an empty company colour counts as none', () => {
-    expect(noteColor('#ff00ff', '')).toBe('hsl(120, 100%, 70%)');
   });
 });
 

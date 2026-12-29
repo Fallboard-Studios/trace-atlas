@@ -25,7 +25,6 @@ import { batteryFacetContrast } from './gem/gemShading';
 import { orbiterDials } from './gem/orbiterDials';
 import { orbiterPlan } from './gem/orbiterMotion';
 import { useNoteCloud } from './notes/useNoteCloud';
-import { noteColor } from './notes/noteRows';
 
 // ========================================
 // TYPES
@@ -154,8 +153,8 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   useNoteLights({ root: gemRef, robotId: robot.id, enabled: powered });
 
   // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md §1.3–§1.8), on the desk avatar alone: never in the world (§8.4,
-  // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Its colour is the
-  // company's, else the identity hue's complement. It places every note at the peak strength (the hook's), and its
+  // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Each bar takes its
+  // note's colour, as the note lights do (the hook's). It places every note at the peak strength (the hook's), and its
   // pixel is the fit its box wrote (`--note-fit-scale`), read from the inline style when a note arrives: no layout read.
   useNoteCloud({
     root: gemRef,
@@ -163,7 +162,6 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
     enabled: motion === 'avatar',
     gem,
     scale: ignoreScale ? 1 : audio.scale,
-    color: noteColor(robot.identityColor || FALLBACK_IDENTITY, companyColor),
     pxPerUnit: () => parseFloat(gemRef.current?.closest<HTMLElement>('[data-note-cloud]')?.style.getPropertyValue('--note-fit-scale') ?? ''),
   });
 
