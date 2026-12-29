@@ -12,7 +12,7 @@ import { gemPalette, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
-import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // FIXTURES
@@ -514,6 +514,27 @@ describe('RobotGem — the note lights (Tasks 27d, 27h)', () => {
     const container = draw(gem, false);
     expect(container.querySelectorAll('.gem__light')).toHaveLength(2);
     expect(container.querySelectorAll('g.gem__note-light')).toHaveLength(0);
+  });
+
+  // Task 33e (§1.15 step 4, amended 2026-12-29): the hook writes a note's colour as the group's fill style, which the
+  // circles inherit, so on a power body they carry none of their own; the group's fill attribute is the light colour
+  // before any note. The world body's lights are NOTE_LIGHT_SCALE times the plain ones.
+  it('a power body’s note lights: the group wears the light colour, its circles no fill, at NOTE_LIGHT_SCALE the plain radii', () => {
+    const palette = gemPalette(gem, '#41ad9f', 1, [1, 0.15], 20);
+    const radii = (c: HTMLElement) =>
+      [...c.querySelectorAll<SVGGElement>('.gem__light')].map((L) =>
+        [...L.querySelectorAll('circle')].map((ci) => Number(ci.getAttribute('r'))),
+      );
+    const plain = draw(gem, false);
+    for (const ci of plain.querySelectorAll('.gem__light circle')) expect(ci.getAttribute('fill')).toBe(palette.light);
+    const plainRadii = radii(plain);
+
+    const powered = draw(gem, true);
+    for (const inner of powered.querySelectorAll('g.gem__note-light')) {
+      expect(inner.getAttribute('fill')).toBe(palette.light);
+      for (const ci of inner.querySelectorAll('circle')) expect(ci.getAttribute('fill')).toBeNull();
+    }
+    expect(radii(powered)).toEqual(plainRadii.map((rs) => rs.map((r) => r * NOTE_LIGHT_SCALE)));
   });
 });
 

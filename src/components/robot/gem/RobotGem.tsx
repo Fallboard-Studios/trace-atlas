@@ -9,7 +9,7 @@ import { facetPaths, linesPath } from './gemPaths';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
-import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // TYPES
@@ -96,11 +96,15 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
   const { pts, inner } = part;
   const lines = linesPath(part.lines);
   const sides = power ? lightSides(part.lights) : null;
+  // A power body's note lights (Task 33e): NOTE_LIGHT_SCALE times the size, and the circles take their colour from
+  // their group, whose fill the note lights hook writes with each note.
+  const size = sides ? NOTE_LIGHT_SCALE : 1;
+  const circleFill = sides ? undefined : lightColor;
   const lights = part.lights.map(([x, y], i) => {
     const circles = (
       <>
-        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R} fill={lightColor} opacity={LIGHT_HALO_OPACITY} />
-        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R} fill={lightColor} />
+        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R * size} fill={circleFill} opacity={LIGHT_HALO_OPACITY} />
+        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R * size} fill={circleFill} />
       </>
     );
     return (
@@ -110,7 +114,9 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
           // hook writes its side's flash level here as the group's own opacity, which does not inherit, so a flash
           // restyles this group alone. No opacity or style of its own: it reads 1 until written, and a re-render never
           // undoes a write. Group opacities multiply, so the flash multiplies the dial (`lightOpacity`), never sets it.
-          <g className="gem__note-light" {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
+          // Its fill attribute is the light colour before any note; the hook's fill style (the note's colour, Task 33e)
+          // outranks it.
+          <g className="gem__note-light" fill={lightColor} {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
             {circles}
           </g>
         ) : (

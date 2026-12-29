@@ -82,9 +82,11 @@
    light, and the blurred glow's blur with them. On its own layer the flash is a compositor opacity, rastering
    nothing (the A/B is in the task). The markup is the scope: only the world body draws a note-light group (cards and
    the avatar draw none). Unscoped, the rule also reaches a layer switch's dissolve copy, whose `<use>` clones the
-   group into a shadow tree that a `.mover--robot` descendant selector does not reach (Task 27k). */
+   group into a shadow tree that a `.mover--robot` descendant selector does not reach (Task 27k). Each light wears its
+   note's colour (Task 33e): the fill eases over the flash's rise, NOTE_LIGHT_RISE_SECONDS, so a colour never pops. */
 .gem__note-light {
   will-change: opacity;
+  transition: fill 0.03s;
 }
 
 /* The stack, back to front (sceneStack.ts's SCENE_SLOTS): one z-index per slot, so a row switch is a

@@ -60,8 +60,9 @@ const subscribers = new Map<string, RobotSubscribers>();
 const NATURALS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** The pitch class, octave stripped: `C4` → 0, `Bb4` → 10, `B3` → 11, `B#3` → 0, `Cb5` → 11; null when the note does
- *  not parse (it still needs an octave to parse, so a note string's shape is checked as before). */
-function pitchClassOf(note: string): number | null {
+ *  not parse (it still needs an octave to parse, so a note string's shape is checked as before). Also read by the note
+ *  lights' colour (useNoteLights's noteLightColour). */
+export function pitchClassOf(note: string): number | null {
   const match = /^([A-G])([#b]?)(-?\d+)$/.exec(note);
   if (!match) return null;
   const accidental = match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0;

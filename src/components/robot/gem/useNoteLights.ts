@@ -18,6 +18,11 @@
 // note rebuilds the robot's one timeline, `note-lights-${robotId}` in timelineMap's `'world'` scope (it pauses with
 // the world), whose clock runs from now to the later side's rest and writes both levels as it goes.
 //
+// Each light wears its note's colour (§1.15 step 4, amended 2026-12-29, Task 33e): `noteLightColour` lays the twelve
+// pitch classes round the colour wheel in fifths, and the timeline writes a side's colour as its group's `fill` style
+// (the circles inherit it) when the note lands, with its flash; `.gem__note-light`'s fill transition eases the change.
+// At rest a light keeps its last note's colour; before its first note it wears the group's own fill attribute.
+//
 // Under reduced motion it writes 1 on both and does not listen. It calls no engine, schedules nothing and reads no
 // transport (Strict Separation).
 
@@ -27,8 +32,15 @@
 import { useLayoutEffect, type RefObject } from 'react';
 import gsap from 'gsap';
 
-import { NOTE_LIGHT_FALL_SECONDS, NOTE_LIGHT_FLOOR, NOTE_LIGHT_RISE_SECONDS } from '../../../constants';
+import {
+  NOTE_LIGHT_FALL_SECONDS,
+  NOTE_LIGHT_FLOOR,
+  NOTE_LIGHT_LIGHTNESS,
+  NOTE_LIGHT_RISE_SECONDS,
+  NOTE_LIGHT_SATURATION,
+} from '../../../constants';
 import { onRobotNote } from '../../../engine/noteEvents';
+import { pitchClassOf } from '../notes/noteCloudModel';
 import { killTimeline, setTimeline } from '../../../animation/timelineMap';
 import { prefersReducedMotion } from '../../../utils/reducedMotion';
 
@@ -43,18 +55,27 @@ export interface UseNoteLightsOptions {
   enabled: boolean;
 }
 
-/** One note's flash: it starts at `start` seconds (on the lights' own clock) from the level `from`. */
+/** A note told of and not yet landed: when it lands, seconds on the lights' own clock, and its colour (null: the
+ *  colour as it stands). */
+export interface PendingNote {
+  start: number;
+  colour: string | null;
+}
+
+/** One note's flash: it starts at `start` seconds (on the lights' own clock) from the level `from`, in `colour`. */
 export interface LightFlash {
   start: number;
   from: number;
+  colour: string | null;
 }
 
-/** What one light is doing, seconds on the lights' own clock: its level before any flash, the flash under way (if
- *  any), and the start times of its notes told of and not yet landed, in order. */
+/** What one light is doing, seconds on the lights' own clock: its level and colour before any flash (null: never
+ *  given one), the flash under way (if any), and its notes told of and not yet landed, in order. */
 export interface NoteLightState {
   level: number;
+  colour: string | null;
   flash: LightFlash | null;
-  pending: number[];
+  pending: PendingNote[];
 }
 
 type Side = 'left' | 'right';
@@ -71,6 +92,16 @@ const FLASH_SECONDS = NOTE_LIGHT_RISE_SECONDS + NOTE_LIGHT_FALL_SECONDS;
 // ========================================
 // HELPERS
 // ========================================
+/** A note's colour (§1.15 step 4, amended 2026-12-29): its pitch class, the octave stripped, laid round the colour
+ *  wheel in fifths, C at hue 0, G at 30, D at 60 and on round, so one key's notes keep one stretch of the wheel. Null
+ *  for a note that does not parse. Pure. */
+export function noteLightColour(note: string): string | null {
+  const pc = pitchClassOf(note);
+  if (pc === null) return null;
+  const hue = ((pc * 7) % 12) * 30;
+  return `hsl(${hue}, ${NOTE_LIGHT_SATURATION}%, ${NOTE_LIGHT_LIGHTNESS}%)`;
+}
+
 const sineOut = (p: number) => Math.sin((p * Math.PI) / 2);
 const sineInOut = (p: number) => -(Math.cos(Math.PI * p) - 1) / 2;
 
@@ -83,12 +114,14 @@ function flashAt({ start, from }: LightFlash, t: number): number {
   return NOTE_LIGHT_FLOOR;
 }
 
-/** The flash under way at `t`: the last note landed by then, each taking over from the level the one before left. */
+/** The flash under way at `t`: the last note landed by then, each taking over from the level and colour the one
+ *  before left (a note with no colour keeps the colour as it stands). */
 function flashBy(state: NoteLightState, t: number): LightFlash | null {
   let flash = state.flash;
-  for (const start of state.pending) {
+  for (const { start, colour } of state.pending) {
     if (start > t) break;
-    flash = { start, from: flash ? flashAt(flash, start) : state.level };
+    const before = flash ? flash.colour : state.colour;
+    flash = { start, from: flash ? flashAt(flash, start) : state.level, colour: colour ?? before };
   }
   return flash;
 }
@@ -99,21 +132,29 @@ export function flashLevelAt(state: NoteLightState, t: number): number {
   return flash ? flashAt(flash, t) : state.level;
 }
 
+/** A light's colour at `t` seconds on the lights' clock: its last landed note's, null before any. Pure. */
+function flashColourAt(state: NoteLightState, t: number): string | null {
+  const flash = flashBy(state, t);
+  return flash ? flash.colour : state.colour;
+}
+
 /** The same light seen from `t`: its clock restarted there, the notes landed by then folded into the flash. */
 function rebase(state: NoteLightState, t: number): NoteLightState {
   const flash = flashBy(state, t);
   const level = flash ? flashAt(flash, t) : state.level;
+  const colour = flash ? flash.colour : state.colour;
   const live = flash && t < flash.start + FLASH_SECONDS;
   return {
     level,
-    flash: live ? { start: flash.start - t, from: flash.from } : null,
-    pending: state.pending.filter((s) => s > t).map((s) => s - t),
+    colour,
+    flash: live ? { start: flash.start - t, from: flash.from, colour: flash.colour } : null,
+    pending: state.pending.filter((p) => p.start > t).map((p) => ({ start: p.start - t, colour: p.colour })),
   };
 }
 
 /** When a light comes to rest: its last flash's end. */
 function restsAt(state: NoteLightState): number {
-  const last = state.pending.length ? state.pending[state.pending.length - 1] : state.flash?.start;
+  const last = state.pending.length ? state.pending[state.pending.length - 1].start : state.flash?.start;
   return last === undefined ? 0 : last + FLASH_SECONDS;
 }
 
@@ -125,22 +166,29 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
     if (!enabled) return;
     if (!root.current) return;
     // Each side's group, found once and found again when the one held has left the document (a re-render that redrew
-    // the Top's lights); with it, what was last written on it, so a redrawn group is written even at the same level.
-    const held: Record<Side, { el: SVGGElement | null; value: string }> = {
-      left: { el: null, value: '' },
-      right: { el: null, value: '' },
+    // the Top's lights); with it, what was last written on it, so a redrawn group is written even at the same level and
+    // colour. A null colour writes none: the group keeps its own fill attribute.
+    const held: Record<Side, { el: SVGGElement | null; value: string; fill: string | null }> = {
+      left: { el: null, value: '', fill: null },
+      right: { el: null, value: '', fill: null },
     };
-    const write = (side: Side, level: number) => {
+    const write = (side: Side, level: number, colour: string | null = null) => {
       const slot = held[side];
       if (!slot.el?.isConnected) {
         slot.el = root.current?.querySelector<SVGGElement>(`g.gem__note-light[${NOTE_LIGHT_ATTR}="${side}"]`) ?? null;
         slot.value = '';
+        slot.fill = null;
         if (!slot.el) return;
       }
       const value = String(level);
-      if (value === slot.value) return;
-      slot.value = value;
-      slot.el.style.opacity = value;
+      if (value !== slot.value) {
+        slot.value = value;
+        slot.el.style.opacity = value;
+      }
+      if (colour !== null && colour !== slot.fill) {
+        slot.fill = colour;
+        slot.el.style.fill = colour;
+      }
     };
     if (prefersReducedMotion()) {
       write('left', 1);
@@ -148,14 +196,14 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
       return;
     }
     const key = `note-lights-${robotId}`;
-    const rest = (): NoteLightState => ({ level: NOTE_LIGHT_FLOOR, flash: null, pending: [] });
+    const rest = (): NoteLightState => ({ level: NOTE_LIGHT_FLOOR, colour: null, flash: null, pending: [] });
     let lights: Record<Side, NoteLightState> = { left: rest(), right: rest() };
     let turn: Side = 'left';
     let timeline: gsap.core.Timeline | null = null;
     write('left', NOTE_LIGHT_FLOOR);
     write('right', NOTE_LIGHT_FLOOR);
 
-    const unsubscribe = onRobotNote(robotId, ({ lead }) => {
+    const unsubscribe = onRobotNote(robotId, ({ lead, note }) => {
       // Where both lights stand now, on a clock restarted here; then the new note joins its light's notes to land.
       const now = timeline ? timeline.time() : 0;
       const side = turn;
@@ -163,7 +211,8 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
       const left = rebase(lights.left, now);
       const right = rebase(lights.right, now);
       const mine = side === 'left' ? left : right;
-      const withNote: NoteLightState = { ...mine, pending: [...mine.pending, Math.max(0, lead)].sort((a, b) => a - b) };
+      const landing: PendingNote = { start: Math.max(0, lead), colour: noteLightColour(note) };
+      const withNote: NoteLightState = { ...mine, pending: [...mine.pending, landing].sort((a, b) => a.start - b.start) };
       const next: Record<Side, NoteLightState> =
         side === 'left' ? { left: withNote, right } : { left, right: withNote };
       lights = next;
@@ -175,8 +224,8 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
         duration: end,
         ease: 'none',
         onUpdate: () => {
-          write('left', flashLevelAt(next.left, clock.t));
-          write('right', flashLevelAt(next.right, clock.t));
+          write('left', flashLevelAt(next.left, clock.t), flashColourAt(next.left, clock.t));
+          write('right', flashLevelAt(next.right, clock.t), flashColourAt(next.right, clock.t));
         },
       });
       timeline = tl;

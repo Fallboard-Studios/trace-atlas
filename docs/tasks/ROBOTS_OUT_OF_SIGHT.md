@@ -5176,7 +5176,7 @@ being played, and make the light twice as large." Nothing in the app gave a note
 by fifths (the twelve pitch classes round the wheel in fifths, so one key's notes keep one stretch of it). Spec §1.15
 step 4 amended. Gate 3 looks at it with the rest.
 
-- [ ] **Task 33e: `useNoteLights.ts`, `RobotGem.tsx` — each light in its note's colour, twice the size**
+- [x] **Task 33e: `useNoteLights.ts`, `RobotGem.tsx` — each light in its note's colour, twice the size**
 
   **Description:** A pure `noteLightColour(note)` (in `useNoteLights.ts`): the pitch class (`pitchClassOf`, exported
   from `noteCloudModel.ts`, the one parser) laid round the wheel in fifths, hue (pc × 7 mod 12) × 30, as
@@ -5188,11 +5188,11 @@ step 4 amended. Gate 3 looks at it with the rest.
   `.gem__note-light` in `OceanScene.css` gains `transition: fill 0.03s` (`NOTE_LIGHT_RISE_SECONDS`).
 
   **Acceptance criteria:**
-  - [ ] C, G, D, F sit at hues 0, 30, 60, 330; C♯ and D♭ are one colour; the octave changes nothing; `X9` is null.
-  - [ ] A note's light takes its colour when the note lands, not when told of; the other light's colour is untouched.
-  - [ ] At rest a light keeps its last note's colour; an unreadable note leaves the colour as it stands.
-  - [ ] Before any note the inner groups write no fill; under reduced motion none is written.
-  - [ ] A power body's note-light circles carry no fill and are twice the plain radii; the group's fill attribute is
+  - [x] C, G, D, F sit at hues 0, 30, 60, 330; C♯ and D♭ are one colour; the octave changes nothing; `X9` is null.
+  - [x] A note's light takes its colour when the note lands, not when told of; the other light's colour is untouched.
+  - [x] At rest a light keeps its last note's colour; an unreadable note leaves the colour as it stands.
+  - [x] Before any note the inner groups write no fill; under reduced motion none is written.
+  - [x] A power body's note-light circles carry no fill and are twice the plain radii; the group's fill attribute is
         the palette's light; a body without power draws its lights as before.
 
   **Mutants:** the fifths step 7 → 1; the colour written when told of (at the note's arrival, not its lead); the
@@ -5212,6 +5212,18 @@ step 4 amended. Gate 3 looks at it with the rest.
 
   **Estimated scope:** S
 
+  **Done (2026-12-29):** As described. The hook's state carries a colour beside each level (`PendingNote`,
+  `LightFlash.colour`, `NoteLightState.colour`), folded through `flashBy` and `rebase` as the level is; a note with
+  no colour keeps the one before. New cases: four on `noteLightColour`, five in the hook (no colour before a note, the
+  colour at landing and not before, taking turns, kept at rest and past an unreadable note, none under reduced motion;
+  the first and last pass on the code before, as guards), one in `RobotGem.test.tsx`. Mutants: fifths step 7 → 1 (1
+  failed), the colour written when told of (1 failed), the scale dropped (1 failed); put back. Ran: the Verification
+  files, 281 passed; `src/components/robot` and `worldView`, 1,240 passed; `build:types` clean; lint clean. Reviewer
+  APPROVE, nits left: a redrawn group at rest shows the palette light until the next note (as its level already
+  does); dropping `?? before` is untested outside a redraw mid-flash; ROBOT_DESIGN.md and CLAUDE.md's Visual Mapping
+  guardrail do not name the note lights yet (Tasks 35 and 37); a colour change repaints the light's layer, where a
+  flash was compositor-only, and the halo is now 4× the area: Gate 3 watches its cost.
+
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
 and 160 BPM, on desktop and on a portrait phone, and judges:
@@ -5222,7 +5234,8 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
 - the slide out: in view when first heard; nothing pops;
 - the words read as placeholders, not as a station;
 - the note lights (Task 33e): each in its note's colour, by fifths, twice the size; `NOTE_LIGHT_SCALE`,
-  `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS` are tuned here.
+  `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS` are tuned here. Claude runs `npm run perf:trace` at 160 BPM
+  beside the look (a colour change repaints the light's layer, where Task 27i's flash was compositor-only).
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.

@@ -15,9 +15,15 @@ vi.unmock('gsap');
 // One GSAP, as in the built app (the real-GSAP useGSAP recipe).
 gsap.registerPlugin(useGSAP);
 
-import { useNoteLights, NOTE_LIGHT_ATTR } from './useNoteLights';
+import { useNoteLights, noteLightColour, NOTE_LIGHT_ATTR } from './useNoteLights';
 import { POWER_GLOW_VAR } from './usePowerMotion';
-import { NOTE_LIGHT_FALL_SECONDS, NOTE_LIGHT_FLOOR, NOTE_LIGHT_RISE_SECONDS } from '../../../constants';
+import {
+  NOTE_LIGHT_FALL_SECONDS,
+  NOTE_LIGHT_FLOOR,
+  NOTE_LIGHT_LIGHTNESS,
+  NOTE_LIGHT_RISE_SECONDS,
+  NOTE_LIGHT_SATURATION,
+} from '../../../constants';
 import {
   getTimeline,
   getTimelineScope,
@@ -89,8 +95,18 @@ function lightsTo(seconds: number): void {
   });
 }
 
-function note(lead: number, robotId = 'r1'): void {
-  act(() => emitRobotNote(robotId, { lead, duration: 0.2, at: 1, note: 'C4' }));
+function note(lead: number, robotId = 'r1', pitch = 'C4'): void {
+  act(() => emitRobotNote(robotId, { lead, duration: 0.2, at: 1, note: pitch }));
+}
+
+/** The fill written on a side's group, '' when nothing has been. */
+const fill = (container: HTMLElement, side: Side) => group(container, side).style.getPropertyValue('fill');
+
+/** A colour as the style keeps it once written (the DOM may normalise it). */
+function styled(colour: string): string {
+  const el = document.createElement('div');
+  el.style.setProperty('fill', colour);
+  return el.style.getPropertyValue('fill');
 }
 
 const reduceMotion = () =>
@@ -312,6 +328,52 @@ describe('useNoteLights — the two lights flash with the robot’s own notes, t
     expect([...timelineMap.keys()].filter((k) => k.startsWith('note-lights-'))).toEqual([]);
   });
 
+  // ---- The note's colour (spec §1.15 step 4, amended 2026-12-29, Task 33e) ----
+  it('before any note neither light is given a colour', () => {
+    const { container } = render(<Harness />);
+    expect(fill(container, 'left')).toBe('');
+    expect(fill(container, 'right')).toBe('');
+  });
+
+  it('a note’s light takes the note’s colour when the note lands, not when told of, and the other light is untouched', () => {
+    const { container } = render(<Harness />);
+    note(0.2, 'r1', 'G4'); // left
+    lightsTo(0.1);
+    expect(fill(container, 'left')).toBe('');
+    lightsTo(0.2 + RISE / 2);
+    expect(fill(container, 'left')).toBe(styled(noteLightColour('G4')!));
+    expect(fill(container, 'right')).toBe('');
+  });
+
+  it('notes taking turns each colour their own light', () => {
+    const { container } = render(<Harness />);
+    note(0.1, 'r1', 'D3'); // left
+    note(0.2, 'r1', 'F5'); // right
+    lightsTo(0.2 + RISE);
+    expect(fill(container, 'left')).toBe(styled(noteLightColour('D3')!));
+    expect(fill(container, 'right')).toBe(styled(noteLightColour('F5')!));
+  });
+
+  it('a light at rest keeps its last note’s colour; an unreadable note leaves the colour as it stands', () => {
+    const { container } = render(<Harness />);
+    note(0.1, 'r1', 'A4'); // left
+    note(0.1, 'r1', 'E4'); // right
+    lightsTo(0.1 + RISE + FALL + 0.05);
+    expect(fill(container, 'left')).toBe(styled(noteLightColour('A4')!));
+    note(0.05, 'r1', 'X9'); // left, unreadable
+    lightsTo(0.05 + RISE + FALL);
+    expect(light(container, 'left')).toBeCloseTo(FLOOR, 5);
+    expect(fill(container, 'left')).toBe(styled(noteLightColour('A4')!));
+  });
+
+  it('under reduced motion no colour is written', () => {
+    reduceMotion();
+    const { container } = render(<Harness />);
+    note(0.1, 'r1', 'G4');
+    expect(fill(container, 'left')).toBe('');
+    expect(fill(container, 'right')).toBe('');
+  });
+
   it('the world’s power-off pause holds both levels where they stand', () => {
     const { container } = render(<Harness />);
     note(0.1);
@@ -332,5 +394,31 @@ describe('useNoteLights — the two lights flash with the robot’s own notes, t
     expect(getTimeline(KEY)?.paused()).toBe(true);
     expect(light(container, 'left')).toBe(held.left);
     expect(light(container, 'right')).toBe(held.right);
+  });
+});
+
+describe('noteLightColour — the pitch classes round the colour wheel in fifths (§1.15 step 4, amended 2026-12-29)', () => {
+  const hsl = (hue: number) => `hsl(${hue}, ${NOTE_LIGHT_SATURATION}%, ${NOTE_LIGHT_LIGHTNESS}%)`;
+
+  it('C, G, D and F sit at hues 0, 30, 60 and 330: one step round the wheel a fifth', () => {
+    expect(noteLightColour('C4')).toBe(hsl(0));
+    expect(noteLightColour('G4')).toBe(hsl(30));
+    expect(noteLightColour('D4')).toBe(hsl(60));
+    expect(noteLightColour('F4')).toBe(hsl(330));
+  });
+
+  it('every pitch class has its own hue, twelve in all', () => {
+    const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    expect(new Set(names.map((n) => noteLightColour(`${n}4`))).size).toBe(12);
+  });
+
+  it('a sharp and its flat are one colour, and the octave changes nothing', () => {
+    expect(noteLightColour('C#4')).toBe(noteLightColour('Db4'));
+    expect(noteLightColour('A2')).toBe(noteLightColour('A6'));
+  });
+
+  it('a note it cannot read has no colour', () => {
+    expect(noteLightColour('X9')).toBeNull();
+    expect(noteLightColour('')).toBeNull();
   });
 });

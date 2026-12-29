@@ -732,6 +732,13 @@ export const NOTE_LIGHT_FLOOR = 0.5;
 export const NOTE_LIGHT_RISE_SECONDS = 0.03;
 export const NOTE_LIGHT_FALL_SECONDS = 0.15;
 
+/** The note lights' colour and size (§1.15 step 4, amended 2026-12-29): each light wears its note's colour, the pitch
+ *  classes laid round the colour wheel in fifths at this saturation and lightness (percent), and on the world body the
+ *  two lights are drawn this many times the size of a card's or the avatar's, halo and core both. Tuned at Gate 3. */
+export const NOTE_LIGHT_SCALE = 2;
+export const NOTE_LIGHT_SATURATION = 100;
+export const NOTE_LIGHT_LIGHTNESS = 70;
+
 /** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
  *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
  *  leaving together leaves one by one. Tuned at Gate 1. */
