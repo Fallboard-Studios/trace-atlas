@@ -4838,7 +4838,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   command plus the workLoop and RobotScreen tests, 58 files, 2,269 passed; `build:types` clean; `npm run lint` 0
   errors, the 4 known warnings. The Look (world, avatar and card at rest; a selected robot's glow) waits for Crawford.
 
-- [ ] **Task 31: `idle-paint.mjs` — the perf harness drops the stations**
+- [x] **Task 31: `idle-paint.mjs` — the perf harness drops the stations**
 
   **Description:** `scripts/perf/idle-paint.mjs` loses its `no-stations` variant and the station counts and layer
   selectors in its stack line (the three station groups no longer exist).
@@ -4847,8 +4847,8 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `docs/PERFORMANCE.md` runs it) that completes and prints its stack line with no station count.
 
   **Acceptance criteria:**
-  - [ ] The harness names no station (spec §1.9).
-  - [ ] The idle-paint run completes on the new build.
+  - [x] The harness names no station (spec §1.9).
+  - [x] The idle-paint run completes on the new build.
 
   **Verification:** One idle-paint run, its stack line copied into the commit message.
 
@@ -4857,6 +4857,14 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   **Files:** `scripts/perf/idle-paint.mjs`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-28):** `idle-paint.mjs` loses the `no-stations` ablation, the station count and the L4, L3 and
+  front station-layer counts; the stack line keeps the two robot rows and the visible count. `scene-markup-lib.mjs`'s
+  slot list had already lost `'stations'` (Task 28). Ran: `npm run build`, `vite preview` on :4173, then
+  `npm run perf:idle -- --only stock` (the idle harness; `npm run perf` is the tile-switch profiler), exit 0:
+  "Robots stack: elements front row 1033; back row 220 (2 robots); 12 robots visible". `build:types` clean;
+  `npm run lint` 0 errors, the 4 known warnings. Left: `docs/PERFORMANCE.md`'s station columns (Task 36) and
+  ANIMATION_SYSTEM's and BUILDING_DESIGN's station layers (Task 35).
 
 - [ ] **Task 32: comments and names that still speak of a station**
 

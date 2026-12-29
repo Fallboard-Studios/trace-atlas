@@ -101,8 +101,6 @@ const ABLATIONS = [
   { name: 'no-rocker-pulse', css: '.rocker-light { animation: none !important; }' },
   { name: 'no-bubbles', css: `${BUBBLES} { display: none !important; }` },
   { name: 'no-robots', css: `${ROBOTS} { display: none !important; }` },
-  // Phase 43 J2: the charging stations' three fragments, interleaved with the robots (L4 · L3 · robots · front).
-  { name: 'no-stations', css: '#station-l4-layer, #station-l3-layer, #station-front-layer { display: none !important; }' },
   { name: 'no-factories', css: '#factory-background-layer, #factory-midground-layer, #factory-foreground-layer { display: none !important; }' },
   { name: 'no-scene', css: '.ocean-scene { display: none !important; }' },
   // Combined: nothing moves inside the scene (robots and bubbles hidden) but the per-second lighting fills still transition.
@@ -418,17 +416,15 @@ async function run(cdp) {
     return [name, nodes.length ? [...nodes].reduce((n, el) => n + el.querySelectorAll('*').length, 0) : 'absent'];
   })))()`);
   console.log(`Scene layers (elements): ${SCENE_SLOT_NAMES.map((name) => `${name} ${perLayer[name]}`).join(', ')}`);
-  // Phase 43 J2 gate: element counts in the robots' stack (stations included). The robot rows are read through scene-markup-lib.mjs:
+  // Phase 43 J2 gate: element counts in the robots' stack. The robot rows are read through scene-markup-lib.mjs:
   // before J4 only the front row exists (the back row reads 0), and since Phase 53 Task 13 a row is its robots' movers, not a group.
-  // Since Task 11 the three station groups are static: L4 closes the back sheet, L3 is the stations sheet, the front fragment opens the front sheet.
   const stack = await evaluate(`(() => {
     const n = (s) => document.querySelectorAll(s).length;
     const shown = [...document.querySelectorAll(${JSON.stringify(ROBOT_GROUPS)})].filter((e) => getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none').length;
-    return { stations: new Set([...document.querySelectorAll('[data-station-id]')].map((e) => e.dataset.stationId)).size,
-      l4: n('#station-l4-layer *'), l3: n('#station-l3-layer *'), frontRow: n(${JSON.stringify(FRONT_ROBOT_ELEMENTS)}), backRow: n(${JSON.stringify(BACK_ROBOT_ELEMENTS)}),
-      backRobots: n(${JSON.stringify(BACK_ROBOT_GROUPS)}), front: n('#station-front-layer *'), shown };
+    return { frontRow: n(${JSON.stringify(FRONT_ROBOT_ELEMENTS)}), backRow: n(${JSON.stringify(BACK_ROBOT_ELEMENTS)}),
+      backRobots: n(${JSON.stringify(BACK_ROBOT_GROUPS)}), shown };
   })()`);
-  console.log(`Robots stack: ${stack.stations} stations; elements L4 ${stack.l4}, L3 ${stack.l3}, front row ${stack.frontRow}, front ${stack.front}; back row ${stack.backRow} (${stack.backRobots} robots); ${stack.shown} robots visible`);
+  console.log(`Robots stack: elements front row ${stack.frontRow}; back row ${stack.backRow} (${stack.backRobots} robots); ${stack.shown} robots visible`);
   const stageScale = await evaluate(`(() => { const s = document.querySelector('.ocean-scene__stage'); return s ? new DOMMatrix(getComputedStyle(s).transform).a : 1; })()`);
   const expectDimmed = parseExpectDimmed(opts['expect-dimmed']);
   const worldBefore = dimmedReading(await evaluate(DIMMED_PROBE));
