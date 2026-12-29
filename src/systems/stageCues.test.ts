@@ -106,6 +106,13 @@ const pauseOf = (id: string, measure: number): number =>
 const wayOf = (id: string, measure: number, localeId = DEFAULT_LOCALE_ID): boolean =>
   Alea(`${localeId}:leave-way:${id}:${measure}`)() < LEAVE_OTHER_WAY_ODDS;
 
+/** A going home's band spot draw (spec §1.17 step 1): `along` then `depth`, from a key of its own. */
+const toOf = (id: string, measure: number, localeId = DEFAULT_LOCALE_ID) => {
+  const draw = Alea(`${localeId}:leave-to:${id}:${measure}`);
+  const along = draw();
+  return { along, depth: draw() };
+};
+
 /** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key;
  *  and its stop-off's `to` (spec §1.16 step 1), `x` then `y`, from a key of its own. */
 const spreadOf = (id: string, hold: number, localeId = DEFAULT_LOCALE_ID) => {
@@ -430,7 +437,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     const time = tickIn(12, 1);
     expect(heard).toHaveBeenCalledWith(time);
     expect(goHome).toHaveBeenCalledTimes(1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it('seen a tick late, the seconds are a tick less: at least 0', () => {
@@ -438,7 +445,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(12, 2);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it('with a longer lead, a tick late still waits out the rest of it', () => {
@@ -457,14 +464,14 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it('first seen bars after its hold, its pause is still its hold\'s', () => {
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(15, 6);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it.each([
@@ -476,7 +483,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1', { dockingHoldUntilMeasure: undefined })]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(measure, step);
-    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure), wayOf('r1', measure));
+    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure), wayOf('r1', measure), toOf('r1', measure));
   });
 
   it('the pause is each robot\'s own, under GO_HOME_PAUSE_MAX_SECONDS', () => {
@@ -571,7 +578,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     tickIn(12, 16);
     update('r1', { docking: DockingState.Docked }); // the landing keeps the hold (Task 24j1)
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13), wayOf('r1', 13));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13), wayOf('r1', 13), toOf('r1', 13));
   });
 
   it('a soloed robot is sent the same: going home is the picture\'s', () => {

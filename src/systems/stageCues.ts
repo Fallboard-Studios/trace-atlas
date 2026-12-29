@@ -120,13 +120,17 @@ function onTick(localeId: string, time: number): void {
       }
     }
     // Going home (spec §1.13 step 3). A Docked robot keeps its hold, the bar line it was due to dock on (Task 24j1): the
-    // seconds until it is heard, 0 for a robot first seen later, and the pause its bar line draws. As heard: the tick runs a lead
+    // seconds until it is heard, 0 for a robot first seen later, and the pause, the other way and the band spot (§1.14
+    // step 4, §1.17 step 1) its bar line draws. As heard: the tick runs a lead
     // ahead of its audio, so the robot waits for its last note to leave the speakers. One with no hold (built by hand,
     // or placed Docked and shown) is timed from the bar line this tick's measure began on, so it is never left in view.
     if (robot.docking === DockingState.Docked && robot.activity !== 'offstage' && !goingHome(robot.id)) {
       const barLine = hold ?? at.measure;
       const seconds = Math.max(0, (barLine * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
-      goHome(robot.id, seconds, goHomePause(localeId, robot.id, barLine), leavesOtherWay(localeId, robot.id, barLine));
+      goHome(
+        robot.id, seconds, goHomePause(localeId, robot.id, barLine), leavesOtherWay(localeId, robot.id, barLine),
+        leaveTo(localeId, robot.id, barLine),
+      );
     }
     // The slide out (spec §1.5 step 3, §1.6): an Undocking robot still 'offstage', or still in view going home (called
     // back, §1.13 step 6), is told the seconds until its entrance, the hold's bar line, is heard. Seen on the Undocking

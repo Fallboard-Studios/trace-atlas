@@ -74,8 +74,9 @@ import Alea from 'alea';
 import { siteCooldown } from './siteChoice';
 import { eligibleWorkSites, layerOf, parkOf, rowOfRobot, rowScale, type RobotLayer, type WorkSite } from './workSites';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
-import { getRowCover, type HideSpot, type RowCover } from './cover';
+import { getRowCover, nearestExit, type HideSpot, type RowCover } from './cover';
 import {
+  bandSpot,
   bodyScaleOf,
   chooseSite,
   chooseSlideOut,
@@ -88,6 +89,7 @@ import {
   type Found,
   type Ground,
   type HeldSpot,
+  type LeaveTo,
   type SiteSlot,
 } from './siteAndSpot';
 import { createSwimTimeline } from '../animation/swimAnimation';
@@ -183,12 +185,14 @@ interface LoopRun {
 
 /** A robot going home: when, on the loop's clock, its hold's bar line is heard, and its own pause after that; whether
  *  its power-down has begun (`dark`), which a call back reads: before it, the robot is still lit (spec §1.13 step 6);
- *  and whether its swim off searches the other way (`otherWay`, the cue's draw, spec §1.14 step 4). */
+ *  whether its swim off searches the other way (`otherWay`, the cue's draw, spec §1.14 step 4); and its band spot draw
+ *  (`to`, the cue's, spec §1.17), which an edge leave swims by; none for adopt's going home at once. */
 interface Homeward {
   at: number;
   pause: number;
   dark: boolean;
   otherWay: boolean;
+  to?: LeaveTo;
 }
 
 // ========================================
@@ -806,16 +810,28 @@ function powerDown(loop: LoopRun, robotId: string): void {
 
 /** The swim off: findHideSpot in its own row from where its body is, the others' spots taken, the other way if its
  *  going home says so; the spot held; 'leaving', and one swim straight to `hidden`, no stop at `short` and no row
- *  switch. Its end is endHome. */
+ *  switch. The edge with the cue's band spot draw (spec §1.17 step 4): a swim to its band spot, then on to the
+ *  nearest of the left, right and top edges from there, with no stop between. Its end is endHome. */
 function swimOff(loop: LoopRun, robotId: string): void {
   killTimeline(`home-${robotId}`);
   const current = robotOf(loop, robotId);
   if (!current) return;
   const robot = settle(loop, current);
   const row = rowOfRobot(robot);
-  const found = searchFrom(groundOf(loop), robot, loop.homeward.get(robotId)?.otherWay ?? false);
+  const home = loop.homeward.get(robotId);
+  const found = searchFrom(groundOf(loop), robot, home?.otherWay ?? false);
   hold(loop, robotId, found, row);
   write(loop, robotId, { activity: 'leaving' });
+  if (found.spot.kind === 'edge' && home?.to) {
+    const band = bandSpot(robot, row, loop.sites.values(), home.to);
+    swimTo(loop, robot, band, rowScale(row), () => {
+      const there = robotOf(loop, robotId);
+      if (!there) return;
+      const out = nearestExit(found.box, band);
+      swimTo(loop, there, out, rowScale(row), () => endHome(loop, robotId, out));
+    });
+    return;
+  }
   const { hidden } = found.spot;
   swimTo(loop, robot, hidden, rowScale(row), () => endHome(loop, robotId, hidden));
 }
@@ -1064,16 +1080,17 @@ export function next(robotId: string): void {
  * no cooldown. It waits, lit and 'powering-down', until the later of `seconds` and its job's end, then `pause` more;
  * powers down over POWER_DOWN_SECONDS (the body's power handle); then swims off, 'leaving', straight to its spot's
  * `hidden` in its own row, the spot held until 'offstage'; with `otherWay` (the cue's draw, spec §1.14 step 4), the
- * nearest cover the other way when there is one. The loop reads no transport and draws nothing: the music's time and
- * the draw reach it only through `seconds` and `otherWay`. A no-op unless the loop is running and the robot is one of
- * its locale's, Docked, not 'offstage' and not already going home.
+ * nearest cover the other way when there is one; with `to` (the cue's band spot draw, spec §1.17) and the edge chosen,
+ * by its band spot and out past the edge nearest it. The loop reads no transport and draws nothing: the music's time
+ * and the draws reach it only through `seconds`, `otherWay` and `to`. A no-op unless the loop is running and the robot
+ * is one of its locale's, Docked, not 'offstage' and not already going home.
  */
-export function goHome(robotId: string, seconds: number, pause: number, otherWay = false): void {
+export function goHome(robotId: string, seconds: number, pause: number, otherWay = false, to?: LeaveTo): void {
   const loop = run;
   if (!loop) return;
   const robot = robotOf(loop, robotId);
   if (!robot || robot.docking !== DockingState.Docked || robot.activity === 'offstage' || loop.homeward.has(robotId)) return;
-  const home: Homeward = { at: loop.now() + seconds, pause, dark: false, otherWay };
+  const home: Homeward = { at: loop.now() + seconds, pause, dark: false, otherWay, to };
   loop.homeward.set(robotId, home);
   loop.spots.delete(robotId); // a slide out's spot, if it held one, is not where it goes: it searches when it swims off
   if (robot.activity === 'working' && getTimeline(`work-${robotId}`)) return; // the job's end calls next(): the pause

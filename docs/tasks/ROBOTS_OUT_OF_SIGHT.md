@@ -4629,7 +4629,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `cover.test.ts`, `workLoop.test.ts`, `lifecycleSim.test.ts`, 493 passed, 1 skipped; `build:types` clean; lint on the
   touched files clean.
 
-- [ ] **Task 27p: `workLoop.ts`, `stageCues.ts` — the edge's leave swims by its band spot**
+- [x] **Task 27p: `workLoop.ts`, `stageCues.ts` — the edge's leave swims by its band spot**
 
   **Description:** Spec §1.17 steps 1 and 4. `goHome` takes a fifth argument, `to`, kept on `Homeward`; the cue passes
   `leaveTo`. `swimOff`: when the search gives the edge and there is a `to`, swim to `bandSpot`, then to
@@ -4644,8 +4644,8 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   - `src/systems/stageCues.test.ts`: the cue's `goHome` call carries `leaveTo`'s draw.
 
   **Acceptance criteria:**
-  - [ ] Every edge leave with a `to` passes through its band spot.
-  - [ ] The pause, power-down and cover's leaves are unchanged.
+  - [x] Every edge leave with a `to` passes through its band spot.
+  - [x] The pause, power-down and cover's leaves are unchanged.
 
   **Mutants:** the band spot swum to on a cover leave too; the second swim aimed at the search's edge `hidden` in place
   of `nearestExit`'s; the cue's `to` left off.

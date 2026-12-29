@@ -30,13 +30,13 @@ import {
   goingHome,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
-import { slideRest, stopOff } from './siteAndSpot';
+import { bandSpot, slideRest, stopOff, type LeaveTo } from './siteAndSpot';
 import { placeDistrict } from './districts';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
 import { getStations } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
-import { findHideSpot, getRowCover } from './cover';
+import { findHideSpot, getRowCover, nearestExit } from './cover';
 import {
   getTimeline, getTimelineScope, killAllTimelines, timelineMap,
 } from '../animation/timelineMap';
@@ -3613,6 +3613,101 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
       expect(getHeldSpot('r1')).toEqual(nearest);
       finish('swim-r1');
       expect(get('r1').position).toEqual(nearest.hidden);
+    });
+  });
+
+  // Roadmap 107 Task 27p (spec §1.17 step 4): a robot whose search gives the edge, with the cue's `to`, swims to its band
+  // spot and then out past the edge nearest that spot (nearestExit), both 'leaving'; cover, and the edge with no `to`,
+  // as before.
+  describe("the edge's band spot (roadmap 107 Task 27p, spec §1.17 step 4)", () => {
+    const expectAt = (p: Vec2, q: Vec2) => {
+      expect(p.x).toBeCloseTo(q.x, 2);
+      expect(p.y).toBeCloseTo(q.y, 2);
+    };
+    /** The band spot the loop works out for r1 in the front row: its sites are SITES (backHosts off). */
+    const bandOf = (to: LeaveTo) => bandSpot(get('r1'), 'foreground', SITES.map((s) => s.site), to);
+    /** Near the band's start: the left strip, low down, so the way out is the left. */
+    const LEFT = { along: 0.05, depth: 0.5 };
+    /** The band's middle: the top strip's middle, so the way out is the top. */
+    const TOP = { along: 0.5, depth: 0.5 };
+
+    it("swims to its band spot, then out past the edge nearest it, 'leaving' throughout, and ends 'offstage' there", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const [{ el }] = world([dockedAt('r1', from)]);
+      const band = bandOf(LEFT);
+      const out = nearestExit(boxIn('foreground'), band);
+      expect(out.x).toBeLessThan(0); // the left
+      expect(distance(band, from)).toBeGreaterThan(1);
+      goHome('r1', 0, 0.25, false, LEFT);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toBeUndefined(); // the edge is never held
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(band, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, band);
+      expect(get('r1').activity).toBe('leaving');
+      expect(isShown(el)).toBe(true);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(out, band) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: out });
+      expect(isHidden(el)).toBe(true);
+      expect(get('r1').layer ?? 'foreground').toBe('foreground');
+    });
+
+    it('a band spot in the top strip leaves by the top, at its own x', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      world([dockedAt('r1', from)]);
+      const band = bandOf(TOP);
+      goHome('r1', 0, 0.25, false, TOP);
+      throughPowerDown('r1');
+      finish('swim-r1');
+      finish('swim-r1');
+      const out = get('r1').position;
+      expect(out.x).toBeCloseTo(band.x, 2);
+      expect(out.y).toBe(-boxIn('foreground').y1);
+      expect(get('r1').activity).toBe('offstage');
+    });
+
+    it('a robot whose search gives cover swims straight to it, its `to` unused', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const expected = spotFor('foreground', from);
+      world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25, false, LEFT);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toEqual(expected);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(expected.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: expected.hidden });
+    });
+
+    it("with no `to`, the edge's hidden straight", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const expected = spotFor('foreground', from);
+      world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(expected.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: expected.hidden });
+    });
+
+    it('called back on the way to its band spot, it stops where it is and goes no further', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const [{ el }] = world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25, false, LEFT);
+      throughPowerDown('r1');
+      getTimeline('swim-r1')!.progress(0.5);
+      const at = xy(el);
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'undocking' });
+      emergeOnBar('r1', 2.6);
+      expect(goingHome('r1')).toBe(false);
+      expect(get('r1').activity).toBe('emerging');
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(distance(xy(el), at)).toBeLessThan(0.01);
     });
   });
 
