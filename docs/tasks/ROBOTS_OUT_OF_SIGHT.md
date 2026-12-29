@@ -4660,6 +4660,18 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
 
   **Estimated scope:** M
 
+  **Done (2026-12-28):** `goHome(robotId, seconds, pause, otherWay, to)`; `Homeward.to` keeps it; adopt's `homeNow`
+  has none. `swimOff`: the search, the hold and `'leaving'` as before; on the edge with a `to`, `swimTo` the band spot
+  (`bandSpot` over the run's sites), then from there `swimTo` `nearestExit(found.box, spot)`, then `endHome` at it.
+  The cue passes `leaveTo(localeId, robot.id, barLine)`. New `workLoop.test.ts` cases: an edge start swims to its band
+  spot (left strip) and then past the left, `'leaving'` and shown between, `'offstage'` and hidden at the end, the edge
+  not held; a top-strip spot leaves by the top at its own x; a cover start with a `to` swims straight to cover; no `to`,
+  the edge straight; called back on the way to the band spot, it stops where it is (the last three passed before the
+  change: they pin what does not move). The cue tests' eight `goHome` assertions carry `toOf`, written out from the key.
+  Mutants: the band spot on a cover leave too (1 failed), the second swim at the search's edge `hidden` (2), the cue's
+  `to` left off (8); each was put back. Ran: `workLoop.test.ts`, `workLoop.integration.test.ts`, `stageCues.test.ts`,
+  `lifecycleSim.test.ts`, 434 passed, 1 skipped; `build:types` clean; lint on the touched files clean.
+
 - [ ] **Task 27q: `lifecycleSim.ts` — the sim leaves by the band spot**
 
   **Description:** Spec §1.17 step 5. The sim's `goHome` takes `leaveTo`'s draw, as the cue does; its `swimOff`, on the
