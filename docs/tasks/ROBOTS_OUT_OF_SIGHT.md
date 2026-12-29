@@ -5169,6 +5169,49 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
 - [x] `/checkpoint-review` of Tasks 25 to 33 in a fresh session. **Done (2026-12-28), at `3c3c0879`
       (`757b5454..3c3c0879`):** APPROVE, nothing required. Phase 10a's tasks come before this checkpoint's other boxes.
 
+### Phase 10b: The note lights in the note's colour (ruled 2026-12-29, spec §1.15 step 4)
+
+Crawford, after Checkpoint C: "the lights that now flash in time - can we have the color of the light match the note
+being played, and make the light twice as large." Nothing in the app gave a note a colour; he ruled the colour wheel
+by fifths (the twelve pitch classes round the wheel in fifths, so one key's notes keep one stretch of it). Spec §1.15
+step 4 amended. Gate 3 looks at it with the rest.
+
+- [ ] **Task 33e: `useNoteLights.ts`, `RobotGem.tsx` — each light in its note's colour, twice the size**
+
+  **Description:** A pure `noteLightColour(note)` (in `useNoteLights.ts`): the pitch class (`pitchClassOf`, exported
+  from `noteCloudModel.ts`, the one parser) laid round the wheel in fifths, hue (pc × 7 mod 12) × 30, as
+  `hsl(hue, NOTE_LIGHT_SATURATION%, NOTE_LIGHT_LIGHTNESS%)`; null for a note it cannot read. The hook carries each
+  pending note's colour with its start, and its timeline writes a side's colour as that inner group's `style.fill`
+  when the note lands (once a change, as the level is written); a light at rest keeps its last colour; a null colour
+  leaves it. On a power body `RobotGem` gives each inner group `fill={palette.light}` (the colour before any note) and
+  its circles no fill, at `NOTE_LIGHT_SCALE` × the halo and core radii; cards and the avatar are as they were.
+  `.gem__note-light` in `OceanScene.css` gains `transition: fill 0.03s` (`NOTE_LIGHT_RISE_SECONDS`).
+
+  **Acceptance criteria:**
+  - [ ] C, G, D, F sit at hues 0, 30, 60, 330; C♯ and D♭ are one colour; the octave changes nothing; `X9` is null.
+  - [ ] A note's light takes its colour when the note lands, not when told of; the other light's colour is untouched.
+  - [ ] At rest a light keeps its last note's colour; an unreadable note leaves the colour as it stands.
+  - [ ] Before any note the inner groups write no fill; under reduced motion none is written.
+  - [ ] A power body's note-light circles carry no fill and are twice the plain radii; the group's fill attribute is
+        the palette's light; a body without power draws its lights as before.
+
+  **Mutants:** the fifths step 7 → 1; the colour written when told of (at the note's arrival, not its lead); the
+  scale dropped on the power body.
+
+  **Verification:** `npx vitest run src/components/robot/gem/useNoteLights.test.tsx src/components/robot/gem/RobotGem.test.tsx src/components/robot/RobotBody.test.tsx src/components/robot/notes`;
+  `npm run build:types`; `npm run lint`.
+
+  **Look (Gate 3):** the lights' colours, the size against the Top, the colour change on fast parts.
+
+  **Dependencies:** none.
+
+  **Files:** `src/components/robot/gem/useNoteLights.ts`, `src/components/robot/gem/useNoteLights.test.tsx`,
+  `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/notes/noteCloudModel.ts`, `src/constants/index.ts`,
+  `src/components/panels/screen/worldView/OceanScene.css`
+
+  **Estimated scope:** S
+
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
 and 160 BPM, on desktop and on a portrait phone, and judges:
@@ -5177,7 +5220,9 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
 - twelve robots leaving at a song's end: a shift ending, not a scramble; robots diving to the bottom third;
 - the edge's share: `EDGE_PREFERENCE` is tuned here;
 - the slide out: in view when first heard; nothing pops;
-- the words read as placeholders, not as a station.
+- the words read as placeholders, not as a station;
+- the note lights (Task 33e): each in its note's colour, by fifths, twice the size; `NOTE_LIGHT_SCALE`,
+  `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS` are tuned here.
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.

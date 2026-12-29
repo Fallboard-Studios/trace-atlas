@@ -681,11 +681,26 @@ the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
    notes the lights rest there. Under reduced motion it writes 1 on both and does not listen. Unmount unsubscribes and
    kills the timeline.
 
+   **The note's colour, and twice the size** (amended 2026-12-29, Crawford after Checkpoint C: "can we have the color
+   of the light match the note being played, and make the light twice as large"; ruled the colour wheel by fifths).
+   Each light takes the colour of the note it flashes for, from the note's pitch class (`noteLightColour`, the octave
+   stripped, a sharp and its flat the same): the twelve pitch classes are laid round the colour wheel in fifths, C at
+   hue 0, G at 30, D at 60, and on round (hue = (pitch class × 7 mod 12) × 30), at `NOTE_LIGHT_SATURATION` and
+   `NOTE_LIGHT_LIGHTNESS`. One key's notes sit together on one stretch of the wheel, so a song keeps a family of
+   colours. The colour changes when the note lands (its `lead`), with the flash's rise, never when it is told of: the
+   hook writes it as the light's inner group's `fill` style, which its two circles inherit (they carry no fill of
+   their own on the world body), and the group eases a change over the rise (`.gem__note-light`'s `fill` transition in
+   `OceanScene.css`, `NOTE_LIGHT_RISE_SECONDS` long), so a colour never pops. At rest a light keeps its last note's
+   colour; before its first note, and under reduced motion (nothing listens), it wears the palette's light colour as
+   before (the group's `fill` attribute). A note whose pitch cannot be read leaves the colour as it stands. On the world
+   body the two lights are drawn `NOTE_LIGHT_SCALE` (2) times the size of the lights on cards and the avatar, halo and
+   core both; those keep their size and colour.
+
 **Boundaries.** The glow's colour and shape are identity (its company's colour or its own, its seeded contour): no
 audio or composition setting reaches them, and no note does (step 4: the glow is steady). The note lights' flash
 follows the robot's own notes only, through the engine's note events, so audio flows to the picture and never back;
 no setting (volume, envelope, a dial) reaches the flash, and the flash never changes the lights' dial, the body's
-geometry or its colour. The flicker is GSAP, in the power handle's timeline, and the flash is GSAP, in its own;
+geometry or its colour; the lights' own colour is the note's (step 4, amended 2026-12-29), and no setting reaches it. The flicker is GSAP, in the power handle's timeline, and the flash is GSAP, in its own;
 neither calls the engine, schedules a note or reads the transport (Strict Separation). Nothing reaches React or the
 store per frame. The selection glow (`--halo` on `Robot.tsx`) is a different thing and stays. The halo waves (Task 30)
 go as planned; the glow is not drawn by them.
@@ -695,16 +710,18 @@ docs task. Proposed, added after the power-down sentence (amended 2026-12-27 for
 is a soft, steady light round the world body's contour, in its company's colour or its own identity colour for a
 freelancer: identity, not audio. It goes out and comes on with the power-down and the power-up, flickering,
 re-colours by a tween, and never changes the body's geometry, colour or dials. The note lights are the fourth overlay:
-in the world, the Top's two lights flash with the robot's own notes, taking turns, fed only by the engine's note
-events, so audio flows to the picture and never back. A flash multiplies the lights' dial and never sets it, and
-rises and fades without a pop." The guardrail's own sentence on the note cloud ("It never changes the body's geometry,
+in the world, the Top's two lights flash with the robot's own notes, taking turns, each in its note's colour (the
+pitch classes round the colour wheel by fifths), fed only by the engine's note events, so audio flows to the picture
+and never back. A flash multiplies the lights' dial and never sets it, and rises, fades and changes colour without a
+pop." (Amended 2026-12-29 for the note's colour.) The guardrail's own sentence on the note cloud ("It never changes the body's geometry,
 colour or dials") stays as written for the cloud. Crawford approves the wording there.
 
 **First cuts, tuned at the glow's look:** `GLOW_BLUR` 3, `GLOW_SPREAD` 1.5 (canvas units), `GLOW_OPACITY` 0.8 (the blur of
 2026-12-27 replaced `GLOW_RADIUS_SHARE` and the strokes' layers, reach and layer opacity), `GLOW_RECOLOUR_SECONDS` 0.6,
 `GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12, `NOTE_LIGHT_FLOOR` 0.5,
 `NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15 (they replace Task 27c's `GLOW_PULSE_FLOOR`,
-`GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`).
+`GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`). Amended 2026-12-29 (step 4's note colour, tuned at Gate 3):
+`NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70.
 
 **The look** (stop, Crawford's eye). In a dense world on desktop at about 40 and 160 BPM: is the glow little, steady
 and in the company's colour; does the flicker read as a light catching and dying, not a strobe; do the body's
