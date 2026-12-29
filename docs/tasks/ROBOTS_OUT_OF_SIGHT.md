@@ -5407,6 +5407,12 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.
 
+**Passed (2026-12-29), at `31a1a58f`:** Crawford: "Gate 3 passed, I'm happy with the look." His answers at this gate
+were two changes, each written and built before the pass: the desk avatar's note cloud in its notes' colours (Task
+33f) and four note lights in ping-pong (Task 33g). No further task asked for. The constants stay as they stand:
+`EDGE_PREFERENCE` 0.5, `NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70,
+`NOTE_LIGHT_COUNT` 4. Next: Phase 11, Task 34.
+
 ### Phase 11: Docs
 
 - [ ] **Task 34: `docs/ROBOT_LIFECYCLE.md` — the activity machine, rewritten**
