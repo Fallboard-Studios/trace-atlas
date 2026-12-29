@@ -4896,7 +4896,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   cues. `audioBudgetSystem.ts` needed nothing. Left as they are: past-tense notes ("went with the stations"), spec
   file names (`PLAY_UNTIL_IN_THE_STATION.md`), absence checks (`station-r1`, `[data-station-id]`), identifiers
   (`ChargingSeen`, `charging`, the `'station-front-1'` test key) and `probe.ts`'s copy (Task 33). Found: nothing calls
-  `gemMidLitFace` now (its comment says so), a cut for Crawford. `build:types` clean; `npm run lint` 0 errors, the 4
+  `gemMidLitFace` now; deleted on Crawford's say-so (2026-12-28), a commit of its own. `build:types` clean; `npm run lint` 0 errors, the 4
   known warnings. Reviewer: APPROVE twice; its nits (a long comment line, the deck camera's let-go wording) fixed.
 
 ### Phase 10: The words
