@@ -5230,25 +5230,35 @@ Crawford, at Gate 3, of the note cloud by the desk avatar: "i think its color co
 instead i'd rather each note to get the color it would get with the new colored lights." Today every bar wears one
 colour (`noteColor`: the company's, else the identity hue's complement), passed to `useNoteCloud` as `color` and read
 when a bar is placed. Each bar takes its own note's colour instead, the one the note lights give it (Task 33e).
+**Ruled the same day:** the old colour goes with it: `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` are
+deleted, and an unreadable note keeps the colour of the bar before it (as a light keeps its colour past one).
 
-- [ ] **Task 33f: `useNoteCloud.ts` — each bar in its note's colour**
+- [ ] **Task 33f: `useNoteCloud.ts` — each bar in its note's colour; `noteColor` deleted**
 
   **Description:** When a bar is placed, `useNoteCloud` sets its `backgroundColor` to `noteLightColour(event.note)`
   (imported from `useNoteLights.ts`: the one colour by fifths, `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS`),
-  so a bar's colour belongs to its note and never changes once placed. A note `noteLightColour` cannot read falls back
-  to the `color` option as today (`noteColor`), so that option and its caller in `RobotBody.tsx` stay. The hot
-  overlay (`NOTE_HOT_COLOR`) is unchanged. `RobotBody.tsx`'s note-cloud comment is reworded to say the bars take
-  their notes' colours.
+  so a bar's colour belongs to its note and never changes once placed. A note `noteLightColour` cannot read (null)
+  takes the colour of the last bar placed; before any readable note it takes `NOTE_HOT_COLOR`, the cloud's own colour,
+  so no new constant. The hook's `color` option and its ref go; `RobotBody.tsx` stops passing it, and its note-cloud
+  comment says the bars take their notes' colours. Deleted: `noteColor` in `noteRows.ts` (with its
+  `hexToHsl`/`hslToString` import if nothing else there uses it), its `noteRows.test.ts` describe block (four cases),
+  `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` in `src/constants/index.ts`. `RobotBody.test.tsx`'s two colour cases (the
+  freelancer complement, the company colour) are rewritten to the note's colour: a freelancer's `C4` and a company
+  member's `C4` both land in `noteLightColour('C4')`. `useNoteCloud.test.tsx`'s `color` harness prop goes; its cases
+  that change `color` to show a placed bar keeps its colour become "a placed bar keeps its note's colour". The hot
+  overlay is unchanged.
 
   **Acceptance criteria:**
   - [ ] A `C4` bar and a `G4` bar placed one after the other wear hue 0 and hue 30 (`noteLightColour`'s strings), in
         the order they were placed.
-  - [ ] A bar's colour is the note's, not the `color` option's, for a robot in a company.
-  - [ ] A note that does not parse (`X9`) gets the `color` option's colour.
-  - [ ] A change to the `color` option never recolours a bar already placed.
+  - [ ] A company member's bar and a freelancer's bar for the same note wear the same colour, the note's.
+  - [ ] A note that does not parse (`X9`) after a `G4` wears the `G4`'s colour; as the first note it wears
+        `NOTE_HOT_COLOR`.
+  - [ ] A placed bar's colour never changes as later notes arrive.
+  - [ ] `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` no longer exist; `useNoteCloud` takes no `color`.
 
-  **Mutants:** the bar given `colorRef.current` again; the fallback dropped (an unreadable note's bar given no
-  colour).
+  **Mutants:** the bar given one fixed colour for every note; the fallback dropped (an unreadable note's bar given no
+  colour); the last colour not carried (an unreadable note after a `G4` given `NOTE_HOT_COLOR`).
 
   **Verification:** `npx vitest run src/components/robot/notes src/components/robot/RobotBody.test.tsx src/components/robot/gem/useNoteLights.test.tsx`;
   `npm run build:types`; `npm run lint`.
@@ -5259,9 +5269,10 @@ when a bar is placed. Each bar takes its own note's colour instead, the one the 
   **Dependencies:** Task 33e.
 
   **Files:** `src/components/robot/notes/useNoteCloud.ts`, `src/components/robot/notes/useNoteCloud.test.tsx`,
-  `src/components/robot/RobotBody.tsx`
+  `src/components/robot/notes/noteRows.ts`, `src/components/robot/notes/noteRows.test.ts`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
 
-  **Estimated scope:** XS
+  **Estimated scope:** S
 
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
@@ -5339,6 +5350,11 @@ looked at again before the docs.
   setting it; and the layer rule, `.gem__note-light { will-change: opacity }` in `OceanScene.css`, with why: on its
   own layer a flash does not re-raster the mover's layer and the blurred glow in it (Tasks 27h and 27i), and unscoped
   it reaches a layer switch's dissolve copy too (Task 27k).
+
+  **Amended 2026-12-29 (Task 33f):** ROBOT_DESIGN's note-cloud colour line (`noteColor`, the company's colour or the
+  complement at `NOTE_COMPLEMENT_S` / `NOTE_COMPLEMENT_L`) is rewritten: each bar wears its note's colour,
+  `noteLightColour`, the note lights' wheel by fifths; an unreadable note keeps the last bar's colour, `NOTE_HOT_COLOR`
+  before any.
 
   **Proof:** Read — human review. No test file.
 
