@@ -4972,7 +4972,7 @@ top uses `nearestEdge`'s box offsets; nothing reads `stationId`; Task 32's non-c
 deleted field and the deleted slot; the halo deletion left no dead import. The measure tick is untouched, the cue tick
 adds one `Alea` a leave and a slide, and the audio path changed in comments only. Security: nothing on this axis.
 
-- [ ] **Task 33a: the stop-off's cost to the first job — measured**
+- [x] **Task 33a: the stop-off's cost to the first job — measured**
 
   **Description:** A measurement, no product change. A scratch harness runs the loop sim as `runReadinessSim` runs it
   (the 121 placed worlds, the shipped cooldown, 20, 110 and 200 BPM, ten minutes) with `trace`, and reads from the
