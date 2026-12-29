@@ -4715,7 +4715,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
 
 ### Phase 9: What goes
 
-- [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
+- [x] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
 
   **Description:** `OceanScene.tsx` drops its three station groups (`#station-l4-layer`, `#station-l3-layer`,
   `#station-front-layer`), the `stations` sheet and its `getStations` memo; `'stations'` leaves `SCENE_SLOTS`, and
@@ -4729,8 +4729,8 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   station drawn, the robots in front of and behind the same buildings as before.
 
   **Acceptance criteria:**
-  - [ ] Nothing of a station is rendered (spec §1.9).
-  - [ ] `OceanScene.clicks.test.tsx` passes (the rendered pointer-events are unchanged for what is left).
+  - [x] Nothing of a station is rendered (spec §1.9).
+  - [x] `OceanScene.clicks.test.tsx` passes (the rendered pointer-events are unchanged for what is left).
 
   **Mutants:** one station group left in a sheet; the slot left in `SCENE_SLOTS` (an empty layer).
 
@@ -4743,6 +4743,16 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `scripts/perf/scene-markup-lib.test.mjs`
 
   **Estimated scope:** M
+
+  **Done (2026-12-28):** `OceanScene.tsx` draws three sheets (`back`, `mid`, `front`): the three station groups, the
+  `stations` sheet, the `getStations` memo and both imports are gone; tint A now closes `back` and tint D opens
+  `front`. `SCENE_SLOTS` and `scene-markup-lib.mjs`'s `SCENE_SLOT_NAMES` are the eight slots; `OceanScene.css` drops
+  the `stations` rule, the slots after it renumbered 5 to 8. Both scene tests drop the `ChargingStation` mock; a new
+  test finds no `[data-station-id]`, no `stations` slot and no station group; the sheet counts read 3, the stack chain
+  loses L4, L3 and the front fragment; the L4/L3 interleave and fragment-placement tests went with what they pinned.
+  Mutants: a station front group left in `front` (2 failed), `'stations'` left in `SCENE_SLOTS` (2 failed); each was
+  put back. Ran: the Verification command, 17 files, 345 passed; `build:types` clean; `npm run lint` 0 errors, the 4
+  known warnings. The Look (a dense world, no station, robots by the same buildings) waits for Crawford.
 
 - [ ] **Task 29: `stations.ts`, `src/components/stations/`, `stationRipple.ts` — deleted**
 

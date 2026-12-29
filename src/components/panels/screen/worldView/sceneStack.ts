@@ -7,15 +7,14 @@ import type { Robot } from '@/types/Robot';
 
 /**
  * The scene's stacking order, back to front: the `data-scene-slot` of every child of the stage.
- * `OceanScene.css` gives each a `z-index` in this order. `back`, `mid`, `stations` and `front` are
- * static sheets; `robots-back`, `bubbles`, `robots`, `dissolve` and `marker` hold the movers.
+ * `OceanScene.css` gives each a `z-index` in this order. `back`, `mid` and `front` are static
+ * sheets; `robots-back`, `bubbles`, `robots`, `dissolve` and `marker` hold the movers.
  */
 export const SCENE_SLOTS = [
   'back',
   'robots-back',
   'mid',
   'bubbles',
-  'stations',
   'robots',
   'dissolve',
   'front',

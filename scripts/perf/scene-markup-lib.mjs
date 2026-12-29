@@ -13,15 +13,14 @@
 
 /**
  * The scene's stack, back to front, as `data-scene-slot` names it — sceneStack.ts's `SCENE_SLOTS`
- * (the test checks they agree). A slot the build under test does not have reads "absent": `stations`
- * and `dissolve` are new, and the sheets before them were called layers.
+ * (the test checks they agree). A slot the build under test does not have reads "absent": `dissolve`
+ * is new; the sheets before it were called layers.
  */
 export const SCENE_SLOT_NAMES = [
   'back',
   'robots-back',
   'mid',
   'bubbles',
-  'stations',
   'robots',
   'dissolve',
   'front',

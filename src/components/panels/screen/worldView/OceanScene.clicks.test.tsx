@@ -21,12 +21,6 @@ vi.mock('@/components/robot/RobotBody', () => ({
   RobotBody: ({ robot }: { robot: { id: string } }) => <rect data-robot-body={robot.id} width="10" height="10" />,
 }));
 vi.mock('@/systems/workLoop', () => ({ onRobotMounted: vi.fn() }));
-// Drawn, so the inherited-pointer-events check covers the station fragments too.
-vi.mock('@/components/stations/ChargingStation', () => ({
-  ChargingStation: (props: { station: { id: string }; fragment: string }) => (
-    <rect data-station-mock={props.station.id} data-fragment={props.fragment} width="10" height="10" />
-  ),
-}));
 vi.mock('@/components/actors/BubbleLayer', () => ({ BubbleLayer: () => <div className="mover mover--bubbles" data-scene-slot="bubbles" data-bubble-stub /> }));
 vi.mock('@/systems/worldTransition', () => ({ initializeLocale: vi.fn() }));
 vi.mock('@/systems/robotSystems', () => ({ stopRobotLifecycle: vi.fn() }));
@@ -92,20 +86,19 @@ describe('OceanScene clicks through the stacked layers (Phase 43 Task 33)', () =
     expect(pointerEvents(container.querySelector('.ocean-scene__stage')!)).toBe('none');
   });
 
-  it('nothing in the scene outside a robot takes pointer events — no layer, tint, building group or station', () => {
+  it('nothing in the scene outside a robot takes pointer events — no layer, tint or building group', () => {
     const { container } = render(<OceanScene />);
     const scene = container.querySelector('.ocean-scene')!;
     const outsideRobots = Array.from(scene.querySelectorAll('*')).filter((el) => !el.closest('.robot'));
-    // The stage, the four sheets, the dissolve div, both robots' movers and their svgs, a bubble
-    // strip, the tints and the stations are all in the list (Phase 53 Task 13: a robot is a mover, a
-    // wrapper of its own; Task 18: so is a bubble stream).
+    // The stage, the three sheets, the dissolve div, both robots' movers and their svgs, a bubble
+    // strip and the tints are all in the list (Phase 53 Task 13: a robot is a mover, a wrapper of its
+    // own; Task 18: so is a bubble stream).
     expect(outsideRobots.filter((el) => el.matches('.ocean-scene__stage'))).toHaveLength(1);
-    expect(outsideRobots.filter((el) => el.matches('svg.ocean-scene__sheet'))).toHaveLength(4);
+    expect(outsideRobots.filter((el) => el.matches('svg.ocean-scene__sheet'))).toHaveLength(3);
     expect(outsideRobots.filter((el) => el.matches('div.mover--bubbles'))).toHaveLength(1);
     expect(outsideRobots.filter((el) => el.matches('.ocean-scene__dissolve'))).toHaveLength(1);
     expect(outsideRobots.filter((el) => el.matches('div.mover--robot'))).toHaveLength(2);
     expect(outsideRobots.filter((el) => el.matches('div.mover--robot > svg'))).toHaveLength(2);
-    expect(outsideRobots.some((el) => el.hasAttribute('data-station-mock'))).toBe(true);
     for (const el of outsideRobots) {
       expect({ el: el.tagName + (el.id ? `#${el.id}` : ''), pe: pointerEvents(el) }).toEqual({
         el: el.tagName + (el.id ? `#${el.id}` : ''),
