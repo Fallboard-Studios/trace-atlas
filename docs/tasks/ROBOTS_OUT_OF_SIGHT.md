@@ -4672,7 +4672,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `to` left off (8); each was put back. Ran: `workLoop.test.ts`, `workLoop.integration.test.ts`, `stageCues.test.ts`,
   `lifecycleSim.test.ts`, 434 passed, 1 skipped; `build:types` clean; lint on the touched files clean.
 
-- [ ] **Task 27q: `lifecycleSim.ts` — the sim leaves by the band spot**
+- [x] **Task 27q: `lifecycleSim.ts` — the sim leaves by the band spot**
 
   **Description:** Spec §1.17 step 5. The sim's `goHome` takes `leaveTo`'s draw, as the cue does; its `swimOff`, on the
   edge, swims to the band spot and then to `nearestExit`, and `endHome` counts the way out's `hidden` for the
@@ -4683,8 +4683,8 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   before it is hidden, and is hidden past the edge nearest that spot; a robot leaving by cover is as before.
 
   **Acceptance criteria:**
-  - [ ] The sim and the loop take the same way out.
-  - [ ] The re-run's rows are recorded, Gate 2's beside them, with no number re-tuned to match.
+  - [x] The sim and the loop take the same way out.
+  - [x] The re-run's rows are recorded, Gate 2's beside them, with no number re-tuned to match.
 
   **Mutants:** the band spot swim left out; the most-on-one-spot counted at the search's edge `hidden`.
 
@@ -4695,6 +4695,17 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`, this file's Results
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** The sim's `Homeward` carries `to`; the cue passes `leaveTo`. Its `swimOff`, on the edge, swims
+  to `bandSpot` (over the world's sites) with the way out (`nearestExit(found.box, spot)`) as the leg's second swim
+  (`then`), and the `'leaving'` end lands into it before `endHome`. `endHome` counts the most-on-one-spot where the last
+  swim ended, the robot's position, which for cover is its spot's `hidden` as before. The edge test now expects the
+  band path (offstage at the way out, after both swims); the cover test also pins its single swim; a new case: two
+  robots leaving by the edge from one place hide apart, `mostOnOneSpot` 1. Mutants: the band spot swim left out (2
+  failed), the most-on-one-spot at the search's `hidden` (1); each was put back. Ran: `npx vitest run src/systems`,
+  45 files, 3,377 passed, 1 skipped, plus the known `onTaskUpdate` worker timeout (backlog 66); `build:types` clean;
+  `npm run lint` 0 errors, the 4 known warnings. `npm run sketch:out-of-sight` twice, rows in Results: the sim with the
+  band spot (Task 27q).
 
 ### Phase 9: What goes
 
@@ -5317,3 +5328,28 @@ Beside Task 1's baseline (the door model, `main` at de4ee2bf), per tempo:
 The two columns count different things: the baseline's door wait was a member's time at the door before its exit; now
 a robot leaves after its music, and the seconds are from its silence to hidden. Late members are zero by construction
 (spec §1.13), so the baseline is history, not the bar (Gate 2 as amended).
+
+### Results: the sim with the band spot (Task 27q)
+
+Run 2026-12-28 on `feature/robots-out-of-sight-cleanup`, the same `npm run sketch:out-of-sight` table. Two runs, so the
+band spot's share shows apart from the stop-off's (Phase 8d, which also came after Gate 2): **stop-off only** is
+`src/` at 4bb4cfe1 (Task 27p: the loop has the band spot, the sim does not yet); **band spot** adds Task 27q's sim.
+Gate 2's rows (238f68f2) are repeated for reference. No constant was changed.
+
+| BPM | Run | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|---|
+| 20 | Gate 2 | 8.3, 13.3, 21.3 | 0 | 12 | 0 | 15.8 % (111 of 703) | 1 |
+| 20 | stop-off only | 8.3, 13.2, 19.6 | 0 | 7 | 0 | 15.1 % (107 of 710) | 1 |
+| 20 | band spot | 8.9, 15.6, 28.2 | 1 | 9 | 0 | 13.8 % (96 of 695) | 1 |
+| 110 | Gate 2 | 7.4, 12.1, 18.3 | 1040 | 927 | 0 | 13.7 % (327 of 2394) | 2 |
+| 110 | stop-off only | 7.2, 11.6, 19.8 | 1010 | 920 | 0 | 12.4 % (298 of 2397) | 2 |
+| 110 | band spot | 7.6, 13.4, 26.3 | 1036 | 919 | 0 | 12.2 % (292 of 2391) | 2 |
+| 200 | Gate 2 | 6.1, 10.0, 17.3 | 758 | 660 | 0 | 13.8 % (303 of 2202) | 2 |
+| 200 | stop-off only | 6.1, 10.3, 16.6 | 725 | 660 | 0 | 12.1 % (268 of 2209) | 2 |
+| 200 | band spot | 6.5, 12.1, 24.4 | 754 | 665 | 0 | 12.5 % (274 of 2198) | 2 |
+
+Against stop-off only, the band spot adds 0.4 to 0.6 s to the median, 1.8 to 2.4 s to the p90 and 6.5 to 8.6 s to
+the longest (a robot crossing the world to the far side's band, as spec §1.17's cost said), and 1, 26 and 29 more
+robots in view at the next song at 20, 110 and 200 BPM. Only the edge's leaves (about one in eight) change; the rest
+moves only through the run's draws. Both runs ended with the known `onTaskUpdate` worker timeout (backlog 66), the
+harness's two tests passed.

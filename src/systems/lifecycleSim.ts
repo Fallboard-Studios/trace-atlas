@@ -24,11 +24,12 @@ import { OPENER, SHAPES } from '../data/songTables';
 import type { SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
 import { eligibleWorkSites, layerOf, parkOf, type RobotLayer, type WorkSite } from './workSites';
-import { rowCovers, type RowCover } from './cover';
+import { nearestExit, rowCovers, type RowCover } from './cover';
 import { midgroundSilhouettes } from './midgroundSilhouettes';
 import { buildTerrainProfile } from './terrainProfile';
 import { siteCooldown } from './siteChoice';
 import {
+  bandSpot,
   chooseSite,
   chooseSlideOut,
   heldSpot,
@@ -39,10 +40,11 @@ import {
   type Choice,
   type Ground,
   type HeldSpot,
+  type LeaveTo,
   type LoopRobot,
   type SiteSlot,
 } from './siteAndSpot';
-import { goHomePause, leavesOtherWay, slideOutSpread } from './stageCues';
+import { goHomePause, leaveTo, leavesOtherWay, slideOutSpread } from './stageCues';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import {
   AUDIO_LOAD_PRESETS,
@@ -574,12 +576,13 @@ interface Leg {
   layerAtEnd?: RobotLayer;
 }
 
-/** A robot going home (spec §1.13 step 3): when its bar line is heard, its pause, its draw of the other way, and the step
- *  it is on ('pause' lit, then 'power', the power-down). */
+/** A robot going home (spec §1.13 step 3): when its bar line is heard, its pause, its draw of the other way, its band
+ *  spot draw (spec §1.17), and the step it is on ('pause' lit, then 'power', the power-down). */
 interface Homeward {
   at: number;
   pause: number;
   otherWay: boolean;
+  to: LeaveTo;
   step?: 'pause' | 'power';
 }
 
@@ -616,9 +619,10 @@ interface SimRobot extends LoopRobot {
  *   there, as the loop's adopt does; each Docked one is 'offstage', hidden, at its spawn point.
  * - Recalled changes nothing. A Docked robot in view is sent home as the stage cue sends it, on the measure it is first
  *   seen Docked: the seconds to its hold's bar line (0 by then), its pause and its other way the cue's own draws
- *   (goHomePause, leavesOtherWay). It finishes its job, or stands where it is, its site given up with no cooldown;
- *   'powering-down', it waits the later of its bar line and its job's end, then its pause, then POWER_DOWN_SECONDS; then
- *   'leaving', one swim straight to searchFrom's `hidden` in its own row, the spot held; 'offstage' as the swim ends.
+ *   (goHomePause, leavesOtherWay, leaveTo). It finishes its job, or stands where it is, its site given up with no
+ *   cooldown; 'powering-down', it waits the later of its bar line and its job's end, then its pause, then
+ *   POWER_DOWN_SECONDS; then 'leaving', one swim straight to searchFrom's `hidden` in its own row, the spot held, or on
+ *   the edge a swim to its band spot and on past the edge nearest it (spec §1.17); 'offstage' as the last swim ends.
  * - Called back (Undocking with a hold while going home), or Active again while going home: going home given up (a
  *   turn-back); one finishing its job finishes it. Called back, it stands 'emerging' where it is; at 'active' it decides
  *   from there.
@@ -912,8 +916,8 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   };
 
   /** Sent home by the cue (workLoop.goHome): working, it finishes its job (the job's end pauses); otherwise it stands. */
-  const goHome = (r: SimRobot, t: number, toBarLine: number, pause: number, otherWay: boolean) => {
-    r.home = { at: t + toBarLine, pause, otherWay };
+  const goHome = (r: SimRobot, t: number, toBarLine: number, pause: number, otherWay: boolean, to: LeaveTo) => {
+    r.home = { at: t + toBarLine, pause, otherWay, to };
     spots.delete(r.id);
     if (r.activity === 'working') return;
     standStill(r, t);
@@ -936,21 +940,28 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
   };
 
   /** The swim off: searchFrom in its own row from where it is (the other way if the cue drew it), the spot held,
-   *  'leaving', one swim straight to `hidden`. */
+   *  'leaving', one swim straight to `hidden`; on the edge, a swim to its band spot and then on to the nearest of the
+   *  left, right and top edges from there (spec §1.17 step 5), as the loop's swimOff. */
   const swimOff = (r: SimRobot, t: number) => {
     const found = searchFrom(groundAt(t), r, r.home!.otherWay);
     spots.set(r.id, heldSpot(found, r.layer));
-    swimTo(r, found.spot.hidden, t);
+    if (found.spot.kind === 'edge') {
+      const band = bandSpot(r, r.layer, world.sites.values(), r.home!.to);
+      swimTo(r, band, t, { then: { to: nearestExit(found.box, band), layer: r.layer } });
+    } else {
+      swimTo(r, found.spot.hidden, t);
+    }
     setActivity(r, 'leaving', t);
   };
 
-  /** Home: hidden at `hidden`, the spot let go, no longer going home, 'offstage'. The leave is measured: its seconds from
-   *  silence to hidden, whether it went past the edge, and how many robots now hide at its spot. */
+  /** Home: hidden where its last swim ended (its spot's `hidden`, or an edge leave's way out), the spot let go, no longer
+   *  going home, 'offstage'. The leave is measured: its seconds from silence to hidden, whether it went past the edge,
+   *  and how many robots now hide where it does. */
   const endHome = (r: SimRobot, t: number) => {
     const { spot } = spots.get(r.id)!;
     result.inViewAfterSeconds.push(t - r.home!.at);
     if (spot.kind === 'edge') result.edgeLeaves++;
-    const here = `${spot.kind}:${spot.hidden.x},${spot.hidden.y}`;
+    const here = `${spot.kind}:${r.position.x},${r.position.y}`;
     r.hiddenOn = here;
     result.mostOnOneSpot = Math.max(result.mostOnOneSpot, robots.filter((o) => o.hiddenOn === here).length);
     r.visible = false;
@@ -1000,7 +1011,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
         else swimOff(r, t);
         return;
       case 'leaving':
-        land(r, t);
+        if (land(r, t)) return; // at its band spot: on to the way out
         endHome(r, t);
         return;
       case 'emerging':
@@ -1020,7 +1031,10 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
     const hold = snapshot.dockingHoldUntilMeasure;
     if (snapshot.docking === DockingState.Docked && r.activity !== 'offstage' && !r.home) {
       const barLine = hold ?? measure;
-      goHome(r, t, Math.max(0, barLine * measureSeconds - t), goHomePause(localeId, r.id, barLine), leavesOtherWay(localeId, r.id, barLine));
+      goHome(
+        r, t, Math.max(0, barLine * measureSeconds - t), goHomePause(localeId, r.id, barLine),
+        leavesOtherWay(localeId, r.id, barLine), leaveTo(localeId, r.id, barLine),
+      );
     } else if (snapshot.docking === DockingState.Undocking && hold !== undefined) {
       if (r.home) {
         result.calledBackMidLeave++;

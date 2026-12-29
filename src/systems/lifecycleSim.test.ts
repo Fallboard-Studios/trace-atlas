@@ -65,11 +65,11 @@ import {
 } from './spawnSystem';
 import { placeDistrict } from './districts';
 import { eligibleWorkSites, type WorkSite } from './workSites';
-import { coverFromShapes, rowCovers } from './cover';
+import { coverFromShapes, nearestExit, rowCovers } from './cover';
 import { midgroundSilhouettes } from './midgroundSilhouettes';
 import { buildTerrainProfile } from './terrainProfile';
-import { bodyScaleOf, heldSpot, planFromPark, slideRest, stopOff, type Ground, type HeldSpot } from './siteAndSpot';
-import { goHomePause, leavesOtherWay, slideOutSpread } from './stageCues';
+import { bandSpot, bodyScaleOf, heldSpot, planFromPark, slideRest, stopOff, type Ground, type HeldSpot } from './siteAndSpot';
+import { goHomePause, leaveTo, leavesOtherWay, slideOutSpread } from './stageCues';
 import { robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
@@ -1066,26 +1066,36 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       expect(r0[2].t).toBeCloseTo(5 + pause + POWER_DOWN_SECONDS);
     });
 
-    it('swims straight to its spot at SWIM_SPEED and is offstage only as the swim ends, past the nearer edge with no cover', () => {
+    // Roadmap 107 Task 27q (spec §1.17 step 5): the edge's leave swims to its band spot (the cue's leaveTo draw), then
+    // out past the edge nearest it (nearestExit), as the loop's swimOff does.
+    it('past the edge with no cover: a swim to its band spot, then out past the edge nearest it, offstage only as that ends', () => {
       const step = holds({ 2: { r0: [DockingState.Docked, 2] } });
-      const { trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 400, y: 500 } }), step, seconds: 30 });
-      const leaving = eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!;
-      const offstage = eventsOf(trace, 'r0').find((e) => e.activity === 'offstage')!;
+      const bare = world([]);
+      const { trace } = runScenario({ world: bare, roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 400, y: 500 } }), step, seconds: 40 });
+      const r0 = eventsOf(trace, 'r0');
+      const leaving = r0.find((e) => e.activity === 'leaving')!;
+      const offstage = r0.find((e) => e.activity === 'offstage')!;
       expect(leaving.spot!.spot.kind).toBe('edge');
-      expect(leaving.spot!.spot.hidden.x).toBeLessThan(0); // the left edge is nearer
       expect(leaving.position).toEqual({ x: 400, y: 500 });
-      expect(offstage.t - leaving.t).toBeCloseTo(distance(leaving.position, leaving.spot!.spot.hidden) / SWIM_SPEED);
-      expect(offstage.position).toEqual(leaving.spot!.spot.hidden);
+      const band = bandSpot(BODY, 'foreground', bare.sites.values(), leaveTo(LOCALE, 'r0', 2));
+      const out = nearestExit(BOX, band);
+      expect(distance(band, leaving.spot!.spot.hidden)).toBeGreaterThan(1); // so the band spot shows
+      expect(offstage.t - leaving.t).toBeCloseTo((distance(leaving.position, band) + distance(band, out)) / SWIM_SPEED);
+      expect(offstage.position).toEqual(out);
+      expect(offstage.visible).toBe(false);
     });
 
-    it('goes behind the nearest cover in its own row when cover wins, holding the spot until offstage', () => {
+    it('goes behind the nearest cover in its own row when cover wins, holding the spot until offstage, in one swim', () => {
       const block = world([], [solid(560, 400, 760, 700)]);
       const step = holds({ 2: { r0: [DockingState.Docked, 2] } });
       const { trace } = runScenario({ world: block, roster: [snap('r0', DockingState.Active)], bodies: bodiesAt({ r0: { x: 800, y: 500 } }), step, seconds: 30 });
       const leaving = eventsOf(trace, 'r0').find((e) => e.activity === 'leaving')!;
+      const offstage = eventsOf(trace, 'r0').find((e) => e.activity === 'offstage')!;
       expect(leaving.spot!.spot.kind).toBe('cover');
       expect(leaving.spot!.row).toBe('foreground');
       expect(leaving.spot!.box).toBeDefined();
+      expect(offstage.t - leaving.t).toBeCloseTo(distance(leaving.position, leaving.spot!.spot.hidden) / SWIM_SPEED);
+      expect(offstage.position).toEqual(leaving.spot!.spot.hidden);
     });
 
     it("holds its spot: a second robot leaving while the first swims to the only cover spot near them goes elsewhere", () => {
@@ -1326,6 +1336,19 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       expect(held[0].spot.spot.kind).toBe('cover');
       expect(held[1].spot.spot.hidden).toEqual(held[0].spot.spot.hidden);
       expect(result.mostOnOneSpot).toBe(2);
+    });
+
+    it("counts an edge leave at its way out, not the search's edge: two robots leaving by the edge from one place hide apart", () => {
+      // Both from one place with no cover, on bar lines 2 and 12: the search's edge `hidden` is the same for both, their
+      // band spots (and so their ways out) are their own draws.
+      const step = holds({ 2: { r0: [DockingState.Docked, 2] }, 12: { r1: [DockingState.Docked, 12] } });
+      const bodies = bodiesAt({ r0: { x: 400, y: 500 }, r1: { x: 400, y: 500 } });
+      const { result, trace } = runScenario({ world: world([]), roster: [snap('r0', DockingState.Active), snap('r1', DockingState.Active)], bodies, step, seconds: 60 });
+      const [first, second] = ['r0', 'r1'].map((id) => eventsOf(trace, id).find((e) => e.activity === 'leaving')!.spot!.spot);
+      expect(second.hidden).toEqual(first.hidden);
+      const [a, b] = ['r0', 'r1'].map((id) => eventsOf(trace, id).find((e) => e.activity === 'offstage')!.position);
+      expect(a).not.toEqual(b);
+      expect(result.mostOnOneSpot).toBe(1);
     });
 
     it('a robot sliding out leaves its spot: the most on one spot counts only robots hidden there', () => {
