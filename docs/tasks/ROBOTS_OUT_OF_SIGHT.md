@@ -4985,7 +4985,7 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   **Proof:** No test: a measurement, recorded here. Its scripts are scratch.
 
   **Acceptance criteria:**
-  - [ ] Both runs recorded per tempo, from the same harness, with no constant changed.
+  - [x] Both runs recorded per tempo, from the same harness, with no constant changed.
   - [ ] Crawford's ruling recorded.
 
   **Verification:** the two runs.
@@ -4995,6 +4995,37 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   **Files:** this file only.
 
   **Estimated scope:** S
+
+  **Measured (2026-12-28, at `1410dba9`):** the scratch harness (session scratchpad, `zzFirstJob.harness.ts`) copied into
+  `scripts/sketch/` of each tree and run with `npx vitest run --config vitest.sketch.config.ts`, one run at a time. A
+  third run on `4bb4cfe1` (the sim with the stop-off, not yet the band spot) separates the two. "Set off" is a robot's
+  first activity after `'emerging'`; the seconds run to its first `'working'`. No constant changed.
+
+  | BPM | Run | Slide outs | Set off → first work, s (median, p90, longest) | Home before work | Working share of time out |
+  |---|---|---|---|---|---|
+  | 20 | before the stop-off (`5d8f70e0`) | 1389 | 0.4, 2.6, 8.1 | 0 | 79.4 % |
+  | 20 | stop-off (`4bb4cfe1`) | 1389 | 9.6, 19.0, 28.5 | 0 | 77.7 % |
+  | 20 | stop-off and band spot (`1410dba9`) | 1389 | 9.4, 18.8, 28.5 | 0 | 77.8 % |
+  | 110 | before the stop-off | 3408 | 0.5, 3.3, 14.2 | 0 | 75.6 % |
+  | 110 | stop-off | 3422 | 9.5, 21.1, 33.7 | 0 | 72.4 % |
+  | 110 | stop-off and band spot | 3433 | 9.6, 20.9, 31.1 | 0 | 72.2 % |
+  | 200 | before the stop-off | 3291 | 0.7, 3.7, 14.1 | 0 | 67.4 % |
+  | 200 | stop-off | 3285 | 9.9, 21.6, 39.0 | 0 | 64.7 % |
+  | 200 | stop-off and band spot | 3290 | 9.9, 21.5, 39.0 | 0 | 64.7 % |
+
+  Read:
+  - The stop-off is the whole of it; the band spot moves nothing here (its rows are within 0.2 s and 0.2 points).
+  - A robot coming back now swims for about 9.5 s (median) before its first job, where it worked within about half a
+    second; one in ten takes 19 to 22 s, the longest 28 to 39 s. The review's estimate of up to about 28 s in the front
+    row was short of the longest.
+  - Of all time out, working falls 1.6 points at 20 BPM, 3.2 at 110 and 2.7 at 200; the swims take it.
+  - No robot was sent home between its slide out and its first job, at any tempo. The harness does see robots sent home
+    while not working (155, 897 and 1,015 at the three tempos on `1410dba9`), so the zero is not a harness miss: a
+    robot comes out for longer than its longest swim.
+  - The cost is what the spec ruled (§1.16 step 4, "its job held all the way"); the numbers say how much.
+
+  **Stop: Crawford's ruling.** Kept as built (the spread across the screen is what §1.16 asked for, and Gate 3 judges
+  how it reads), or the stop-off drawn nearer the robot's site (a spec change to §1.16 step 2, then a task).
 
 - [x] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
 
