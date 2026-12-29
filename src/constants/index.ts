@@ -790,6 +790,10 @@ export const SLIDE_OUT_REACH_MAX = 0.6;
 /** How far a slide out's stop-off keeps from the world's sides and top, in scene units (siteAndSpot.ts's stopOff,
  *  spec §1.16): its centre lies this far inside them, and no lower than the lowest park in its row. Tuned at Gate 2a. */
 export const SLIDE_OUT_STOP_MARGIN = 100;
+/** How deep the band a robot leaving by the edge first swims to is, in scene units (siteAndSpot.ts's bandSpot,
+ *  docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.17): its centre lies within this of the world's left, right or top, no lower
+ *  than the lowest park in its row. The same on every screen. Tuned at Gate 2a. */
+export const LEAVE_BAND = 200;
 /** The leave's other way (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14 step 4): the odds a leaving robot's cue sends it to
  *  cover the other way from the nearest (stageCues.ts), and how far it looks for it, as a multiple of the nearest
  *  cover's distance (cover.ts's findHideSpot). Tuned at Gate 1. */

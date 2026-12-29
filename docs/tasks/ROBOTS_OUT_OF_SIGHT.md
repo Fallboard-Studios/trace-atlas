@@ -4581,7 +4581,7 @@ ruling: a robot leaving by the edge first swims to a seeded spot in the outer 20
 the edge nearest it; the edge's leaves only, by the left, right or top, the band in scene units. Spec §1.17 is the
 rule. The order: the draw, the spot and the way out (pure), then the loop, then the sim. Gate 2a's look covers it.
 
-- [ ] **Task 27o: `stageCues.ts`, `siteAndSpot.ts`, `cover.ts` — the band spot's draw, the spot and the way out**
+- [x] **Task 27o: `stageCues.ts`, `siteAndSpot.ts`, `cover.ts` — the band spot's draw, the spot and the way out**
 
   **Description:** Spec §1.17 steps 1 to 3. A `leaveTo(localeId, robotId, hold)` in `stageCues.ts`, exported for the
   sim, draws `{ along, depth }` from `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`. A pure
@@ -4600,9 +4600,9 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
     the box wholly past it; a tie goes left, then right, then top.
 
   **Acceptance criteria:**
-  - [ ] The spot's centre is never more than `LEAVE_BAND` in from the left, right or top, and never lower than the
+  - [x] The spot's centre is never more than `LEAVE_BAND` in from the left, right or top, and never lower than the
         lowest park in its row.
-  - [ ] The way out is never the bottom.
+  - [x] The way out is never the bottom.
 
   **Mutants:** the walk's top strip left out (side strips only); the bottom taken over both rows; the top left out of
   `nearestExit`; `leaveTo` drawn from the leave-way key.
@@ -4616,6 +4616,18 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `src/systems/siteAndSpot.test.ts`, `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** `stageCues.ts` exports `leaveTo`, `{ along, depth }` from
+  `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`; the `LeaveTo` type lives in `siteAndSpot.ts`, imported as a type
+  only. `siteAndSpot.ts` exports a pure `bandSpot(robot, row, sites, to)`; a row with no site takes `LEAVE_BAND` as its
+  bottom (not in the spec's words: nothing else gives one). `cover.ts` exports a pure `nearestExit(box, from)`.
+  `LEAVE_BAND` (200) is in `constants/index.ts`. Nothing calls them yet. New cases: the draw's key, two robots and two
+  holds apart, the pause and the other way unchanged; the band's start, each strip past its turn, its far end, a back
+  row's bottom, 200 draws inside the band; each of the three exits, the bottom never, a corner both ways, the three
+  ties. Mutants: the top strip left out (1 failed), the bottom over both rows (6), the top left out of `nearestExit`
+  (2), `leaveTo` drawn from the leave-way key (1); each was put back. Ran: `stageCues.test.ts`, `siteAndSpot.test.ts`,
+  `cover.test.ts`, `workLoop.test.ts`, `lifecycleSim.test.ts`, 493 passed, 1 skipped; `build:types` clean; lint on the
+  touched files clean.
 
 - [ ] **Task 27p: `workLoop.ts`, `stageCues.ts` — the edge's leave swims by its band spot**
 

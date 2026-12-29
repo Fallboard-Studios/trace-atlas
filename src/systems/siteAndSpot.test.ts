@@ -5,7 +5,8 @@
 // back so the slide (hidden → rest over its run) is never faster than a swim, unless hidden → short already was.
 import { describe, it, expect } from 'vitest';
 import {
-  bodyScaleOf, chooseAmong, chooseSlideOut, planFromPark, searchFrom, slideRest, stopOff, type Ground, type SiteSlot,
+  bandSpot, bodyScaleOf, chooseAmong, chooseSlideOut, planFromPark, searchFrom, slideRest, stopOff, type Ground,
+  type SiteSlot,
 } from './siteAndSpot';
 import { coverFromShapes, findHideSpot, type RowCover } from './cover';
 import { parkOf, type WorkSite } from './workSites';
@@ -13,7 +14,7 @@ import { robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import {
-  COVER_CELL, COVER_STEP, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH,
+  COVER_CELL, COVER_STEP, LEAVE_BAND, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH,
 } from '../constants';
 import type { Box } from '../types/Box';
 import { JobType, type Robot } from '../types/Robot';
@@ -109,6 +110,68 @@ describe('stopOff (roadmap 107 Task 27l, spec §1.16 step 2)', () => {
     const to = { x: 0.25, y: 0.5 };
     const centre = { x: M + 0.25 * (WORLD_WIDTH - 2 * M), y: M + 0.5 * (400 - M) };
     expectAt(stopOff(robot, front, [front], to), positionForCentre(centre, gem));
+  });
+});
+
+// Roadmap 107 Task 27o (spec §1.17 step 2): a leave's band spot. The band is three strips LEAVE_BAND deep, the left, the
+// top (between the side strips) and the right, the side strips from the top down to the lowest park in the robot's row.
+// `along` walks it up the left strip from that bottom, across the top and down the right; `depth` is how far in from the
+// strip's edge. The point is the robot's centre.
+describe('bandSpot (roadmap 107 Task 27o, spec §1.17 step 2)', () => {
+  const robot = { id: 'r1', gemSeed: 20261004 } as unknown as Robot;
+  const gem = getRobotGem(robot.gemSeed);
+  const stub = (id: string, park: Vec2, depth: WorkSite['depth'] = 'foreground') => ({ id, depth, park }) as WorkSite;
+  // Front parks at y 400 and 700; a back park lower than both, at 900, which the front row's band never reaches.
+  const sites = [stub('f1', { x: 300, y: 400 }), stub('f2', { x: 1500, y: 700 }), stub('b1', { x: 900, y: 900 }, 'background')];
+  const B = LEAVE_BAND;
+  const bottom = 700;
+  const top = WORLD_WIDTH - 2 * B;
+  const length = 2 * bottom + top;
+  /** The fraction of the band's length `s` units along it. */
+  const at = (s: number, len = length) => s / len;
+  const expectCentre = (to: { along: number; depth: number }, centre: Vec2, row: 'foreground' | 'background' = 'foreground') =>
+    expectAt(bandSpot(robot, row, sites, to), positionForCentre(centre, gem));
+
+  it("along 0 is the left strip at the row's lowest park; depth 0 is on the edge", () => {
+    expectCentre({ along: 0, depth: 0 }, { x: 0, y: bottom });
+  });
+
+  it('walks up the left strip, depth in from the left edge', () => {
+    expectCentre({ along: at(bottom - 100), depth: 0.5 }, { x: 0.5 * B, y: 100 });
+  });
+
+  it('turns across the top strip past the top-left corner, depth down from the top', () => {
+    expectCentre({ along: at(bottom + 100), depth: 0.5 }, { x: B + 100, y: 0.5 * B });
+    expectCentre({ along: at(bottom + top - 100), depth: 0.25 }, { x: WORLD_WIDTH - B - 100, y: 0.25 * B });
+  });
+
+  it('turns down the right strip past the top-right corner, depth in from the right edge', () => {
+    expectCentre({ along: at(bottom + top + 100), depth: 0.25 }, { x: WORLD_WIDTH - 0.25 * B, y: 100 });
+  });
+
+  it('along near 1 is the right strip near the bottom; depth near 1 is nearly LEAVE_BAND in', () => {
+    const spot = bandSpot(robot, 'foreground', sites, { along: 1 - 1e-12, depth: 1 - 1e-12 });
+    expectAt(spot, positionForCentre({ x: WORLD_WIDTH - B, y: bottom }, gem));
+  });
+
+  it("a back-row robot's band runs down to the back row's lowest park only", () => {
+    const backLength = 2 * 900 + top;
+    expectCentre({ along: 0, depth: 0 }, { x: 0, y: 900 }, 'background');
+    expectCentre({ along: at(900 + top + 50, backLength), depth: 0 }, { x: WORLD_WIDTH, y: 50 }, 'background');
+  });
+
+  it('the centre is never more than LEAVE_BAND in from the left, right or top, nor below the lowest park', () => {
+    // positionForCentre is a fixed offset, so the centre is the spot less the offset at the origin.
+    const offset = positionForCentre({ x: 0, y: 0 }, gem);
+    for (let i = 0; i < 200; i++) {
+      const to = { along: (i * 0.618034) % 1, depth: (i * 0.414214) % 1 };
+      const spot = bandSpot(robot, 'foreground', sites, to);
+      const cx = spot.x - offset.x;
+      const cy = spot.y - offset.y;
+      expect(Math.min(cx, WORLD_WIDTH - cx, cy)).toBeLessThanOrEqual(B + 1e-9);
+      expect(Math.min(cx, WORLD_WIDTH - cx, cy)).toBeGreaterThanOrEqual(-1e-9);
+      expect(cy).toBeLessThanOrEqual(bottom + 1e-9);
+    }
   });
 });
 

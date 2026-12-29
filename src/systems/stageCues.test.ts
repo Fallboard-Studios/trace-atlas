@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Alea from 'alea';
 
-import { startStageCues, stopStageCues } from './stageCues';
+import { goHomePause, leaveTo, leavesOtherWay, startStageCues, stopStageCues } from './stageCues';
 import { emergeOnBar, goHome, goingHome } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
@@ -598,6 +598,32 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     vi.mocked(positionAt).mockReturnValue(undefined);
     vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](10);
     expect(goHome).not.toHaveBeenCalled();
+  });
+});
+
+// Roadmap 107 Task 27o (spec §1.17 step 1): a going home's band spot draw, `along` then `depth`, from a key of its own,
+// so the pause and the other way draw as they did.
+describe("stageCues — the leave's band spot draw (roadmap 107 Task 27o, spec §1.17 step 1)", () => {
+  it("is its own key's two draws, each in [0, 1)", () => {
+    const draw = Alea(`${DEFAULT_LOCALE_ID}:leave-to:r1:12`);
+    const along = draw();
+    const to = leaveTo(DEFAULT_LOCALE_ID, 'r1', 12);
+    expect(to).toEqual({ along, depth: draw() });
+    for (const f of [to.along, to.depth]) {
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(1);
+    }
+    expect(to.along).not.toBe(to.depth);
+  });
+
+  it('draws apart for two robots, and for two holds', () => {
+    expect(leaveTo(DEFAULT_LOCALE_ID, 'r1', 12)).not.toEqual(leaveTo(DEFAULT_LOCALE_ID, 'r2', 12));
+    expect(leaveTo(DEFAULT_LOCALE_ID, 'r1', 12)).not.toEqual(leaveTo(DEFAULT_LOCALE_ID, 'r1', 13));
+  });
+
+  it('leaves the pause and the other way as they were', () => {
+    expect(goHomePause(DEFAULT_LOCALE_ID, 'r1', 12)).toBe(pauseOf('r1', 12));
+    expect(leavesOtherWay(DEFAULT_LOCALE_ID, 'r1', 12)).toBe(wayOf('r1', 12));
   });
 });
 

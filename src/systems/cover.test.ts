@@ -10,6 +10,7 @@ import {
   getRowCover,
   isAllSolid,
   nearestCover,
+  nearestExit,
   rowCovers,
   type HideSpot,
   type RowCover,
@@ -547,6 +548,55 @@ describe('findHideSpot: the nearest cover, or the nearer edge when there is none
     expect(findHideSpot(cover, frozenBox, from, taken)).toEqual(first);
     // Entry by entry: a deep toEqual over the table's 130,000 entries takes most of a second.
     expect(cover.table.every((v, i) => v === table[i])).toBe(true);
+  });
+});
+
+// Roadmap 107 Task 27o (spec §1.17 step 3): the way out from a leave's band spot, the nearest of the left, right and
+// top edges, never the bottom; its `hidden` the box wholly past that edge. Ties go left, then right, then top.
+describe('nearestExit: the nearest of the left, right and top edges', () => {
+  // Lopsided both ways, so a mix-up of a box's sides shows.
+  const box: Box = { x0: -6, y0: -10, x1: 10, y1: 14 };
+  const at = (p: Vec2): Box => ({ x0: p.x + box.x0, y0: p.y + box.y0, x1: p.x + box.x1, y1: p.y + box.y1 });
+
+  it('leaves by the left near the left: the box wholly past x = 0 at its own height', () => {
+    const hidden = nearestExit(box, { x: 50, y: 500 });
+    expect(hidden).toEqual({ x: -box.x1, y: 500 });
+    expect(at(hidden).x1).toBe(0);
+  });
+
+  it('leaves by the right near the right: the box wholly past WORLD_WIDTH at its own height', () => {
+    const hidden = nearestExit(box, { x: WORLD_WIDTH - 50, y: 500 });
+    expect(hidden).toEqual({ x: WORLD_WIDTH - box.x0, y: 500 });
+    expect(at(hidden).x0).toBe(WORLD_WIDTH);
+  });
+
+  it('leaves by the top near the top: the box wholly above y = 0 at its own x', () => {
+    const hidden = nearestExit(box, { x: 900, y: 60 });
+    expect(hidden).toEqual({ x: 900, y: -box.y1 });
+    expect(at(hidden).y1).toBe(0);
+  });
+
+  it('never leaves by the bottom, however near it', () => {
+    const hidden = nearestExit(box, { x: 900, y: WORLD_HEIGHT - 5 });
+    expect(hidden.y).toBe(WORLD_HEIGHT - 5);
+    expect(at(hidden).x1 <= 0 || at(hidden).x0 >= WORLD_WIDTH).toBe(true);
+  });
+
+  it('a corner goes to whichever run is shorter: the top over the left when the top is nearer', () => {
+    // Left run: 40 + 10 = 50. Top run: 30 + 14 = 44.
+    expect(nearestExit(box, { x: 40, y: 30 })).toEqual({ x: 40, y: -box.y1 });
+    // Left run: 20 + 10 = 30. Top run: 30 + 14 = 44.
+    expect(nearestExit(box, { x: 20, y: 30 })).toEqual({ x: -box.x1, y: 30 });
+  });
+
+  it('ties go left, then right, then top', () => {
+    // Left and top runs both 50: from.x + 10 = from.y + 14.
+    expect(nearestExit(box, { x: 40, y: 36 })).toEqual({ x: -box.x1, y: 36 });
+    // Right and top runs both 50: WORLD_WIDTH + 6 - from.x = from.y + 14.
+    expect(nearestExit(box, { x: WORLD_WIDTH - 44, y: 36 })).toEqual({ x: WORLD_WIDTH - box.x0, y: 36 });
+    // Left and right runs equal: from.x + 10 = WORLD_WIDTH + 6 - from.x, the top far away.
+    const middle = (WORLD_WIDTH - box.x0 - box.x1) / 2;
+    expect(nearestExit(box, { x: middle, y: 1000 })).toEqual({ x: -box.x1, y: 1000 });
   });
 });
 

@@ -25,7 +25,7 @@ import { findLayerSwitchPoint, robotBoxAt } from '../animation/layerSwitch';
 import { positionForCentre, robotCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { bodyShapeFromAdsr, calculateBodyScale } from '../components/robot/robotVisualHelpers';
-import { SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH } from '../constants';
+import { LEAVE_BAND, SLIDE_OUT_REACH_MAX, SLIDE_OUT_STOP_MARGIN, SWIM_SPEED, WORLD_WIDTH } from '../constants';
 import type { Box } from '../types/Box';
 import type { JobType, Robot } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -203,6 +203,32 @@ export function stopOff(robot: Pick<Robot, 'gemSeed'>, site: WorkSite, sites: It
   const x = SLIDE_OUT_STOP_MARGIN + to.x * (WORLD_WIDTH - 2 * SLIDE_OUT_STOP_MARGIN);
   const y = SLIDE_OUT_STOP_MARGIN + to.y * (bottom - SLIDE_OUT_STOP_MARGIN);
   return positionForCentre({ x, y }, getRobotGem(robot.gemSeed));
+}
+
+/** A leave's band spot (spec §1.17 step 2): the robot position whose centre lies in the band of three strips LEAVE_BAND
+ *  deep along the world's left, top and right, the side strips from the top down to the lowest park among `sites` in
+ *  `row` (LEAVE_BAND when the row has none), so it is never lower than where work happens. `to.along` walks the band's
+ *  length up the left strip from that bottom, across the top between the side strips and down the right; `to.depth` is
+ *  how far in from that strip's edge, as a share of LEAVE_BAND. Not checked against cover, as no swim is. Pure: the loop
+ *  and the sim share it. */
+export function bandSpot(robot: Pick<Robot, 'gemSeed'>, row: RobotLayer, sites: Iterable<WorkSite>, to: LeaveTo): Vec2 {
+  let bottom = -Infinity;
+  for (const s of sites) if (layerOf(s) === row) bottom = Math.max(bottom, s.park.y);
+  if (bottom === -Infinity) bottom = LEAVE_BAND;
+  const top = WORLD_WIDTH - 2 * LEAVE_BAND;
+  const s = to.along * (2 * bottom + top);
+  const depth = to.depth * LEAVE_BAND;
+  let centre: Vec2;
+  if (s < bottom) centre = { x: depth, y: bottom - s };
+  else if (s < bottom + top) centre = { x: LEAVE_BAND + (s - bottom), y: depth };
+  else centre = { x: WORLD_WIDTH - depth, y: s - bottom - top };
+  return positionForCentre(centre, getRobotGem(robot.gemSeed));
+}
+
+/** A leave's band spot draw (spec §1.17 step 1): `along` the band, then `depth` into it, each in [0, 1). */
+export interface LeaveTo {
+  along: number;
+  depth: number;
 }
 
 /** A slide out's site and spot: the site it comes out toward, the job it takes there when that site was ready (held from

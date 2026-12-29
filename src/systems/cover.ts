@@ -375,6 +375,23 @@ function nearestEdge(box: Box, from: Vec2): { spot: HideSpot; distance: number }
 }
 
 /**
+ * The way out from a leave's band spot (spec §1.17 step 3): the `hidden` of the nearest of the left, right and top
+ * edges from `from`, never the bottom. The left and right as nearestEdge's (the box wholly past the side at `from`'s
+ * height), the top the box wholly above y = 0 at `from`'s x; the run to each is the straight distance from `from`. Ties
+ * go left, then right, then top. Pure.
+ */
+export function nearestExit(box: Box, from: Vec2): Vec2 {
+  const ways = [
+    { hidden: { x: -box.x1, y: from.y }, run: Math.abs(from.x + box.x1) },
+    { hidden: { x: WORLD_WIDTH - box.x0, y: from.y }, run: Math.abs(WORLD_WIDTH - box.x0 - from.x) },
+    { hidden: { x: from.x, y: -box.y1 }, run: Math.abs(from.y + box.y1) },
+  ];
+  let best = ways[0];
+  for (const way of ways) if (way.run < best.run) best = way;
+  return best.hidden;
+}
+
+/**
  * Just short of `hidden` (spec §1.3 step 4): the first position on the line from `hidden` toward `from`, stepped a
  * COVER_CELL at a time, at which `box` overlaps no solid cell; `from` when the line reaches it first.
  */

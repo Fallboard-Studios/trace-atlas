@@ -29,6 +29,7 @@
 import Alea from 'alea';
 
 import { emergeOnBar, goHome, goingHome, type SlideSpread } from './workLoop';
+import type { LeaveTo } from './siteAndSpot';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
@@ -69,6 +70,14 @@ export function goHomePause(localeId: string, robotId: string, hold: number): nu
  *  its own, so no other draw moves. Exported so the loop sim draws the same. */
 export function leavesOtherWay(localeId: string, robotId: string, hold: number): boolean {
   return Alea(`${localeId}:leave-way:${robotId}:${hold}`)() < LEAVE_OTHER_WAY_ODDS;
+}
+
+/** A robot going home's band spot draw (spec §1.17 step 1): `along`, then `depth`, each in [0, 1), from a key of its own,
+ *  so the pause and the other way draw as before. Exported so the loop sim draws the same. */
+export function leaveTo(localeId: string, robotId: string, hold: number): LeaveTo {
+  const draw = Alea(`${localeId}:leave-to:${robotId}:${hold}`);
+  const along = draw();
+  return { along, depth: draw() };
 }
 
 /** A robot coming back's slide out spread (spec §1.14 step 1): `wait`, then `reach`, each in [0, 1), from its own key,
