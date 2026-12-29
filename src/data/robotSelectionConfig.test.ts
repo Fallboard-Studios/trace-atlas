@@ -101,10 +101,11 @@ describe('robotSelectionConfig', () => {
       }
     });
 
-    it('labels exactly the four renamed states — Docked / Undocking / Active / Recalled, no stale Docking/Departing entry (Phase 43 §1.1)', () => {
+    it('labels exactly the four states with the shift words (roadmap 107 spec §1.10), no stale Docking/Departing entry', () => {
       expect(Object.keys(DOCKING_STATE_LABELS).sort()).toEqual([...Object.values(DockingState)].sort());
-      expect(DOCKING_STATE_LABELS[DockingState.Docked].humanLabel).toBe('Docked');
-      expect(DOCKING_STATE_LABELS[DockingState.Undocking].humanLabel).toBe('Undocking');
+      expect(CONTENT['probe.status.docking']).toMatchObject({ human: 'Shift', lore: 'SHIFT STATE' });
+      expect(DOCKING_STATE_LABELS[DockingState.Docked]).toMatchObject({ humanLabel: 'Off shift', loreLabel: 'OFF SHIFT' });
+      expect(DOCKING_STATE_LABELS[DockingState.Undocking]).toMatchObject({ humanLabel: 'Clocking on', loreLabel: 'SHIFT START' });
       expect(DOCKING_STATE_LABELS[DockingState.Active].humanLabel).toBe('Active');
       expect(DOCKING_STATE_LABELS[DockingState.Recalled].humanLabel).toBe('Recalled');
     });
@@ -114,7 +115,11 @@ describe('robotSelectionConfig', () => {
     it('labels exactly the seven activities, in lifecycle order, with the spec\'s human words', () => {
       expect(Object.keys(ACTIVITY_LABELS)).toEqual([...ACTIVITIES]);
       expect(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].humanLabel)).toEqual([
-        'Charging', 'Exiting', 'In transit', 'Working', 'Waiting', 'Powering down', 'Returning',
+        'Out of sight', 'Heading out', 'In transit', 'Working', 'Waiting', 'Powering down', 'Heading off',
+      ]);
+      expect(ACTIVITIES.map((a) => ACTIVITY_LABELS[a].loreLabel)).toEqual([
+        'OUT OF SIGHT', 'ENTERING SECTOR', 'EN ROUTE TO SITE', 'PROTOCOL IN PROGRESS', 'HOLDING FOR CLEARANCE',
+        'POWERING DOWN', 'LEAVING SECTOR',
       ]);
     });
 

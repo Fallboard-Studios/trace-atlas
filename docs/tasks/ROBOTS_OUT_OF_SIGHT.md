@@ -4901,7 +4901,7 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
 
 ### Phase 10: The words
 
-- [ ] **Task 33: `probe.ts` — the placeholder words**
+- [x] **Task 33: `probe.ts` — the placeholder words**
 
   **Description:** `src/content/copy/probe.ts` by spec §1.10's table: `probe.status.docking`'s field "Shift" /
   "SHIFT STATE"; `docked` "Off shift" / "OFF SHIFT"; `undocking` "Clocking on" / "SHIFT START"; activity `offstage`
@@ -4918,9 +4918,9 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   no new test; the existing config test is updated to the new words.
 
   **Acceptance criteria:**
-  - [ ] Every row of spec §1.10's table (§7.2 Q1).
-  - [ ] `active`, `recalled`, `transit`, `working`, `waiting` unchanged.
-  - [ ] `src/content/content.test.ts` and `npm run lint`'s content rule pass.
+  - [x] Every row of spec §1.10's table (§7.2 Q1).
+  - [x] `active`, `recalled`, `transit`, `working`, `waiting` unchanged.
+  - [x] `src/content/content.test.ts` and `npm run lint`'s content rule pass.
 
   **Verification:** `npx vitest run src/content src/data/robotSelectionConfig.test.ts
   src/components/panels/screen/screens`; the Look.
@@ -4932,6 +4932,16 @@ rule. The order: the draw, the spot and the way out (pure), then the loop, then 
   `hudLines.test.ts`, as each needs)
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** `probe.ts` by §1.10's table as amended: the field Shift / SHIFT STATE; `docked` Off shift /
+  OFF SHIFT; `undocking` Clocking on / SHIFT START; `offstage` Out of sight / OUT OF SIGHT; `emerging` Heading out /
+  ENTERING SECTOR; `leaving` Heading off / LEAVING SECTOR; the band's example comment follows. The config test moved
+  first (RED, 2 failed) and now pins the field's words, both words of `docked` and `undocking`, and all seven
+  activities' human and lore words in order (seven distinct). No screen test quoted a changed word. Verification: 13
+  files, 1,059 passed; the nearby company, debug, console, header, world-view and data tests 46 files, 1,495 passed.
+  `build:types` clean; `npm run lint` 0 errors, the 4 known warnings. Reviewer: APPROVE twice; its nit (the field
+  label unpinned) fixed; `content.test.ts`'s `fill()` example still passes 'Docked' / 'Charging' as its own inputs,
+  left (off the Files line). Its Look waits for him.
 
 ### Checkpoint C: what goes
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
