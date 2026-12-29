@@ -5385,6 +5385,24 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
 - the note cloud by the desk avatar (Task 33f, ruled at this gate): each bar in its note's colour, as the lights.
 - four note lights in ping-pong (Task 33g, ruled at this gate): crowding at 2×, the turn across and back; Claude runs
   `npm run perf:trace` beside it.
+  **Run 2026-12-29 at `8026f841` (machine quiet, his word):** the method of the run above (headless Chrome, 1707 × 890
+  at 1.5, Kryndara at 160 BPM, `s=1.q1ZKUrIyNDOoBQA`, `?debug`; power on, 20 s, then a 10 s trace). Production builds
+  of this commit and of the code before Task 33g (its six source files from `d85b5d89`), served side by side, three
+  runs each, taking turns. The runs show each build: 48 note-light groups (4 × 12) against 24; compositor layers 75
+  against 61 (14 more, not 24: the movers out of sight are hidden, as at Task 27k). Seconds of the 10 s window, mean
+  of three (range):
+
+  | build | main busy | style recalc | PaintArtifactCompositor | compositor thread | GPU main (raster) | raster workers | long tasks > 50 ms |
+  |---|---|---|---|---|---|---|---|
+  | Task 33g | 4.40 (4.37–4.43) | 0.42 | 0.84 (0.83–0.85) | 1.33 | 2.50 (2.50) | 1.06 | one, 124–135 ms |
+  | before | 4.26 (4.24–4.28) | 0.41 | 0.78 (0.77–0.78) | 1.20 | 2.52 (2.49–2.56) | 1.06 | one, 129–132 ms |
+
+  Read: the four lights cost about 0.14 s of the main thread in 10 s (about 1.4 %), most of it the layer tree
+  (PaintArtifactCompositor +0.06 s) with the compositor thread +0.13 s, as two more layers a robot would; style recalc,
+  raster and the raster workers are unchanged, and the ranges do not overlap only where the layers are counted. The
+  one long task, about 1.6 s into the window, is in every run of both builds (as above). Underruns in the windows: new
+  1, 0, 0; before 0, 0, 0; fps 59–61. The close-ups show four lights on the Top; on a narrow Top the lower two sit
+  close, their halos near touching at 2× (for the look). Caveat as above: headless, the builds against each other.
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.
