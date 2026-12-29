@@ -4996,7 +4996,7 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
 
   **Estimated scope:** S
 
-- [ ] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
+- [x] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
 
   **Description:** Two loop cases in a world with two sites in the front row, the other's park lower than the robot's
   site's: the slide's stop-off comes to rest on the line toward `stopOff` over both sites (its bottom the lower park),
@@ -5006,7 +5006,7 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   alone (`[site]` for `stopOff`, the robot's site for `bandSpot`), which must fail it.
 
   **Acceptance criteria:**
-  - [ ] Both cases fail with the loop handing one site, and pass as built.
+  - [x] Both cases fail with the loop handing one site, and pass as built.
 
   **Mutants:** `stopOff` over `[site]` in `slideOut`; `bandSpot` over the robot's site alone in `swimOff`.
 
@@ -5017,6 +5017,16 @@ adds one `Alea` a leave and a slide, and the audio path changed in comments only
   **Files:** `src/systems/workLoop.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-28):** The band spot needed no case: `bandSpot` handed no sites in `swimOff` already fails Task 27p's
+  edge case (1 failed), since those cases run in the whole fixture world. The robot going home holds no site, so "its
+  site alone" is not a mutant there; no sites is. One new case in the stop-off's describe: a front world of `siteIn`'s
+  site and a front site whose park is more than 20 units lower; r2, standing by the lower park, takes that site and is
+  left working, so r1 comes out toward the upper one (both guarded); the stop-off for `to` (0.5, 0.95) over both sites
+  is checked to differ from the one over r1's site alone, and r1 swims to it. Two tries that left the choice to the
+  loop's draw went the other way: from where `offstage` hides r1, near the bottom, the draw took the lower site, so the
+  robot is steered. Mutant: `stopOff` over `[site]` (1 failed: the stop-off 54 units higher); put back. Ran:
+  `workLoop.test.ts`, 245 passed; `build:types` clean; lint on the file clean.
 
 - [ ] **Task 33c: `lifecycleSim.test.ts` — the door report's table on a row, not a second sim run**
 

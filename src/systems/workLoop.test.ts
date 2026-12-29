@@ -3283,6 +3283,29 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(get('r1').activity).toBe('powering-down');
       expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined();
     });
+
+    // Roadmap 107 Task 33b (Checkpoint C's review): the loop hands stopOff every site in the row, so the stop-off's
+    // bottom is the lowest park among them, not the robot's own site's.
+    it("its bottom is the lowest park of every site in the row, not its own site's alone", () => {
+      const to = { x: 0.5, y: 0.95 };
+      const { host } = siteIn('foreground');
+      const lower = hosts().find((a) => siteOf(a).depth !== 'background' && siteOf(a).park.y > siteOf(host).park.y + 20);
+      if (!lower) throw new Error('no front site with a lower park');
+      // r2 takes the lower site and works there, so r1 comes out toward `host`, and the lower park sets the bottom.
+      const park = siteOf(lower).park;
+      offstage([...oneSite(host), lower], { others: [robot('r2', { x: park.x + 40, y: park.y }, { activity: 'waiting', layer: 'foreground' })] });
+      next('r2');
+      finish('swim-r2');
+      expect(get('r2')).toMatchObject({ activity: 'working', siteId: siteOf(lower).id });
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+      const via = stopOff(get('r1'), siteOf(host), [siteOf(host), siteOf(lower)], to);
+      expect(distance(via, stopOff(get('r1'), siteOf(host), [siteOf(host)], to))).toBeGreaterThan(1); // so the bottom shows
+      finish('slide-r1');
+      land('r1', 'active', 'active');
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+    });
   });
 });
 
