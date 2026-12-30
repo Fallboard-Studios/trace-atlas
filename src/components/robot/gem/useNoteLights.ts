@@ -14,13 +14,13 @@
 //
 // Notes are told of before they sound, and a busy part has several told of and not yet sounding, so each note does
 // not simply replace its light's motion at once: each light keeps its flash under way and its notes still to land
-// (runtime only, never React or the store), and `flashLevelAt` works out a light's level at any moment from them. Each
+// (runtime only, never React or the store), and `lightAt` works out a light's level and colour at any moment from them. Each
 // note rebuilds the robot's one timeline, `note-lights-${robotId}` in timelineMap's `'world'` scope (it pauses with
 // the world), whose clock runs from now to the last light's rest and writes every level as it goes.
 //
 // Each light wears its note's colour (§1.15 step 4, amended 2026-12-29, Task 33e): `noteLightColour` lays the twelve
 // pitch classes round the colour wheel in fifths, and the timeline writes a light's colour as its group's `fill` style
-// (the circles inherit it) when the note lands, with its flash; `.gem__note-light`'s fill transition eases the change.
+// (the circles inherit it) when the note lands, with its flash; the group's own fill transition (RobotGem) eases the change.
 // At rest a light keeps its last note's colour; before its first note it wears the group's own fill attribute.
 //
 // Under reduced motion it writes 1 on every light and does not listen. It calls no engine, schedules nothing and reads no
@@ -135,23 +135,16 @@ function flashBy(state: NoteLightState, t: number): LightFlash | null {
   return flash;
 }
 
-/** A light's level at `t` seconds on the lights' clock. Pure. */
-export function flashLevelAt(state: NoteLightState, t: number): number {
+/** What a light shows at `t` seconds on the lights' clock: its flash under way, its level, and its colour (its last
+ *  landed note's, null before any). Pure. */
+function lightAt(state: NoteLightState, t: number): Pick<NoteLightState, 'flash' | 'level' | 'colour'> {
   const flash = flashBy(state, t);
-  return flash ? flashAt(flash, t) : state.level;
-}
-
-/** A light's colour at `t` seconds on the lights' clock: its last landed note's, null before any. Pure. */
-function flashColourAt(state: NoteLightState, t: number): string | null {
-  const flash = flashBy(state, t);
-  return flash ? flash.colour : state.colour;
+  return flash ? { flash, level: flashAt(flash, t), colour: flash.colour } : { flash, level: state.level, colour: state.colour };
 }
 
 /** The same light seen from `t`: its clock restarted there, the notes landed by then folded into the flash. */
 function rebase(state: NoteLightState, t: number): NoteLightState {
-  const flash = flashBy(state, t);
-  const level = flash ? flashAt(flash, t) : state.level;
-  const colour = flash ? flash.colour : state.colour;
+  const { flash, level, colour } = lightAt(state, t);
   const live = flash && t < flash.start + FLASH_SECONDS;
   return {
     level,
@@ -225,7 +218,10 @@ export function useNoteLights({ root, robotId, enabled }: UseNoteLightsOptions):
         duration: end,
         ease: 'none',
         onUpdate: () => {
-          next.forEach((state, light) => write(light, flashLevelAt(state, clock.t), flashColourAt(state, clock.t)));
+          next.forEach((state, light) => {
+            const { level, colour } = lightAt(state, clock.t);
+            write(light, level, colour);
+          });
         },
       });
       timeline = tl;

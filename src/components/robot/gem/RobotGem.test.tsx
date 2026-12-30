@@ -12,7 +12,7 @@ import { gemPalette, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
-import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_COUNT, NOTE_LIGHT_SCALE } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_COUNT, NOTE_LIGHT_RISE_SECONDS, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // FIXTURES
@@ -453,8 +453,8 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
 // NOTE LIGHTS — each of the Top's four lights reads its own flash level (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4)
 // ========================================
 // On a power body each light's circles sit in an inner group marked with its number from the left (Task 33g), which
-// useNoteLights writes its level on as the group's own opacity (Task 27h). RobotGem gives the group no opacity or
-// style, so it reads 1 until written and a re-render never undoes a write. The light's own group keeps the dial
+// useNoteLights writes its level on as the group's own opacity (Task 27h). RobotGem gives the group no opacity
+// or fill style, so it reads 1 until written and a re-render never undoes a write. The light's own group keeps the dial
 // (`lightOpacity`), so the flash multiplies the dial and never sets it.
 describe('RobotGem — the note lights (Tasks 27d, 27h, 33g)', () => {
   function draw(g: typeof gem, power: boolean) {
@@ -466,13 +466,15 @@ describe('RobotGem — the note lights (Tasks 27d, 27h, 33g)', () => {
     return container;
   }
 
-  /** Each light's inner group's number, with its core circle's centre. The group carries no opacity or style. */
+  /** Each light's inner group's number, with its core circle's centre. The group carries no opacity
+   *  and no fill style of its own. */
   function sidesByX(container: HTMLElement): Array<{ cx: number; cy: number; side: string | null }> {
     return [...container.querySelectorAll<SVGGElement>('.gem__light')].map((L) => {
       const inner = L.querySelectorAll<SVGGElement>(':scope > g.gem__note-light');
       expect(inner).toHaveLength(1);
       expect(inner[0].querySelectorAll('circle')).toHaveLength(2);
-      expect(inner[0].getAttribute('style')).toBeNull();
+      expect(inner[0].style.getPropertyValue('opacity')).toBe('');
+      expect(inner[0].style.getPropertyValue('fill')).toBe('');
       expect(inner[0].getAttribute('opacity')).toBeNull();
       const circle = inner[0].querySelector('circle')!;
       return { cx: Number(circle.getAttribute('cx')), cy: Number(circle.getAttribute('cy')), side: inner[0].getAttribute(NOTE_LIGHT_ATTR) };
@@ -541,6 +543,29 @@ describe('RobotGem — the note lights (Tasks 27d, 27h, 33g)', () => {
       for (const ci of inner.querySelectorAll('circle')) expect(ci.getAttribute('fill')).toBeNull();
     }
     expect(radii(powered)).toEqual(plainRadii.map((rs) => rs.map((r) => r * NOTE_LIGHT_SCALE)));
+  });
+
+  it('a power body’s note lights ease a change of colour over the flash’s rise (Task 38b)', () => {
+    for (const inner of draw(gem, true).querySelectorAll<SVGGElement>('g.gem__note-light')) {
+      expect(inner.style.getPropertyValue('transition')).toBe(`fill ${NOTE_LIGHT_RISE_SECONDS}s`);
+    }
+  });
+
+  it('a re-render keeps the level and colour the hook wrote', () => {
+    const body = (lightOpacity: number) => (
+      <svg>
+        <RobotGem gem={gem} palette={gemPalette(gem, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={lightOpacity} scale={1} orbiters={MOTION} power />
+      </svg>
+    );
+    const { container, rerender } = render(body(0.7));
+    const inner = container.querySelector<SVGGElement>('g.gem__note-light')!;
+    inner.style.opacity = '0.5';
+    inner.style.fill = 'rgb(1, 2, 3)';
+    rerender(body(0.4));
+    expect(container.querySelector('.gem__light')!.getAttribute('opacity')).toBe('0.4');
+    expect(container.querySelector('g.gem__note-light')).toBe(inner);
+    expect(inner.style.getPropertyValue('opacity')).toBe('0.5');
+    expect(inner.style.getPropertyValue('fill')).toBe('rgb(1, 2, 3)');
   });
 });
 

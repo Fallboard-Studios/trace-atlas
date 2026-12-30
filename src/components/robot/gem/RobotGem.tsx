@@ -9,7 +9,7 @@ import { facetPaths, linesPath } from './gemPaths';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
 import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
 import { NOTE_LIGHT_ATTR } from './useNoteLights';
-import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_SCALE } from '@/constants';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_RISE_SECONDS, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // TYPES
@@ -74,6 +74,8 @@ const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 /** A power body's facets and lights read the power tween's two levels (usePowerMotion), 1 when it has written none. */
 const FACET_POWER_STYLE = { opacity: `var(${POWER_FACET_VAR}, 1)` };
 const LIGHT_POWER_STYLE = { opacity: `var(${POWER_LIGHT_VAR}, 1)` };
+/** A note light eases to a new note's colour over its flash's rise (§1.15 step 4), so a colour never pops. */
+const NOTE_LIGHT_STYLE = { transition: `fill ${NOTE_LIGHT_RISE_SECONDS}s` };
 
 /** Each light's number from the left, as a string for `data-note-light` (Task 33g): by x, then the smaller y, then
  *  the order in the list. */
@@ -119,11 +121,11 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
         {sides ? (
           // A power body's note light (useNoteLights, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27h): the
           // hook writes this light's flash level here (found by its number, Task 33g) as the group's own opacity, which
-          // does not inherit, so a flash restyles this group alone. No opacity or style of its own: it reads 1 until
-          // written, and a re-render never undoes a write. Group opacities multiply, so the flash multiplies the dial
-          // (`lightOpacity`), never sets it. Its fill attribute is the light colour before any note; the hook's fill
-          // style (the note's colour, Task 33e) outranks it.
-          <g className="gem__note-light" fill={lightColor} {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
+          // does not inherit, so a flash restyles this group alone. No opacity or fill style of its own: it reads 1
+          // until written, and a re-render never undoes a write. Group opacities multiply, so the flash multiplies the
+          // dial (`lightOpacity`), never sets it. Its fill attribute is the light colour before any note; the hook's
+          // fill style (the note's colour, Task 33e) outranks it, and NOTE_LIGHT_STYLE eases a change of it.
+          <g className="gem__note-light" fill={lightColor} style={NOTE_LIGHT_STYLE} {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
             {circles}
           </g>
         ) : (

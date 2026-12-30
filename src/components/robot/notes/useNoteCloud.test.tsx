@@ -305,17 +305,6 @@ describe('useNoteCloud — a note places a bar (Task 13)', () => {
     expect(hasRobotNoteListener('r1')).toBe(false);
   });
 
-  it('a placed bar keeps its note’s colour through a re-render and later notes', () => {
-    const { container, rerender } = render(<Harness />);
-    emitRobotNote('r1', noteEvent('C4'));
-    const [first] = bars(container, 'front');
-    rerender(<Harness />);
-    emitRobotNote('r1', noteEvent('D4'));
-    expect(bars(container, 'front')).toHaveLength(2);
-    expect(first.style.backgroundColor).toBe(asCss(noteLightColour('C4')!));
-    expect(bars(container, 'front')[1].style.backgroundColor).toBe(asCss(noteLightColour('D4')!));
-  });
-
   it('unmount removes every bar and the listener', () => {
     const { container, unmount } = render(<Harness />);
     emitRobotNote('r1', noteEvent('C4'));
@@ -781,10 +770,11 @@ describe('useNoteCloud — each bar in its note’s colour (Task 33f)', () => {
     expect(allBars(container).map((bar) => bar.style.backgroundColor)).toEqual([asCss(NOTE_HOT_COLOR)]);
   });
 
-  it('a placed bar’s colour never changes as later notes arrive', () => {
-    const { container } = render(<Harness />);
+  it('a placed bar’s colour never changes through a re-render or as later notes arrive', () => {
+    const { container, rerender } = render(<Harness />);
     emitRobotNote('r1', noteEvent('C4'));
     const [first] = bars(container, 'front');
+    rerender(<Harness />);
     for (const note of ['D4', 'X9', 'F#4', 'A4']) emitRobotNote('r1', noteEvent(note));
     expect(allBars(container)).toHaveLength(5);
     expect(first.style.backgroundColor).toBe(asCss(noteLightColour('C4')!));

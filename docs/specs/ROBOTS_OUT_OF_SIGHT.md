@@ -691,8 +691,8 @@ the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
    `NOTE_LIGHT_LIGHTNESS`. One key's notes sit together on one stretch of the wheel, so a song keeps a family of
    colours. The colour changes when the note lands (its `lead`), with the flash's rise, never when it is told of: the
    hook writes it as the light's inner group's `fill` style, which its two circles inherit (they carry no fill of
-   their own on the world body), and the group eases a change over the rise (`.gem__note-light`'s `fill` transition in
-   `OceanScene.css`, `NOTE_LIGHT_RISE_SECONDS` long), so a colour never pops. At rest a light keeps its last note's
+   their own on the world body), and the group eases a change over the rise (the group's own `fill`
+   transition in `RobotGem.tsx`, `NOTE_LIGHT_RISE_SECONDS` long), so a colour never pops. At rest a light keeps its last note's
    colour; before its first note, and under reduced motion (nothing listens), it wears the palette's light colour as
    before (the group's `fill` attribute). A note whose pitch cannot be read leaves the colour as it stands. On the world
    body the two lights are drawn `NOTE_LIGHT_SCALE` (2) times the size of the lights on cards and the avatar, halo and
