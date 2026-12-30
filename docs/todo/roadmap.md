@@ -753,7 +753,7 @@ Moved to
   cut and lift are not the app's.
 - **His Gate 2 boxes:** a reload replaying each candidate the same, and a first export.
 - **The rhythm rule** his round 1 listen raised (an idea's two cells include one with a note off the beat) is phase
-  3's, in [03-tune-styles.md](../ideas/audio-overhaul/03-tune-styles.md) on `docs/audio-overhaul-phase3-notes`.
+  3's, in [03-tune-styles.md](../ideas/audio-overhaul/03-tune-styles.md) (on `main` since PR #724).
 - The whole address pin still reaches the board's cold boot world, which logs its `pinFaults` and is never heard.
 
 ## 107. Robots Out of Sight: The Charging Stations Go, a Robot Leaves Behind Cover or by the Edge
