@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Alea from 'alea';
 
-import { startStageCues, stopStageCues } from './stageCues';
+import { goHomePause, leaveTo, leavesOtherWay, startStageCues, stopStageCues } from './stageCues';
 import { emergeOnBar, goHome, goingHome } from './workLoop';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
@@ -106,11 +106,22 @@ const pauseOf = (id: string, measure: number): number =>
 const wayOf = (id: string, measure: number, localeId = DEFAULT_LOCALE_ID): boolean =>
   Alea(`${localeId}:leave-way:${id}:${measure}`)() < LEAVE_OTHER_WAY_ODDS;
 
-/** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key. */
+/** A going home's band spot draw (spec §1.17 step 1): `along` then `depth`, from a key of its own. */
+const toOf = (id: string, measure: number, localeId = DEFAULT_LOCALE_ID) => {
+  const draw = Alea(`${localeId}:leave-to:${id}:${measure}`);
+  const along = draw();
+  return { along, depth: draw() };
+};
+
+/** A slide out's spread (spec §1.14 step 1): `wait` then `reach`, drawn in order from the robot's and the hold's key;
+ *  and its stop-off's `to` (spec §1.16 step 1), `x` then `y`, from a key of its own. */
 const spreadOf = (id: string, hold: number, localeId = DEFAULT_LOCALE_ID) => {
   const draw = Alea(`${localeId}:slide-out:${id}:${hold}`);
   const wait = draw();
-  return { wait, reach: draw() };
+  const reach = draw();
+  const drawTo = Alea(`${localeId}:slide-to:${id}:${hold}`);
+  const x = drawTo();
+  return { wait, reach, to: { x, y: drawTo() } };
 };
 
 // ========================================
@@ -388,6 +399,40 @@ describe("stageCues — the exit's roll (roadmap 107 Task 24j, spec §1.13 step 
       expect(cancel).toHaveBeenCalledTimes(1);
     });
 
+    // Solo beats the dock (spec §1.7): a robot soloed once its faded exit is over is heard, so the record goes then too.
+    it.each([
+      ['Docked', DockingState.Docked],
+      ['Undocking', DockingState.Undocking],
+    ] as const)('a Solo on a %s robot whose exit faded cancels the fade on the next tick, once, timed at the tick', (_name, docking) => {
+      setRoster([recalled('r1', FADES), recalled('r2', FADES)]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      for (const id of ['r1', 'r2']) update(id, { docking, activity: 'offstage' });
+      tickIn(FADES, 1);
+      expect(cancel).not.toHaveBeenCalled();
+      update('r1', { audioMode: 'solo' });
+      const at = tickIn(FADES, 2);
+      tickIn(FADES, 3);
+      expect(cancel.mock.calls).toEqual([['r1', at]]); // r2, not soloed, keeps its fade
+      expect(fades).toEqual(new Set(['r2']));
+    });
+
+    it('a Solo cancels a recorded fade on a docked robot that has no hold', () => {
+      fades.add('r1');
+      setRoster([makeRobot('r1', { audioMode: 'solo' })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      const at = tickIn(FADES, 1);
+      expect(cancel.mock.calls).toEqual([['r1', at]]);
+    });
+
+    it.each(['none', 'mute', 'highlight'] as const)('a docked robot on %s keeps its fade', (audioMode) => {
+      fades.add('r1');
+      setRoster([makeRobot('r1', { audioMode })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      for (let step = 1; step <= SIXTEENTHS; step++) tickIn(FADES, step);
+      expect(cancel).not.toHaveBeenCalled();
+    });
+
     it('each bar line is rolled afresh: a robot recalled again to a later hold rolls that hold', () => {
       setRoster([recalled('r1', PLAYS)]);
       startStageCues(DEFAULT_LOCALE_ID);
@@ -426,7 +471,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     const time = tickIn(12, 1);
     expect(heard).toHaveBeenCalledWith(time);
     expect(goHome).toHaveBeenCalledTimes(1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it('seen a tick late, the seconds are a tick less: at least 0', () => {
@@ -434,7 +479,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(12, 2);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it('with a longer lead, a tick late still waits out the rest of it', () => {
@@ -453,14 +498,14 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it('first seen bars after its hold, its pause is still its hold\'s', () => {
     setRoster([docked('r1')]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(15, 6);
-    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12));
+    expect(goHome).toHaveBeenCalledWith('r1', 0, pauseOf('r1', 12), wayOf('r1', 12), toOf('r1', 12));
   });
 
   it.each([
@@ -472,7 +517,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     setRoster([docked('r1', { dockingHoldUntilMeasure: undefined })]);
     startStageCues(DEFAULT_LOCALE_ID);
     tickIn(measure, step);
-    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure), wayOf('r1', measure));
+    expect(goHome).toHaveBeenCalledWith('r1', seconds, pauseOf('r1', measure), wayOf('r1', measure), toOf('r1', measure));
   });
 
   it('the pause is each robot\'s own, under GO_HOME_PAUSE_MAX_SECONDS', () => {
@@ -567,7 +612,7 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     tickIn(12, 16);
     update('r1', { docking: DockingState.Docked }); // the landing keeps the hold (Task 24j1)
     tickIn(13, 1);
-    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13), wayOf('r1', 13));
+    expect(goHome).toHaveBeenCalledWith('r1', 0.09, pauseOf('r1', 13), wayOf('r1', 13), toOf('r1', 13));
   });
 
   it('a soloed robot is sent the same: going home is the picture\'s', () => {
@@ -594,6 +639,32 @@ describe('stageCues — going home (roadmap 107 Task 24j, spec §1.13 step 3)', 
     vi.mocked(positionAt).mockReturnValue(undefined);
     vi.mocked(scheduleRepeat).mock.calls.at(-1)![1](10);
     expect(goHome).not.toHaveBeenCalled();
+  });
+});
+
+// Roadmap 107 Task 27o (spec §1.17 step 1): a going home's band spot draw, `along` then `depth`, from a key of its own,
+// so the pause and the other way draw as they did.
+describe("stageCues — the leave's band spot draw (roadmap 107 Task 27o, spec §1.17 step 1)", () => {
+  it("is its own key's two draws, each in [0, 1)", () => {
+    const draw = Alea(`${DEFAULT_LOCALE_ID}:leave-to:r1:12`);
+    const along = draw();
+    const to = leaveTo(DEFAULT_LOCALE_ID, 'r1', 12);
+    expect(to).toEqual({ along, depth: draw() });
+    for (const f of [to.along, to.depth]) {
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(1);
+    }
+    expect(to.along).not.toBe(to.depth);
+  });
+
+  it('draws apart for two robots, and for two holds', () => {
+    expect(leaveTo(DEFAULT_LOCALE_ID, 'r1', 12)).not.toEqual(leaveTo(DEFAULT_LOCALE_ID, 'r2', 12));
+    expect(leaveTo(DEFAULT_LOCALE_ID, 'r1', 12)).not.toEqual(leaveTo(DEFAULT_LOCALE_ID, 'r1', 13));
+  });
+
+  it('leaves the pause and the other way as they were', () => {
+    expect(goHomePause(DEFAULT_LOCALE_ID, 'r1', 12)).toBe(pauseOf('r1', 12));
+    expect(leavesOtherWay(DEFAULT_LOCALE_ID, 'r1', 12)).toBe(wayOf('r1', 12));
   });
 });
 
@@ -647,6 +718,25 @@ describe('stageCues — the slide out\'s cue (roadmap 107 Task 20)', () => {
       expect(f).toBeLessThan(1);
     }
     expect(spread!.wait).not.toBe(spread!.reach); // drawn in turn, not one draw twice
+  });
+
+  // Roadmap 107 Task 27l (spec §1.16 step 1): the stop-off's `to` is two more draws from a key of its own, so `wait`
+  // and `reach` draw as they did.
+  it("the stop-off's to is its own key's two draws, each in [0, 1); wait and reach are unchanged", () => {
+    setRoster([undocking('r1', 12)]);
+    startStageCues(DEFAULT_LOCALE_ID);
+    tickIn(11, 1);
+    const [, , spread] = vi.mocked(emergeOnBar).mock.calls[0];
+    const old = Alea(`${DEFAULT_LOCALE_ID}:slide-out:r1:12`);
+    expect(spread!.wait).toBe(old());
+    expect(spread!.reach).toBe(old());
+    const to = Alea(`${DEFAULT_LOCALE_ID}:slide-to:r1:12`);
+    expect(spread!.to).toEqual({ x: to(), y: to() });
+    for (const f of [spread!.to!.x, spread!.to!.y]) {
+      expect(f).toBeGreaterThanOrEqual(0);
+      expect(f).toBeLessThan(1);
+    }
+    expect(spread!.to!.x).not.toBe(spread!.to!.y);
   });
 
   it('two robots on one hold draw apart', () => {

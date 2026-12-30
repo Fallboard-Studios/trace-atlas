@@ -232,7 +232,7 @@ describe('siteChoice (Phase 43 Task 14, spec §1.7)', () => {
       expect(heldJobs(robots, 'me')).toEqual(new Set([Salvage, Maintenance, VentExtraction, AcousticSurvey]));
     });
 
-    it('ignores charging, returning and powering-down robots — their job is stale', () => {
+    it('ignores offstage, leaving and powering-down robots — their job is stale', () => {
       const robots = [other('a', Salvage, 'offstage'), other('b', Maintenance, 'leaving'), other('c', VentExtraction, 'powering-down')];
       expect(heldJobs(robots, 'me')).toEqual(new Set());
     });

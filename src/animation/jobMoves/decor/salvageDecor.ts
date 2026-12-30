@@ -7,7 +7,7 @@
 // the robot's identity, the load's fill that identity eight lightness points darker, and its outline
 // and glow the light colour. Ported from the sketch's `salvage`.
 //
-// Pure state, thin builder, as haloWaves.ts: `loadScale`, `swingAngle`, `loadPose` and `slackWire` are
+// Pure state, thin builder: `loadScale`, `swingAngle`, `loadPose` and `slackWire` are
 // the maths; `addSalvageDecor` makes the nodes once and writes them from the decoration's one write
 // hook (ctx.run). The wires and the load follow the orbiters' live centres (ctx.pose), so they track
 // the shrink, the carry and the return exactly; the drop point is a fixed scene point. Everything is in

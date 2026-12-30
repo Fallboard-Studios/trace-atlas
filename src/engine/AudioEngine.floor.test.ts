@@ -7,7 +7,8 @@
 // The floor's engine cases, in a file of their own (plan: AudioEngine.test.ts is left for Crawford's re-org). The
 // harness mocks Tone's few constructors a voice is built from, and the active locale's id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
 // app would; the expected lift is worked out by the app's own voiceLevel and loudnessFloor.
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { EXIT_FADE_ODDS, EXIT_FADE_RECOVER_SECONDS } from '../constants';
 import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, SINGER_MARGIN_DB, SINGER_ROOM_DIP_GAIN, robotBusGain, singerRoomDipDb } from './audioEngine/headroom';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb, leadLiftDb, singerLiftDb } from './loudnessFloor';
@@ -351,9 +352,9 @@ describe('the loudness floor follows an edit, and a quiet step costs nothing (ba
 });
 
 // ========================================
-// TASK 11: THE LIFT WITH THE DIPS AND THE STATION FADE
+// TASK 11: THE LIFT WITH THE DIPS AND THE EXIT FADE
 // ========================================
-describe('the loudness floor with the dips and the station fade (backlog 96 Task 11, spec §1.7, F16)', () => {
+describe('the loudness floor with the dips and the exit fade (backlog 96 Task 11, spec §1.7, F16)', () => {
   it('sits a lifted robot under a live Highlight of another at its Volume times the dip times its lift', async () => {
     const quiet = robot('q', QUIET);
     const { AudioEngine, buses, step, builtAt } = await setUp([quiet, robot('l', LOUD)]);
@@ -372,7 +373,7 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     expect(builtAt('q')).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
   });
 
-  it('writes nothing to a lifted robot under a station fade, and a cancelled fade ramps it to its Volume times its lift', async () => {
+  it('writes nothing to a lifted robot under an exit fade, and a cancelled fade ramps it to its Volume times its lift', async () => {
     const quiet = robot('q', QUIET);
     const { AudioEngine, buses, step, put, writes } = await setUp([quiet]);
     step(1);
@@ -388,7 +389,7 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     expect(from).toBe(TIME + 0.5);
   });
 
-  it('takes no first lift for a robot under a station fade', async () => {
+  it('takes no first lift for a robot under an exit fade', async () => {
     const { AudioEngine, buses, step, writes } = await setUp([robot('b', BURIED)]);
     AudioEngine.scheduleExitFade('b', TIME - 1, 2);
     const bus = buses.get('b')!;
@@ -442,7 +443,7 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
   /** A company member out (Active, in transit). */
   const member = (id: string, audio: Record<string, unknown> = LOUD, extra: Record<string, unknown> = {}) =>
     robot(id, audio, { companyId: 'co', ...extra });
-  /** Home in its station: no seat. */
+  /** Home, out of sight: no seat. */
   const HOME = { docking: 'docked', activity: 'offstage' };
   /** Louder than LOUD: three loud sawtooths. */
   const LOUDER = { layers: [saw(0.9), saw(0.9), saw(0.9)] };
@@ -798,7 +799,7 @@ describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §
     expect(builtAt('b')).toBeCloseTo((behind() * 24) / 48, 12);
   });
 
-  it('a robot with a station fade is left to it: neither its fade in\'s first point nor its ramps are written', async () => {
+  it('a robot with an exit fade is left to it: neither its fade in\'s first point nor its ramps are written', async () => {
     const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
     const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
     bar(1, 1, 8);
@@ -934,7 +935,7 @@ describe('the song\'s share on every bus (THE_CATALOGUE Task 26, spec §1.12, §
 // ========================================
 // docs/specs/THE_CATALOGUE.md §1.12, §1.13 (A15): where a master fade meets something else. The break after it holds
 // every bus at 0; the next song's first step puts each bus back as a point, so its first note is at its level; a voice
-// built in mid-fade is built at the share; a robot on its station fade is left to it; a world change starts at 1.
+// built in mid-fade is built at the share; a robot on its exit fade is left to it; a world change starts at 1.
 describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)', () => {
   /** A master fade's ending chorus of four bars from bar 0, f in front and b behind; its faded break on bars 4 to 6;
    *  the next song's first section from bar 7, f in front. */
@@ -1000,7 +1001,7 @@ describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)'
     expect(builtAt('f')).toBe(0);
   });
 
-  it('a robot with a station fade recorded is not written by the share', async () => {
+  it('a robot with an exit fade recorded is not written by the share', async () => {
     const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('x', LOUD)], FADE);
     bar(0, 1, 8);
     AudioEngine.scheduleExitFade('x', timeOf(0, 9), 1);
@@ -1245,5 +1246,183 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     const carriedLoudest = Math.max(levelOf(lead) + dbOf(leadLift), levelOf(chair) + dbOf(liftOf(chair)));
     const singerGain = lastWrite(buses.get('s')!)! / full;
     expect(levelOf(singer) + dbOf(singerGain)).toBeCloseTo(carriedLoudest + SINGER_MARGIN_DB, 6);
+  });
+});
+
+// ========================================
+// A SOLO AFTER A FADED EXIT (roadmap 107, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.7: Solo beats the dock)
+// ========================================
+// The real stage cues over the real engine, on a transport whose clock is timeOf's: an exit fades robot x's bus to 0 on
+// its hold's bar line, x docks, and a Solo while it is home must bring the bus itself back up. The bus is read, not the
+// cancel, since a trigger on a bus held at 0 is the bug.
+describe('a Solo after a faded exit brings the bus back up (roadmap 107, spec §1.7)', () => {
+  const FULL = robotBusGain(VOLUME);
+  let stop: () => void = () => {};
+  afterEach(() => stop());
+
+  /** x Recalled beside f out, its exit faded by the stage cues and x then landed `docking` for its hold's bar line. */
+  async function fadedHome(docking: 'docked' | 'undocking', { budget = false, master = false } = {}) {
+    const { default: Alea } = await import('alea');
+    const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
+    let hold = 12;
+    while (Alea(`${DEFAULT_LOCALE_ID}:exit-fade:${hold}`)() >= EXIT_FADE_ODDS) hold++;
+
+    const song = master
+      ? songWith([group(['f'], hold - 4, hold - 1)], hold - 4, 4, { ending: 'fade' })
+      : songWith([group(['f'], 0, hold + 15)], 0, hold + 16);
+    const ctx = await setUpSection([
+      robot('f', LOUD),
+      robot('x', LOUD, { docking: 'recalled', dockingHoldUntilMeasure: hold }),
+    ], song);
+
+    const Tone = await import('tone');
+    const clock = await import('./beatClock');
+    let cue: (time: number) => void = () => {};
+    clock.initBeatClock({
+      PPQ: 192,
+      getTicksAtTime: (time: number) => ((time - TIME) / 0.125) * 48,
+      toSeconds: () => 0.125,
+      // The clock's own tick starts at 0; the stage cues' repeat starts an interval in.
+      scheduleRepeat: (callback: (time: number) => void, _interval: string, start: unknown) => {
+        if (start !== 0) cue = callback;
+        return 1;
+      },
+      clear: () => {},
+    } as never);
+    // The context's timers, held so a case can let the budget's stand-down fire (it waits out x's last note).
+    const timers: (() => void)[] = [];
+    const [realNow, realContext] = [vi.mocked(Tone.now).getMockImplementation()!, vi.mocked(Tone.getContext).getMockImplementation()!];
+    const context = { ...realContext(), setTimeout: (fire: () => void) => timers.push(fire) };
+    vi.mocked(Tone.getContext).mockReturnValue(context as never);
+    const cues = await import('../systems/stageCues');
+    const load = await import('../systems/audioBudgetSystem');
+    cues.startStageCues(DEFAULT_LOCALE_ID);
+    if (budget) load.startAudioBudget();
+    stop = () => {
+      load.stopAudioBudget();
+      cues.stopStageCues();
+      vi.mocked(Tone.now).mockImplementation(realNow);
+      vi.mocked(Tone.getContext).mockImplementation(realContext);
+    };
+
+    /** One sixteenth of the world: the stage cues' tick, then the melody step, both at the tick's time. */
+    const tick = (measure: number, step: number): number => {
+      const time = timeOf(measure, step);
+      vi.mocked(Tone.now).mockReturnValue(time);
+      cue(time);
+      ctx.at(measure, step);
+      return time;
+    };
+    const patch = (change: Record<string, unknown>) => ctx.put('x', (r) => ({ ...r, ...change }));
+    /** The last bus built. */
+    const newestBus = (): Bus => {
+      const { results } = (Tone.Gain as unknown as { mock: { results: { value: { gain: Bus } }[] } }).mock;
+      return results[results.length - BUS_GAIN_FROM_END].value.gain;
+    };
+
+    if (master) for (let m = hold - 4; m < hold - 1; m++) ctx.bar(m);
+    for (let s = 1; s <= 16; s++) tick(hold - 1, s);
+    // Precondition: the exit rolled a fade over its last bar, down to 0 on the bar line.
+    expect(ctx.AudioEngine.hasExitFade('x')).toBe(true);
+    expect(ctx.buses.get('x')!.rampTo.mock.calls.at(-1)).toEqual([0, 2, timeOf(hold - 1, 1)]);
+    patch({ docking, activity: 'offstage', dockingHoldUntilMeasure: docking === 'undocking' ? hold + 1 : hold });
+    return { ...ctx, hold, tick, patch, newestBus, ringOut: () => timers.splice(0).forEach((fire) => fire()) };
+  }
+
+  it.each(['docked', 'undocking'] as const)('soloed while %s, its bus ramps back to its Volume from the next tick', async (docking) => {
+    const { buses, hold, tick, patch, mayRobotTrigger } = await fadedHome(docking);
+    tick(hold, 1);
+    patch({ audioMode: 'solo' });
+    const time = tick(hold, 2);
+    expect(mayRobotTrigger('x')).toBe(true);
+    expect(buses.get('x')!.rampTo.mock.calls.at(-1)).toEqual([FULL, EXIT_FADE_RECOVER_SECONDS, time]);
+  });
+
+  it.each(['docked', 'undocking'] as const)('soloed while %s after the budget let its voice go, the rebuilt bus comes up from 0', async (docking) => {
+    const { buses, hold, tick, patch, newestBus, ringOut, mayRobotTrigger } = await fadedHome(docking, { budget: true });
+    tick(hold, 1);
+    ringOut();
+    patch({ audioMode: 'solo' });
+    const bus = newestBus();
+    expect(bus, 'precondition: the voice was let go and built again').not.toBe(buses.get('x'));
+    expect(bus.value, 'built under the finished fade').toBe(0);
+    const time = tick(hold, 2);
+    expect(mayRobotTrigger('x')).toBe(true);
+    expect(bus.rampTo.mock.calls).toEqual([[FULL, EXIT_FADE_RECOVER_SECONDS, time]]);
+  });
+
+  it('taking the Solo off while it is still docked silences it again, by the dock; soloed again it is heard', async () => {
+    const { hold, tick, patch, mayRobotTrigger, builtAt } = await fadedHome('docked');
+    patch({ audioMode: 'solo' });
+    tick(hold, 1);
+    expect(mayRobotTrigger('x')).toBe(true);
+    patch({ audioMode: 'none' });
+    tick(hold, 2);
+    expect(mayRobotTrigger('x')).toBe(false);
+    patch({ audioMode: 'solo' });
+    tick(hold, 3);
+    expect(mayRobotTrigger('x')).toBe(true);
+    expect(builtAt('x')).toBe(FULL);
+  });
+
+  it.each(['docked', 'undocking'] as const)('not soloed, a robot %s keeps its fade: nothing raises its bus', async (docking) => {
+    const { AudioEngine, buses, hold, tick, writes, builtAt } = await fadedHome(docking);
+    const before = writes(buses.get('x')!);
+    for (let s = 1; s <= 16; s++) tick(hold, s);
+    expect(AudioEngine.hasExitFade('x')).toBe(true);
+    expect(writes(buses.get('x')!)).toBe(before);
+    expect(builtAt('x')).toBe(0);
+  });
+
+  it('soloed in the break after a master fade it stays silent, and comes up with the next song', async () => {
+    const { buses, hold, tick, patch, setSong } = await fadedHome('docked', { master: true });
+    const bus = buses.get('x')!;
+    setSong(songWith([], hold, 3, { index: 5, map: [], take: 0, faded: true }));
+    tick(hold, 1);
+    const [ramps, points] = [bus.rampTo.mock.calls.length, bus.setValueAtTime.mock.calls.length];
+    patch({ audioMode: 'solo' });
+    for (let s = 2; s <= 16; s++) tick(hold, s);
+    for (const m of [hold + 1, hold + 2]) for (let s = 1; s <= 16; s++) tick(m, s);
+    const inBreak = [...bus.rampTo.mock.calls.slice(ramps), ...bus.setValueAtTime.mock.calls.slice(points)];
+    for (const [target] of inBreak) expect(target).toBe(0);
+    setSong({ ...songWith([group(['f'], hold + 3, hold + 18)], hold + 3, 16), songIndex: 1 });
+    const time = tick(hold + 3, 1);
+    expect(bus.setValueAtTime.mock.calls.at(-1)).toEqual([FULL, time]);
+  });
+
+  // A ramp to 0 begun in the break and still running as the next song starts would pull the bus back down: a point
+  // (setValueAtTime) cancels no ramp, as on a real AudioParam. So the bus is read where its queued writes settle.
+  it.each([
+    ['soloed in the last half second of the break', 'solo'],
+    ['landing Active on the next song\'s first bar, not soloed', 'landing'],
+  ] as const)('%s after a master fade, it is at its Volume once the next song has begun', async (_name, how) => {
+    const { buses, hold, tick, patch, setSong } = await fadedHome('docked', { master: true });
+    const bus = buses.get('x')!;
+    let queued: { at: number; value: number }[] = [];
+    bus.rampTo.mockImplementation((value: number, seconds: number, from: number) => {
+      queued = [...queued.filter((e) => e.at < from), { at: from + seconds, value }]; // Tone's rampTo cancels what is later
+    });
+    bus.setValueAtTime.mockImplementation((value: number, at: number) => void queued.push({ at, value }));
+    const settled = () => queued.reduce((last, e) => (e.at >= last.at ? e : last), { at: -Infinity, value: 0 }).value;
+
+    setSong(songWith([], hold, 3, { index: 5, map: [], take: 0, faded: true }));
+    for (const m of [hold, hold + 1, hold + 2]) {
+      for (let s = 1; s <= 16; s++) {
+        if (how === 'solo' && m === hold + 2 && s === 15) patch({ audioMode: 'solo' });
+        tick(m, s);
+      }
+    }
+    expect(settled(), 'silent through the break').toBe(0);
+    setSong({ ...songWith([group(['f', 'x'], hold + 3, hold + 18)], hold + 3, 16), songIndex: 1 });
+    if (how === 'landing') {
+      // The measure tick lands it before the melody step of the same sixteenth.
+      const Tone = await import('tone');
+      vi.mocked(Tone.now).mockReturnValue(timeOf(hold + 3, 1));
+      const { landOnActive } = await import('../systems/robotSystems');
+      const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
+      landOnActive(DEFAULT_LOCALE_ID, 'x');
+    }
+    for (let s = 1; s <= 16; s++) tick(hold + 3, s);
+    expect(settled()).toBe(FULL);
   });
 });

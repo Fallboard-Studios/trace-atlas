@@ -230,12 +230,12 @@ let _transport: ReturnType<typeof Tone.getTransport> | null = null;
 // Composite voices (created from LayeredWave descriptors, src/engine/audioEngine/compositeVoice.ts) stored separately
 const compositeVoices: Map<string, VoiceEntry> = new Map();
 
-// The station fades live (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): robotId → the audio times its bus ramp starts
+// The exit fades live (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): robotId → the audio times its bus ramp starts
 // and reaches 0. Outlives a released voice; goes only through cancelExitFade and killAll.
 const exitFades = new Map<string, { start: number; end: number }>();
 
 /**
- * The share of its regular level a robot's bus has under its station fade at the engine's now (§1.5): 1 with no fade or
+ * The share of its regular level a robot's bus has under its exit fade at the engine's now (§1.5): 1 with no fade or
  * before the ramp starts, 0 from its end, and the ramp's own straight line between, so a voice built mid-fade starts
  * where the ramp is. The clock is read only for a robot with a fade, so the per-tick Volume writes and the headless
  * stub path never touch it.
@@ -250,7 +250,7 @@ function exitFadeFactor(robotId: string): number {
 }
 
 /**
- * A voice built while its robot's station fade is live carries the ramp on to the same end (§1.5, after Checkpoint B):
+ * A voice built while its robot's exit fade is live carries the ramp on to the same end (§1.5, after Checkpoint B):
  * from now, or from the ramp's start when that is still ahead. Built at `busGainTarget`, which already holds the fade's
  * share, so the ramp continues from where it is. A bus that can neither ramp nor take a timed point (the headless
  * stub) is left at its built level rather than cut to 0.
@@ -266,7 +266,7 @@ function continueExitFade(robotId: string, busGain: Tone.Gain): void {
 }
 
 /** A robot's bus gain target: its Volume through `robotBusGain`, dipped by `HIGHLIGHT_DIP_GAIN` while a Highlight is
- *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), and 0 once its station fade has run
+ *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), and 0 once its exit fade has run
  *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). The loudness floor's lift multiplies all of it
  *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Its group level
  *  (docs/specs/HOW_BUSY.md §1.9, §1.10; groupLevelOf) reads the Volume position at BEHIND_VOLUME for a group behind,
@@ -285,7 +285,7 @@ function busGainTarget(robotId: string, masterVolume: number): number {
 
 /**
  * Take the step's bus lifts (busLifts.ts), before its notes, from the step's own read of the store: the loudness floor's
- * (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7) for each robot with a voice and no station fade (a robot with a fade
+ * (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7) for each robot with a voice and no exit fade (a robot with a fade
  * recorded is left to its fade and its lift as it was), then the lead's over its chairs (docs/specs/COMPANY_MELODY.md
  * §1.6; roadmap 99), once a measure with the measure's seats (readOn, the same the notes read), then the group levels
  * (docs/specs/HOW_BUSY.md §1.9, §1.10), each step from the same read's parts. A step with no voice or no melody
@@ -294,7 +294,7 @@ function busGainTarget(robotId: string, masterVolume: number): number {
  * group level, so every robot sits at its Volume.
  *
  * Last, the song's share (docs/specs/THE_CATALOGUE.md §1.12, A14, A17), from the same read, taken under `?floor=off`
- * too: when it moves, every robot with a voice and no station fade joins the step's moved set, in a laid group or not,
+ * too: when it moves, every robot with a voice and no exit fade joins the step's moved set, in a laid group or not,
  * so each bus is still written once. Through the break after a master fade it is 0; its rise on the next song's first
  * step is a point.
  *
@@ -349,8 +349,8 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
 /**
  * Write the step's moved lifts and levels (`takeBusLifts`): a bus whose lift or level moved ramps to its new target
  * over one tick from `time`, and a robot's first floor lift or a fade's first step lands as a point at `time`, before
- * the step's note (plan Q7; HOW_BUSY Task 29). One write a bus a step (spec §1.7), whichever moved. A robot with a
- * station fade recorded is left to its fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5), as `writeBusGain` leaves it.
+ * the step's note (plan Q7; HOW_BUSY Task 29). One write a bus a step (spec §1.7), whichever moved. A robot with an
+ * exit fade recorded is left to its fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5), as `writeBusGain` leaves it.
  */
 function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void {
   for (const [robotId, first] of moved) {
@@ -369,7 +369,7 @@ function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void 
 
 /**
  * Write a robot's bus gain: ramp to `target` over `seconds` (`rampOrSet`, from `time` when a tick gives one). A robot
- * with a station fade recorded is left alone (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, §8.4): its bus is on the
+ * with an exit fade recorded is left alone (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, §8.4): its bus is on the
  * fade's ramp, at 0 past its end, or built where the ramp is (`continueExitFade`), and nothing may raise it, so there
  * is nothing to write. Re-issuing the ramp from each write's time, as first built, kept the same line and added a ramp
  * point per swell tick for it (review F1). The Volume itself still lands in `entry.masterVolume` (the caller's), which
@@ -1961,9 +1961,10 @@ export const AudioEngine = {
   },
 
   /**
-   * A homebound robot's station fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5): its bus ramps to silence from
-   * `time` over `seconds`, and `busGainTarget` keeps it at 0 once the fade has run its course, so a later Volume or
-   * Highlight write, or a voice rebuilt in the station, stays silent. A robot with no voice is recorded only.
+   * A Recalled robot's exit fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5; docs/specs/ROBOTS_OUT_OF_SIGHT.md
+   * §1.13 step 1): its bus ramps to silence from `time` over `seconds`, and `busGainTarget` keeps it at 0 once the fade
+   * has run its course, so a later Volume or Highlight write, or a voice rebuilt before its next entrance, stays
+   * silent, until a Solo or that entrance cancels it (`cancelExitFade`). A robot with no voice is recorded only.
    */
   scheduleExitFade(robotId: string, time: number, seconds: number): void {
     exitFades.set(robotId, { start: time, end: time + seconds });
@@ -1977,11 +1978,13 @@ export const AudioEngine = {
   },
 
   /**
-   * The station fade is off (§1.5): the record goes and the bus ramps back to its target over
-   * `EXIT_FADE_RECOVER_SECONDS`, from `time` (a Transport tick's, the fade system's Solo cancel) or else from
-   * `Tone.now()`, named rather than left out: both callers run inside Transport callbacks, where an untimed ramp is
-   * what Tone warns about, and `landOnActive`'s measure tick stays on "now" by decision (robotSystems.ts). A no-op with
-   * no fade recorded, so every `Active` landing may call it.
+   * The exit fade is off (§1.5): the record goes and the bus ramps back to its target over
+   * `EXIT_FADE_RECOVER_SECONDS`, from `time` (a Transport tick's: the stage cues' Solo cancel, whatever the robot's
+   * docking) or else from `Tone.now()`, named rather than left out: both callers run inside Transport callbacks, where
+   * an untimed ramp is what Tone warns about, and `landOnActive`'s measure tick stays on "now" by decision
+   * (robotSystems.ts). A target of 0 (the break after a master fade, or a Volume of 0) gets no ramp: the bus is at 0 or
+   * on the fade's way there, and a ramp still running as the next song starts would pull the bus back down after the
+   * share's rise, a point that cancels no ramp (`writeBusLifts`). A no-op with no fade recorded, so every `Active` landing may call it.
    */
   cancelExitFade(robotId: string, time?: number): void {
     if (!exitFades.delete(robotId)) return;
@@ -1989,6 +1992,7 @@ export const AudioEngine = {
     if (!entry) return;
     try {
       const target = busGainTarget(robotId, entry.masterVolume);
+      if (target === 0) return;
       rampOver(entry.busGain.gain as unknown as RampableParam, target, EXIT_FADE_RECOVER_SECONDS, time ?? Tone.now());
     } catch (err) {
       devWarn('[AudioEngine] cancelExitFade failed', err);
@@ -1996,10 +2000,10 @@ export const AudioEngine = {
   },
 
   /**
-   * Whether a station fade is recorded for the robot: set by `scheduleExitFade` (voice or none), kept through
+   * Whether an exit fade is recorded for the robot: set by `scheduleExitFade` (voice or none), kept through
    * `'offstage'` and a released voice, gone at `cancelExitFade` and `killAll`. The stage cues (stageCues.ts) read it
-   * as "this exit's fade has started": every Active landing cancels, so no record outlives an exit into the next
-   * entrance.
+   * as "this exit's fade has started", and as a fade for a Solo to cancel: every Active landing cancels, so no record
+   * outlives an exit into the next entrance.
    */
   hasExitFade(robotId: string): boolean {
     return exitFades.has(robotId);
@@ -2032,10 +2036,11 @@ export const AudioEngine = {
   /**
    * Seconds from now until audio scheduled at `time` leaves the speakers: `time` less the context clock (its
    * `currentTime`, not `Tone.now()`, which already runs a lookahead ahead of it), never below 0, plus the output latency
-   * (`outputLatencySeconds`, as the note events count it). The station fade system stretches a robot's entry arc by it,
-   * so the body is gone when the fade is heard to end, not a lookahead early (backlog 84, after Checkpoint B). With no
-   * readable clock (headless), the latency alone. The clock is read here, not through `readContextSeconds`: that reads
-   * a latency and treats 0 as "not reported", while a clock at 0 (a context just started) is a real reading.
+   * (`outputLatencySeconds`, as the note events count it). The stage cues (stageCues.ts) add it to the seconds they
+   * hand the loop, so a robot goes home or slides out by the bar line as it is heard, not a lookahead early (backlog
+   * 84, after Checkpoint B; roadmap 107). With no readable clock (headless), the latency alone. The clock is read
+   * here, not through `readContextSeconds`: that reads a latency and treats 0 as "not reported", while a clock at 0 (a
+   * context just started) is a real reading.
    */
   secondsUntilHeard(time: number): number {
     let ahead = 0;

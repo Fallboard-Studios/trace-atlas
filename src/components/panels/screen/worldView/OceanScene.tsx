@@ -20,8 +20,6 @@ import { PipeBridges } from '@/components/actors/scenery/pipeBridges';
 import { BubbleLayer } from '@/components/actors/BubbleLayer';
 import { isBubbleEligible } from '@/components/actors/factoryVariants';
 import { getRecipeRow } from '@/systems/factoryPlacementSystem';
-import { getStations } from '@/systems/stations';
-import { ChargingStation } from '@/components/stations/ChargingStation';
 import { ActorType, type Actor } from '@/types/Actor';
 import { setRef, deleteRef } from '@/utils/refs';
 
@@ -120,13 +118,12 @@ function TintRect({ slot, width, height }: { slot: TintSlot; width: number; heig
 
 /**
  * Root scene component. Renders one scaled stage (docs/specs/PER_MOVER_COMPOSITOR_LAYERS.md §1.1)
- * holding four static SVG sheets, the dissolve div and the movers (roadmap 17.2.5; Phase 43
- * J4, spec §1.10; Phase 53), back to front: static `back` (water, ridge, background factories, tint
- * A, the stations' L4 plates), the back robot row's movers (`robots-back`), static `mid` (tint B,
- * midground factories, tint C, the ground line), the bubble strips (one mover per vent stream,
- * `bubbles`), static `stations` (the stations' L3 plates), the front robot row's movers (`robots`), the
- * `dissolve` div (a layer switch's copies), and static `front` (the stations' front fragments, tint
- * D, foreground factories), then the moving `marker` layer (the Deck camera's followed-robot marker,
+ * holding three static SVG sheets, the dissolve div and the movers (roadmap 17.2.5; Phase 43
+ * J4, spec §1.10; Phase 53; roadmap 107), back to front: static `back` (water, ridge, background
+ * factories, tint A), the back robot row's movers (`robots-back`), static `mid` (tint B, midground
+ * factories, tint C, the ground line), the bubble strips (one mover per vent stream, `bubbles`), the
+ * front robot row's movers (`robots`), the `dissolve` div (a layer switch's copies), and static
+ * `front` (tint D, foreground factories), then the moving `marker` layer (the Deck camera's followed-robot marker,
  * in front of every building). Kicks off factory placement, robot spawning and factory production
  * scheduling on mount.
  *
@@ -209,11 +206,6 @@ export function OceanScene({
   const midgroundFactories = useMemo(() => factories.filter((a) => depthOf(a) === 'midground'), [factories]);
   const foregroundFactories = useMemo(() => factories.filter((a) => depthOf(a) === 'foreground'), [factories]);
 
-  // Derived from the seed and the placed actors (stations.ts caches per actors array), so this
-  // re-derives only when the world is re-placed.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `actors` is the cache key getStations reads
-  const stations = useMemo(() => getStations(localeId), [localeId, actors]);
-
   /** Dispatches a factory or scenery actor to its renderer (§1.8). */
   const renderActor = (actor: Actor) =>
     actor.type === ActorType.FACTORY
@@ -289,15 +281,6 @@ export function OceanScene({
           <PipeBridges factories={backgroundFactories} />
           {/* Tint A: over the background buildings, under the back robot row. */}
           <TintRect slot="A" width={width} height={height} />
-          {/* Each station's back fragment (L4), over tint A and under the back robot row: a robot
-              exiting a station is in that row (Task 34b, spec §1.6), so it appears between L4 and
-              L3. Static content (Phase 53, spec §1.8): only the station ripple, one second per
-              arc, ever animates a fragment, so none of the three sits on a moving sheet. */}
-          <g id="station-l4-layer">
-            {stations.map((s) => (
-              <ChargingStation key={s.id} localeId={localeId} station={s} fragment="l4" />
-            ))}
-          </g>
         </Sheet>
 
         {/* Static mid layer: tint B, midground factories, tint C, the ground line. */}
@@ -328,25 +311,11 @@ export function OceanScene({
             bubble repaints its own small strip and no sheet is left for them to share. */}
         <BubbleLayer actors={actors} totalBuildings={bubbleBuildingCount} />
 
-        {/* Static: each station's middle fragment (L3), between the bubbles and the front robots
-            (Phase 53, spec §1.2, §1.8). Charging stations (docs/specs/ROBOT_JOBS_AND_STATIONS.md
-            §1.6) are three fragments interleaved with the robots, back to front: L4 · exiting
-            robots · L3 · robots · L2 + halo + L1. L4 is the end of the back sheet and the exiting
-            robots are in robots-back (Task 34b), so an exiting robot appears behind L3 and an
-            entering one passes between L2 and L3. Stations take no clicks. */}
-        <Sheet slot="stations" width={width} height={height}>
-          <g id="station-l3-layer">
-            {stations.map((s) => (
-              <ChargingStation key={s.id} localeId={localeId} station={s} fragment="l3" />
-            ))}
-          </g>
-        </Sheet>
-
         {/* Movers: every robot (GSAP-driven transforms, Robot.tsx), each a stage child of its own
             (Phase 53 Tasks 13–14, spec §1.4). Where it sits in this list says nothing about the
             stack: its `data-scene-slot` does — `robots-back` (Phase 43 J4: behind the midground,
             hazed by tints B–D like the buildings around it) for a `layer` of 'background',
-            `robots` (over the stations' L3, under the dissolve copies) for every other. */}
+            `robots` (over the bubbles, under the dissolve copies) for every other. */}
         {robotIds.map((id) => (
           <Robot key={id} robotId={id} />
         ))}
@@ -358,18 +327,11 @@ export function OceanScene({
             touches what the loop puts in it. */}
         <div className="ocean-scene__dissolve" data-scene-slot="dissolve" ref={registerDissolveLayer} />
 
-        {/* Static front layer: each station's front fragment (L2 + halo + L1), then tint D, then the
-            foreground-row factories (closest to the viewer). */}
+        {/* Static front layer: tint D, then the foreground-row factories (closest to the viewer). */}
         <Sheet slot="front" width={width} height={height}>
           <defs>
             <TintGradient slot="D" />
           </defs>
-          {/* Over the front robots and the layer-switch copies, under tint D (Phase 53, spec §1.8). */}
-          <g id="station-front-layer">
-            {stations.map((s) => (
-              <ChargingStation key={s.id} localeId={localeId} station={s} fragment="front" />
-            ))}
-          </g>
           {/* Tint D: over the front robot row, under the foreground. */}
           <TintRect slot="D" width={width} height={height} />
           <g id="factory-foreground-layer">

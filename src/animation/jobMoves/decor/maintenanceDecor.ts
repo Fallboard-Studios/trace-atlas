@@ -5,7 +5,7 @@
 // throws MAINT_SPARKS line sparks outward from its place on the ring that shrink and fade, with a
 // brief flash in the light colour. Spark 0 wears the light colour, the rest the robot's identity.
 //
-// Pure state, thin builder, as haloWaves.ts: `sparkEvents` turns the ring's plan events into one
+// Pure state, thin builder: `sparkEvents` turns the ring's plan events into one
 // event per chord (its time, its fixed place on the ring, its angle); `sparkAt` and `flashAt` are the
 // shapes at a time `t`; `addMaintenanceDecor` makes the nodes once and writes those shapes from the
 // decoration's one write hook (ctx.run). Everything is in the group's row-local frame, so reach and length

@@ -1,7 +1,7 @@
 # Song System Guide
 
 A world plays songs built from sections. The song form decides three things: **the chord** every note takes, **who is
-out** of their stations playing, and **how busy** each group out plays. The first two are roadmap 97, built from the
+out** playing, and **how busy** each group out plays. The first two are roadmap 97, built from the
 spec [docs/specs/SONG_FORM.md](specs/SONG_FORM.md) and the plan [docs/tasks/SONG_FORM.md](tasks/SONG_FORM.md). The
 third is roadmap 100, "How busy" ([spec](specs/HOW_BUSY.md), [plan](tasks/HOW_BUSY.md)): each song rolls a **song
 map**, each section a **section map** that loosely follows it, and the **rating** on a bar sets how many groups are
@@ -549,7 +549,7 @@ runs about as long whatever the chorus's length:
 
 ### The thinning fade
 
-The chorus keeps going round while the groups leave one at a time, each playing all the way home. The group in front
+The chorus keeps going round while the groups leave one at a time, each playing until it docks. The group in front
 plays the whole section. Of the *G* groups out, group *k* (0 in front) plays through chord
 `round(chords × (G − k) ÷ G)` of it, at least the first, where chords is its bars over its hold. So the last laid
 leaves first, each on a chord change, evenly spaced:
@@ -562,9 +562,10 @@ leaves first, each on a chord change, evenly spaced:
 | 1 | The group in front for all 16 |
 
 Each leave is the end of a spell like any other: the group is recalled the lead before its last bar (for the first to
-leave, that can be before the ending begins), plays its way in, and the station fade ends it on its bar line. The
-rating falls along the ending's map as the groups leave, so the group in front ends on a few notes a bar. The song's
-share stays 1. A group that has left reads the fullness of its spell's last bar, behind, with no fade.
+leave, that can be before the ending begins), plays on, and is silent from its bar line, its last bar faded or played
+to the end by that bar line's roll ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#the-stage-cues)). The rating
+falls along the ending's map as the groups leave, so the group in front ends on a few notes a bar. The song's share
+stays 1. A group that has left reads the fullness of its spell's last bar, behind, with no fade.
 
 ### The master fade
 
@@ -578,8 +579,8 @@ last bar's end. Before the fade's first bar it reads 1, past its last 0. Through
 `faded`) it is 0, and anywhere else 1. The engine multiplies it into every robot's bus each step
 ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)), never into the master gain.
 
-Every robot's run ends on the song's last bar, so the fleet is recalled the lead (24 s) before it, plays all the way
-in while the sound sinks, and docks on the bar line the share reaches 0 on
+Every robot's run ends on the song's last bar, so the fleet is recalled the lead (24 s) before it, plays on
+while the sound sinks, and docks on the bar line the share reaches 0 on
 ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#the-endings-and-the-break-roadmap-101)). It looks unlike the thinning fade: there the
 groups leave one after another at full level; here they stay together and the sound sinks.
 
@@ -764,8 +765,8 @@ earlier chorus with a group added:
   under the odds at the rating on its spell's first bar, which run from `OWN_ODDS_MIN` (0.1) at the floor of that
   rating's bracket to `OWN_ODDS_MAX` (0.9) at its top. It fades in (`fadeBars`) only when it joins partway and its fade
   roll is under `JOIN_FADE_ODDS` (1 in 2), over `JOIN_FADE_SECONDS` (8) to the nearest bar, at least one, at most half
-  the spell (`fadeBarsFor`). A group that leaves partway has no fade of its own: it plays its way home and the station
-  fade ends it.
+  the spell (`fadeBarsFor`). A group that leaves partway has no fade of its own: it plays to its bar line, and
+  that bar line's roll fades its last bar or lets it play out, as any exit's.
 - **The group before plays on** (roadmap 102, Task 40b; Crawford, 2026-12-10: "just don't have a total fade out until
   the outro"). A section after its song's first is handed `held`: the groups out on the last bar of the section it
   follows (`heldBefore`: the one before it, passing over a verse or chorus intro, which has out this section's own
@@ -777,7 +778,7 @@ earlier chorus with a group added:
   order. So no join inside a song empties, and the borrower between (the intro the arriving section borrows its first
   bar for) has it out too. Before it, about one join in ten inside a song had nobody out on both sides of its bar
   line, two-thirds of them after the intro (whose `elsewhere` group handed over to the verse's or the chorus's): the
-  section sank to nothing under the station fade and the next started cold.
+  section sank to nothing under the fade every exit then had, and the next started cold.
 
 **A borrower lays nothing of its own.** A connector or an outro lays its neighbour beside it, at the tempo and
 the companies now, and has out the groups its neighbour has out on the bar beside it (the section before's last bar
@@ -900,22 +901,22 @@ the next tick. A robot's spell in a laid section is `spellOf(section, id)`:
 | `Undocking` or `Recalled` | It keeps its hold and its moves |
 
 So a group comes out and goes home whole, on one bar line: a section's, or its spell's. At a boundary the leavers
-land `Docked` and the arrivals land `Active` on the same measure, and the station fade ends the leavers' sound on it.
+land `Docked` and the arrivals land `Active` on the same measure, and the leavers are silent from it.
 A robot whose spells run on from one section into the next stays out (a verse company plays through the verse outro,
 and a group behind that is out to a section's end stays out if the next section has it out from its first bar). At a
 join inside a song somebody always does: where nobody would, the group before plays on
 ([The groups a section has out](#the-groups-a-section-has-out)), so only the song's last section goes home to nothing.
-A group that leaves partway is recalled the lead before its spell's last bar and plays its way home. The battery is a
+A group that leaves partway is recalled the lead before its spell's last bar and plays until it docks. The battery is a
 gauge on the two moves: 10 on the bar line after the exit, 100 on the entrance. The docking machine itself, its
 transitions, the tick and the replay are in [ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md).
 
 **"At the next section."** For the chords this is exact. For who is out it is exact unless a company changes in a
 section's last 24 seconds: then the bar line reads the companies fresh, and the machine puts it right with what it
 already has. A robot already recalled that the new groups want lands `Docked` on its hold and comes straight back out
-(a turn-back, if it is not yet in its station); one left `Active` that the new groups do not want is recalled on that
-tick and plays its way home. A big tempo jump upward late in a section can recall a robot with less than its trip
-left; it plays until it is in its station. A borrower is laid fresh too, so a tempo drag inside the section before it
-can change which groups the borrower has out, and call a group back out for it.
+(called back where it is, if it is still in view); one left `Active` that the new groups do not want is recalled on
+that tick and plays until it docks. A big tempo jump upward late in a section can recall a robot with less than the
+lead left; it too plays until the bar line it docks on. A borrower is laid fresh too, so a tempo drag inside the
+section before it can change which groups the borrower has out, and call a group back out for it.
 
 | The user | The section playing | The next section |
 |---|---|---|
@@ -945,9 +946,9 @@ two colours. Each call hands back its own copy of the notes, the same on every b
 roadmap 97's `chordRowAt`, which named a row of the chord table.
 
 `stepNotes` reads it with the engine's own tempo (its transport's `bpm`), the locale's `song` and the pin, and takes
-the note names from its `notes`. In a gap only a soloed robot in its station sounds, and a robot still on its
-way in, which plays until it docks; after a master fade both are at a share of 0. How a note turns a slot number into a
-pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
+the note names from its `notes`. In a gap nobody is out, so only a soloed robot sounds, or, after a tempo drag, a
+`Recalled` one whose hold runs into it, which plays until it docks; after a master fade both are at a share of 0. How a
+note turns a slot number into a pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
 
 ## The start
 
@@ -1144,8 +1145,8 @@ Under them the pin's other parts read as above (the board carries the address's 
   - **The break records the section it follows** (`LaidSection.after`, the section's index; absent after a song's last
     section, on every other break and on every section). It holds that section's last chord: `heldSection` (in
     `songForm.ts`, read by `chordAt` and the `?debug` chord line alike) gives the section `after` names, falling back
-    to the song's last for an `after` the song lacks, so a note sounded in the break (a robot still swimming home) takes
-    its letter from the chord the listen ended on.
+    to the song's last for an `after` the song lacks, so a note sounded in the break (a soloed robot's) takes its
+    letter from the chord the listen ended on.
   - **It is `faded` only after a master fade's ending chorus** (`layFresh` lays a break `faded` only with no `after`),
     so a break under `once` after any other section lets the last notes ring out.
 - **`candidate`: the tune of one type is written from a whole style record the board made** (`pinnedCandidate`;
@@ -1377,7 +1378,7 @@ measure; the cost rows are in the same Results.
 
 Always on in `npm test`:
 - `lifecycleSim.test.ts`, a grid pass at 60 and at 120 BPM: every bar of a section has a group out on it and somebody
-  out, and nobody is out in a gap; and the loop sim's readiness rows on the form (nobody charging while visible at 20,
+  out, and nobody is out in a gap; and the loop sim's rows on the form (nobody `'offstage'` while visible at 20,
   110 and 200 BPM).
 - `sectionGroups.worlds.test.ts`, every section of the opener and one setlist of the 121 worlds at 25, 60, 100 and
   160 BPM: every bar has its group in front out, first; every rating is whole, 0 to 100; no group behind is out under
@@ -1403,7 +1404,9 @@ are from before the catalogue; its own numbers follow.
 - **Every robot is out** in every setlist; freelancers are out a median 65 to 67 % of a setlist's bars.
 - **Thin first bars** (a one-bar gap, a first-out robot not yet `Active`) only at 20 and 25 BPM (345 and 223 of 540).
 - **The loop sim** on the form: 0 late members, 0 turn-backs and 0 robots charging while visible at 20, 110 and 200
-  BPM; door waits a median 17.0 to 18.8 s.
+  BPM; door waits a median 17.0 to 18.8 s. (History, here and in the two loop sim lines below: the loop before roadmap
+  107, whose robots swam home to a charging station while they still played. The stations are gone, and today's rows
+  are in [its plan's Results](tasks/ROBOTS_OUT_OF_SIGHT.md#results).)
 
 **How busy's numbers** (roadmap 100's Gate A, the busy run under Classic, 2026-12-04):
 
@@ -1478,8 +1481,10 @@ the `bV7` strike, [its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)); they re
 **Roadmap 101's gates.** Gate A (the numbers) and Gate B (his listen on the three preset worlds, each ending and the
 doubled chorus pinned) both passed on 2026-12-06 with nothing moved: "Keep them all", "everything sounds good for
 now". Left as they are, from the browser runs ([Task 29](tasks/THE_CATALOGUE.md#task-29)): the last group of a
-thinning fade sounds a few notes on the break's first bar at full level after a tempo drag (it plays until it docks,
-and a thinning fade's share is 1); and fewer notes a bar sounded after a drag up to 160 BPM, not looked into.
+thinning fade sounded a few notes on the break's first bar at full level after a tempo drag (heard before
+roadmap 107, when a robot sounded until it reached home; a docked robot is silent now, but one still `Recalled` in the
+break would play until it docks, and it has not been listened to again); and fewer notes a bar sounded after a
+drag up to 160 BPM, not looked into.
 
 **Roadmap 97's gates.** Gate A (the numbers, before anything was heard): Crawford moved the hold's thresholds to 80 and
 160. Gate B (his listen on the three preset worlds, Kryndara (12, 68), Vessport Null (−84, 131) and Halcyon Drift (143,
@@ -1636,7 +1641,7 @@ in `songTables.test.ts`.
 - `src/engine/AudioEngine.test.ts`: a note pitched from the section's chord, the first step of a new section, a note
   played at its group's fullness, and a pinned world's chord and the section laid ahead.
 - `src/utils/sessionDiff.test.ts`: a pinned world's save is the unpinned world's.
-- `src/systems/workLoop.integration.test.ts`: the real tick into the real work loop and station fade, at 60 and 200
+- `src/systems/workLoop.integration.test.ts`: the real tick into the real work loop and stage cues, at 60 and 200
   BPM: a boundary and an ending on one bar line, a join and a leave partway.
 - `src/systems/lifecycleSim.test.ts`: the always-on rows (above), and the run's rows on hand-built traces.
   `src/systems/busyRun.test.ts`: the busy run's rows on two hand-laid worlds, and an ending chorus read apart.

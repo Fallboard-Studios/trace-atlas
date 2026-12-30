@@ -29,7 +29,7 @@ const ROBOTS_PER_WORLD = 12;
 /** 400 distinct coordinates on a 20 x 20 grid, each its own locale. */
 const COORDS = Array.from({ length: WORLDS }, (_, i) => ({ x: (i % 20) * 9 - 90, y: Math.floor(i / 20) * 9 - 90 }));
 
-/** Twelve lone spawnRobot calls per world (the spawn position is a lone spawn's: the roster moves robots to stations). */
+/** Twelve lone spawnRobot calls per world (the spawn position is a lone spawn's, not the roster's). */
 function spawnWorlds(): Robot[] {
   return COORDS.flatMap(({ x, y }, w) => {
     const id = `even-world-robots-${w}`;

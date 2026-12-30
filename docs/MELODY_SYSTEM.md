@@ -361,9 +361,9 @@ No melody changes at a docking.
   read (`readOn`, a `MeasureRead`) and hands them to `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats,
   parts, place)`. The registry reads no store and no clock: the parts carry the measure.
 - **No part, as written** (spec A14). A robot the section has no spell for (a late member from the section before, a
-  robot soloed in its station, anyone in a gap) plays its home melody at level 0, as every robot does with no song
-  laid. A robot outside its own spell, not yet out or on its way home after it, reads its group's fullness on the
-  nearer end of the spell.
+  robot soloed while it is home, anyone in a gap) plays its home melody at level 0, as every robot does with no song
+  laid. A robot outside its own spell, before it or after it, reads its group's fullness on the nearer end of the
+  spell.
 
 ### Fullness to a position
 
@@ -537,9 +537,9 @@ full (the founder band, below).
 
 ### The seats (`src/engine/companySeats.ts`)
 
-- **Who is out.** A member is out when the sound would hear it: not `isDockMuted(docking, activity)`
-  (`src/utils/robotAudibility.ts`). A recalled member swimming home still sings its seat, and one landed Docked but
-  still `'returning'` sings until it is in its station; an Undocking member is not yet out.
+- **Who is out.** A member is out when the sound would hear it: not `isDockMuted(docking)`
+  (`src/utils/robotAudibility.ts`). A Recalled member still sings its seat, until the bar line it docks on; a Docked
+  member is not out, though it may still be in view, and an Undocking one is not yet out.
 - **`seatsAt(roster, onOwn?)`** walks the roster in the store's `locale.robots` order (the order the roster board
   draws) and deals each company's members out `lead`, `second`, `third` round robin. A robot with no `companyId` has
   no seat, nor has a robot in `onOwn`, the playing section's robots on their own melodies (`ownIds`, roadmap 100); a

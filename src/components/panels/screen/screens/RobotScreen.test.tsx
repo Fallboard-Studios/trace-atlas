@@ -1621,14 +1621,14 @@ describe('RobotScreen — each section reaches the robot as before (moved from R
         expect(chairOf()).toBe('false');
       });
 
-      it('a member home in its station is not out: the second of two, its lead home, is no chair', () => {
+      it('a member home out of sight is not out: the second of two, its lead home, is no chair', () => {
         seedCompany([HOME, OUT]);
         select('m2');
         render(<RobotScreen />);
         expect(chairOf()).toBe('false');
       });
 
-      it('a store write that docks the lead into charging flips its chair to false on the next render', () => {
+      it('a store write that docks the lead out of sight flips its chair to false on the next render', () => {
         seedCompany([OUT, OUT]);
         select('m2');
         render(<RobotScreen />);
@@ -2280,12 +2280,13 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
     expect(quads).toHaveLength(getRobotGem(seed).top.pts.length);
   });
 
-  it('the avatar is the avatar render context: halo and waves under avatar ids, a docked orbiter, both Mids', () => {
+  it('the avatar is the avatar render context: its orbiter timeline under the avatar key, all four orbiter copies, both Mids', () => {
     selectRobot(makeRobot());
     const { container } = render(<RobotScreen />);
     const avatar = column(container)!;
-    expect(avatar.querySelector('g.gem__waves')!.getAttribute('data-trail-id')).toBe('halo-avatar-r1-trail');
-    expect(avatar.querySelector('.gem__orbiter')).not.toBeNull();
+    expect(getTimeline('orbiters-avatar-r1')).toBeDefined();
+    expect(getTimeline('orbiters-world-r1')).toBeUndefined();
+    expect(avatar.querySelectorAll('.gem__orbiter')).toHaveLength(4);
     expect(avatar.querySelector('.gem__mid--left')).not.toBeNull();
     expect(avatar.querySelector('.gem__mid--right')).not.toBeNull();
   });
@@ -2400,7 +2401,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
       expect(metaValues(container)[0]).toBe('Auto');
     });
 
-    it('reads Auto for a robot in its station', () => {
+    it('reads Auto for a robot docked out of sight', () => {
       selectRobot(makeRobot('r1', { docking: 'docked', activity: 'offstage', audioMode: 'none' }));
       const { container } = render(<RobotScreen />);
       expect(metaValues(container)[0]).toBe('Auto');
@@ -2440,7 +2441,7 @@ describe('RobotScreen — the avatar column (desk shell)', () => {
       expect(lightState(container)).toEqual(['highlight', 'true']);
     });
 
-    it('is a dim green under another robot Solo, and dim in the station unless soloed there', () => {
+    it('is a dim green under another robot Solo, and dim while docked unless soloed', () => {
       useLocaleStore.getState().addRobot(localeId, makeRobot('r2'));
       selectRobot(makeRobot('r1', { docking: 'docked', activity: 'offstage' }));
       const { container } = render(<RobotScreen />);

@@ -6,8 +6,8 @@ Animation in Trace Atlas is driven by GSAP and SVG transforms. The runtime is ce
 - [src/animation/timelineMap.ts](../src/animation/timelineMap.ts) manages timeline lifecycle
 - [src/utils/refs.ts](../src/utils/refs.ts) stores top-level SVG refs for helpers outside React
 - [src/animation/swimAnimation.ts](../src/animation/swimAnimation.ts) contains the reusable robot swim timeline pattern
-- [src/animation/robotMotionRegistry.ts](../src/animation/robotMotionRegistry.ts) lets the work loop reach React-owned robot motion (the halo arc, the orbiter lock)
-- [src/animation/jobMoves/](../src/animation/jobMoves/) builds a working robot's job timeline, and [src/animation/stationRipple.ts](../src/animation/stationRipple.ts) a charging station's ripple
+- [src/animation/robotMotionRegistry.ts](../src/animation/robotMotionRegistry.ts) lets the work loop reach React-owned robot motion (the orbiter lock, the power handle)
+- [src/animation/jobMoves/](../src/animation/jobMoves/) builds a working robot's job timeline
 - [src/animation/layerSwitch.ts](../src/animation/layerSwitch.ts) finds where a robot may change robot row on a leg
 - [src/components/robot/notes/useNoteCloud.ts](../src/components/robot/notes/useNoteCloud.ts) moves a robot's note cloud ([below](#the-note-cloud))
 
@@ -48,14 +48,14 @@ export function killTimeline(id: string): void {
 
 Further exports: `getTimeline(id): Timeline | undefined` (plain lookup, no side effect), `getTimelineScope(id): TimelineScope | undefined` (the scope an id was registered under, `undefined` for an unknown id — the way a test proves a registration's scope by code), `pauseWorldTimelines()` / `resumeWorldTimelines()` (below) and `killAllTimelines(): void` (kills and clears every entry, the scopes and the world pause — used for full teardown/reset).
 
-**The two scopes (`docs/specs/OFF_SCREEN.md` assumption 3).** `'world'` is everything that moves in the world — swims, job moves, station arcs and ripples, halo waves, orbiters, bubbles, the note clouds, the deck camera's float — and pauses as one set when the power rocker pauses the world. `'ui'`, the default, is the tablet's own chrome — the rocker, the nav, cabinet pops, the roster glide, the section tabs, the off screen's own theatre — which keeps running while the world is paused. **The rule: every world mover passes `'world'`; nothing else does.** The default is `'ui'` on purpose: a mover that forgets its scope keeps moving through a pause, which is visible, rather than a UI timeline freezing, which would look broken (spec §7 Q7). Each registration's scope is pinned in its module's test through `getTimelineScope`.
+**The two scopes (`docs/specs/OFF_SCREEN.md` assumption 3).** `'world'` is everything that moves in the world — swims, job moves, the slides out from cover, power-downs and power-ups, orbiters, the note lights, bubbles, the note clouds, the deck camera's float — and pauses as one set when the power rocker pauses the world. `'ui'`, the default, is the tablet's own chrome — the rocker, the nav, cabinet pops, the roster glide, the section tabs, the off screen's own theatre — which keeps running while the world is paused. **The rule: every world mover passes `'world'`; nothing else does.** The default is `'ui'` on purpose: a mover that forgets its scope keeps moving through a pause, which is visible, rather than a UI timeline freezing, which would look broken (spec §7 Q7). Each registration's scope is pinned in its module's test through `getTimelineScope`.
 
-`pauseWorldTimelines()` pauses every `'world'` entry that is playing and remembers which (a module-level set), then raises a flag; while the flag is up a `'world'` timeline that is already playing when it is registered is paused on registration. *Corrected 2026-10-31 ([OFF_SCREEN_REVIEW_FOLLOWUPS](tasks/OFF_SCREEN_REVIEW_FOLLOWUPS.md) R26, item 1):* this used to say a robot that re-renders while the tablet is off does not start swimming, and the guard does not promise that. A timeline built `{ paused: true }` and played after `setTimeline`, as the swims, the work loop's dissolve and work moves, the station ripples and the deck camera's float are, is not playing when it is registered, so its `play()` runs under the pause. While the world is paused nothing starts those but the deck camera, whose tick runs on `gsap.ticker`, so the tick does nothing while the world is paused: measured headless, its float otherwise played from 0 to 1 behind the off screen. A module that can start a `'world'` timeline during a pause must check `getWorldState()` itself. `resumeWorldTimelines()` plays exactly the entries it paused — one a module had paused on purpose stays paused across a power cycle — with `resume()`, so each carries on in the direction it was going (a station arc a turn-back reversed, backlog 84; GSAP's `play()` would turn it forward), and lowers the flag. Both are idempotent and touch no `'ui'` entry. `powerController.pause()` / `resume()` (`src/systems/powerController.ts`) are their only callers, in the order [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#power-is-a-pause) gives.
+`pauseWorldTimelines()` pauses every `'world'` entry that is playing and remembers which (a module-level set), then raises a flag; while the flag is up a `'world'` timeline that is already playing when it is registered is paused on registration. *Corrected 2026-10-31 ([OFF_SCREEN_REVIEW_FOLLOWUPS](tasks/OFF_SCREEN_REVIEW_FOLLOWUPS.md) R26, item 1):* this used to say a robot that re-renders while the tablet is off does not start swimming, and the guard does not promise that. A timeline built `{ paused: true }` and played after `setTimeline`, as the swims, the job timeline, the work loop's other timelines (slides, bobs, dissolves, its timed steps) and the deck camera's float are, is not playing when it is registered, so its `play()` runs under the pause. While the world is paused nothing starts those but the deck camera, whose tick runs on `gsap.ticker`, so the tick does nothing while the world is paused: measured headless, its float otherwise played from 0 to 1 behind the off screen. A module that can start a `'world'` timeline during a pause must check `getWorldState()` itself. `resumeWorldTimelines()` plays exactly the entries it paused — one a module had paused on purpose stays paused across a power cycle — with `resume()`, so each carries on in the direction it was going (GSAP's `play()` would turn a reversed one forward), and lowers the flag. Both are idempotent and touch no `'ui'` entry. `powerController.pause()` / `resume()` (`src/systems/powerController.ts`) are their only callers, in the order [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#power-is-a-pause) gives.
 
 This is the supported pattern for keeping timelines out of React state and cleaning them up reliably.
 
 ### Ref registry
-Top-level components register elements with `setRef(key, element)` and animation helpers read them later with `getRef(key)`. An element is a `RefElement` (`SVGElement | HTMLElement`, `src/utils/refs.ts`): a robot's ref is its **mover**, an HTML `div`, the dissolve slot's ref is a `div`, and a charging station's ripple ref is an SVG `<g>`. This is how modules such as swim animation and the work loop find robot DOM nodes (`robot-${id}`) and a charging station's ripple (`station-front-${stationId}`) without coupling them to React render state. Two cleanup exports also exist: `deleteRef(key): void` (remove one) and `clearRefs(): void` (remove all — testing/reset).
+Top-level components register elements with `setRef(key, element)` and animation helpers read them later with `getRef(key)`. An element is a `RefElement` (`SVGElement | HTMLElement`, `src/utils/refs.ts`): a robot's ref is its **mover**, an HTML `div`, and the dissolve slot's ref is a `div`. This is how modules such as swim animation and the work loop find robot DOM nodes (`robot-${id}`) and the dissolve slot (`robot-dissolve-layer`) without coupling them to React render state. Two cleanup exports also exist: `deleteRef(key): void` (remove one) and `clearRefs(): void` (remove all — testing/reset).
 
 ## Current Runtime Pattern
 
@@ -77,8 +77,8 @@ Robots have no discernible front (Roadmap Phase 40, `docs/specs/ORBITING_POLYGON
 at position 0 every time. The gem-polygon robots (Roadmap Phase 39) also have no propeller, so
 there is no rotation tween for one.
 
-Its caller is the work loop, for every leg to a work site's park or a station port. The leg's
-`onComplete` writes the robot's `position` (the destination) and then continues the loop.
+Its caller is the work loop, for every leg: to a work site's park, to a slide out's stop-off, and the
+swim off behind cover or past the edge ("Out of sight and back" below). The leg's `onComplete` writes the robot's `position` (the destination) and then continues the loop.
 
 Sequence:
 - Resolves the robot's body via `getRef(`robot-${robot.id}`)`. **If no ref is registered**, the function returns `null` and does nothing else: no timeline, no key, and `onComplete` is never called. The caller owns that case (the work loop times the leg itself under the same key, see "Robot timeline keys" below).
@@ -124,15 +124,14 @@ several related keys per instance, not just one:
 §1.8) is the work loop's only bridge to motion that React owns, keyed by robot id, the same shape
 as `refs.ts`:
 
-- `registerArcDecorator(robotId, fn)` / `getArcDecorator(robotId)` / `deleteArcDecorator(robotId, owner?)`
-  — `RobotBody` registers its world-context `decorateArc` (from `useHaloMotion`, memoised so an
-  audio edit doesn't re-register it). The work loop calls it on every station arc; it plays the halo's
-  triangular waves on a timeline of their own (`halo-waves-{context}-{robotId}`), not on the arc's.
-  The key is not one body's alone: `RobotBody` hands a card (a roster tile, a company member) the
-  world context, so a card shares the world body's key. `useHaloMotion` therefore kills, on unmount,
-  only the run it started itself; a card never plays one. (Until 2026-11-14 it killed by key, so
-  leaving the roster mid-arc killed the world body's run, and a killed run never reaches the
-  `onComplete` that clears its lines: the last frame stayed on the robot and rode it around.)
+- `registerPowerHandle(robotId, handle)` / `getPowerHandle(robotId)` / `deletePowerHandle(robotId, owner?)`
+  — `usePowerMotion` (world only; roadmap 107) registers `{ down(seconds), up(seconds), set(level) }`,
+  the body's power: 1 lit, 0 at the battery dim's deepest look. `down` and `up` tween from where the body
+  stands, on `` `power-${robotId}` ``; `set` stops any tween and goes there at once. The work loop powers a
+  robot down before it swims off and up as it slides out ("Out of sight and back" below). What the
+  levels do to the lights and facets is in
+  [ROBOT_DESIGN.md](ROBOT_DESIGN.md#non-audio-overlays), and the glow's flicker in
+  [its own section](ROBOT_DESIGN.md#the-glow).
 - `registerOrbiterWork(robotId, control)` / `getOrbiterWork(robotId)` / `deleteOrbiterWork(robotId, owner?)`
   — `useOrbiterMotion` (world context only) registers `{ lock(), unlock() }`. `lock()` finishes
   any attach/detach hop in flight (`progress(1)`), makes `reconcile()` return early and returns the
@@ -143,8 +142,8 @@ as `refs.ts`:
 Cards and the detail avatar never register, so a lookup always means the robot drawn in the
 world. Deletes are **owner-checked**: an entry is removed only if it is still that owner's, so an
 old mount's cleanup running after a remount can't strip the new entry. Both registrations run in a
-`useLayoutEffect`: `Robot.tsx`'s mount is a layout effect too (`useGSAP`) and can play the exit arc
-at once, and a passive effect would register too late for it.
+`useLayoutEffect`: `Robot.tsx`'s mount is a layout effect too (`useGSAP`) and hands the robot to the
+work loop, which may set it dark at once; a passive effect would register too late for that.
 
 ### Job timeline
 [src/animation/jobMoves/buildJobTimeline.ts](../src/animation/jobMoves/buildJobTimeline.ts) (spec
@@ -237,7 +236,8 @@ Reduced motion runs no move at all (see "Job timeline").
 one per job, as SVG nodes made for the run and removed when it ends. They are animation only: no
 `AudioEngine`, `BeatClock` or store is read or written (Strict Separation), the job's moves and timing are
 untouched, and cards and the detail avatar never get them. Every shape wears the robot's `identityColor` or
-the gem light colour, with gradients but no SVG filter (a test pins it in `RobotGem.test.tsx`).
+the gem light colour, with gradients but no SVG filter (the gem's one filter is the glow's blur, pinned in
+`RobotGem.test.tsx`).
 
 **The run** ([jobDecor.ts](../src/animation/jobMoves/decor/jobDecor.ts)). `addWork` calls `addJobDecor(tl, run)`
 after the moves are on the job timeline. When the tier is not `'none'`, the robot has a `.robot__row` and the
@@ -280,13 +280,13 @@ the back row for free and unmounts with the robot. Idle robots carry none; reduc
 | `salvage` | [salvageDecor.ts](../src/animation/jobMoves/decor/salvageDecor.ts) `addSalvageDecor` | A gem load hung on wires between the orbiters: it grows at pick-up (`loadScale`), swings on the carry, shrinks at the drop; the wires go slack on the return (`slackWire`). | nothing | one load, two wires per orbiter |
 | `maintenance` | [maintenanceDecor.ts](../src/animation/jobMoves/decor/maintenanceDecor.ts) `addMaintenanceDecor` | On every flicker chord the orbiter throws line sparks outward (`sparkAt`) and a brief flash (`flashAt`). | same as `'all'` | `MAINT_SPARKS` (5) per orbiter and chord |
 
-The table's job keys are `JOB_MOVES`' and `DECOR_BUILDERS`'; a docs test pins that, and pins every number
-written here as `NAME` (value) against `src/constants/index.ts`. Each job's other knobs (`VENT_FADE` (0.5),
+The table's job keys are `JOB_MOVES`' and `DECOR_BUILDERS`', and every number written here as `NAME` (value) is
+`src/constants/index.ts`'s; no test checks either, so change them together. Each job's other knobs (`VENT_FADE` (0.5),
 `SURVEY_PING_LIFE` (1.4), `INSPECT_TICK_LIFE` (3), `FLUID_DROP_LAG` (0.33), `FLUID_VALVE_SIZE` (14),
 `SALVAGE_HANG` (24), `SALVAGE_SWING_DEG` (10), `MAINT_SPARK_LIFE` (1.2)) are one constant each, with the
 sketch's defaults ([job-decorations.html](sketches/job-decorations.html)).
 
-Each builder is the pure-state pattern of `haloWaves.ts`: the named functions are maths on `(t, events,
+Each builder keeps its state pure: the named functions are maths on `(t, events,
 variation, frames)` and return plain shape data, and the `add…` builder only creates nodes and writes
 attributes. A window ends after the last shape it draws (a spark, tick or arc life), clamped to the job, so
 nothing is cut; every shape is invisible at both ends of its window, so nothing pops at a move boundary or the
@@ -309,63 +309,47 @@ Pixel run that is meant to judge it has not been done.
 **Keys.** Decorations add no `timelineMap` key: they live on the existing `work-${robotId}` timeline and die
 with it.
 
-### Station arcs
-A robot enters and leaves a charging station through one arc timeline, keyed
-`` `station-${robotId}` `` (`workLoop.ts`'s `stationArc(loop, robot, kind, station, onDone, seconds?)`), with two
-lengths (backlog 84): the exit over `STATION_ARC_SECONDS` (1 s); the entry over its station fade, half a measure
-to a whole one, ending on the bar line:
+### Out of sight and back
+A robot goes out of sight behind cover or past the edge of the world, and comes back out from a
+spot searched for afresh by its first site, usually not the one it left by (roadmap 107, [spec](specs/ROBOTS_OUT_OF_SIGHT.md) §1.6, §1.13 to §1.17). When each happens and what the
+robot decides is in [ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#out-of-sight-roadmap-107); how cover is found
+is in [BUILDING_DESIGN.md](BUILDING_DESIGN.md#cover-what-a-robot-hides-behind-srcsystemscoverts). These are the
+timelines. Nothing scales or fades the body: it is hidden by what is drawn in front of it, or by
+`.ocean-scene`'s clip past the edge. `autoAlpha` is only switched, 0 once it is out of sight and 1 before it
+comes back.
 
-| Arc | Scale | Opacity (`autoAlpha`) | Ease (scale) |
-|---|---|---|---|
-| Exit (`'spawn'`) | `STATION_PORT_SCALE` (0.15) → 1 | 0 → 1 | √v, so the robot blooms out of the port |
-| Entry (`'despawn'`) | 1 → 0.15 | 1 → 0 | `power1.in` (v²) |
+**The slide out** is one timeline, keyed `` `slide-${robotId}` `` in the `'world'` scope (`workLoop.ts`'s
+`slideOut`), as long as the `seconds` the stage cue gives it, so it ends as the robot's entrance is heard:
 
-The exit plays in the **back robot row** (Phase 43 J4, spec §1.6), between the station's back
-plate (L4) and L3. A robot not already there is written to the back row first (a
-slot write with nothing to dissolve, see "Layer switch" below), and the arc plays on the same
-body in the same call, with `.robot__row` at `BACK_LAYER_SCALE`, so the robot grows from 0.11 to
-0.75 overall. Its next leg to a front-row site or a station is then an ordinary back → front
-switch. The entry plays in the front row, between L3 and L2.
+| Part | Length | What happens |
+|---|---|---|
+| Placed | at once | the first site's row is written and `.robot__row` set to its scale; the power handle is `set(0)`; the body is put at `hidden` and shown |
+| The wait | `wait × SLIDE_OUT_WAIT_SHARE` (0.5) `× seconds` | nothing: the body holds at `hidden` |
+| The slide | the rest of `seconds` | `hidden` → rest, eased `sine.out`: it comes to rest in view |
 
-**The entry waits for the grid** (backlog 84, [specs/PLAY_UNTIL_IN_THE_STATION.md](specs/PLAY_UNTIL_IN_THE_STATION.md)
-§1.6). Arriving at its port, a robot is written `'entering'` and holds there at full size, still playing. The station
-fade system's `'16n'` tick ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget), "The station fade") calls the
-exported `enterOnBar(robotId, seconds)` on the sixteenth that starts the robot's volume ramp, with the ramp's seconds
-plus the lead until that tick's audio is heard (`AudioEngine.secondsUntilHeard(time)`: the tick runs a lookahead
-ahead of its audio, and GSAP starts the arc at once), so the body is gone when the ramp is heard to end on the bar
-line. `enterOnBar` is a no-op unless the loop is running, the robot is
-one of its locale's and `'entering'`, and no arc is part-way: a finished arc stays registered under its key until the
-next replaces it, so "running" is the key set **and** `progress() < 1` (`arcRunning`). The duration reaches
-everything the arc carries: the body's scale and opacity, the halo decorator's `duration` and the station ripple's.
+Its rest is `slideRest`'s (`siteAndSpot.ts`): past `short`, the first position clear of the cover, by up to
+`SLIDE_OUT_REACH_MAX` (0.6) of the way toward its stop-off, capped so that going past `short` never makes the slide faster than a swim. The
+power-up runs beside it and ends with it: over the slide's last `POWER_UP_SECONDS` (1), or all of the slide if
+that is shorter, after a target-less wait keyed `` `wake-${robotId}` ``. A missed cue (`missedCue`) plays the same
+slide with no wait, to `short`, over half a bar, powering up all the way. A finished slide stays registered
+until the next replaces it, so "running" is the key set **and** `progress() < 1` (`slideRunning`).
 
-**A turn-back mid-arc reverses it** (`turnBackAtPort`, from the seam's `'active'` while `'entering'`). The arc's
-`onComplete` (the `'charging'` write) is cleared, an `onReverseComplete` set that kills the reversed arc and resumes
-the robot, and `reverse()` runs it backwards from where it is, so the robot grows back the way it went. A ripple
-already playing finishes. During the hold there is no arc, and the robot resumes at once. A reversed arc keeps its
-direction across a power cycle: `resumeWorldTimelines()` calls `resume()`, which keeps a timeline's direction, where
-`play()` would have turned it forward.
+**Going home** is a pause, then a power-down, then swims. The pause and the power-down are target-less waits
+keyed `` `home-${robotId}` `` (`homeStep`), the second beside the power handle's `down(POWER_DOWN_SECONDS)`. The
+swim off (`swimOff`) is an ordinary `createSwimTimeline` leg in the robot's own row, eased `sine.inOut` like any
+other: one swim to `hidden` behind cover, or by the edge two, to its band spot and on past the nearest exit (a robot
+sent home by an adoption has no band spot, and swims straight past the nearer side). At
+its end `endHome` switches `autoAlpha` to 0 (`visibility: hidden`), which takes the body out of the per-frame
+raster and out of reach of clicks.
 
-Opacity is linear both ways, and the robot's halo waves are started by its registered
-`decorateArc(kind, duration, tl)` (outward on exit, inward on entry) on a timeline of their own, since a spawn run
-outlasts the arc. Beside it,
-`playStationRipple(stationId, kind, color, duration)` plays the station's own ring in the moving
-robot's identity colour, keyed `stationRippleKey(stationId)` = `` `station-ripple-${stationId}` ``.
-It animates the circle and gradient that `ChargingStation`'s front fragment draws (all clear at
-rest) and finds through the `station-front-${stationId}` ref. A ripple already running wins and
-the new one is skipped, so twelve robots exiting at world open play one. A charging robot is left
-at `autoAlpha: 0` (`visibility: hidden`), out of the per-frame raster.
-
-Reduced motion: both arcs are an opacity fade at scale 1, with the halo decorator still called and
-no station ripple: the exit over `STATION_REDUCED_ARC_SECONDS` (0.3 s), the entry over its station
-fade's whole length (a fade is not a motion; spec assumption A4).
-
-The station itself never animates: its geometry dials follow the global Audio Rig through React
-renders, not tweens (spec §1.6).
+**Reduced motion** plays the same swims and slides. Only the glow's flicker goes
+([ROBOT_DESIGN.md](ROBOT_DESIGN.md#the-glow)).
 
 ### Layer switch
 A robot works in one of two robot rows (Phase 43 J4, spec §1.10): the front row (`robots`), or
-the back row (`robots-back`, behind the midground) while its destination is a background site or
-it is exiting a station. `Robot.layer` (`'background'`, else front) says which, and the robot's
+the back row (`robots-back`, behind the midground) for a background site. It goes home in the row it is
+in, and comes out in its first site's row, written while it is hidden, so neither is a switch.
+`Robot.layer` (`'background'`, else front) says which, and the robot's
 mover carries it as `data-scene-slot` (`slotForLayer(layer)`, `sceneStack.ts`), so a change of row is
 a **slot write**, a write of `layer`: `Robot.tsx` re-renders with the new slot, the
 stylesheet moves its z-index, and nothing is re-mounted (Phase 53). The stack, and the stage whose
@@ -388,8 +372,9 @@ screen, are under "Scene stack" below.
   `getMidgroundSilhouettes` in `src/systems/midgroundSilhouettes.ts`: midground factory bodies and
   rooftop greebles, all midground scenery, pipe bridges and the ground line's steps, measured from
   the renderers' own JSX. Bubbles, vent plumes and floodlight beams are not silhouettes. A site
-  with no switch point is skipped for that decision. A station leg with none switches where the
-  robot is, since a robot can't skip going home.
+  with no switch point is skipped for that decision. One leg can still have none: with no site ready, a
+  robot called back or adopted swims to the nearest site's park whatever its row (`toPark`), and
+  then switches where it is.
 - **The split leg.** The work loop's `legTo` swims to the switch point at the current row's
   scale, then on to the destination, each swim from rest. Front → back: at the switch point
   `layer` is written and the robot swims on at once, easing to 0.75. Back → front:
@@ -411,39 +396,41 @@ screen, are under "Scene stack" below.
   the DOM before the next frame paints (Zustand renders through `useSyncExternalStore`), so the copy
   the same call starts or removes keeps that frame whole. `onRobotMounted` runs once per real mount,
   where the loop adopts the robot; `useOrbiterMotion`'s world mount always attaches its orbiters.
-- **Interruptions.** A recall or turn-back drops the leg (`dropLeg`: the swim, the bob and the
-  dissolve go). `stopWorkLoop` removes every copy; a robot already written to the other row stays
+- **Interruptions.** Going home, a call back or an adoption drops the leg (`killLegs`: the swim, the bob
+  and the dissolve go). `stopWorkLoop` removes every copy; a robot already written to the other row stays
   there.
 
 `BACK_HOSTS_ENABLED` (true) is the switch for the whole row: false puts the world back to
-midground and foreground hosts only, and with no background destination no robot changes row
-except on a station exit.
+midground and foreground hosts only, and with no background destination no robot changes row.
 
 ### Robot timeline keys
-Every robot key in `timelineMap`, and who kills it:
+Every robot key in `timelineMap`, and who kills it. "Its legs dropped" is `killLegs`: a robot sent home while not
+working, called back once it is no longer working, or adopted.
 
 | Key | Owner | Lives | Killed by |
 |---|---|---|---|
-| `` `swim-${robotId}` `` | `swimAnimation.ts` via the work loop | one leg | the next swim (`setTimeline`), a recall in transit, a turn-back, `stopWorkLoop` |
-| `` `work-${robotId}` `` | `buildJobTimeline` | one job | its own end; `stopWorkLoop` finishes it silently first |
-| `` `bob-wait-${robotId}` `` | the work loop's wait | one `WAIT_RETRY_SECONDS` bob | its own end, a recall, `stopWorkLoop` |
-| `` `station-${robotId}` `` | the work loop's `stationArc` | one arc | its own end, `stopWorkLoop` |
-| `` `station-ripple-${stationId}` `` | `stationRipple.ts` | one ripple | its own end, `stopWorkLoop` (it matches `station-`) |
-| `` `dissolve-${robotId}` `` | the work loop's `dissolve` | one layer-switch fade | its own end, the robot's next dissolve, a recall or turn-back (`dropLeg`), an adoption (`killLegs`), `stopWorkLoop` — each removes the `.mover--dissolve` copy too |
+| `` `swim-${robotId}` `` | `swimAnimation.ts` via the work loop | one leg | the next swim (`setTimeline`), its legs dropped, `stopWorkLoop` |
+| `` `work-${robotId}` `` | `buildJobTimeline` | one job | an adoption or `stopWorkLoop`, each finishing it silently first; the next job |
+| `` `bob-wait-${robotId}` `` | the work loop's `wait` | one `WAIT_RETRY_SECONDS` bob | the next bob, its legs dropped, `stopWorkLoop` |
+| `` `slide-${robotId}` `` | the work loop's `slideOut` | one slide out, its wait included | the next slide, its legs dropped, `stopWorkLoop` |
+| `` `home-${robotId}` `` | the work loop's `homeStep` | going home's pause, then its power-down | the next step, the swim off's start, its legs dropped, `stopWorkLoop` |
+| `` `wake-${robotId}` `` | the work loop's `wake` | the wait before a power-up | the next wait, its legs dropped, `stopWorkLoop` |
+| `` `power-${robotId}` `` | `usePowerMotion` | one power-down or power-up | the next one, `set`, unmount. Not the work loop's: a stop leaves it running |
+| `` `note-lights-${robotId}` `` | `useNoteLights` | from a note told of to its last light's rest | the next note told of, unmount |
+| `` `dissolve-${robotId}` `` | the work loop's `dissolve` | one layer-switch fade | the robot's next dissolve, its legs dropped, `stopWorkLoop` — each removes the `.mover--dissolve` copy too |
 | `` `orbiters-${context}-${robotId}` `` | `useOrbiterMotion` | the mount | unmount (a no-op stub, see above) |
 | `` `orbiter-size-${context}-${robotId}` `` | `useOrbiterMotion` | one Size tween | the next Size edit, unmount |
-| `` `halo-waves-${context}-${robotId}` `` | `useHaloMotion` (`playHaloWaves`) | one station arc's triangular waves; a spawn run outlasts the 1 s arc | its own end, the next arc's run, the unmount of the body that started it (a card of the same robot shares the key and kills nothing: a killed run leaves its last frame drawn) |
 | `` `note-belt-${robotId}` `` | `useNoteCloud` | the mount; a re-size's rebuild replaces it | the rebuild (`setTimeline`), unmount |
 | `` `note-resize-${robotId}` `` | `useNoteCloud` | one re-size fade (out, rebuild, back in) | the next re-size, unmount |
 
-Every key in this table is registered as `'world'` (the registry's scope, above): the work loop's six
-`setTimeline` calls, `swimAnimation.ts`, `buildJobTimeline.ts`, `stationRipple.ts`, `useHaloMotion`,
+Every key in this table is registered as `'world'` (the registry's scope, above): the work loop's own
+`setTimeline` calls, `swimAnimation.ts`, `buildJobTimeline.ts`, `usePowerMotion`, `useNoteLights`,
 `useOrbiterMotion`'s motion tween, `useNoteCloud`'s two, `BubbleStream.tsx` and `deckCamera.ts`'s float all
 pass it, so a power-off freezes them in place and a power-on plays them again from where they stopped. The one
 exception is `useOrbiterMotion`'s master key (`` `orbiters-${context}-${robotId}` ``), a kill-only token with
 no motion in it, which keeps the `'ui'` default on purpose and is pinned so in its test.
 
-`stopWorkLoop` kills every `work-`, `swim-`, `bob-wait-`, `station-` and `dissolve-` key
+`stopWorkLoop` kills every `work-`, `swim-`, `bob-wait-`, `slide-`, `home-`, `wake-` and `dissolve-` key
 (`LOOP_KEY_PREFIXES`; a world change, and before every `startWorkLoop` in `initializeLocale` — a power-off
 no longer reaches it, since power is a pause), removes
 every dissolve copy; no robot is ever re-mounted for a row switch, so there is nothing else to clear. Per robot there is at most one live job and one swim,
@@ -452,25 +439,22 @@ gets a target-less timeline of the same length under the same key: `createSwimTi
 `null` for it, and the loop times the leg itself so `stopWorkLoop` can find it.
 
 ### Scene stack — the stage, the sheets and the movers
-The ocean scene (`OceanScene.tsx`) is one **stage**, `div.ocean-scene__stage`, 1920 × 1080 scene units, inside `.ocean-scene`. The stage carries the `xMidYMax slice` fit as a single CSS transform: `sceneFit(box)` (pure, `sceneFit.ts`) returns the scale and offsets that fill the box with the world, cropping the top of it and never the ground, and `useStageFit` (a `ResizeObserver` on `.ocean-scene`) writes them as `--stage-scale`, `--stage-x` and `--stage-y`, once per resize and never per frame. Every child of the stage is positioned in scene units and wears a `data-scene-slot`, which `OceanScene.css` gives a `z-index`; `SCENE_SLOTS` (`sceneStack.ts`) is the one ordered list. Four slots are static `<svg class="ocean-scene__sheet">` sheets; the rest hold **movers**, small `div`s that are compositor layers of their own. (Phase 43 J4 split the old back sheet around a second robot row, spec §1.10; Phase 53 made each robot, each bubble stream and the marker a mover, so the old robot, bubbles and marker sheets are gone and no sheet moves.) The slots, back to front:
+The ocean scene (`OceanScene.tsx`) is one **stage**, `div.ocean-scene__stage`, 1920 × 1080 scene units, inside `.ocean-scene`. The stage carries the `xMidYMax slice` fit as a single CSS transform: `sceneFit(box)` (pure, `sceneFit.ts`) returns the scale and offsets that fill the box with the world, cropping the top of it and never the ground, and `useStageFit` (a `ResizeObserver` on `.ocean-scene`) writes them as `--stage-scale`, `--stage-x` and `--stage-y`, once per resize and never per frame. Every child of the stage is positioned in scene units and wears a `data-scene-slot`, which `OceanScene.css` gives a `z-index`; `SCENE_SLOTS` (`sceneStack.ts`) is the one ordered list. Three slots are static `<svg class="ocean-scene__sheet">` sheets; the rest hold **movers**, small `div`s that are compositor layers of their own. (Phase 43 J4 split the old back sheet around a second robot row, spec §1.10; Phase 53 made each robot, each bubble stream and the marker a mover, so the old robot, bubbles and marker sheets are gone and no sheet moves.) The slots, back to front:
 
 | Slot | Kind | Contents |
 |---|---|---|
-| `back` | static sheet | water column, light shafts, the terrain ridge, background factories/scenery and pipe bridges, tint A, `#station-l4-layer` (each station's back plate), last |
+| `back` | static sheet | water column, light shafts, the terrain ridge, background factories/scenery and pipe bridges, tint A |
 | `robots-back` | movers | every robot whose `layer` is `'background'`, each a `div.mover.mover--robot`, behind `mid` |
 | `mid` | static sheet | tint B, midground factories/scenery and pipe bridges, tint C, the ground line |
 | `bubbles` | movers | every building's and vent's bubbles, one `div.mover.mover--bubbles` strip per `BubbleStream`, over `mid` |
-| `stations` | static sheet | `#station-l3-layer` (each station's middle fragment) |
-| `robots` | movers | every other robot, each a `div.mover.mover--robot`, over `stations` |
+| `robots` | movers | every other robot, each a `div.mover.mover--robot`, over `bubbles` |
 | `dissolve` | movers | the layer switch's copies, `div.mover.mover--dissolve`, appended by the work loop to this slot's empty `div` (`getRef('robot-dissolve-layer')`) |
-| `front` | static sheet | `#station-front-layer` (each station's front fragment: halo and ripple), first, then tint D, foreground factories/scenery and pipe bridges |
+| `front` | static sheet | tint D, foreground factories/scenery and pipe bridges |
 | `marker` | mover | the singled-out robot's marker (`FollowedRobotMarker`: the robot under the pointer, else the Deck camera's followed robot), a `div.mover.mover--marker` in front of every building |
 
-A **mover** is `div.mover` (`position: absolute; will-change: transform; pointer-events: none`) holding an `<svg overflow="visible">` sized to its own drawing, so a mover's compositor layer is only as big as what it draws, halo, orbiters and job decorations included. A robot's svg is its gem canvas and the `.robot` group inside carries no transform; `getRef('robot-<id>')` is the mover, and the swim, the job's bob and the station arc write its `x`, `y` and rotation in scene units, which the stage's one scale turns into pixels. A bubble strip is sized once from its stream's seeded rise and wobble, with the vent at its bottom-centre. The marker is placed on the singled-out robot's canvas centre each frame, through two `gsap.quickSetter`s made once (x and y; a `gsap.set` per frame would be a whole zero-length tween), as the dissolve copy follows its robot. The dissolve copy holds an SVG `<use>` of the robot's group. A robot changing rows changes only its `data-scene-slot` (see "Layer switch").
+A **mover** is `div.mover` (`position: absolute; will-change: transform; pointer-events: none`) holding an `<svg overflow="visible">` sized to its own drawing, so a mover's compositor layer is only as big as what it draws, glow, orbiters and job decorations included. A robot's svg is its gem canvas and the `.robot` group inside carries no transform; `getRef('robot-<id>')` is the mover, and the swim, the job's bob and the slide out write its `x`, `y` and rotation in scene units, which the stage's one scale turns into pixels. A bubble strip is sized once from its stream's seeded rise and wobble, with the vent at its bottom-centre. The marker is placed on the singled-out robot's canvas centre each frame, through two `gsap.quickSetter`s made once (x and y; a `gsap.set` per frame would be a whole zero-length tween), as the dissolve copy follows its robot. The dissolve copy holds an SVG `<use>` of the robot's group. A robot changing rows changes only its `data-scene-slot` (see "Layer switch").
 
-Each station's three fragments are plain groups in three sheets, not sheets of their own: `#station-l4-layer` is the last child of `back`, `#station-l3-layer` is all of `stations`, and `#station-front-layer` is the first child of `front` (before tint D). All three are static; only the one-second ripple animates one.
-
-The four **depth tints** (`DEPTH_TINTS`, full-screen `rect[data-depth-tint]`, each a gradient `#depth-tint-{slot}` defined in the layer that draws it) replaced the old two gradients. A is 0.06 and B 0.25 (`#0c1c4f` → `vent.shadow`), C 0.20 and D 0.10 (`vent.shadow`). Coverage, 1 − Π(1 − α): background buildings 49 %, back-row robots 46 %, midground 28 %, front-row robots, stations and bubbles 10 %, foreground 0. Only B and C sit between the robot rows, so a row switch gains or loses 40 % haze, which the dissolve blends. The haze is the scene's, not a robot overlay. No layer takes clicks (`pointer-events: none`); `.robot` takes them, in either row.
+The four **depth tints** (`DEPTH_TINTS`, full-screen `rect[data-depth-tint]`, each a gradient `#depth-tint-{slot}` defined in the layer that draws it) replaced the old two gradients. A is 0.06 and B 0.25 (`#0c1c4f` → `vent.shadow`), C 0.20 and D 0.10 (`vent.shadow`). Coverage, 1 − Π(1 − α): background buildings 49 %, back-row robots 46 %, midground 28 %, front-row robots and bubbles 10 %, foreground 0. Only B and C sit between the robot rows, so a row switch gains or loses 40 % haze, which the dissolve blends. The haze is the scene's, not a robot overlay. No layer takes clicks (`pointer-events: none`); `.robot` takes them, in either row.
 
 The movers (`.mover`) carry `will-change: transform` (OceanScene.css) and are compositor layers of their own, so a per-frame transform write moves a small layer and repaints nothing, and a change inside a mover (orbiters flying, a burst rising) repaints that mover's patch; no sheet is promoted by us. This is a roadmap 17.2.5 and 53 finding, not a style choice: with everything in one `<svg>`, every GSAP write re-rasterized all sixty factories at full viewport size on every frame, and with the robots, bubbles and marker on four stage-sized sheets each write still repainted a whole viewport per sheet. Chrome promotes `mid` and the empty `dissolve` div anyway, because they are painted above composited layers; they draw nothing per frame. The measured effect and the one gate miss are in docs/PERFORMANCE.md ("Per-Mover Compositor Layers — the Task 20 gate"). The dimming rule follows the split: `.world-view[data-dimmed]` blurs and dims the sheets and only dims the movers.
 
@@ -490,7 +474,7 @@ describes before it ships, not after.
 
 Two rules follow from all of this:
 
-- Anything that moves every frame is a mover (robots in the two robot slots, bubbles as one strip mover per `BubbleStream`, the followed-robot marker; the station fragments are static, and only the one-second ripple animates one), never inside the static factory layers.
+- Anything that moves every frame is a mover (robots in the two robot slots, bubbles as one strip mover per `BubbleStream`, the followed-robot marker), never inside the static factory layers.
 - No CSS `transition`/`animation` on scene SVG fills or attributes — a running transition style-invalidates its element every frame, which is how the old `fill 4.8s` lighting fade kept the whole scene repainting. Lighting steps once a second instead.
 
 Measure with `npm run perf:idle` before and after any change to what moves in the scene (docs/PERFORMANCE.md, "Idle paint & composite").
@@ -567,18 +551,18 @@ The module is runtime-only, in the pattern of `timelineMap` and the ref registry
 
 **The scroller is composited** (`will-change: scroll-position` on `.world-view__scroller`, 2026-10-18). The camera writes `scrollLeft` and nothing else, so a composited scroller turns each pan into a compositor scroll of the scroller's own layer. Without it, Chrome on a desktop below DPR 1.5 draws the scroller into the console shell's layer (`div.screen-content`) and re-rasters that layer on every frame of a pan with no `Paint` event; at DPR ≥ 1.5 and on mobile Chrome composites the scroller anyway, so phones were never affected. The cost is the scroller's layer, ≈ 0.7 MB at 1× on 1280 × 900. Measured in [tasks/DECK_SCROLLER_COMPOSITING.md](tasks/DECK_SCROLLER_COMPOSITING.md) and PERFORMANCE.md "Deck scroller compositing — the desktop A/B"; `contain: paint` was measured too and did nothing.
 
-1. **Pick** (`pick(candidateIds)`): among the candidates, the lowest battery above `DECK_CAMERA_MIN_BATTERY_PCT`, else the lowest overall; a tie goes to the robot whose target is nearest the scroller's current position. An empty pool returns `null` and restarts the cooldown. The ticker picks from `undockedRobotIds()` (robots that are `Active` or `Recalled`; docked ones are never chosen, and a robot's position on screen never matters).
+1. **Pick** (`pick(candidateIds)`): among the candidates, the lowest battery above `DECK_CAMERA_MIN_BATTERY_PCT`, else the lowest overall; a tie goes to the robot whose target is nearest the scroller's current position. An empty pool returns `null` and restarts the cooldown. The ticker picks from `undockedRobotIds()`: robots that are `Active` or `Recalled` and in view, so none that is `'powering-down'`, `'leaving'`, `'offstage'` or `'emerging'`. Docked ones are never chosen, and a robot's position on screen never matters.
 2. **Float** (`moveCameraTo(robotId)`): a `gsap` timeline of length `DECK_CAMERA_PAN_S` eases a progress value from 0 to 1, and on each update writes `scrollLeft = start + progress × (live target − start)`, re-reading the robot's target every frame (its live scene x scaled to the stage's pixel width, centred, clamped to the scroll range; `deckCameraTargetFor` exposes it for tests). It chases the robot rather than scrolling to a snapshot: a fixed target landed where the robot *was* at pick time, and a robot that moved meanwhile got a hard jump on the first follow write (worst when it crossed the camera's path; Crawford, 2026-10-12). Landing on the live target means the follow's first write is no jump, and since the ease flattens to zero slope at the end the camera arrives at the robot's own velocity. If the robot's ref vanishes mid-float the last known target holds. It is registered in `timelineMap` under `DECK_CAMERA_TIMELINE_ID`, so a new float kills the old one. Under `prefers-reduced-motion` the duration is 0 and `onComplete` writes the landing position itself.
-3. **Follow**: once the float lands, each tick writes the subject's live target to `scrollLeft` until `DECK_CAMERA_FOLLOW_MS` is up, the robot docks, or it leaves the locale.
+3. **Follow**: once the float lands, each tick writes the subject's live target to `scrollLeft` until `DECK_CAMERA_FOLLOW_MS` is up, the robot leaves the locale, or it goes out of sight. **The camera lets go as the robot stops to go home** (`isOutOfSight`: `'powering-down'`, `'leaving'` or `'offstage'`), not when it docks: a `Docked` robot still finishing its job stays followed.
 4. **Cooldown**: `DECK_CAMERA_COOLDOWN_MS` of rest, then the ticker picks again. The first pick after boot has no wait.
 
 **The three overrides** (all in the same module):
 
 - **Touch and wheel.** `pointerdown`/`touchstart` on the scroller freeze the camera and kill any float in flight; `pointerup`/`touchend` (or `pointercancel`/`touchcancel`, so an interrupted touch cannot leave the camera held) start the cooldown. A `wheel` does both at once. There is no `scroll` listener, so the camera's own writes can never be mistaken for the user.
-- **Robot edit-return.** The module subscribes to `uiStore` and remembers the last `selectedRobotId`. When `activeHubTile` goes from set to `null` (the Deck is back), it floats straight to that robot with no cooldown wait, if the robot is still undocked; if it is docked, nothing happens and the loop carries on.
-- **Company edit-return.** The same edge with `selectedCompanyId`: `pick` from that company's undocked members, or from every undocked robot when it has none.
+- **Robot edit-return.** The module subscribes to `uiStore` and remembers the last `selectedRobotId`. When `activeHubTile` goes from set to `null` (the Deck is back), it floats straight to that robot with no cooldown wait, if the robot is one `undockedRobotIds()` lists; if not, nothing happens and the loop carries on.
+- **Company edit-return.** The same edge with `selectedCompanyId`: `pick` from that company's members on the same list, or from the whole list when it has none.
 
-**Who may call in.** Nothing else may call into the module. `WorldView` registers the scroller (`registerDeckScroller`); `src/systems/robotAttention.ts` reads the followed robot (`getFollowedRobotId`, `subscribeFollowedRobot`) for the singled-out robot (`getSingledOutRobotId`, `subscribeSingledOut`), which `FollowedRobotMarker` draws its marker on and `RobotBody` undims its note cloud for. There is no manual "jump to this robot" control and no tap-to-pan; a new trigger belongs inside the module, behind the loop's own rules.
+**Who may call in.** Nothing else may call into the module. `WorldView` registers the scroller (`registerDeckScroller`); `src/systems/robotAttention.ts` reads the followed robot (`getFollowedRobotId`, `subscribeFollowedRobot`) for the singled-out robot (`getSingledOutRobotId`, `subscribeSingledOut`), which `FollowedRobotMarker` draws its marker on. There is no manual "jump to this robot" control and no tap-to-pan; a new trigger belongs inside the module, behind the loop's own rules.
 
 ### UI and system animations
 Other systems follow the same model:

@@ -9,10 +9,10 @@ import type { RobotLfoTargetId, LfoLink } from './lfo';
 export type NoteDuration = '32n' | '16n' | '8n' | '4n' | '2n' | '1n' | '2m' | '4m';
 
 /**
- * Docking state machine — orthogonal to `activity` (the work loop's). Purely battery-driven
- * (see src/systems/robotSystems.ts): Docked/Active are the two "settled"
- * states; Undocking/Recalled are held for up to one measure as a transition
- * buffer before landing on Active/Docked respectively.
+ * Docking state machine — orthogonal to `activity` (the work loop's). The song form decides every move
+ * (src/systems/robotSystems.ts, docs/ROBOT_LIFECYCLE.md); the battery only follows. Docked/Active are the two
+ * "settled" states. Undocking is held for the bar before the robot's entrance, Recalled from the recall lead to the
+ * bar line after its exit (`dockingHoldUntilMeasure`), before landing on Active/Docked respectively.
  */
 export const DockingState = {
   Docked: 'docked',
@@ -265,21 +265,20 @@ export interface Robot {
    */
   entersAtMeasure?: number;
   /**
-   * The measure this robot fades over, the last bar of its run: the unbroken row of sections, from the one playing,
-   * that cast it (docs/specs/SONG_FORM.md §1.9); its sound ends on the bar line after. Set while it is out, written
+   * The last bar of this robot's run: the unbroken row of sections, from the one playing, that cast it
+   * (docs/specs/SONG_FORM.md §1.9). It docks on the bar line after, its last bar faded or played to the end by that
+   * bar line's roll (stageCues.ts). Set while it is out, written
    * again from the song form every measure. Live lifecycle state, as entersAtMeasure.
    */
   exitsAtMeasure?: number;
   /** Taken with a site by the work loop (chooseNextSite) and kept across sites until none ready
-   *  hosts it. Undefined until the first site. Not cleared on the way home — stale while charging,
+   *  hosts it. Undefined until the first site. Not cleared on the way home — stale while out of sight,
    *  and heldJobs ignores it there. */
   job?: JobType;
-  /** The work loop's visual state (spec §1.2). Set at spawn from `docking` (Docked → 'offstage',
-   *  Active → 'emerging'), the work loop's from then on. Live only — never replayed. Neither
-   *  audibility (isDockMuted reads the docking alone) nor the docking machine reads it. */
+  /** The work loop's visual state (spec §1.2). Set at spawn: Docked → 'offstage'; Active → 'transit' at its
+   *  first site, or 'waiting' with none (placeRosterAtStart). The work loop's from then on. Live only —
+   *  never replayed. Neither audibility (isDockMuted reads the docking alone) nor the docking machine reads it. */
   activity: RobotActivity;
-  /** The station the robot is in, heading to, or last left (spec §1.6). Assigned at locale load. */
-  stationId?: string;
   /** The actor id of the work site the robot holds — heading to or working at (spec §1.7). */
   siteId?: string;
   /**

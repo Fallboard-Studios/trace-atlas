@@ -7,13 +7,13 @@ import { SCENE_SLOTS, slotForLayer, type SceneSlot } from './sceneStack';
 // OceanScene.css gives a z-index in the same order. A robot's slot follows its row.
 
 describe('SCENE_SLOTS', () => {
-  it('is the nine slots in the spec order, back to front', () => {
+  // docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.9 (roadmap 107, Task 28): the stations sheet went with the stations.
+  it('is the eight slots in the spec order, back to front', () => {
     expect([...SCENE_SLOTS]).toEqual([
       'back',
       'robots-back',
       'mid',
       'bubbles',
-      'stations',
       'robots',
       'dissolve',
       'front',
@@ -32,7 +32,6 @@ describe('SCENE_SLOTS', () => {
         'robots-back',
         'mid',
         'bubbles',
-        'stations',
         'robots',
         'dissolve',
         'front',
@@ -42,11 +41,10 @@ describe('SCENE_SLOTS', () => {
     expectTypeOf<SceneSlot>().toEqualTypeOf<(typeof SCENE_SLOTS)[number]>();
   });
 
-  it('puts the back row under the midground and the front row over the bubbles and the stations', () => {
+  it('puts the back row under the midground and the front row over the bubbles', () => {
     const at = (slot: SceneSlot) => SCENE_SLOTS.indexOf(slot);
     expect(at('robots-back')).toBeLessThan(at('mid'));
     expect(at('robots')).toBeGreaterThan(at('bubbles'));
-    expect(at('robots')).toBeGreaterThan(at('stations'));
   });
 
   it('draws the layer-switch copies above the front robots and under the front sheet, the marker on top', () => {

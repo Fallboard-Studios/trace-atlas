@@ -12,11 +12,12 @@
 // - the catalogue's rows over the same run: formatCatalogueReport's roll, lengths (by shape and by ending),
 //   endings in seconds and break (its songs' first bars after it, thin and empty);
 // - the loop sim on the song step: runReadinessSim with the shipped site cooldown, the work loop over the placed grid
-//   at 20, 110 and 200 BPM for ten minutes, the door on, as formatDoorReport's table;
-// - spec §5.5's measured criteria, each met or missed: the opener's chorus inside 70 seconds at every seeded tempo,
-//   late members under 5 % of member exits and 0 late members and 0
-//   turn-backs at each loop tempo, no first bar after a break thin or empty at any tempo, and the songs over 7
-//   minutes; then what Q2 and Q5 are read against.
+//   at 20, 110 and 200 BPM for ten minutes, as formatDoorReport's table (the door went with the stations, roadmap 107
+//   Task 25: robots go home after the music, so no member is late). Its turn-backs are a reading, not a criterion:
+//   a robot going home is called back when the new song needs it (roadmap 107 spec §1.13), as Gate 2 accepted;
+// - spec §5.5's measured criteria, each met or missed: the opener's chorus inside 70 seconds at every seeded tempo
+//   and no first bar after a break thin or empty at any tempo; then the songs over 7 minutes, and what Q2 and Q5 are
+//   read against.
 // Read the output and copy the rows into the plan's Results. A miss is reported as a miss.
 // It writes the same report, less its last line (the run's seconds), to scripts/sketch/out/song-run.md (the folder is
 // ignored by git), so a run can be compared with an earlier one (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §5.2).
@@ -60,9 +61,6 @@ const SEEDED_MAX_BPM = 160;
 const OPENER_CHORUS_SECONDS = 70;
 
 
-/** Spec §5.5: late members under this share of member exits at each loop tempo. */
-const LATE_SHARE_MAX = 0.05;
-
 /** Where the report is written. */
 const OUTPUT = resolve('scripts/sketch/out/song-run.md');
 
@@ -93,7 +91,7 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
     return { x, y, actors: placeDistrict(id) };
   });
   // The loop sim on the song step: runReadinessSim with the shipped cooldown only (its first candidate), at
-  // SIM_LOOP_BPMS for SIM_LOOP_SECONDS, the door on.
+  // SIM_LOOP_BPMS for SIM_LOOP_SECONDS.
   const loopRows = runReadinessSim({ worlds: placed, candidates: [COOLDOWN_CANDIDATES[0]] }).rows;
 
   const criteria: string[] = [];
@@ -105,16 +103,6 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
       .join(', ')})`,
   );
 
-  for (const r of loopRows) {
-    const share = r.memberExits > 0 ? r.lateMembers / r.memberExits : 0;
-    criteria.push(
-      `- Late members under ${LATE_SHARE_MAX * 100} % of member exits at ${r.bpm} BPM: ${share < LATE_SHARE_MAX ? 'MET' : 'MISSED'} (${r.lateMembers} of ${r.memberExits}, ${(share * 100).toFixed(1)} %)`,
-    );
-  }
-  for (const r of loopRows) {
-    const none = r.lateMembers === 0 && r.turnBacks === 0;
-    criteria.push(`- 0 late members and 0 turn-backs at ${r.bpm} BPM (THE_CATALOGUE §5.5): ${none ? 'MET' : 'MISSED, FLAGGED'} (${r.lateMembers} late, ${r.turnBacks} turn-backs)`);
-  }
   const brokenFirstBars = catalogueRows.filter((r) => r.break.thin > 0 || r.break.empty > 0);
   criteria.push(
     `- No first bar after a break thin or empty at any tempo (THE_CATALOGUE §5.5): ${brokenFirstBars.length === 0 ? 'MET' : 'MISSED'} (${catalogueRows
@@ -149,7 +137,7 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
     '',
     formatCatalogueReport(catalogueRows),
     '',
-    `## The loop sim on the song step (${placed.length} placed worlds, ${SIM_LOOP_SECONDS / 60} minutes, the door on)`,
+    `## The loop sim on the song step (${placed.length} placed worlds, ${SIM_LOOP_SECONDS / 60} minutes)`,
     '',
     formatDoorReport(loopRows),
     '',

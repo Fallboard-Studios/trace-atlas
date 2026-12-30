@@ -167,7 +167,7 @@ describe('rampOrSet', () => {
 });
 
 // Play until in the Station T6 (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, §4's note): rampOrSet's sibling ramps over
-// its own seconds from its time, never one tick, so a station fade lasts the half to whole measure it was given.
+// its own seconds from its time, never one tick, so an exit fade lasts the half to whole measure it was given.
 describe('rampOver', () => {
   beforeEach(() => {
     tick.seconds = 0.137;

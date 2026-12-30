@@ -4,11 +4,12 @@
 import { memo, type Ref } from 'react';
 
 import { gemWidth, GEM_CANVAS_H, type GemPart, type GemPoint, type RobotGem as RobotGemGeometry } from './polygon';
-import { GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalette';
+import { type GemPalette, type GemPartPaint } from './gemPalette';
 import { facetPaths, linesPath } from './gemPaths';
-import { WAVE_COUNTER_INDEX, WAVE_LINE_WIDTH, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY, STRIP_WIDTH_FRACTION } from './gemLines';
-import { POWER_FACET_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { NOTE_LIGHT_ATTR } from './useNoteLights';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_RISE_SECONDS, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // TYPES
@@ -26,16 +27,14 @@ export interface RobotGemOrbiters {
   motion: boolean;
 }
 
-/** The halo RobotBody computes (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.1/§1.4): the colour of the triangular
- *  waves drawn on a station arc — the company colour, else the robot's identity colour. `gradientId` is per rendered
- *  instance (`halo-${context}-${robotId}`) and prefixes the waves' trail gradients: the world and the avatar show one
- *  robot at once and a shared id would paint the wrong gradient.
- *  Amendment (2026-10-06, Crawford): the halo appears only during a spawn/despawn arc, so `RobotGem` renders its
- *  markup only in the motion contexts (world/avatar, `orbiters.motion`) — cards get none. The old gradient ellipse and
- *  its volume/envelope dial are gone (2026-10-12); nothing here is sized by audio. */
-export interface RobotGemHalo {
+/** The glow RobotBody computes for the world body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15): a soft light around the
+ *  body's edge in its company's colour, else its identity colour. `dim` is the battery dim, which the group's opacity
+ *  multiplies by the power handle's glow level; `filterId` names its blur, one per robot (the world draws each robot
+ *  once). Identity, not audio: nothing audio reaches it. */
+export interface RobotGemGlow {
   color: string;
-  gradientId: string;
+  dim: number;
+  filterId: string;
 }
 
 interface RobotGemProps {
@@ -49,12 +48,12 @@ interface RobotGemProps {
   scale: number;
   /** Orbiter dials and layout (docs/specs/ORBITING_POLYGONS.md §1.1–§1.3). */
   orbiters: RobotGemOrbiters;
-  /** The gradient halo behind the Mids (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.4). */
-  halo: RobotGemHalo;
   /** The world body, which has a power handle (usePowerMotion, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 4): each
    *  bevelled part draws a flat underlay beneath its facets, the facets read the facet power level and the lights the
    *  light power level. Cards and the avatar leave it off and draw as before. */
   power?: boolean;
+  /** The world body's glow (§1.15), drawn first, behind the backing. Cards and the avatar leave it off. */
+  glow?: RobotGemGlow;
   /** Forwarded to the root `g.gem` — the `useOrbiterMotion` hook's GSAP scope (Task 8). */
   ref?: Ref<SVGGElement>;
 }
@@ -75,6 +74,21 @@ const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 /** A power body's facets and lights read the power tween's two levels (usePowerMotion), 1 when it has written none. */
 const FACET_POWER_STYLE = { opacity: `var(${POWER_FACET_VAR}, 1)` };
 const LIGHT_POWER_STYLE = { opacity: `var(${POWER_LIGHT_VAR}, 1)` };
+/** A note light eases to a new note's colour over its flash's rise (§1.15 step 4), so a colour never pops. */
+const NOTE_LIGHT_STYLE = { transition: `fill ${NOTE_LIGHT_RISE_SECONDS}s` };
+
+/** Each light's number from the left, as a string for `data-note-light` (Task 33g): by x, then the smaller y, then
+ *  the order in the list. */
+function lightOrder(lights: readonly GemPoint[]): string[] {
+  const byPlace = lights
+    .map((_, i) => i)
+    .sort((a, b) => lights[a][0] - lights[b][0] || lights[a][1] - lights[b][1] || a - b);
+  const order: string[] = [];
+  byPlace.forEach((at, n) => {
+    order[at] = String(n);
+  });
+  return order;
+}
 
 function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWidth, strip, power }: {
   part: GemPart;
@@ -90,12 +104,36 @@ function BevelledPart({ part, paint, className, lightOpacity, lightColor, lineWi
 }) {
   const { pts, inner } = part;
   const lines = linesPath(part.lines);
-  const lights = part.lights.map(([x, y], i) => (
-    <g key={i} className="gem__light" opacity={lightOpacity}>
-      <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R} fill={lightColor} opacity={LIGHT_HALO_OPACITY} />
-      <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R} fill={lightColor} />
-    </g>
-  ));
+  const sides = power ? lightOrder(part.lights) : null;
+  // A power body's note lights (Task 33e): NOTE_LIGHT_SCALE times the size, and the circles take their colour from
+  // their group, whose fill the note lights hook writes with each note.
+  const size = sides ? NOTE_LIGHT_SCALE : 1;
+  const circleFill = sides ? undefined : lightColor;
+  const lights = part.lights.map(([x, y], i) => {
+    const circles = (
+      <>
+        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_HALO_R * size} fill={circleFill} opacity={LIGHT_HALO_OPACITY} />
+        <circle cx={r2(x)} cy={r2(y)} r={LIGHT_CORE_R * size} fill={circleFill} />
+      </>
+    );
+    return (
+      <g key={i} className="gem__light" opacity={lightOpacity}>
+        {sides ? (
+          // A power body's note light (useNoteLights, docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4, Task 27h): the
+          // hook writes this light's flash level here (found by its number, Task 33g) as the group's own opacity, which
+          // does not inherit, so a flash restyles this group alone. No opacity or fill style of its own: it reads 1
+          // until written, and a re-render never undoes a write. Group opacities multiply, so the flash multiplies the
+          // dial (`lightOpacity`), never sets it. Its fill attribute is the light colour before any note; the hook's
+          // fill style (the note's colour, Task 33e) outranks it, and NOTE_LIGHT_STYLE eases a change of it.
+          <g className="gem__note-light" fill={lightColor} style={NOTE_LIGHT_STYLE} {...{ [NOTE_LIGHT_ATTR]: sides[i] }}>
+            {circles}
+          </g>
+        ) : (
+          circles
+        )}
+      </g>
+    );
+  });
   // Merged paths, not one element per facet/line: the moving robot layer re-rasterizes every
   // child each frame, so its cost tracks element count (docs/PERFORMANCE.md, Phase 39 Task 9).
   return (
@@ -186,48 +224,44 @@ function OrbiterCopy({ gem, palette, orbiters, corner, motion, power }: {
 
 const ALL_CORNERS = [0, 1, 2, 3] as const;
 
+/** The fixed body's outline (backing, both Mids, Top) in canvas coordinates, one closed subpath a part. Never an
+ *  orbiter: they fly on and off the body. */
+const bodyOutline = (gem: RobotGemGeometry) =>
+  [gem.backing, gem.midLeft, gem.midRight, gem.top]
+    .map((p) => `M${p.pts.map(([x, y]) => `${r2(x + p.x)},${r2(y + p.y)}`).join(' L')} Z`)
+    .join(' ');
+
 /**
- * The halo subtree: the waves' trail gradients (`<defs>`) and `g.gem__waves`, the lines themselves —
- * `RobotGem` only ever mounts this when `orbiters.motion` is true (cards never spawn/despawn, so cards never render
- * a halo at all, Phase 41 amendment). Every attribute `playHaloWaves` writes (`d`, `opacity`, `stroke-width`, the trail
- * strips) is a constant prop here, so a re-render never rewrites what GSAP owns. `data-cx`/`data-cy` carry the canvas
- * centre the waves grow from.
+ * The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2): the fixed body's own outline as one path, filled and
+ * stroked GLOW_SPREAD past the edge, then blurred by a Gaussian blur of GLOW_BLUR behind the backing. The body hides the
+ * shape's inside, so what shows is a soft light that follows the contour and falls off smoothly. The gem's one filter,
+ * by Crawford's ruling (2026-12-27: stepped strokes read as bands); its region is the whole canvas in user space, which
+ * the body plus the spread and the blur fit inside, so the blur is never clipped. The group carries the colour as its
+ * fill and stroke style with a transition, so a recolour eases. The group's opacity is the battery dim times the power
+ * handle's glow level (1 until written); no note reaches it (§1.15 step 4: the glow is steady).
  */
-function HaloLayer({ cx, cy, halo }: { cx: number; cy: number; halo: RobotGemHalo }) {
+function GlowLayer({ gem, glow }: { gem: RobotGemGeometry; glow: RobotGemGlow }) {
   return (
-    <>
-      <defs>
-        {/* The waves' trails: for each of the two colours (the halo's, and the counter wave's), a gradient for each half
-            of the trail behind a line (haloWaves.ts `trailGradient`, in objectBoundingBox units). The trail shapes
-            themselves are made by `playHaloWaves` for the length of a run, not drawn at rest. */}
-        {([['trail', halo.color], ['trail-counter', GEM_LIGHT_COLOR]] as const).flatMap(([name, color]) =>
-          WAVE_TRAIL_SIDES.map((side) => {
-            const v = trailGradient(side);
-            return (
-              <linearGradient key={`${name}-${side}`} id={`${halo.gradientId}-${name}-${side}`} className="gem__wave-trail-gradient" x1={v.x1} y1={v.y1} x2={v.x2} y2={v.y2}>
-                <stop offset="0%" stopColor={color} stopOpacity={1} />
-                <stop offset="100%" stopColor={color} stopOpacity={0} />
-              </linearGradient>
-            );
-          }),
-        )}
-      </defs>
-      {/* The triangular waves (haloWaves.ts): empty, invisible paths until `playHaloWaves` writes their `d`,
-          opacity and stroke width each frame of a station arc. */}
-      <g className="gem__waves" data-cx={cx} data-cy={cy} data-trail-id={`${halo.gradientId}-trail`} data-trail-counter-id={`${halo.gradientId}-trail-counter`} fill="none" stroke={halo.color} strokeWidth={WAVE_LINE_WIDTH} strokeLinejoin="miter">
-        {Array.from({ length: WAVE_PATH_COUNT }, (_, i) => (
-          <path
-            key={i}
-            className={i === WAVE_COUNTER_INDEX ? 'gem__wave gem__wave--counter' : 'gem__wave'}
-            data-wave={i}
-            d=""
-            opacity={0}
-            // The counter wave (travelling inward) wears the gem's light colour, not the halo's.
-            stroke={i === WAVE_COUNTER_INDEX ? GEM_LIGHT_COLOR : undefined}
-          />
-        ))}
-      </g>
-    </>
+    <g
+      className="gem__glow"
+      style={{
+        opacity: `calc(${glow.dim} * var(${POWER_GLOW_VAR}, 1))`,
+        fill: glow.color,
+        stroke: glow.color,
+        transition: `fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`,
+      }}
+    >
+      <filter id={glow.filterId} filterUnits="userSpaceOnUse" x={0} y={0} width={gemWidth(gem)} height={GEM_CANVAS_H}>
+        <feGaussianBlur stdDeviation={GLOW_BLUR} />
+      </filter>
+      <path
+        d={bodyOutline(gem)}
+        strokeWidth={2 * GLOW_SPREAD}
+        strokeLinejoin="round"
+        opacity={GLOW_OPACITY}
+        filter={`url(#${glow.filterId})`}
+      />
+    </g>
   );
 }
 
@@ -235,14 +269,14 @@ function HaloLayer({ cx, cy, halo }: { cx: number; cy: number; halo: RobotGemHal
 // COMPONENT
 // ========================================
 /**
- * RobotGem — draw-only memo for a gem polygon robot (Roadmap Phase 39/40/41). Z order is DOM order:
- * backing, halo (its <defs> trail gradients then the waves), mid--left, mid--right, docked orbiters, top
- * — the waves read as light from behind the body, orbiters sit nestled between Mid and Top (Phase 40
- * amendment). Geometry from getRobotGem, colours from gemPalette, orbiter dials/layout and the halo (Phase 41)
- * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). No SVG
- * filter anywhere: the trails are plain linear gradients (spec Assumption 5).
+ * RobotGem — draw-only memo for a gem polygon robot (Roadmap Phase 39/40). Z order is DOM order:
+ * the glow (world body only), backing, mid--left, mid--right, docked orbiters, top — orbiters sit nestled between Mid
+ * and Top (Phase 40 amendment). Geometry from getRobotGem, colours from gemPalette, orbiter dials/layout and the glow
+ * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). The glow's
+ * blur is the gem's one SVG filter. (Phase 41's halo waves, drawn behind the Mids on a station arc, went with the
+ * stations: roadmap 107 Task 30.)
  */
-export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, power, ref }: RobotGemProps) {
+export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, power, glow, ref }: RobotGemProps) {
   const cx = gemWidth(gem) / 2;
   const cy = GEM_CANVAS_H / 2;
   const { backing } = gem;
@@ -250,6 +284,7 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
 
   return (
     <g ref={ref} className="gem" transform={`translate(${cx} ${cy}) scale(${scale}) translate(${-cx} ${-cy})`}>
+      {glow && <GlowLayer gem={gem} glow={glow} />}
       <g className="gem__part gem__backing" transform={`translate(${r2(backing.x)} ${r2(backing.y)})`}>
         <polygon
           className="gem__face"
@@ -259,7 +294,6 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
           strokeWidth={BACKING_STROKE_WIDTH}
         />
       </g>
-      {orbiters.motion && <HaloLayer cx={cx} cy={cy} halo={halo} />}
       <BevelledPart
         part={gem.midLeft}
         paint={palette.midLeft}

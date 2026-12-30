@@ -166,7 +166,6 @@ function Harness({
         lightOpacity={0.7}
         scale={1}
         orbiters={{ size: d.size, count: d.count, cornerOrder: plan.cornerOrder, motion: true }}
-        halo={{ color: '#41ad9f', gradientId: `halo-${context}-${robotId}` }}
       />
     </svg>
   );
@@ -531,9 +530,8 @@ describe('useOrbiterMotion — size tween and live dial refs', () => {
 });
 
 // ========================================
-// No halo decoration — the density-driven hop no longer decorates its arcs (Crawford, 2026-10-06:
-// the halo's waves are reserved for the station arcs instead; `decorateArc` and the
-// `ArcDecorator` type are gone from this hook's own options, see useHaloMotion.ts/RobotBody.tsx)
+// No halo decoration — the density-driven hop does not decorate its arcs (Crawford, 2026-10-06;
+// the halo waves themselves went with the stations, roadmap 107 Task 30)
 // ========================================
 describe('useOrbiterMotion — no halo decoration (amendment, 2026-10-06)', () => {
   beforeEach(() => {

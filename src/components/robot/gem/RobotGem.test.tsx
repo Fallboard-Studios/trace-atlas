@@ -5,13 +5,14 @@ import { createRef } from 'react';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 
-import { RobotGem, type RobotGemOrbiters, type RobotGemHalo } from './RobotGem';
+import { RobotGem, type RobotGemOrbiters, type RobotGemGlow } from './RobotGem';
 import { BODY_LINE_WIDTH, BODY_STRIP_OPACITY, ORBITER_LINE_WIDTH, ORBITER_STRIP_OPACITY } from './gemLines';
 import { getRobotGem, gemWidth, GEM_CANVAS_H, type GemPart } from './polygon';
-import { gemPalette, GEM_LIGHT_COLOR, type GemPalette, type GemPartPaint } from './gemPalette';
+import { gemPalette, type GemPalette, type GemPartPaint } from './gemPalette';
 import { quadPath } from './gemPaths';
-import { WAVE_COUNTER_INDEX, WAVE_PATH_COUNT, WAVE_TRAIL_SIDES, trailGradient } from './haloWaves';
-import { POWER_FACET_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { POWER_FACET_VAR, POWER_GLOW_VAR, POWER_LIGHT_VAR } from './usePowerMotion';
+import { NOTE_LIGHT_ATTR } from './useNoteLights';
+import { GLOW_BLUR, GLOW_OPACITY, GLOW_RECOLOUR_SECONDS, GLOW_SPREAD, NOTE_LIGHT_COUNT, NOTE_LIGHT_RISE_SECONDS, NOTE_LIGHT_SCALE } from '@/constants';
 
 // ========================================
 // FIXTURES
@@ -38,22 +39,10 @@ const ALL_FOUR_STATIC: RobotGemOrbiters = {
   motion: false,
 };
 
-/** A default halo for the cases that are not about it. */
-const HALO_LEGACY: RobotGemHalo = {
-  color: '#41ad9f',
-  gradientId: 'halo-test-r1',
-};
-
-function draw(
-  p: GemPalette = palette,
-  lightOpacity = 0.7,
-  scale = 0.9,
-  orbiters: RobotGemOrbiters = ALL_FOUR_STATIC,
-  halo: RobotGemHalo = HALO_LEGACY,
-) {
+function draw(p: GemPalette = palette, lightOpacity = 0.7, scale = 0.9, orbiters: RobotGemOrbiters = ALL_FOUR_STATIC) {
   const { container } = render(
     <svg>
-      <RobotGem gem={gem} palette={p} lightOpacity={lightOpacity} scale={scale} orbiters={orbiters} halo={halo} />
+      <RobotGem gem={gem} palette={p} lightOpacity={lightOpacity} scale={scale} orbiters={orbiters} />
     </svg>,
   );
   return container;
@@ -125,10 +114,10 @@ describe('RobotGem — draw-only renderer (docs/specs/GEM_POLYGON_ROBOTS.md §1.
     });
   });
 
-  it('exactly two lights, only inside the top, carrying lightOpacity', () => {
+  it('exactly four lights (NOTE_LIGHT_COUNT), only inside the top, carrying lightOpacity', () => {
     const container = draw(palette, 0.37);
     const lights = container.querySelectorAll('.gem__light');
-    expect(lights).toHaveLength(2);
+    expect(lights).toHaveLength(NOTE_LIGHT_COUNT);
     lights.forEach((L) => {
       expect(L.closest('.gem__top')).not.toBeNull();
       expect(L.getAttribute('opacity')).toBe('0.37');
@@ -143,9 +132,7 @@ describe('RobotGem — draw-only renderer (docs/specs/GEM_POLYGON_ROBOTS.md §1.
     draw().querySelectorAll('[fill], [stroke]').forEach((el) => {
       for (const attr of ['fill', 'stroke']) {
         const v = el.getAttribute(attr);
-        // The halo's trail strips fill from a gradient reference; its colour is the halo prop's stop-color
-        // (asserted in the halo cases), the one colour that bypasses the palette on purpose.
-        if (v !== null && !v.startsWith('url(#')) expect(allowed.has(v)).toBe(true);
+        if (v !== null) expect(allowed.has(v)).toBe(true);
       }
     });
   });
@@ -179,7 +166,7 @@ describe('RobotGem — draw-only renderer (docs/specs/GEM_POLYGON_ROBOTS.md §1.
     const ref = createRef<SVGGElement>();
     const { container } = render(
       <svg>
-        <RobotGem ref={ref} gem={gem} palette={palette} lightOpacity={0.5} scale={1} orbiters={ALL_FOUR_STATIC} halo={HALO_LEGACY} />
+        <RobotGem ref={ref} gem={gem} palette={palette} lightOpacity={0.5} scale={1} orbiters={ALL_FOUR_STATIC} />
       </svg>,
     );
     expect(ref.current).toBe(container.querySelector('g.gem'));
@@ -309,119 +296,22 @@ describe('RobotGem — body lines: one fixed width and lit strips', () => {
 });
 
 // ========================================
-// HALO — the triangular waves (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.1b/§1.4)
+// NO HALO — the halo waves went with the stations (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.9, roadmap 107 Task 30)
 // ========================================
-describe('RobotGem — halo: the triangular waves behind the Mids (Phase 41)', () => {
-  const HALO: RobotGemHalo = { color: '#ae5378', gradientId: 'halo-world-r1' };
-  const W = gemWidth(gem);
-
-  it('on cards (motion: false) the halo never renders — no defs, no waves (amendment: halo only appears during a spawn/despawn arc)', () => {
-    const container = draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO);
-    expect(container.querySelector('defs')).toBeNull();
-    expect(container.querySelector('.gem__waves')).toBeNull();
-  });
-
-  it('draws no gradient ellipse and no radial gradient: the volume/envelope halo was removed (2026-10-12)', () => {
-    const container = draw(palette, 0.7, 0.9, MOTION, HALO);
-    expect(container.querySelector('.gem__halo')).toBeNull();
-    expect(container.querySelector('.gem__ripple')).toBeNull();
-    expect(container.querySelector('radialGradient')).toBeNull();
-  });
-
-  it('the waves sit directly after the backing and its defs, and before mid--left (motion mode)', () => {
-    const root = draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('g.gem')!;
-    const kids = [...root.children];
-    const backingAt = kids.findIndex((c) => c.classList.contains('gem__backing'));
-    expect(kids[backingAt + 1].tagName).toBe('defs');
-    expect(kids[backingAt + 2].classList.contains('gem__waves')).toBe(true);
-    expect(kids[backingAt + 3].classList.contains('gem__mid--left')).toBe(true);
-  });
-
-  it('on cards, nothing sits between the backing and mid--left — no defs, no waves', () => {
-    const root = draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO).querySelector('g.gem')!;
-    const kids = [...root.children];
+describe('RobotGem — no halo waves (roadmap 107 Task 30)', () => {
+  it('in motion mode nothing sits between the backing and mid--left: no defs, no waves, no trail gradients', () => {
+    const container = draw(palette, 0.7, 0.9, MOTION);
+    const kids = [...container.querySelector('g.gem')!.children];
     const backingAt = kids.findIndex((c) => c.classList.contains('gem__backing'));
     expect(kids[backingAt + 1].classList.contains('gem__mid--left')).toBe(true);
+    expect(container.querySelector('.gem__waves, .gem__wave')).toBeNull();
+    expect(container.querySelector('defs, linearGradient')).toBeNull();
   });
 
-  it('the waves centre on the canvas (data-cx, data-cy), where the gem scales about', () => {
-    const group = draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('g.gem__waves')!;
-    expect(group.getAttribute('data-cx')).toBe(String(W / 2));
-    expect(group.getAttribute('data-cy')).toBe(String(GEM_CANVAS_H / 2));
-  });
-
-  it('no <filter> anywhere (spec Assumption 5)', () => {
-    expect(draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('filter')).toBeNull();
-  });
-
-  it('a new halo colour re-renders the waves and their trails (nothing freezes the markup: GSAP only writes attributes React leaves constant)', () => {
-    const { container, rerender } = render(
-      <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO} />
-      </svg>,
-    );
-    expect(container.querySelector('g.gem__waves')!.getAttribute('stroke')).toBe('#ae5378');
-    rerender(
-      <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={{ ...HALO, color: '#123456' }} />
-      </svg>,
-    );
-    expect(container.querySelector('g.gem__waves')!.getAttribute('stroke')).toBe('#123456');
-    expect(container.querySelector('linearGradient[id="halo-world-r1-trail-right"]')!.querySelector('stop')!.getAttribute('stop-color')).toBe('#123456');
-  });
-
-  it('two RobotGems with different gradientIds produce two sets of trail gradients, each group naming its own', () => {
-    const { container } = render(
-      <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={{ ...HALO, gradientId: 'halo-world-r1' }} />
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={{ ...HALO, color: '#123456', gradientId: 'halo-avatar-r1' }} />
-      </svg>,
-    );
-    const groups = [...container.querySelectorAll('g.gem__waves')];
-    expect(groups.map((g) => g.getAttribute('data-trail-id'))).toEqual(['halo-world-r1-trail', 'halo-avatar-r1-trail']);
-    expect(groups.map((g) => g.getAttribute('stroke'))).toEqual(['#ae5378', '#123456']);
-    expect(container.querySelector('linearGradient[id="halo-avatar-r1-trail-right"]')).not.toBeNull();
-  });
-
-  it('triangular waves (haloWaves.ts): the outward waves and the counter wave, all empty, invisible paths in the halo colour, only in the motion contexts (world/avatar)', () => {
-    const group = draw(palette, 0.7, 0.9, MOTION, HALO).querySelector('g.gem__waves')!;
-    expect(group.getAttribute('stroke')).toBe(HALO.color);
-    const paths = [...group.querySelectorAll('path.gem__wave')];
-    expect(paths).toHaveLength(WAVE_PATH_COUNT);
-    // the last one, the counter wave, wears the gem's light colour; the rest take the group's halo colour
-    expect(paths[WAVE_COUNTER_INDEX].getAttribute('stroke')).toBe(GEM_LIGHT_COLOR);
-    expect(paths.filter((p) => p.hasAttribute('stroke'))).toHaveLength(1);
-    paths.forEach((p) => {
-      expect(p.getAttribute('d')).toBe('');
-      expect(p.getAttribute('opacity')).toBe('0');
-    });
-    expect(draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO).querySelector('g.gem__waves')).toBeNull();
-  });
-
-  it('the waves trails: a gradient for each half of the tail, in the halo colour and the counter wave own, named by the group; no filter anywhere', () => {
-    const container = draw(palette, 0.7, 0.9, MOTION, HALO);
-    const group = container.querySelector('g.gem__waves')!;
-    const gradient = (base: string, side: string) => container.querySelector(`linearGradient[id="${base}-${side}"]`)!;
-    const trailId = group.getAttribute('data-trail-id')!;
-    const counterId = group.getAttribute('data-trail-counter-id')!;
-    for (const [base, color] of [[trailId, HALO.color], [counterId, GEM_LIGHT_COLOR]] as const) {
-      for (const side of WAVE_TRAIL_SIDES) {
-        const g = gradient(base, side);
-        expect(g).not.toBeNull();
-        const v = trailGradient(side);
-        expect([g.getAttribute('x1'), g.getAttribute('y1'), g.getAttribute('x2'), g.getAttribute('y2')]).toEqual([v.x1, v.y1, v.x2, v.y2].map(String));
-        expect([...g.querySelectorAll('stop')].map((s) => s.getAttribute('stop-opacity'))).toEqual(['1', '0']);
-        expect(g.querySelector('stop')!.getAttribute('stop-color')).toBe(color);
-      }
-    }
-    // none of the trail strips exist at rest: they are made for the length of a run
-    expect(container.querySelector('.gem__wave-trail')).toBeNull();
-    expect(container.querySelector('filter')).toBeNull();
-    expect(draw(palette, 0.7, 0.9, ALL_FOUR_STATIC, HALO).querySelector('linearGradient')).toBeNull();
-  });
-
-  it('the halo adds no g.gem__part to the element-count case', () => {
-    expect(partGroups(draw())).toHaveLength(8);
+  it('on cards, nothing sits between the backing and mid--left either', () => {
+    const kids = [...draw().querySelector('g.gem')!.children];
+    const backingAt = kids.findIndex((c) => c.classList.contains('gem__backing'));
+    expect(kids[backingAt + 1].classList.contains('gem__mid--left')).toBe(true);
   });
 });
 
@@ -445,12 +335,10 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
     );
   });
 
-  it('DOM order: backing, defs, waves, mid--left, mid--right, 4 orbiters, top', () => {
+  it('DOM order: backing, mid--left, mid--right, 4 orbiters, top', () => {
     const container = draw(palette, 0.7, 0.9, MOTION);
     const root = container.querySelector('g.gem')!;
     const roles = [...root.children].map((c) => {
-      if (c.tagName === 'defs') return 'defs';
-      if (c.classList.contains('gem__waves')) return 'waves';
       if (c.classList.contains('gem__orbiter')) return 'orbiter';
       if (c.classList.contains('gem__backing')) return 'backing';
       if (c.classList.contains('gem__mid--left')) return 'mid--left';
@@ -458,7 +346,7 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
       if (c.classList.contains('gem__top')) return 'top';
       return 'unknown';
     });
-    expect(roles).toEqual(['backing', 'defs', 'waves', 'mid--left', 'mid--right', 'orbiter', 'orbiter', 'orbiter', 'orbiter', 'top']);
+    expect(roles).toEqual(['backing', 'mid--left', 'mid--right', 'orbiter', 'orbiter', 'orbiter', 'orbiter', 'top']);
   });
 
   it('no .gem__orbiter or .gem__orbiter-local carries a transform, style, display or opacity attribute; the inner corner group keeps its translate', () => {
@@ -487,7 +375,7 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
     });
   });
 
-  it('motion: false output is unchanged (DOM order and class list) except the halo, which the amendment removes from cards entirely', () => {
+  it('motion: false output keeps the same DOM order and class list as motion mode, with only the shown orbiters', () => {
     const container = draw();
     const root = container.querySelector('g.gem')!;
     expect([...root.children].map((c) => c.getAttribute('class') ?? c.tagName)).toEqual([
@@ -516,7 +404,7 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
   function drawPowered(power: boolean) {
     const { container } = render(
       <svg>
-        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} halo={HALO_LEGACY} power={power} />
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} power={power} />
       </svg>,
     );
     return container;
@@ -558,5 +446,251 @@ describe('RobotGem — power: the flat underlay and the power levels (Task 24h)'
     expect(container.querySelectorAll('.gem__underlay')).toHaveLength(0);
     expect(container.querySelectorAll('.gem__lights')).toHaveLength(0);
     for (const f of container.querySelectorAll<SVGPathElement>('.gem__facets')) expect(f.style.getPropertyValue('opacity')).toBe('');
+  });
+});
+
+// ========================================
+// NOTE LIGHTS — each of the Top's four lights reads its own flash level (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4)
+// ========================================
+// On a power body each light's circles sit in an inner group marked with its number from the left (Task 33g), which
+// useNoteLights writes its level on as the group's own opacity (Task 27h). RobotGem gives the group no opacity
+// or fill style, so it reads 1 until written and a re-render never undoes a write. The light's own group keeps the dial
+// (`lightOpacity`), so the flash multiplies the dial and never sets it.
+describe('RobotGem — the note lights (Tasks 27d, 27h, 33g)', () => {
+  function draw(g: typeof gem, power: boolean) {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} power={power} />
+      </svg>,
+    );
+    return container;
+  }
+
+  /** Each light's inner group's number, with its core circle's centre. The group carries no opacity
+   *  and no fill style of its own. */
+  function sidesByX(container: HTMLElement): Array<{ cx: number; cy: number; side: string | null }> {
+    return [...container.querySelectorAll<SVGGElement>('.gem__light')].map((L) => {
+      const inner = L.querySelectorAll<SVGGElement>(':scope > g.gem__note-light');
+      expect(inner).toHaveLength(1);
+      expect(inner[0].querySelectorAll('circle')).toHaveLength(2);
+      expect(inner[0].style.getPropertyValue('opacity')).toBe('');
+      expect(inner[0].style.getPropertyValue('fill')).toBe('');
+      expect(inner[0].getAttribute('opacity')).toBeNull();
+      const circle = inner[0].querySelector('circle')!;
+      return { cx: Number(circle.getAttribute('cx')), cy: Number(circle.getAttribute('cy')), side: inner[0].getAttribute(NOTE_LIGHT_ATTR) };
+    });
+  }
+
+  /** The same gem with its Top's lights in the order given. */
+  const withLights = (lights: GemPart['lights']) => ({ ...gem, top: { ...gem.top, lights } });
+
+  it('a power body’s four lights each hold one inner group, numbered 0 to 3 by x, whatever the list’s order', () => {
+    const byXPts: GemPart['lights'] = [[5, 5], [10, 8], [15, 3], [20, 9]];
+    // Three orders of the same four lights, so the number is found by x, not by place in the list.
+    for (const order of [byXPts, [...byXPts].reverse(), [byXPts[2], byXPts[0], byXPts[3], byXPts[1]]]) {
+      const sides = sidesByX(draw(withLights(order), true));
+      expect(sides).toHaveLength(4);
+      const byX = [...sides].sort((p, q) => p.cx - q.cx);
+      expect(byX.map((s) => s.side)).toEqual(['0', '1', '2', '3']);
+    }
+  });
+
+  it('two lights at the same x: the smaller y has the lower number', () => {
+    const sides = sidesByX(draw(withLights([[10, 9], [10, 4], [20, 5], [5, 5]]), true));
+    expect(sides.map((s) => [s.cx, s.cy, s.side])).toEqual([
+      [10, 9, '2'],
+      [10, 4, '1'],
+      [20, 5, '3'],
+      [5, 5, '0'],
+    ]);
+  });
+
+  it('the seeded gem’s own four lights are numbered 0 to 3 once each', () => {
+    const sides = sidesByX(draw(gem, true));
+    expect(sides.map((s) => s.side).sort()).toEqual(['0', '1', '2', '3']);
+  });
+
+  it('the light’s own group keeps the dial opacity; the flash sits inside it', () => {
+    const container = draw(gem, true);
+    for (const L of container.querySelectorAll<SVGGElement>('.gem__light')) {
+      expect(L.getAttribute('opacity')).toBe('0.7');
+      expect(L.style.getPropertyValue('opacity')).toBe('');
+    }
+  });
+
+  it('a body without power draws four lights and holds no inner group', () => {
+    const container = draw(gem, false);
+    expect(container.querySelectorAll('.gem__light')).toHaveLength(NOTE_LIGHT_COUNT);
+    expect(container.querySelectorAll('g.gem__note-light')).toHaveLength(0);
+  });
+
+  // Task 33e (§1.15 step 4, amended 2026-12-29): the hook writes a note's colour as the group's fill style, which the
+  // circles inherit, so on a power body they carry none of their own; the group's fill attribute is the light colour
+  // before any note. The world body's lights are NOTE_LIGHT_SCALE times the plain ones.
+  it('a power body’s note lights: the group wears the light colour, its circles no fill, at NOTE_LIGHT_SCALE the plain radii', () => {
+    const palette = gemPalette(gem, '#41ad9f', 1, [1, 0.15], 20);
+    const radii = (c: HTMLElement) =>
+      [...c.querySelectorAll<SVGGElement>('.gem__light')].map((L) =>
+        [...L.querySelectorAll('circle')].map((ci) => Number(ci.getAttribute('r'))),
+      );
+    const plain = draw(gem, false);
+    for (const ci of plain.querySelectorAll('.gem__light circle')) expect(ci.getAttribute('fill')).toBe(palette.light);
+    const plainRadii = radii(plain);
+
+    const powered = draw(gem, true);
+    for (const inner of powered.querySelectorAll('g.gem__note-light')) {
+      expect(inner.getAttribute('fill')).toBe(palette.light);
+      for (const ci of inner.querySelectorAll('circle')) expect(ci.getAttribute('fill')).toBeNull();
+    }
+    expect(radii(powered)).toEqual(plainRadii.map((rs) => rs.map((r) => r * NOTE_LIGHT_SCALE)));
+  });
+
+  it('a power body’s note lights ease a change of colour over the flash’s rise (Task 38b)', () => {
+    for (const inner of draw(gem, true).querySelectorAll<SVGGElement>('g.gem__note-light')) {
+      expect(inner.style.getPropertyValue('transition')).toBe(`fill ${NOTE_LIGHT_RISE_SECONDS}s`);
+    }
+  });
+
+  it('a re-render keeps the level and colour the hook wrote', () => {
+    const body = (lightOpacity: number) => (
+      <svg>
+        <RobotGem gem={gem} palette={gemPalette(gem, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={lightOpacity} scale={1} orbiters={MOTION} power />
+      </svg>
+    );
+    const { container, rerender } = render(body(0.7));
+    const inner = container.querySelector<SVGGElement>('g.gem__note-light')!;
+    inner.style.opacity = '0.5';
+    inner.style.fill = 'rgb(1, 2, 3)';
+    rerender(body(0.4));
+    expect(container.querySelector('.gem__light')!.getAttribute('opacity')).toBe('0.4');
+    expect(container.querySelector('g.gem__note-light')).toBe(inner);
+    expect(inner.style.getPropertyValue('opacity')).toBe('0.5');
+    expect(inner.style.getPropertyValue('fill')).toBe('rgb(1, 2, 3)');
+  });
+});
+
+describe('RobotGem — the glow around the body (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15, Task 27a)', () => {
+  const GLOW: RobotGemGlow = { color: '#ae5378', dim: 0.5, filterId: 'glow-r1' };
+
+  function drawGlow(glow?: RobotGemGlow, g = gem) {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={g} palette={gemPalette(g, '#41ad9f', 1, [1, 0.15], 20)} lightOpacity={0.7} scale={1} orbiters={MOTION} power glow={glow} />
+      </svg>,
+    );
+    return container;
+  }
+
+  /** A part's outline in canvas coordinates, as one closed subpath's points. */
+  const outline = (p: GemPart) => p.pts.map(([x, y]) => [fmt(x + p.x), fmt(y + p.y)]);
+  /** The closed subpaths of a path's d, each as its points. */
+  const subpathPoints = (d: string) =>
+    d.split('Z').map((s) => s.trim()).filter(Boolean).map((s) => s.replace(/[ML]/g, ' ').trim().split(/\s+/).map((pt) => pt.split(',').map(Number)));
+  const shapes = (c: HTMLElement) => [...c.querySelectorAll<SVGPathElement>('g.gem__glow > path')];
+  const blurOf = (c: HTMLElement) => c.querySelector('g.gem__glow feGaussianBlur, g.gem__glow fegaussianblur');
+
+  it('with a glow, g.gem__glow is the first child of g.gem, before the backing', () => {
+    const root = drawGlow(GLOW).querySelector('g.gem')!;
+    const kids = [...root.children];
+    expect(kids[0].classList.contains('gem__glow')).toBe(true);
+    expect(kids[1].classList.contains('gem__backing')).toBe(true);
+    expect(root.querySelectorAll('.gem__glow')).toHaveLength(1);
+  });
+
+  it('it is one path tracing the backing, both Mids and the Top in canvas coordinates, and no orbiter', () => {
+    const paths = shapes(drawGlow(GLOW));
+    expect(paths).toHaveLength(1);
+    expect(subpathPoints(paths[0].getAttribute('d')!)).toEqual([gem.backing, gem.midLeft, gem.midRight, gem.top].map(outline));
+  });
+
+  it('a different seed traces its own contour', () => {
+    const other = getRobotGem(7);
+    const d = shapes(drawGlow(GLOW, other))[0].getAttribute('d')!;
+    expect(subpathPoints(d)).toEqual([other.backing, other.midLeft, other.midRight, other.top].map(outline));
+    expect(d).not.toBe(shapes(drawGlow(GLOW))[0].getAttribute('d'));
+  });
+
+  it('the path is filled and stroked GLOW_SPREAD out, round-joined, at GLOW_OPACITY, its paint inherited from the group', () => {
+    const path = shapes(drawGlow(GLOW))[0];
+    expect(Number(path.getAttribute('stroke-width'))).toBe(2 * GLOW_SPREAD);
+    expect(path.getAttribute('stroke-linejoin')).toBe('round');
+    expect(Number(path.getAttribute('opacity'))).toBe(GLOW_OPACITY);
+    expect(path.getAttribute('fill')).toBeNull();
+    expect(path.getAttribute('stroke')).toBeNull();
+  });
+
+  it('the path is blurred by its own Gaussian blur of GLOW_BLUR, over the whole canvas so the blur is never clipped', () => {
+    const container = drawGlow(GLOW);
+    const filter = container.querySelector('g.gem__glow filter')!;
+    expect(filter.getAttribute('id')).toBe('glow-r1');
+    expect(filter.getAttribute('filterUnits')).toBe('userSpaceOnUse');
+    expect([filter.getAttribute('x'), filter.getAttribute('y'), filter.getAttribute('width'), filter.getAttribute('height')].map(Number)).toEqual([
+      0,
+      0,
+      gemWidth(gem),
+      GEM_CANVAS_H,
+    ]);
+    const blur = blurOf(container)!;
+    expect(blur.parentElement).toBe(filter);
+    expect(Number(blur.getAttribute('stdDeviation'))).toBe(GLOW_BLUR);
+    expect(shapes(container)[0].getAttribute('filter')).toBe('url(#glow-r1)');
+  });
+
+  it('the blur stays inside the canvas: the body plus the spread and three blur widths fit', () => {
+    // 21286285: the least room at the sides over 5000 seeds (16.003 canvas units), the widest body.
+    for (const g of [gem, getRobotGem(7), getRobotGem(21286285)]) {
+      const parts = [g.backing, g.midLeft, g.midRight, g.top];
+      const margin = GLOW_SPREAD + 3 * GLOW_BLUR;
+      expect(Math.min(...parts.map((p) => p.y)) - margin).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...parts.map((p) => p.y + p.h)) + margin).toBeLessThanOrEqual(GEM_CANVAS_H);
+      expect(Math.min(...parts.map((p) => p.x)) - margin).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...parts.map((p) => p.x + p.w)) + margin).toBeLessThanOrEqual(gemWidth(g));
+    }
+  });
+
+  it('the group carries the colour as its fill and stroke style, which ease', () => {
+    const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
+    expect(group.style.getPropertyValue('fill')).toBe('rgb(174, 83, 120)'); // #ae5378, as the style reads it
+    expect(group.style.getPropertyValue('stroke')).toBe('rgb(174, 83, 120)');
+    expect(group.style.getPropertyValue('transition')).toBe(`fill ${GLOW_RECOLOUR_SECONDS}s, stroke ${GLOW_RECOLOUR_SECONDS}s`);
+  });
+
+  it("the group's opacity is the battery dim times the glow's power level alone: the glow is steady (Task 27d)", () => {
+    const group = drawGlow(GLOW).querySelector<SVGGElement>('g.gem__glow')!;
+    expect(group.style.getPropertyValue('opacity')).toBe(`calc(0.5 * var(${POWER_GLOW_VAR}, 1))`);
+  });
+
+  it('a new colour re-renders the group', () => {
+    const { container, rerender } = render(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} power glow={GLOW} />
+      </svg>,
+    );
+    rerender(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={1} orbiters={MOTION} power glow={{ ...GLOW, color: '#123456' }} />
+      </svg>,
+    );
+    const group = container.querySelector<SVGGElement>('g.gem__glow')!;
+    expect(group.style.getPropertyValue('fill')).toBe('rgb(18, 52, 86)'); // #123456
+    expect(group.style.getPropertyValue('stroke')).toBe('rgb(18, 52, 86)');
+  });
+
+  it('without a glow, none is drawn, no filter anywhere, and nothing comes before the backing', () => {
+    const container = drawGlow(undefined);
+    expect(container.querySelector('.gem__glow')).toBeNull();
+    expect(container.querySelector('filter')).toBeNull();
+    expect(container.querySelector('g.gem')!.children[0].classList.contains('gem__backing')).toBe(true);
+  });
+
+  it('the filter is the glow’s alone: nothing else in the gem carries one, and the glow has no gradient', () => {
+    const container = drawGlow(GLOW);
+    expect(container.querySelectorAll('filter')).toHaveLength(1);
+    for (const el of container.querySelectorAll('g.gem *')) {
+      if (el.closest('.gem__glow')) continue;
+      expect(el.getAttribute('filter')).toBeNull();
+    }
+    expect(container.querySelector('g.gem__glow linearGradient, g.gem__glow radialGradient')).toBeNull();
+    expect(container.querySelectorAll('radialGradient')).toHaveLength(0);
   });
 });

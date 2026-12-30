@@ -80,7 +80,7 @@ export const probe = {
   'probe.name': { human: 'Robot Name', lore: 'ROBOT IDENTIFIER' },
   // The robot screen's phone band (docs/specs/LAYOUT_REWORK.md §1.4): the avatar column's meta and
   // battery on one line, the robot's own Monitor Mode first (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.6):
-  // "Auto · Salvage · Docked · Charging · 85%".
+  // "Auto · Salvage · Off shift · Out of sight · 85%".
   'probe.band.statusLine': { human: 'Status line', template: '{status} · {job} · {dockingState} · {activity} · {battery}' },
   'probe.job': {
     human: 'Job Data',
@@ -102,12 +102,14 @@ export const probe = {
   // deal seated this robot under - its company's for a member, its own for a freelancer; nothing for a robot loaded as
   // the theme. Stand-in copy until Crawford's pass.
   'probe.loadedUnder': { human: 'Loaded Under', lore: 'LOADING PROFILE' },
+  // The shift words are placeholders until UI Phase B (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.10); the keys stay
+  // the DockingState values.
   'probe.status.docking': {
-    human: 'Docked Status',
-    lore: 'DOCKING STATE',
+    human: 'Shift',
+    lore: 'SHIFT STATE',
     options: {
-      docked: { human: 'Docked', lore: 'DOCKED' },
-      undocking: { human: 'Undocking', lore: 'UNDOCKING' },
+      docked: { human: 'Off shift', lore: 'OFF SHIFT' },
+      undocking: { human: 'Clocking on', lore: 'SHIFT START' },
       active: { human: 'Active', lore: 'ACTIVE' },
       recalled: { human: 'Recalled', lore: 'RECALLED' },
     },
@@ -119,14 +121,15 @@ export const probe = {
     human: 'Activity',
     lore: 'OPERATIONAL PHASE',
     options: {
-      offstage: { human: 'Charging', lore: 'CELL REPLENISHMENT' },
-      emerging: { human: 'Exiting', lore: 'BERTH DEPARTURE' },
+      // offstage, emerging and leaving are placeholders until UI Phase B (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.10).
+      offstage: { human: 'Out of sight', lore: 'OUT OF SIGHT' },
+      emerging: { human: 'Heading out', lore: 'ENTERING SECTOR' },
       transit: { human: 'In transit', lore: 'EN ROUTE TO SITE' },
       working: { human: 'Working', lore: 'PROTOCOL IN PROGRESS' },
       waiting: { human: 'Waiting', lore: 'HOLDING FOR CLEARANCE' },
       // A placeholder until UI Phase B (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 10).
       'powering-down': { human: 'Powering down', lore: 'POWERING DOWN' },
-      leaving: { human: 'Returning', lore: 'RETURNING TO BERTH' },
+      leaving: { human: 'Heading off', lore: 'LEAVING SECTOR' },
     },
   },
   'probe.status': {

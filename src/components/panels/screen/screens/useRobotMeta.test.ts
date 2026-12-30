@@ -93,7 +93,7 @@ describe('useRobotMeta — lit', () => {
     expect(metaOf(soloed, silenced).lit).toBe(true);
   });
 
-  it('is dim in the station, lit for a soloed robot in it', () => {
+  it('is dim while docked, lit for a soloed docked robot', () => {
     expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'offstage' })).lit).toBe(false);
     expect(metaOf(makeRobot('r0', { docking: 'undocking', activity: 'offstage', audioMode: 'highlight' })).lit).toBe(false);
     expect(metaOf(makeRobot('r0', { docking: 'docked', activity: 'offstage', audioMode: 'solo' })).lit).toBe(true);

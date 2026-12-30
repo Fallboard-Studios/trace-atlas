@@ -10,6 +10,8 @@
 // ========================================
 import alea from 'alea';
 
+import { NOTE_LIGHT_COUNT } from '../../../constants';
+
 /** Box-local point in canvas units. */
 export type GemPoint = [number, number];
 
@@ -336,14 +338,32 @@ export function genLine(R: Rng, inner: readonly GemPoint[]): GemPoint[] | null {
   return null;
 }
 
-/** Two lights at non-adjacent inner vertices, each pulled LIGHT_PULL toward the vertex mean. */
-export function genLights(R: Rng, inner: readonly GemPoint[]): GemPoint[] {
+/** Every set of `count` vertex indices of an `n`-gon with no two neighbours round the ring (ring distance 2 or more),
+ *  each set ascending, the sets in lexicographic order. Empty when there is none. */
+function spreadIndexSets(n: number, count: number): number[][] {
+  const sets: number[][] = [];
+  const walk = (from: number, chosen: number[]) => {
+    if (chosen.length === count) {
+      // The first and the last are neighbours across the ring's join when they wrap round to touch.
+      if (count < 2 || chosen[0] + n - chosen[count - 1] >= 2) sets.push(chosen);
+      return;
+    }
+    for (let k = from; k < n; k++) walk(k + 2, [...chosen, k]);
+  };
+  walk(0, []);
+  return sets;
+}
+
+/** `count` lights (§1.15 step 4, Task 33g: NOTE_LIGHT_COUNT on the Top) at inner vertices no two of which are
+ *  neighbours round the outline, the set drawn evenly from every such set, each pulled LIGHT_PULL toward the vertex
+ *  mean. A face of 2 × count vertices or more always has one; with none it returns no lights, and the part is drawn
+ *  again. */
+export function genLights(R: Rng, inner: readonly GemPoint[], count: number): GemPoint[] {
   const n = inner.length;
   const c: GemPoint = [inner.reduce((s, v) => s + v[0], 0) / n, inner.reduce((s, v) => s + v[1], 0) / n];
-  const i = Math.floor(R() * n);
-  const others = inner.map((_, j) => j).filter((j) => Math.min(Math.abs(i - j), n - Math.abs(i - j)) >= 2);
-  const j = pick(R, others);
-  return [i, j].map((k) => lerpPoint(inner[k], c, LIGHT_PULL));
+  const sets = spreadIndexSets(n, count);
+  if (sets.length === 0) return [];
+  return pick(R, sets).map((k) => lerpPoint(inner[k], c, LIGHT_PULL));
 }
 
 // ========================================
@@ -372,7 +392,7 @@ export interface GemPart {
   inner: GemPoint[];
   /** Boundary lines, box-local, 2–3 points each, 0°/45°/90° runs. */
   lines: GemPoint[][];
-  /** Light positions, box-local — two on the top, none elsewhere. */
+  /** Light positions, box-local — NOTE_LIGHT_COUNT (four) on the top, none elsewhere. */
   lights: GemPoint[];
 }
 
@@ -413,8 +433,8 @@ function makePart(R: Rng, spec: PartSpec): GemPart {
       lines.push(line);
     }
     if (lines.length < spec.lines) continue;
-    const lights = spec.lights > 0 ? genLights(R, inner) : [];
-    if (!lights.every((L) => pointInPolygon(L, inner))) continue;
+    const lights = spec.lights > 0 ? genLights(R, inner, spec.lights) : [];
+    if (lights.length !== spec.lights || !lights.every((L) => pointInPolygon(L, inner))) continue;
     return { x, y, w, h, pts, inner, lines, lights };
   }
   throw new Error(`makePart: no ${w}x${h} part fit its lines/lights in ${PART_TRIES} tries`);
@@ -455,7 +475,7 @@ export function generateRobotGem(R: Rng): RobotGem {
   const rightW = range(R, 20, 24) * k;
   const rightH = range(R, 34, 36);
   const midRight = makePart(R, { x: W / 2, y: (H - rightH) / 2, w: rightW, h: rightH, rules: MAIN_RULES, bevel: true, lines: 2, lights: 0 });
-  const top = makePart(R, { x: topX, y: topY, w: topW, h: topH, rules: MAIN_RULES, bevel: true, lines: 4, lights: 2 });
+  const top = makePart(R, { x: topX, y: topY, w: topW, h: topH, rules: MAIN_RULES, bevel: true, lines: 4, lights: NOTE_LIGHT_COUNT });
 
   return { widthFactor, backing, orbiters: [tl, tr, bl, br], midLeft, midRight, top };
 }

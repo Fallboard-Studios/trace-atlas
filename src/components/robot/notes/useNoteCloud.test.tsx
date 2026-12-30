@@ -23,6 +23,7 @@ import { NoteCloudLayer } from './NoteCloudLayers';
 import { clearNoteCloudModel } from './noteCloudModel';
 import { noteLength, noteRowGeometry, noteThickness, rollBox } from './noteRows';
 import { getRobotGem } from '../gem/polygon';
+import { noteLightColour } from '../gem/useNoteLights';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener, type RobotNoteEvent } from '@/engine/noteEvents';
 import { setWorldState } from '@/systems/worldState';
 import {
@@ -35,6 +36,7 @@ import {
 import {
   NOTE_COOL_SECONDS,
   NOTE_CROSSING_SECONDS,
+  NOTE_HOT_COLOR,
   NOTE_HOT_IN_SECONDS,
   NOTE_KNOWN_AHEAD_SECONDS,
   NOTE_NOW,
@@ -53,13 +55,12 @@ interface HarnessProps {
   robotId?: string;
   enabled?: boolean;
   scale?: number;
-  color?: string;
   px?: number;
 }
 
-function Harness({ robotId = 'r1', enabled = true, scale = 1, color = '#ff0000', px = 1 }: HarnessProps) {
+function Harness({ robotId = 'r1', enabled = true, scale = 1, px = 1 }: HarnessProps) {
   const root = useRef<SVGGElement>(null);
-  useNoteCloud({ root, robotId, enabled, gem: GEM, scale, color, pxPerUnit: () => px });
+  useNoteCloud({ root, robotId, enabled, gem: GEM, scale, pxPerUnit: () => px });
   return (
     <div data-note-cloud="">
       <NoteCloudLayer side="behind" />
@@ -81,6 +82,13 @@ function noteEvent(note: string, overrides: Partial<RobotNoteEvent> = {}): Robot
 const bars = (container: HTMLElement, side: 'front' | 'behind') =>
   [...container.querySelectorAll(`.note-layer--${side} .note-layer__belt > .note`)] as HTMLElement[];
 const allBars = (container: HTMLElement) => [...bars(container, 'front'), ...bars(container, 'behind')];
+
+/** A colour as the DOM reads it back from a style (jsdom writes hsl and hex as rgb). */
+function asCss(colour: string): string {
+  const probe = document.createElement('div');
+  probe.style.backgroundColor = colour;
+  return probe.style.backgroundColor;
+}
 
 /** The bar's place on its belt, read back from its transform. */
 function translateOf(bar: HTMLElement): { x: number; y: number } {
@@ -156,12 +164,12 @@ afterEach(() => {
 // TASK 13: a triggered note places a bar
 // ========================================
 describe('useNoteCloud — a note places a bar (Task 13)', () => {
-  it('C4 (an even pitch class) places one bar in the front layer, in the given colour', () => {
-    const { container } = render(<Harness color="#ff0000" />);
+  it('C4 (an even pitch class) places one bar in the front layer, in its note’s colour', () => {
+    const { container } = render(<Harness />);
     emitRobotNote('r1', noteEvent('C4'));
     expect(bars(container, 'front')).toHaveLength(1);
     expect(bars(container, 'behind')).toHaveLength(0);
-    expect(bars(container, 'front')[0].style.backgroundColor).toBe('rgb(255, 0, 0)');
+    expect(bars(container, 'front')[0].style.backgroundColor).toBe(asCss(noteLightColour('C4')!));
   });
 
   it('F4 (an odd pitch class) goes behind', () => {
@@ -290,23 +298,11 @@ describe('useNoteCloud — a note places a bar (Task 13)', () => {
   it('with no note layers to find it registers no listener', () => {
     function Bare() {
       const root = useRef<SVGGElement>(null);
-      useNoteCloud({ root, robotId: 'r1', enabled: true, gem: GEM, scale: 1, color: '#fff', pxPerUnit: () => 1 });
+      useNoteCloud({ root, robotId: 'r1', enabled: true, gem: GEM, scale: 1, pxPerUnit: () => 1 });
       return <svg><g ref={root} /></svg>;
     }
     render(<Bare />);
     expect(hasRobotNoteListener('r1')).toBe(false);
-  });
-
-  it('a colour change keeps the bar already placed, in its own colour; the next bar wears the new one', () => {
-    const { container, rerender } = render(<Harness color="#ff0000" />);
-    emitRobotNote('r1', noteEvent('C4'));
-    const [first] = bars(container, 'front');
-    rerender(<Harness color="#00ff00" />);
-    expect(bars(container, 'front')).toEqual([first]);
-    expect(first.style.backgroundColor).toBe('rgb(255, 0, 0)');
-    emitRobotNote('r1', noteEvent('D4'));
-    expect(bars(container, 'front')).toHaveLength(2);
-    expect(bars(container, 'front')[1].style.backgroundColor).toBe('rgb(0, 255, 0)');
   });
 
   it('unmount removes every bar and the listener', () => {
@@ -635,10 +631,10 @@ describe('useNoteCloud — a re-size under a fade (Task 24)', () => {
     expect(opacities(container)).toEqual([NOTE_PEAK_STRENGTH, NOTE_PEAK_STRENGTH]);
   });
 
-  it('a colour edit starts no fade and keeps the bar', () => {
-    const { container, rerender } = render(<Harness color="#ff0000" />);
+  it('a re-render that changes neither gem nor body scale (only the pixel) starts no fade and keeps the bar', () => {
+    const { container, rerender } = render(<Harness />);
     emitRobotNote('r1', noteEvent('C4'));
-    rerender(<Harness color="#00ff00" />);
+    rerender(<Harness px={2} />);
     expect(fadeTimeline()).toBeUndefined();
     expect(allBars(container)).toHaveLength(1);
   });
@@ -698,7 +694,7 @@ describe('useNoteCloud — the early notes (Task 35)', () => {
   it('a disabled cloud, and one with no layers to find, ask nothing', () => {
     function Bare() {
       const root = useRef<SVGGElement>(null);
-      useNoteCloud({ root, robotId: 'r1', enabled: true, gem: GEM, scale: 1, color: '#fff', pxPerUnit: () => 1 });
+      useNoteCloud({ root, robotId: 'r1', enabled: true, gem: GEM, scale: 1, pxPerUnit: () => 1 });
       return <svg><g ref={root} /></svg>;
     }
     render(<Harness enabled={false} />);
@@ -743,5 +739,44 @@ describe('useNoteCloud — the early notes (Task 35)', () => {
     expect(translateOf(bar).x).toBeGreaterThan(roll.w);
     advance(1.2);
     expect(translateOf(bar).x + beltX(container)).toBeCloseTo(roll.w * (1 - NOTE_NOW), 1);
+  });
+});
+
+// ========================================
+// ROBOTS_OUT_OF_SIGHT TASK 33f: each bar in its note's colour (spec §1.15 step 4)
+// ========================================
+describe('useNoteCloud — each bar in its note’s colour (Task 33f)', () => {
+  it('a C4 bar and then a G4 bar wear C’s colour and G’s, each its own note’s', () => {
+    const { container } = render(<Harness />);
+    emitRobotNote('r1', noteEvent('C4'));
+    emitRobotNote('r1', noteEvent('G4'));
+    expect(noteLightColour('C4')).not.toBe(noteLightColour('G4'));
+    expect(bars(container, 'front').map((bar) => bar.style.backgroundColor)).toEqual([asCss(noteLightColour('C4')!)]);
+    expect(bars(container, 'behind').map((bar) => bar.style.backgroundColor)).toEqual([asCss(noteLightColour('G4')!)]);
+  });
+
+  it('a note that does not parse, after a G4, wears the G4’s colour', () => {
+    const { container } = render(<Harness />);
+    emitRobotNote('r1', noteEvent('G4'));
+    emitRobotNote('r1', noteEvent('X9'));
+    const [g, x] = bars(container, 'behind');
+    expect(x.style.backgroundColor).toBe(asCss(noteLightColour('G4')!));
+    expect(g.style.backgroundColor).toBe(asCss(noteLightColour('G4')!));
+  });
+
+  it('a note that does not parse, as the first, wears NOTE_HOT_COLOR', () => {
+    const { container } = render(<Harness />);
+    emitRobotNote('r1', noteEvent('X9'));
+    expect(allBars(container).map((bar) => bar.style.backgroundColor)).toEqual([asCss(NOTE_HOT_COLOR)]);
+  });
+
+  it('a placed bar’s colour never changes through a re-render or as later notes arrive', () => {
+    const { container, rerender } = render(<Harness />);
+    emitRobotNote('r1', noteEvent('C4'));
+    const [first] = bars(container, 'front');
+    rerender(<Harness />);
+    for (const note of ['D4', 'X9', 'F#4', 'A4']) emitRobotNote('r1', noteEvent(note));
+    expect(allBars(container)).toHaveLength(5);
+    expect(first.style.backgroundColor).toBe(asCss(noteLightColour('C4')!));
   });
 });

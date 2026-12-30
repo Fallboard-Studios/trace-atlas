@@ -26,7 +26,7 @@ Love), add a note, and export the lot as JSON. An agent reads the export and wri
   other part of the pin itself. The whole address pin still reaches the cold boot world, which only logs its
   `pinFaults` and is never heard.
 - **`?debug`** logs one line a measure of each listen to the console (`[board] measure N · 1 active/working · …`):
-  each robot's docking and activity, then `muted` (the dock's silence), `faded` (a station fade) or `standing by`
+  each robot's docking and activity, then `muted` (the dock's silence), `faded` (an exit fade) or `standing by`
   (left out by the Audio Load Budget).
 - Desktop only. Phones were never a target.
 
@@ -121,13 +121,18 @@ is the gesture that wakes the audio context.
 
 ### What Gate 1 taught about the dock's silence
 
-In the app a robot sent home goes quiet when the work loop marks it `'charging'` at its station. The board mounts no
-scene, so no robot body ever reaches its port: Task 7's report showed the eleven sent home reach `docked` with
-`activity` still `'exiting'`, playing on into the break. Crawford's ruling (Q6): going home "shouldn't influence
-music at all". So the board fades each robot sent home itself (`fadeHome`, a `'16n'` transport tick), on its hold's
-last sixteenth, silent on the bar line after its exit: the last bar plays at full volume, as in the app ("short, at
-the bar line"). The board waits for no arrival. `isDockMuted` and the app's station fade are untouched. Gate 1 heard a
-clean stop, only the rooms (reverb, delay) ringing on, which is what the tail before the pause is for.
+Before roadmap 107 the app kept a robot sent home sounding until its body reached home. The board mounts no scene, so
+no body ever arrived: Task 7's report showed the eleven sent home reach `docked` and play on into the break.
+Crawford's ruling (Q6): going home "shouldn't influence music at all". So the board fades each robot sent home itself
+(`fadeHome`, a `'16n'` transport tick), on its hold's last sixteenth, silent on the bar line after its exit ("short,
+at the bar line"). Gate 1 heard a clean stop, only the rooms (reverb, delay) ringing on, which is what the tail before
+the pause is for.
+
+Since roadmap 107 the app does not wait for the body either: `isDockMuted` reads the docking alone, so a robot is
+silent from the bar line it docks on. `fadeHome` still cuts what would ring past that line. The app's stage cues run in
+a listen too, and roll each exit on its last bar ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget), "The exit
+fade"): about half the exits fade over that bar, and `fadeHome` leaves those alone; the rest play it at full volume to
+its last sixteenth.
 
 ## The export
 

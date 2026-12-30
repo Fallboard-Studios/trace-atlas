@@ -574,7 +574,7 @@ describe('audioBudgetSystem', () => {
       expect(sounding()).not.toContain('r2');
     });
 
-    it('a soloed robot in the station sounds alone; the other docked robots are named, the solo-silenced ones are not', () => {
+    it('a soloed docked robot sounds alone; the other docked robots are named, the solo-silenced ones are not', () => {
       setRoster(roster(12).map((r, i) => (i < 3 ? { ...r, docking: DockingState.Docked, activity: 'offstage' as const } : r)));
       startAudioBudget();
 
@@ -731,7 +731,7 @@ describe('audioBudgetSystem', () => {
       expect(lastHighlight()).toEqual(['h1', 'h2']);
     });
 
-    it('does not push a highlighted robot in its station', () => {
+    it('does not push a highlighted docked robot', () => {
       setRoster([makeRobot('a'), makeRobot('h', { audioMode: 'highlight', docking: DockingState.Docked, activity: 'offstage' })]);
       startAudioBudget();
 
@@ -885,8 +885,8 @@ describe('audioBudgetSystem', () => {
       startAudioBudget();
       expect(sounding()).toEqual(behind);
 
-      // The bar line as the tick writes it: the new section, then the group in front landing Active and leaving its
-      // stations, one robot at a time.
+      // The bar line as the tick writes it: the new section, then the group in front landing Active and coming out,
+      // one robot at a time.
       setSong(sectionOf(front, behind));
       for (const id of front) update(id, { docking: DockingState.Active, activity: 'emerging' });
 

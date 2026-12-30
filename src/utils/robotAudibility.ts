@@ -19,9 +19,9 @@ export function isDockMuted(docking: DockingState | undefined): boolean {
  * its locale is currently soloed — mirrors AudioEngine.ts's own triggerWithCap mute/solo check
  * exactly (that check is refactored to call this instead of re-deriving the rule, see
  * docs/specs/archive/ROBOT_CARDS_REDESIGN.md §1.2). `undefined` (a robot not yet in the store, or
- * audioMode unset) behaves identically to `'none'`; an undefined docking is out of the station. Mute always wins;
- * under any Solo only the soloed robots are heard, in the station or not (Solo beats the dock); otherwise the dock
- * mutes a robot in the station.
+ * audioMode unset) behaves identically to `'none'`; an undefined docking is not docked. Mute always wins;
+ * under any Solo only the soloed robots are heard, docked or not (Solo beats the dock); otherwise the dock mutes a
+ * Docked or Undocking robot.
  *
  * Takes `anySolo: boolean`, not the full locale robot list (bugfix, found live: the only thing
  * this ever read off that list was this same boolean, but every caller still had to subscribe to

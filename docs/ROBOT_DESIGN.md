@@ -8,13 +8,15 @@ A robot is a seeded stack of low-poly **gem polygons** (Roadmap Phase 39, spec
 (Roadmap Phase 40, spec [ORBITING_POLYGONS.md](specs/ORBITING_POLYGONS.md)). Its body is **identity
 and seed, not audio**: the geometry comes from `Robot.gemSeed`, the colour from
 `Robot.identityColor`. Audio reaches the backing, Mids and Top only through three continuous dials —
-the two lights, each Mid polygon's lit level, and the body scale — so an audio edit can brighten, dim
+the lights, each Mid polygon's lit level, and the body scale — so an audio edit can brighten, dim
 or resize a robot but never change a count, a side, a line or a position there. The orbiters are the
 one exception: composition settings (not audio) drive how many are attached and their size
 ("Orbiters" below), and an attach/detach always animates — never a pop. Day/night lightness and
 battery dimming are the first two overlays, on the body. The note cloud is the third, drawn around the
 body and never on it: the robot's own notes, fed only by the engine's note events ("The note cloud"
-below).
+below). The note lights are the fourth: in the world, the Top's lights flash with the robot's notes, fed the
+same way ("The note lights" below). The world body also wears a steady glow in its company's colour, which is
+identity, not audio ("The glow" below).
 
 The geometry is never stored: `Robot.gemSeed` is the only persisted value, and
 `getRobotGem(gemSeed)` derives the parts on demand, cached per seed for the life of the page
@@ -42,7 +44,7 @@ Gate 1 sketch. `generateRobotGem` lays out one robot on a canvas `GEM_CANVAS_H` 
 | Mid left | 20–24k × 34–36, right edge on the centre line | `MAIN_RULES`: ≤ 2 concave, never symmetric | 2 | 0 | 2nd lowest |
 | Mid right | 20–24k × 34–36, left edge on the centre line | `MAIN_RULES` | 2 | 0 | 3rd lowest |
 | Orbiters ×4 | 24 × 16, docked at Top's four corners (Phase 40) — never stretched by the width factor | `ORBIT_RULES`: ≤ 4 concave corners, may be symmetric | 1 each | 0 | 2nd highest |
-| Top | 32k × 32, centred | `MAIN_RULES` | 4 | 2 | highest |
+| Top | 32k × 32, centred | `MAIN_RULES` | 4 | 4 (`NOTE_LIGHT_COUNT`) | highest |
 
 (k = width factor.) Orbiters straddle Top's four corners — half tucked under it — by design: Phase
 40 docks them to the hull, nestled between Mid and Top, rather than the Phase 39 layout that kept
@@ -57,7 +59,8 @@ otherwise bow-tie under the inset).
 
 Boundary lines (`genLine`) run from one inner edge to another as one 45° run plus one axis-aligned
 run, at least 0.35 units clear of every facet edge (half the 0.8 stroke). Lights (`genLights`) sit
-at two non-adjacent inner vertices, pulled 30 % toward the vertex mean. Each part retries its
+at four inner vertices, no two of them neighbours round the outline, each pulled 30 % toward the vertex
+mean. The four are geometry, so every render context draws them. Each part retries its
 outline until all its lines and lights fit, so the counts are guaranteed.
 
 ## Bevel and shading
@@ -97,7 +100,7 @@ contrast)` resolves every colour `RobotGem` draws into a string; the renderer co
 | Top, orbiters | `identityColor` | identity, lightness −26 |
 | Mid | from near-neutral dark toward identity (lightness −16, saturation −18) by its lit level, keeping identity's hue | the matching dark→identity line tone |
 | Backing | near-black, fixed | — |
-| Lights | warm white, fixed (emissive) | — |
+| Lights | warm white, fixed (emissive); on the world body, the colour of the last note each flashed for ("The note lights") | — |
 
 Facet fills are the face colour toned per quantized shade; the facet stroke is the fully shaded tone.
 
@@ -107,7 +110,8 @@ Three continuous dials, all computed in `RobotBody`'s audio memo from `robotVisu
 nothing else:
 
 - **Lights** — `calculateLampIntensity(layers, detail)`: averaged audible layer gain blended with
-  release (`bodyShapeFromAdsr(adsr).detail`), floored at `LAMP_MIN`; both lights equal.
+  release (`bodyShapeFromAdsr(adsr).detail`), floored at `LAMP_MIN`; all four lights equal. A
+  note's flash multiplies this dial and never sets it ("The note lights").
 - **Mid lit level** — `layerLitLevel(gain)`: Mid left ← Coaxial (`layers[1]`), Mid right ←
   Harmonic (`layers[2]`). Gain 0 or no layer → `MID_DARK_LEVEL`; otherwise `MID_LIT_MIN`..1 up to
   `MID_GAIN_MAX`. A gain drag slides the Mid's tone; nothing pops.
@@ -188,14 +192,77 @@ and [ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#job-timeline).
 
 ## Non-audio overlays
 
-Both are read outside the audio memo, so the once-a-second daylight tick never recomputes it
-(backlog item 22).
+Day/night and battery are read outside the audio memo, so the once-a-second daylight tick never
+recomputes it (backlog item 22). Power is a tween on top of the battery's dim.
 
 - **Day/night** — the active locale's local time gives a 0..1 daylight multiplier that scales the
   lightness of every palette colour except the lights. `ignoreDaylight` pins it to 1.
 - **Battery** — `computeBatteryDimOpacity(batteryLevel)` (1 / 0.75 / 0.5 / 0.1) multiplies the
   lights' opacity, and `batteryFacetContrast` lowers facet contrast with it, floored at
   `GEM_BATTERY_CONTRAST_FLOOR` (0.25) so the bevel never vanishes.
+- **Power** (world only, roadmap 107) — a robot going out of sight wears the battery dim's deepest look,
+  reached by a tween, never a pop, and powers up as it comes back. `usePowerMotion.ts` registers the body's power
+  handle ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#robot-motion-registry)) and writes two CSS custom
+  properties on `g.gem`: `--gem-light-power` is the lights group's opacity, down to 0.1; `--gem-facet-power` is
+  the facets' opacity over a flat underlay in the face colour (`.gem__underlay`), down to
+  `GEM_BATTERY_CONTRAST_FLOOR`, so the bevel flattens. The deeper of the battery's dim and the power's shows.
+  The battery level is untouched, and nothing reaches React or the store.
+
+## The glow
+
+Roadmap 107, spec [ROBOTS_OUT_OF_SIGHT.md](specs/ROBOTS_OUT_OF_SIGHT.md) §1.15. In the world, a soft, steady light
+follows the contour of every robot's body, in its **company's colour**, or its own `identityColor` for a
+freelancer. It is identity: no audio setting, composition setting or note reaches it, and daylight doesn't
+either, since it is a light. Cards and the avatar draw none.
+
+- **The shape** (`GlowLayer` in `RobotGem.tsx`). `g.gem__glow` is the first child of `g.gem`, behind the
+  backing: one path of the outlines of the four fixed parts (the backing, both Mids, the Top; never an
+  orbiter, which flies), filled, and stroked `GLOW_SPREAD` (2.5) past the edge, at `GLOW_OPACITY` (0.64), then
+  blurred by one `feGaussianBlur` of `GLOW_BLUR` (4.5). The body hides its inside, so what shows is a light round
+  the edge. It is a blur, not a gradient, and the gem's **only** SVG filter: Crawford ruled for it after
+  stepped strokes read as bands.
+- **The limit on its size.** The filter's region is the gem canvas, which leaves at least 16 units at the body's sides.
+  `GLOW_SPREAD` plus three `GLOW_BLUR`s is exactly 16, so raising either clips the blur.
+- **A change of colour** eases over `GLOW_RECOLOUR_SECONDS` (0.6), by a CSS transition on the group's `fill` and
+  `stroke`, when the robot changes company or the company changes colour.
+- **How bright.** The group's opacity is the battery dim times the power handle's third level,
+  `--gem-glow-power`.
+- **The flicker** (`glowFlicker` in `usePowerMotion.ts`). As the body powers down or up, only the glow flickers: up to
+  `GLOW_FLICKERS` (3) quick dips, each to a seeded low under `GLOW_FLICKER_LOW` (0.3), ending with the body's
+  tween. There are never more than three dips in any one second (WCAG 2.3.1), and none is shorter than
+  `GLOW_FLICKER_MIN_SECONDS` (0.12), so a short window holds fewer or none. The draws come from
+  `` Alea(`${robotId}:glow-flicker:${direction}`) ``, so a robot always flickers the same way. Under reduced
+  motion there is no flicker: the glow tweens with the body.
+
+## The note lights — the fourth overlay
+
+Roadmap 107, spec [ROBOTS_OUT_OF_SIGHT.md](specs/ROBOTS_OUT_OF_SIGHT.md) §1.15 step 4. In the world, the Top's four
+lights flash with the robot's own notes, one light a note, each in its note's colour.
+`src/components/robot/gem/useNoteLights.ts` listens to the engine's note events (`onRobotNote`), so audio flows to the
+picture and never back. Cards and the avatar draw the same four lights at their plain size and colour, unflashing.
+
+- **Which light.** The lights are numbered from the left, `data-note-light` `0` to `3`, and the notes go to them in
+  **ping-pong** (`pingPongLight`): 0, 1, 2, 3, 2, 1, 0, 1, and on. A light's nearest two notes are two notes
+  apart, so even sixteenths at 160 BPM leave room for a full flash.
+- **The flash.** When the note leaves the speakers (the event's `lead`), its light rises to 1 over
+  `NOTE_LIGHT_RISE_SECONDS` (0.03), then eases back to `NOTE_LIGHT_FLOOR` (0.5) over `NOTE_LIGHT_FALL_SECONDS` (0.15).
+  A note landing mid-flash takes over from the level it finds, so nothing pops.
+- **The colour** (`noteLightColour`). The note's pitch class, the octave stripped, on a colour wheel laid out in
+  fifths: C at hue 0, G at 30, D at 60, and round, at `NOTE_LIGHT_SATURATION` (100) and `NOTE_LIGHT_LIGHTNESS` (70).
+  One key's notes sit together on the wheel, so a song keeps a family of colours. It is written as the group's
+  `fill` as the note lands, and a CSS transition eases it over the rise. At rest a light keeps its last note's
+  colour; before its first note it wears the palette's light colour.
+- **The size.** `NOTE_LIGHT_SCALE` (2) times a card's, halo and core both.
+- **It multiplies the dial, never sets it.** The hook writes the level as the opacity of the light's own inner group,
+  `g.gem__note-light`. The dial, with the battery dim in it, is the opacity of the group around that, and the power
+  level of the group around all four. Group opacities multiply, so the dial still sets a light's peak, and a
+  robot powered down stays dark whatever it plays.
+- **Each light is its own layer.** `OceanScene.css` gives `.gem__note-light` `will-change: opacity`, so a flash is the
+  compositor's: in the mover's one layer, every frame of a flash re-rastered the blurred glow with it. The rule is
+  unscoped on purpose, so it also reaches a layer switch's dissolve copy, whose `<use>` clones the group where a
+  `.mover--robot` selector can't. A change to the lights' markup must keep the group, its class and its attribute.
+- **One timeline a robot**, `` `note-lights-${robotId}` `` in the `'world'` scope, so a power-off freezes a flash.
+- **Reduced motion** writes 1 on every light and listens to nothing.
 
 ## The note cloud — the third overlay
 
@@ -230,9 +297,9 @@ it never changes the body's geometry, colour or dials; a note enters and leaves 
   enters, and through the middle; on the left, where a note leaves, they fan apart past
   `NOTE_EDGE_START` (0.55) of the way to the edge, where a bar tilts to its row's slope
   (`noteRowGeometry`).
-- **Its colour** (`noteColor`). The robot's company colour, or for a freelancer the complement of its
-  identity hue at `NOTE_COMPLEMENT_S` / `NOTE_COMPLEMENT_L` (100 / 70). A note turns `NOTE_HOT_COLOR`
-  (near-white) while it sounds and fades back after. "Now", where a note's leading end is as it leaves
+- **Its colour** (`noteLightColour`, the note lights' wheel by fifths). Each bar wears its own note's colour,
+  set when it is placed; a note that can't be read wears the last bar's colour, or `NOTE_HOT_COLOR`
+  before any. A note turns `NOTE_HOT_COLOR` (near-white) while it sounds and fades back after. "Now", where a note's leading end is as it leaves
   the speakers, is `NOTE_NOW` (0.225) of the width in from the right edge.
 - **Its strength.** The layers' opacity is `NOTE_PEAK_STRENGTH` (0.5625: 0.75, then down by a quarter
   once the cloud was the avatar's alone, Crawford 2026-11-13). One mask on each layer
@@ -243,8 +310,7 @@ it never changes the body's geometry, colour or dials; a note enters and leaves 
   overlapping bars never show a darker patch.
 - **Always on.** The avatar places every note the robot plays, whatever its battery or attention.
 - **Never a pop.** Notes enter and leave through the mask. A body-scale or gem change fades both layers
-  out over `NOTE_WAKE_SECONDS` (0.3 s), rebuilds the roll and fades back; a row switch scales the
-  layers with the row. A colour edit colours only later notes.
+  out over `NOTE_WAKE_SECONDS` (0.3 s), rebuilds the roll and fades back.
 - **Off.** Under `prefers-reduced-motion`, and with `?notes=off` (the cost A/B switch), no layer is
   rendered.
 
@@ -252,7 +318,7 @@ it never changes the body's geometry, colour or dials; a note enters and leaves 
 
 - **World** — `Robot.tsx` returns a **mover** (roadmap Phase 53, `.mover--robot`): a `div`, a
   compositor layer of its own, holding an `<svg>` the size of the gem canvas (`overflow="visible"`,
-  so the halo, the orbiters' flights and the job decorations draw outside the box) holding the root
+  so the glow, the orbiters' flights and the job decorations draw outside the box) holding the root
   `<g>` (`.robot`). GSAP sets position and the swim tilt on the **mover**
   (`getRef('robot-<id>')` is the mover); React sets no transform on it and `.robot` carries none —
   robots stopped mirroring on direction change in Phase 40, so there is no `scaleX` flip any more.
@@ -260,14 +326,15 @@ it never changes the body's geometry, colour or dials; a note enters and leaves 
   `RobotBody`, which composes `RobotGem` with the audio scale. `motion="world"` enables
   `useOrbiterMotion`. A robot changes rows by changing the mover's `data-scene-slot`, not by being
   re-mounted ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#layer-switch)). The world draws no note
-  cloud.
-  - **The back row** (Roadmap Phase 43 J4). A robot working at a background building, or exiting a
-    station, is drawn in the back robot row, behind the midground, at `BACK_LAYER_SCALE` (0.75).
+  cloud. It alone draws the glow and the note lights, and has a power handle.
+  - **The back row** (Roadmap Phase 43 J4). A robot working at a background building is drawn in the
+    back robot row, behind the midground, at `BACK_LAYER_SCALE` (0.75).
     That scale is on `.robot__row`, a wrapper between the root `<g>` and `RobotBody`, about the
     gem canvas centre, so it multiplies the body scale (0.735–1.69 becomes 0.55–1.27) without
     touching any dial. It is depth, not audio: the work loop eases it over the swim into or out of
     the row, never a pop, and the scene's depth tints haze that row like the buildings around it.
-    Neither is a robot overlay, so the overlays in the world stay day/night and battery. The root
+    Neither is a robot overlay, so the overlays in the world stay day/night, battery and the note
+    lights. The root
     `<g>` carries
     `id="world-robot-{id}"`, which the layer switch's dissolve copy points at
     ([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#layer-switch)).
@@ -296,10 +363,12 @@ spawnSystem: getSeededVal('robot.gem.seed') ──► Robot.gemSeed (persisted)
                                                    │
 RobotBody ─ getRobotGem(gemSeed) [cache] ──► RobotGem geometry (runtime only)
         ├─ audio memo:       scale, lamp intensity, midLit   (audioAttributes, octaveRange)
-        ├─ composition memo: orbiterDials(robot)             (density/motif/variance/pitchRepeat)
+        ├─ composition memo: orbiterDials(robot)             (density/motif length)
         ├─ orbiterPlan(gemSeed) [cache, :orbit stream]        — seeded cornerOrder, outside both memos
-        ├─ outside:          daylight, battery dim, identityColor
+        ├─ outside:          daylight, battery dim, identityColor, company colour (the glow)
         ├─ gemPalette(...) ──► RobotGem (draw-only)
+        ├─ usePowerMotion(...) ──► power levels on g.gem (world only)
+        ├─ useNoteLights(...) ──► each light's flash and colour (world only), fed by noteEvents
         ├─ useOrbiterMotion(root, plan, dials, enabled) ──► GSAP attach/detach on RobotGem's orbiters
         └─ useNoteCloud(...) ──► bars on the note layers beside the svg, never on RobotGem
                  ▲
@@ -318,7 +387,9 @@ diffed into a session — a reloaded world regenerates the same seed, hence the 
 - Computing a colour inside `RobotGem`, or drawing one element per facet or line.
 - Hand-placed, per-shape positions — everything is generated relative to the part's own polygon.
 - A palette for the body that ignores `identityColor`, or a new non-audio visual input beyond
-  identity, seed, daylight and battery without amending the Visual Mapping guardrail.
+  identity, seed, daylight, battery and the glow's company colour without amending the Visual Mapping
+  guardrail.
+- A note or a setting that changes the glow, or a flash that sets the lights' dial instead of multiplying it.
 - A React-owned `transform`/`display`/`opacity` on an orbiter's outer group in an animated context
   (`motion="world"`/`"avatar"`) — `useOrbiterMotion`'s GSAP is the only writer there.
 - `requestAnimationFrame` loops or timers for robot visuals; GSAP owns motion.

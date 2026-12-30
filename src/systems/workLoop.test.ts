@@ -30,18 +30,17 @@ import {
   goingHome,
 } from './workLoop';
 import { siteCooldown } from './siteChoice';
-import { slideRest } from './siteAndSpot';
+import { bandSpot, slideRest, stopOff, type LeaveTo } from './siteAndSpot';
 import { placeDistrict } from './districts';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite, type WorkSite } from './workSites';
-import { getStations } from './stations';
 import { getMidgroundSilhouettes } from './midgroundSilhouettes';
-import { findHideSpot, getRowCover } from './cover';
+import { findHideSpot, getRowCover, nearestExit } from './cover';
 import {
   getTimeline, getTimelineScope, killAllTimelines, timelineMap,
 } from '../animation/timelineMap';
 import {
-  registerOrbiterWork, registerArcDecorator, registerPowerHandle, clearRobotMotionRegistry,
+  registerOrbiterWork, registerPowerHandle, clearRobotMotionRegistry,
 } from '../animation/robotMotionRegistry';
 import * as buildJobTimelineModule from '../animation/jobMoves/buildJobTimeline';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
@@ -58,7 +57,7 @@ import { useAudioStore } from '../stores/audioStore';
 import { AudioEngine } from '../engine/AudioEngine';
 import {
   AUDIO_LOAD_PRESETS, BACK_HOSTS_ENABLED, BACK_LAYER_SCALE, BOB_PX, LAYER_DISSOLVE_SECONDS, POWER_DOWN_SECONDS,
-  POWER_UP_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS,
+  POWER_UP_SECONDS, SWIM_SPEED, WAIT_RETRY_SECONDS, WORLD_WIDTH,
 } from '../constants';
 import type { Actor } from '../types/Actor';
 import type { Box } from '../types/Box';
@@ -516,7 +515,7 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
     expect(getTimeline('bob-wait-r1')!.duration()).toBeCloseTo(WAIT_RETRY_SECONDS, 6);
   });
 
-  it('a charging robot that is not Active is left alone by next()', () => {
+  it('an offstage robot that is not Active is left alone by next()', () => {
     const { a } = sitesForSwitch();
     registerLocale([a], [robot('r1', siteOf(a).park, { docking: 'docked', activity: 'offstage' })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
@@ -676,9 +675,11 @@ describe('workLoop — the site cycle (Phase 43 Task 22, spec §1.7)', () => {
 });
 
 // ========================================
-// TASK 23 — STATIONS, RECALL AND MOUNTS
+// TASK 23 — RECALL AND MOUNTS
 // ========================================
-const stations = () => getStations(LOCALE);
+/** An offstage robot's left-behind position, mid-world. Any point does: no case here hangs on it (checked at 1300, 500).
+ *  (It stands where the fixture world's first station port was with site `a` registered.) */
+const OFFSTAGE: Vec2 = { x: 814, y: 277 };
 const setRobots = (robots: Robot[]) => useLocaleStore.getState().setLocaleData(LOCALE, { robots });
 const robots = () => useLocaleStore.getState().getLocaleById(LOCALE)!.robots;
 const xy = (el: Element) => ({ x: Number(gsap.getProperty(el, 'x')), y: Number(gsap.getProperty(el, 'y')) });
@@ -709,13 +710,6 @@ function startFor(row: Row, kind: 'cover' | 'edge', also: (position: Vec2) => bo
   throw new Error(`no ${kind} start in the ${row} row`);
 }
 
-/** Register a spy as the robot's arc decorator (RobotBody's halo ripple). */
-function decorate(id: string) {
-  const fn = vi.fn();
-  registerArcDecorator(id, fn);
-  return fn;
-}
-
 /** The lifecycle tick's write, then its seam call — the order robotSystems.ts uses. */
 function land(id: string, docking: DockingState, to: 'recalled' | 'active' | 'docked') {
   useLocaleStore.getState().updateRobot(LOCALE, id, { docking });
@@ -739,12 +733,7 @@ function workingAtA() {
   return { a, ...m };
 }
 
-describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6/§1.7)', () => {
-  it('the fixture world has at least two stations', () => {
-    registerLocale([sitesForSwitch().a], []);
-    expect(stations().length).toBeGreaterThanOrEqual(2);
-  });
-
+describe('workLoop — recall and mounts (Phase 43 Task 23, spec §1.6/§1.7)', () => {
   describe('onRobotMounted and adopt, with no station (roadmap 107 Task 23, spec §1.6)', () => {
     /** The world's first bar as placeRosterAtStart writes it (Task 22): r1 Active, 'transit' at a's park with a's job;
      *  r2 Docked, 'offstage' below the world in the back row; r3 Active, 'emerging', mid-world, with the same job. Sites
@@ -813,12 +802,11 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(timelineMap.size).toBe(0);
     });
 
-    it("an adopted Active 'emerging' robot is shown at its position and decides: to a site, with no arc and no halo ripple", () => {
+    it("an adopted Active 'emerging' robot is shown at its position and decides: to a site, with no arc", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], [robot('r1', { x: 300, y: 300 }, { activity: 'emerging' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       const { el } = mount('r1');
-      const deco = decorate('r1');
       gsap.set(el, { autoAlpha: 0, immediateRender: true });
       const at = get('r1').position;
       onRobotMounted(LOCALE, 'r1');
@@ -828,7 +816,6 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(xy(el).y).toBeCloseTo(at.y, 3);
       expect(get('r1').activity).toBe('transit');
       expect(get('r1').siteId).toBe(a.id);
-      expect(deco).not.toHaveBeenCalled();
     });
 
     it('an adopted Recalled robot in view decides as an Active one: to a site, shown, no spot held (roadmap 107 Task 24j)', () => {
@@ -909,7 +896,6 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       finish('work-r1');
       expect(getSiteState(a.id)).toEqual({ heldBy: undefined, readyAt: 140 + siteCooldown(1) });
       expect(get('r1').siteId).toBeUndefined();
-      expect(get('r1').stationId).toBeUndefined();
       expect(get('r1').activity).toBe('waiting'); // its one site resting
       expect(getHeldSpot('r1')).toBeUndefined();
     });
@@ -956,21 +942,18 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
 
   });
 
-  describe('entering and charging', () => {
-    it("'active' while charging: the missed cue's slide out, no station arc (roadmap 107 Task 21)", () => {
+  describe('coming out from offstage', () => {
+    it("'active' while offstage: the missed cue's slide out, no station arc (roadmap 107 Task 21)", () => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
-      const s = stations()[0];
-      setRobots([robot('r1', s.port, { docking: 'undocking', activity: 'offstage', stationId: s.id })]);
+      setRobots([robot('r1', OFFSTAGE, { docking: 'undocking', activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       mount('r1');
-      const deco = decorate('r1');
       onRobotMounted(LOCALE, 'r1');
       land('r1', 'active', 'active');
       expect(get('r1').activity).toBe('emerging');
       expect(getTimeline('slide-r1')!.duration()).toBeCloseTo((8 * 60) / BPM / 4, 6);
       expect(getTimeline('station-r1')).toBeUndefined();
-      expect(deco).not.toHaveBeenCalled();
     });
 
     it('next() leaves a robot going home alone; the step in flight decides (roadmap 107 Task 24j)', () => {
@@ -996,8 +979,7 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
   it("a robot with no mounted body still takes the missed cue's half bar (roadmap 107 Task 21)", () => {
     const { a } = sitesForSwitch();
     registerLocale([a], []);
-    const s = stations()[0];
-    setRobots([robot('r1', s.port, { activity: 'offstage', stationId: s.id })]);
+    setRobots([robot('r1', OFFSTAGE, { activity: 'offstage' })]);
     startWorkLoop(LOCALE, { now, backHosts: false });
     next('r1'); // Active and still 'offstage': the missed cue
     expect(get('r1').activity).toBe('emerging');
@@ -1038,12 +1020,11 @@ describe('workLoop — stations, recall and mounts (Phase 43 Task 23, spec §1.6
       expect(cameraSpies().length).toBeGreaterThan(0);
     });
 
-    it.each(['active', 'recalled', 'docked'] as const)('%s calls nothing on the camera, with a loop running and a station robot', (to) => {
+    it.each(['active', 'recalled', 'docked'] as const)('%s calls nothing on the camera, with a loop running and an offstage robot', (to) => {
       const { a } = sitesForSwitch();
       registerLocale([a], []);
-      const s = stations()[0];
       setRobots([
-        robot('r1', s.port, { activity: 'offstage', stationId: s.id }),
+        robot('r1', OFFSTAGE, { activity: 'offstage' }),
         robot('r2', { x: 400, y: 400 }, { activity: 'working' }), // a working robot: the old cut preferred it
       ]);
       startWorkLoop(LOCALE, { now, backHosts: false, rand: () => 0 });
@@ -1663,7 +1644,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
         expect(pose(copy)).toEqual(pose(el)); // ...together
       });
 
-      // The live bug: leaving a station and heading for a front site is a back → front leg. The copy
+      // The live bug: leaving the back row for a front site is a back → front leg. The copy
       // fades in over one second and then stays, opaque, until the swim — several seconds more —
       // arrives. After the fade ends nothing but the mirror moves it.
       it('back → front: the copy keeps following after its fade has ended, until the swim arrives', () => {
@@ -2099,8 +2080,7 @@ describe('workLoop — layer-aware legs and the dissolve (Phase 43 Task 34, spec
   describe('no exit into the back row (roadmap 107 Task 23; once Task 34b)', () => {
     it("no body, 'active' on it: the missed cue's slide out in its front site's row, no arc and no back row (roadmap 107 Task 21)", () => {
       registerLocale([frontSite().actor], []);
-      const s = stations()[0];
-      setRobots([robot('r1', s.port, { stationId: s.id, activity: 'offstage' })]);
+      setRobots([robot('r1', OFFSTAGE, { activity: 'offstage' })]);
       startWorkLoop(LOCALE, { now, backHosts: false });
       onLifecycleChange(LOCALE, 'r1', 'active');
       expect(get('r1').activity).toBe('emerging');
@@ -2369,7 +2349,6 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
 
   it("a 'world' timeline keyed slide-, of the given seconds: shown at hidden, then hidden → short on sine.out, never faded or scaled on the way", () => {
     const { spot, el } = frontOffstage();
-    const deco = decorate('r1');
     emergeOnBar('r1', SECONDS);
 
     const slide = getTimeline('slide-r1')!;
@@ -2390,7 +2369,6 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expect(get('r1').activity).toBe('emerging');
       expect(getHeldSpot('r1')).toEqual(spot); // held until the slide ends
     }
-    expect(deco).not.toHaveBeenCalled(); // no halo ripple
     expect(getTimeline('station-r1')).toBeUndefined();
   });
 
@@ -2859,7 +2837,6 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
 
     it("'active' on an 'offstage' robot: shown at hidden, its first site held, a slide of half a bar hidden → short on sine.out, then the swim to its site and work", () => {
       const { host, spot, el } = frontOffstage();
-      const deco = decorate('r1');
       land('r1', 'active', 'active');
 
       const slide = getTimeline('slide-r1')!;
@@ -2884,9 +2861,8 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       finish('swim-r1');
       expect(get('r1').position).toEqual(parkOf(host));
       expect(get('r1').activity).toBe('working');
-      // No station arc and no halo ripple on the way.
+      // No station arc on the way.
       expect(getTimeline('station-r1')).toBeUndefined();
-      expect(deco).not.toHaveBeenCalled();
     });
 
     it.each([60, 73, 200])('at %s BPM the slide is half a bar at that tempo', (bpm) => {
@@ -3208,6 +3184,130 @@ describe('workLoop — emergeOnBar: the slide out to a first site (roadmap 107 T
       expectAt(get('r1').position, rest);
     });
   });
+
+  // Roadmap 107 Task 27m (spec §1.16 steps 3 and 4): with the cue's `to`, the slide aims at the stop-off (siteAndSpot's
+  // stopOff over the run's sites) and the robot swims through it before it goes on to work.
+  describe('the stop-off (roadmap 107 Task 27m, spec §1.16)', () => {
+    const expectAt = (p: Vec2, q: Vec2) => {
+      expect(p.x).toBeCloseTo(q.x, 2);
+      expect(p.y).toBeCloseTo(q.y, 2);
+    };
+    const RUN = 1.5;
+    /** The stop-off of a one-site world for `to`: its site the only site, so the bottom is its own park. */
+    const viaOf = (host: Actor, to: { x: number; y: number }) => stopOff(get('r1'), siteOf(host), [siteOf(host)], to);
+    /** A `to` whose stop-off lies near one end of its reach across from the park (toward the world's middle), so a
+     *  slide toward it and one toward the park part. */
+    const awayFrom = (host: Actor) => ({ x: siteOf(host).park.x < WORLD_WIDTH / 2 ? 0.95 : 0.05, y: 0.1 });
+
+    it("the slide ends on the line toward the stop-off, not the park's", () => {
+      const { host, spot } = frontOffstage();
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      const rest = slideRest(spot, via, 1, RUN);
+      expect(distance(rest, slideRest(spot, parkOf(host), 1, RUN))).toBeGreaterThan(1); // so the aim shows
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      finish('slide-r1');
+      expectAt(get('r1').position, rest);
+    });
+
+    it('Active by its end it swims to the stop-off, its job held, then on to its park and works', () => {
+      const { host, spot } = frontOffstage();
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      const rest = slideRest(spot, via, 1, RUN);
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      const slide = getTimeline('slide-r1')!;
+      slide.progress(0.5);
+      land('r1', 'active', 'active');
+      slide.progress(1);
+
+      expect(get('r1').activity).toBe('transit');
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBe('r1');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(rest, via) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+      expect(get('r1').activity).toBe('transit');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(via, parkOf(host)) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('working');
+    });
+
+    it("still Undocking at its end it waits at rest; 'active' then sends it by the stop-off", () => {
+      const { host, spot } = frontOffstage();
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      const rest = slideRest(spot, via, 1, RUN);
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      finish('slide-r1');
+      expect(get('r1').activity).toBe('emerging');
+      expect(getTimeline('swim-r1')).toBeUndefined();
+
+      land('r1', 'active', 'active');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(rest, via) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+      finish('swim-r1');
+      expect(get('r1').activity).toBe('working');
+    });
+
+    it("with no ready site: the stop-off, then the nearest site's park, holding nothing", () => {
+      const { host, actors } = siteIn('foreground');
+      const park = siteOf(host).park;
+      offstage(actors, { others: [robot('r2', { x: park.x + 40, y: park.y }, { activity: 'waiting', layer: 'foreground' })] });
+      next('r2');
+      finish('swim-r2');
+      finish('work-r2');
+      const to = awayFrom(host);
+      const via = viaOf(host, to);
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      finish('slide-r1');
+      land('r1', 'active', 'active');
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+      expect(get('r1').siteId).toBeUndefined();
+      expect(get('r1').activity).toBe('transit');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(via, parkOf(host)) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, parkOf(host));
+    });
+
+    it('sent home on the way to the stop-off, it stands where it is and goes home', () => {
+      const { host } = frontOffstage();
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to: awayFrom(host) });
+      finish('slide-r1');
+      land('r1', 'active', 'active');
+      getTimeline('swim-r1')!.progress(0.5);
+      land('r1', 'docked', 'docked');
+      goHome('r1', 0, 0);
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(get('r1').activity).toBe('powering-down');
+      expect(getSiteState(siteOf(host).id)?.heldBy).toBeUndefined();
+    });
+
+    // Roadmap 107 Task 33b (Checkpoint C's review): the loop hands stopOff every site in the row, so the stop-off's
+    // bottom is the lowest park among them, not the robot's own site's.
+    it("its bottom is the lowest park of every site in the row, not its own site's alone", () => {
+      const to = { x: 0.5, y: 0.95 };
+      const { host } = siteIn('foreground');
+      const lower = hosts().find((a) => siteOf(a).depth !== 'background' && siteOf(a).park.y > siteOf(host).park.y + 20);
+      if (!lower) throw new Error('no front site with a lower park');
+      // r2 takes the lower site and works there, so r1 comes out toward `host`, and the lower park sets the bottom.
+      const park = siteOf(lower).park;
+      offstage([...oneSite(host), lower], { others: [robot('r2', { x: park.x + 40, y: park.y }, { activity: 'waiting', layer: 'foreground' })] });
+      next('r2');
+      finish('swim-r2');
+      expect(get('r2')).toMatchObject({ activity: 'working', siteId: siteOf(lower).id });
+      emergeOnBar('r1', 2, { wait: 0.5, reach: 1, to });
+      expect(get('r1').siteId).toBe(siteOf(host).id);
+      const via = stopOff(get('r1'), siteOf(host), [siteOf(host), siteOf(lower)], to);
+      expect(distance(via, stopOff(get('r1'), siteOf(host), [siteOf(host)], to))).toBeGreaterThan(1); // so the bottom shows
+      finish('slide-r1');
+      land('r1', 'active', 'active');
+      finish('swim-r1');
+      expectAt(get('r1').position, via);
+    });
+  });
 });
 
 // ========================================
@@ -3513,6 +3613,101 @@ describe('workLoop — goHome: finish, pause, power down, swim off (roadmap 107 
       expect(getHeldSpot('r1')).toEqual(nearest);
       finish('swim-r1');
       expect(get('r1').position).toEqual(nearest.hidden);
+    });
+  });
+
+  // Roadmap 107 Task 27p (spec §1.17 step 4): a robot whose search gives the edge, with the cue's `to`, swims to its band
+  // spot and then out past the edge nearest that spot (nearestExit), both 'leaving'; cover, and the edge with no `to`,
+  // as before.
+  describe("the edge's band spot (roadmap 107 Task 27p, spec §1.17 step 4)", () => {
+    const expectAt = (p: Vec2, q: Vec2) => {
+      expect(p.x).toBeCloseTo(q.x, 2);
+      expect(p.y).toBeCloseTo(q.y, 2);
+    };
+    /** The band spot the loop works out for r1 in the front row: its sites are SITES (backHosts off). */
+    const bandOf = (to: LeaveTo) => bandSpot(get('r1'), 'foreground', SITES.map((s) => s.site), to);
+    /** Near the band's start: the left strip, low down, so the way out is the left. */
+    const LEFT = { along: 0.05, depth: 0.5 };
+    /** The band's middle: the top strip's middle, so the way out is the top. */
+    const TOP = { along: 0.5, depth: 0.5 };
+
+    it("swims to its band spot, then out past the edge nearest it, 'leaving' throughout, and ends 'offstage' there", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const [{ el }] = world([dockedAt('r1', from)]);
+      const band = bandOf(LEFT);
+      const out = nearestExit(boxIn('foreground'), band);
+      expect(out.x).toBeLessThan(0); // the left
+      expect(distance(band, from)).toBeGreaterThan(1);
+      goHome('r1', 0, 0.25, false, LEFT);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toBeUndefined(); // the edge is never held
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(band, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expectAt(get('r1').position, band);
+      expect(get('r1').activity).toBe('leaving');
+      expect(isShown(el)).toBe(true);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(out, band) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: out });
+      expect(isHidden(el)).toBe(true);
+      expect(get('r1').layer ?? 'foreground').toBe('foreground');
+    });
+
+    it('a band spot in the top strip leaves by the top, at its own x', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      world([dockedAt('r1', from)]);
+      const band = bandOf(TOP);
+      goHome('r1', 0, 0.25, false, TOP);
+      throughPowerDown('r1');
+      finish('swim-r1');
+      finish('swim-r1');
+      const out = get('r1').position;
+      expect(out.x).toBeCloseTo(band.x, 2);
+      expect(out.y).toBe(-boxIn('foreground').y1);
+      expect(get('r1').activity).toBe('offstage');
+    });
+
+    it('a robot whose search gives cover swims straight to it, its `to` unused', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'cover');
+      const expected = spotFor('foreground', from);
+      world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25, false, LEFT);
+      throughPowerDown('r1');
+      expect(getHeldSpot('r1')).toEqual(expected);
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(expected.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: expected.hidden });
+    });
+
+    it("with no `to`, the edge's hidden straight", () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const expected = spotFor('foreground', from);
+      world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25);
+      throughPowerDown('r1');
+      expect(getTimeline('swim-r1')!.duration()).toBeCloseTo(distance(expected.hidden, from) / SWIM_SPEED, 3);
+      finish('swim-r1');
+      expect(get('r1')).toMatchObject({ activity: 'offstage', position: expected.hidden });
+    });
+
+    it('called back on the way to its band spot, it stops where it is and goes no further', () => {
+      registerLocale(WORLD, []);
+      const from = startFor('foreground', 'edge');
+      const [{ el }] = world([dockedAt('r1', from)]);
+      goHome('r1', 0, 0.25, false, LEFT);
+      throughPowerDown('r1');
+      getTimeline('swim-r1')!.progress(0.5);
+      const at = xy(el);
+      useLocaleStore.getState().updateRobot(LOCALE, 'r1', { docking: 'undocking' });
+      emergeOnBar('r1', 2.6);
+      expect(goingHome('r1')).toBe(false);
+      expect(get('r1').activity).toBe('emerging');
+      expect(getTimeline('swim-r1')).toBeUndefined();
+      expect(distance(xy(el), at)).toBeLessThan(0.01);
     });
   });
 

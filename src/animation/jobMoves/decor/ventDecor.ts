@@ -5,7 +5,7 @@
 // pulse its wire brightens from the mouth outward (a gradient in the light colour) while a few motes
 // rise off the mouth, shrinking as they go. Ported from the sketch's `ventExtraction`.
 //
-// Pure state, thin builder, as haloWaves.ts: `moteAt`, `pulseAmount`, `ventWindowAlpha` and
+// Pure state, thin builder: `moteAt`, `pulseAmount`, `ventWindowAlpha` and
 // `wireGlowAlpha` are the maths; `addVentDecor` makes the nodes once and writes them from the
 // decoration's one write hook (ctx.run). The wires read the orbiters' live position and scale (ctx.pose), so
 // they follow the detach, the gather and the pulse exactly. Everything is in the group's row-local

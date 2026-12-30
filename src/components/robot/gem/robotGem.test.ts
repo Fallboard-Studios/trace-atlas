@@ -21,6 +21,7 @@ import {
   type RobotGem,
 } from './polygon';
 import fixture from './gem.fixture.json';
+import { NOTE_LIGHT_COUNT } from '../../../constants';
 
 // ========================================
 // HELPERS (independent of the generator)
@@ -244,14 +245,14 @@ describe('boundary lines', () => {
 // LIGHTS
 // ========================================
 describe('lights', () => {
-  it('only the top has lights — exactly two', () => {
+  it('only the top has lights — exactly four (NOTE_LIGHT_COUNT, Task 33g)', () => {
     expect(collect((p, name) => {
-      const want = name === 'top' ? 2 : 0;
+      const want = name === 'top' ? NOTE_LIGHT_COUNT : 0;
       return p.lights.length === want ? null : `${p.lights.length} lights`;
     })).toEqual([]);
   });
 
-  it('each light is a distinct, non-adjacent inner vertex pulled 30% toward the vertex mean, inside the face', () => {
+  it('each light is an inner vertex pulled 30% toward the vertex mean, inside the face, no two on neighbouring (or the same) vertices', () => {
     expect(collect((p, name) => {
       if (name !== 'top') return null;
       const n = p.inner.length;
@@ -261,8 +262,12 @@ describe('lights', () => {
         return p.inner.findIndex((q) => Math.abs(q[0] - v[0]) < 1e-6 && Math.abs(q[1] - v[1]) < 1e-6);
       });
       if (indices.some((i) => i < 0)) return 'light not derived from an inner vertex';
-      const gap = Math.abs(indices[0] - indices[1]);
-      if (Math.min(gap, n - gap) < 2) return `adjacent vertices ${indices}`;
+      for (let a = 0; a < indices.length; a++) {
+        for (let b = a + 1; b < indices.length; b++) {
+          const gap = Math.abs(indices[a] - indices[b]);
+          if (Math.min(gap, n - gap) < 2) return `adjacent vertices ${indices}`;
+        }
+      }
       if (!p.lights.every((L) => strictlyInside(L, p.inner))) return 'light outside the face';
       return null;
     })).toEqual([]);

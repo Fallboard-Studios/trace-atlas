@@ -34,6 +34,7 @@ import { getWorldState } from '../../../systems/worldState';
 import { isNoteCloudEnabled } from '../../../utils/debugParams';
 import { prefersReducedMotion } from '../../../utils/reducedMotion';
 import type { RobotGem } from '../gem/polygon';
+import { noteLightColour } from '../gem/useNoteLights';
 import { clearNoteCloudModel, subscribeDrawnNotes } from './noteCloudModel';
 import { noteLength, noteMask, noteRowGeometry, noteThickness, rollBox, type NoteRowGeometry } from './noteRows';
 
@@ -49,8 +50,6 @@ export interface UseNoteCloudOptions {
   /** The robot's seeded geometry and its body scale, which together size the roll (§1.3). */
   gem: RobotGem;
   scale: number;
-  /** The colour the next note wears (noteColor); read when a note is placed, so an edit colours only later notes. */
-  color: string;
   /** Screen pixels per canvas unit, for the 4-pixel floor. A getter, read when a note arrives: no layout read. */
   pxPerUnit: () => number;
 }
@@ -102,12 +101,10 @@ function askForEarlyNotes(): () => void {
 // ========================================
 // HOOK
 // ========================================
-export function useNoteCloud({ root, robotId, enabled, gem, scale, color, pxPerUnit }: UseNoteCloudOptions): void {
+export function useNoteCloud({ root, robotId, enabled, gem, scale, pxPerUnit }: UseNoteCloudOptions): void {
   const reducedMotion = prefersReducedMotion();
-  const colorRef = useRef(color);
   const pxPerUnitRef = useRef(pxPerUnit);
   useLayoutEffect(() => {
-    colorRef.current = color;
     pxPerUnitRef.current = pxPerUnit;
   });
   // The two wrappers while the roll is built (null when it is not), and the re-size fade's key.
@@ -269,7 +266,10 @@ export function useNoteCloud({ root, robotId, enabled, gem, scale, color, pxPerU
       idle();
     };
 
-    // A bar whose lead puts it past the roll's right edge is placed there and rides in under the mask.
+    // A bar whose lead puts it past the roll's right edge is placed there and rides in under the mask. Each bar wears
+    // its own note's colour (noteLightColour, the note lights' wheel by fifths), set once when it is placed; a note
+    // that colour cannot read wears the last bar's colour, NOTE_HOT_COLOR before any.
+    let lastColour = NOTE_HOT_COLOR;
     const withdrawAsk = askForEarlyNotes();
     const unsubscribe = subscribeDrawnNotes(robotId, (note, event) => {
       // The model has counted it already (the run and the range), drawn or not.
@@ -284,7 +284,8 @@ export function useNoteCloud({ root, robotId, enabled, gem, scale, color, pxPerU
       bar.style.width = `${n4(length)}px`;
       bar.style.height = `${n4(thickness)}px`;
       bar.style.borderRadius = `${n4(thickness / 2)}px`;
-      bar.style.backgroundColor = colorRef.current;
+      lastColour = noteLightColour(event.note) ?? lastColour;
+      bar.style.backgroundColor = lastColour;
       const hot = document.createElement('div');
       hot.className = 'note__hot';
       hot.style.backgroundColor = NOTE_HOT_COLOR;
@@ -322,7 +323,7 @@ export function useNoteCloud({ root, robotId, enabled, gem, scale, color, pxPerU
   // A re-size never pops (§1.5, §7.2 A6): a gem or body-scale change fades both layers out over NOTE_WAKE_SECONDS,
   // rebuilds the roll at the latest size (the notes in flight are dropped), and fades them back to NOTE_PEAK_STRENGTH
   // over NOTE_WAKE_SECONDS, on a registered 'world' timeline, so a power-off pause holds it. A second change mid-fade
-  // replaces it, starting from wherever the layers are; the rebuild always reads the latest size. A colour edit
+  // replaces it, starting from wherever the layers are; the rebuild always reads the latest size. Any other re-render
   // changes neither and starts nothing.
   useEffect(() => {
     if (sizeRef.current.gem === gem && sizeRef.current.scale === scale) return;

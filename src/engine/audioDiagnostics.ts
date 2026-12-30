@@ -167,7 +167,7 @@ const toMs = (seconds: number | undefined): number | null =>
 /**
  * Audible robots in the active locale, read straight off the store at the sample tick (no
  * subscription, so the overlay's render cadence is unchanged). Same rule as the engine's
- * `triggerWithCap` gate: not muted, not excluded by another robot's solo, and not in the station unless soloed.
+ * `triggerWithCap` gate: not muted, not excluded by another robot's solo, and not silenced by the dock unless soloed.
  */
 function readRobotAudibility(): { audibleRobots: number; totalRobots: number } {
   const robots = useLocaleStore.getState().locales[getActiveLocaleId()]?.robots ?? [];

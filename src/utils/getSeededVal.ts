@@ -63,7 +63,7 @@ const UNIFORM_SAMPLE_SHIFTS = [0, 137.42, 911.77] as const;
  * A uniform draw on [min, max) that varies from world to world at every offset. One getSeededVal
  * sample is bell-curved, and at offset 0 it takes only ~3 values across all worlds; three samples
  * at spread offsets, hashed together through alea(), fix both. Use it wherever one seeded draw
- * picks a world-level choice or position (district, stations, coverage top-ups). The band takes
+ * picks a world-level choice or position (district, coverage top-ups). The band takes
  * the same arguments as getSeededVal's, so a call site moves over by its function name alone.
  */
 export function getUniformSeededVal(

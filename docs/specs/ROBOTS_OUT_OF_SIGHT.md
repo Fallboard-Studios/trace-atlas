@@ -15,7 +15,9 @@
 and the restate; its five open questions ruled the same day) and [the idea file](../ideas/robots-out-of-sight.md).
 Roadmap [107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
 ahead of the audio overhaul's Stage 10 in [plan.md](../todo/plan.md). **Approved by Crawford 2026-12-24, with every
-recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing. No plan yet.**
+recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing.**
+**Built 2026-12-24 to 2026-12-29** by [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); all its gates passed, the last slice
+not yet merged. [§8, "As built"](#8-as-built) records the gates' answers, the numbers and every departure.
 **Amended 2026-12-26 at Checkpoint B (§1.13, Crawford's rulings): a robot leaves after the music, not on its last bar.**
 It sings its last note, finishes its job, powers down and swims behind cover or past the edge. §1.13 replaces the
 leaving half of §1.2, §1.4, §1.5 steps 1 and 2, the dock's silence in §1.7, and §1.8's moment; each says so at its top.
@@ -597,6 +599,264 @@ decides from there at `'active'` (§1.6's adopt, Task 23a, unchanged).
 buildings; at 160 BPM no slide darts; every robot is lit on its first note; a group leaving does not all make for
 one building.
 
+### 1.15 The glow (amended 2026-12-27)
+
+**Why.** At Gate 2 Crawford asked for "a little glow behind the robot matching its company color", flickering a few
+times as the robot powers up and down. His answers the same day: built now, as a phase of this plan before the
+stations are deleted; a freelancer glows in its own identity colour; only the glow flickers (the body's power-down
+stays the smooth tween of §1.13 step 4); the world body only, not the avatar or the cards.
+
+**What a viewer meets.** Every robot in the world wears a soft light around its body's edge, in its company's colour, or in
+its own identity colour if it is a freelancer. When a robot going home powers down, the light flickers a few times
+and goes out as the body goes dark; when a robot sliding out powers up, the light flickers a few times and comes on
+full as the body lights. A robot joining or leaving a company, or a company's colour changing, re-colours the light
+over a moment, never at once. The light is steady; the robot's own two lights, in the top of its body, flash with
+the notes it plays, left and right taking turns (step 4, amended 2026-12-27).
+
+1. **The light** (`RobotGem.tsx`, `RobotBody.tsx`). **Amended 2026-12-27 (Crawford, at Task 27a, after looking at a
+   radial gradient (a circle, then ellipses) and at the contour as stacked strokes (4, then 10 layers): "bright
+   immediately around the robot and very quickly fade to nothing", "the glow matches the contour of the robot"; exact
+   contour, fixed body only; the strokes "look like an outline", then "still banded"; "try the blur"):** the glow is
+   the body's own outline, blurred. A world body (`power` on) draws, as the first child of `g.gem` (behind the
+   backing), `g.gem__glow`: one path of the outlines of the four fixed parts (the backing, both Mids and the Top, in
+   canvas coordinates; never an orbiter, which flies), filled and stroked `2 × GLOW_SPREAD` wide with round joins at
+   opacity `GLOW_OPACITY`, and blurred by its own `<filter>` (an id per robot) holding one `feGaussianBlur` of
+   standard deviation `GLOW_BLUR`. The body hides the shape's inside, so what shows is a soft light that follows every
+   bump of the contour, brightest at the edge and falling off smoothly. The filter's region is the whole gem canvas in
+   user space; the body plus the spread and three blur widths fit inside it at every width factor, so the blur is
+   never clipped. **The gem's one filter**, by this ruling: the gem's no-filter rule stands for everything else, and
+   the blur's raster cost on moving robots (`docs/PERFORMANCE.md`) is what Gate 2a's `perf:trace` A/B measures; if it
+   costs too much, the gate decides. No gradient. It sits inside `g.gem`, so it takes the body's scale dial with the
+   body. Its reach may grow the mover's compositor layer (roadmap 53); the look checks the cost.
+   Its group's opacity is the battery dim (`dimOpacity`, as the lights) times the power level
+   `var(--gem-glow-power, 1)`. Day/night lightness does not reach it: it is a light, as the gem's lights are. Cards
+   and the avatar draw no glow.
+2. **Its colour** (`RobotBody.tsx`). The company's colour (`Company.color`, the selector RobotBody already reads for
+   the note cloud), else the robot's `identityColor`, else the fallback identity. The glow's group takes the colour as
+   its `fill` and `stroke` styles with a CSS transition of `GLOW_RECOLOUR_SECONDS`, and its path inherits them, so a
+   change eases. The outline is seeded geometry and never changes; a company change moves only the colour.
+3. **The flicker** (`usePowerMotion.ts`). The power handle writes a third level, `--gem-glow-power`, on the same root
+   and in the same `power-${robotId}` timeline as the other two. `down(seconds)` takes it to 0 and `up(seconds)` to 1,
+   both ending at `seconds`, as the body's tween does, through a flicker: a pure `glowFlicker(robotId, direction,
+   seconds)` gives the keyframes, `n` quick dips (each to a seeded low under `GLOW_FLICKER_LOW`, and back) spread over
+   the window, then the last step to the target. `n` is `GLOW_FLICKERS` (3), fewer when the window is short: never more
+   than three dips in any one second (WCAG 2.3.1's three flashes) and never one shorter than `GLOW_FLICKER_MIN_SECONDS`;
+   none in a window too short for one, a plain tween then. The dips' places and depths are drawn from
+   `Alea(\`${robotId}:glow-flicker:${direction}\`)`, so each robot has its own flicker and the same robot flickers the
+   same way each time; nothing else's draw moves. Under reduced motion there is no flicker: the glow tweens with the
+   body. `set(level)` (adopt) sets the glow at once, no flicker. A new tween over an old one starts from where the old
+   one stands, as the body's does.
+4. **The note lights** (`useNoteLights.ts`, new; amended 2026-12-27, Crawford at Task 27c's look: "the flash is too
+   slow, so on faster notes we lose it"; ruled "use the robot's own lights, and make the glow steady"). This replaces
+   the glow's pulse that Task 27c built (`useGlowPulse.ts`, `--gem-glow-pulse`): one light rising over 0.08 s and
+   falling over 0.9 s could not show notes 0.09 s apart (sixteenths at 160 BPM), and a per-note swell redrew the blur
+   every frame. **The glow is steady:** its group's opacity is the battery dim × `var(--gem-glow-power, 1)` again
+   (steps 1 and 3), and no note reaches it.
+
+   The world body listens to its own robot's notes (`onRobotNote`, as the avatar's note cloud does; the engine then
+   builds that robot's note events, which it skips for a robot nobody listens to). The Top's two lights (the robot's
+   own, seeded at two non-adjacent inner vertices of the Top by `polygon.ts`) flash with them, **taking turns**: the
+   first note told of flashes the left light (the one with the smaller x), the next the right, and so on. Taking turns
+   gives each light every other note, so each light has twice the time between its notes (about 0.19 s for sixteenths
+   at 160 BPM), room for a full flash. A flash: at the note's `lead` (when it leaves the speakers) the light's level rises from
+   where it stands to 1 over `NOTE_LIGHT_RISE_SECONDS`, then eases back to `NOTE_LIGHT_FLOOR` over
+   `NOTE_LIGHT_FALL_SECONDS`. A note that lands mid-flash on its light rises from where that light's level stands,
+   never from the floor (no pop); a note told of before its light's last note lands takes over when it lands, not
+   when it is told of (notes are told of before they sound, and a busy part has several told of and not yet sounding).
+
+   **How it reaches the lights.** On the world body (`power` on) each light's circles sit in an inner group marked
+   with its side (`data-note-light`, `left` or `right`), and the hook writes the light's level as that group's own
+   opacity (amended 2026-12-28, Task 27h: it was a custom property on the root, which inherits, so every flash frame
+   restyled the whole body; Gate 2a's A/B measured it at about 12 % of the main thread at 160 BPM). The group has no
+   opacity of its own, so it reads 1 until written; the light's own group keeps its dial opacity (`lightOpacity`), and
+   the lights group keeps the power level. Group opacities multiply, so **the flash multiplies the lights' dial and
+   never sets it**: the dial still decides how bright a light is at its peak, the battery dim reaches it as before, and
+   a robot powered down stays dark whatever it plays. Cards and the avatar draw no inner group: their lights are as
+   they were. On the world body each note-light group is a compositor layer of its own (amended 2026-12-28, Task 27i:
+   `.gem__note-light { will-change: opacity }` in `OceanScene.css`), so a flash is a compositor opacity: it does not
+   re-raster the robot's mover layer, and the blurred glow in it, on every frame. The markup is the rule's scope: only
+   the world body draws the group. Unscoped (Task 27k), it also reaches a layer switch's dissolve copy, whose `<use>`
+   clones the group into a shadow tree. The rule needs the group the hook writes; a change to the lights' markup keeps
+   both.
+   The motion is one GSAP timeline a robot, `note-lights-${robotId}` in `timelineMap`'s `'world'` scope (it pauses with
+   the world on power-off); nothing reaches React or the store. On mount the hook writes the floor on both; with no
+   notes the lights rest there. Under reduced motion it writes 1 on both and does not listen. Unmount unsubscribes and
+   kills the timeline.
+
+   **The note's colour, and twice the size** (amended 2026-12-29, Crawford after Checkpoint C: "can we have the color
+   of the light match the note being played, and make the light twice as large"; ruled the colour wheel by fifths).
+   Each light takes the colour of the note it flashes for, from the note's pitch class (`noteLightColour`, the octave
+   stripped, a sharp and its flat the same): the twelve pitch classes are laid round the colour wheel in fifths, C at
+   hue 0, G at 30, D at 60, and on round (hue = (pitch class × 7 mod 12) × 30), at `NOTE_LIGHT_SATURATION` and
+   `NOTE_LIGHT_LIGHTNESS`. One key's notes sit together on one stretch of the wheel, so a song keeps a family of
+   colours. The colour changes when the note lands (its `lead`), with the flash's rise, never when it is told of: the
+   hook writes it as the light's inner group's `fill` style, which its two circles inherit (they carry no fill of
+   their own on the world body), and the group eases a change over the rise (the group's own `fill`
+   transition in `RobotGem.tsx`, `NOTE_LIGHT_RISE_SECONDS` long), so a colour never pops. At rest a light keeps its last note's
+   colour; before its first note, and under reduced motion (nothing listens), it wears the palette's light colour as
+   before (the group's `fill` attribute). A note whose pitch cannot be read leaves the colour as it stands. On the world
+   body the two lights are drawn `NOTE_LIGHT_SCALE` (2) times the size of the lights on cards and the avatar, halo and
+   core both; those keep their size and colour.
+
+   **Four lights, in ping-pong** (amended 2026-12-29, Crawford at Gate 3: "let's increase the number of lights on the
+   robots to four"; ruled ping-pong for the order and the 2× size kept, to be tuned at the look). The Top is seeded
+   with `NOTE_LIGHT_COUNT` (4) lights, where it had two: four inner vertices of the Top, no two of them neighbours
+   round the outline, each pulled `LIGHT_PULL` toward the vertex mean as before (`genLights` in `polygon.ts` lists
+   every such set of four and draws one, so a Top of 8 to 12 vertices always has one; the Top is the last part drawn,
+   so no other part's draw moves, though a Top whose four lights do not fit is drawn again, and `gem.fixture.json` is
+   re-pinned). It is one geometry, so cards and the avatar draw four lights too, at their plain size, unflashing. On the
+   world body the four are numbered from the left (`data-note-light` `0` to `3`, by x, the smaller y first on a tie,
+   then the order in the list), where they were `left` and `right`, and the notes go to them in **ping-pong**: 0, 1, 2,
+   3, 2, 1, 0, 1, and on, one light a note, the turn running across the Top and back with no jump. A middle light has
+   two notes in every six and an end light one; the nearest two notes on one light are two notes apart, as with two
+   lights taking turns, so sixteenths at 160 BPM still leave about 0.19 s between a light's notes, room for a full
+   flash. Everything else in this step holds for each of the four: the flash, the takeover from where a light stands,
+   the colour by fifths, the size, its own group and compositor layer (four a robot now, where there were two; the
+   look's `perf:trace` checks the cost), the floor on mount, 1 under reduced motion.
+
+**Boundaries.** The glow's colour and shape are identity (its company's colour or its own, its seeded contour): no
+audio or composition setting reaches them, and no note does (step 4: the glow is steady). The note lights' flash
+follows the robot's own notes only, through the engine's note events, so audio flows to the picture and never back;
+no setting (volume, envelope, a dial) reaches the flash, and the flash never changes the lights' dial, the body's
+geometry or its colour; the lights' own colour is the note's (step 4, amended 2026-12-29), and no setting reaches it. The flicker is GSAP, in the power handle's timeline, and the flash is GSAP, in its own;
+neither calls the engine, schedules a note or reads the transport (Strict Separation). Nothing reaches React or the
+store per frame. The selection glow (`--halo` on `Robot.tsx`) is a different thing and stays. The halo waves (Task 30)
+go as planned; the glow is not drawn by them.
+
+**CLAUDE.md.** The Visual Mapping guardrail names the glow and the note lights, with §1.12's power-down wording, at the
+docs task. Proposed, added after the power-down sentence (amended 2026-12-27 for the note lights, step 4): "The glow
+is a soft, steady light round the world body's contour, in its company's colour or its own identity colour for a
+freelancer: identity, not audio. It goes out and comes on with the power-down and the power-up, flickering,
+re-colours by a tween, and never changes the body's geometry, colour or dials. The note lights are the fourth overlay:
+in the world, the Top's four lights flash with the robot's own notes, taking turns across the Top and back, each in
+its note's colour (the pitch classes round the colour wheel by fifths), fed only by the engine's note events, so audio
+flows to the picture and never back. A flash multiplies the lights' dial and never sets it, and rises, fades and
+changes colour without a pop." (Amended 2026-12-29 for the note's colour, and again for the four lights.) The guardrail's own sentence on the note cloud ("It never changes the body's geometry,
+colour or dials") stays as written for the cloud. Crawford approves the wording there.
+
+**First cuts, tuned at the glow's look:** `GLOW_BLUR` 3, `GLOW_SPREAD` 1.5 (canvas units), `GLOW_OPACITY` 0.8 (the blur of
+2026-12-27 replaced `GLOW_RADIUS_SHARE` and the strokes' layers, reach and layer opacity), `GLOW_RECOLOUR_SECONDS` 0.6,
+`GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12, `NOTE_LIGHT_FLOOR` 0.5,
+`NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15 (they replace Task 27c's `GLOW_PULSE_FLOOR`,
+`GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`). Amended 2026-12-29 (step 4's note colour, tuned at Gate 3):
+`NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70. Amended again 2026-12-29 (step 4's
+four lights): `NOTE_LIGHT_COUNT` 4.
+
+**The look** (stop, Crawford's eye). In a dense world on desktop at about 40 and 160 BPM: is the glow little, steady
+and in the company's colour; does the flicker read as a light catching and dying, not a strobe; do the body's
+power-down and the glow's flicker sit together; does a selected company's halo over the glow read as too much; does a
+robot moved to another company re-colour without a pop; do the note lights show every note at both tempos, the two
+taking turns, without reading as a strobe, and do the lights at rest look right at the floor. The ten constants are
+tuned here. Claude runs `npm run perf:trace` on a dense world with the glow and without it, and with the note lights
+and without them, with busy parts playing (every world robot now listens, so the engine builds note events for the
+whole fleet), and reports the raster times beside the look.
+
+### 1.16 Somewhere to go: the stop-off (amended 2026-12-28)
+
+> **Amended 2026-12-29 (Checkpoint C's review, Task 33a):** the stop-off is drawn near the robot's site, within
+> `SLIDE_OUT_STOP_REACH` of its park, in place of anywhere in the world (step 2). Measured over the grid, the spot
+> anywhere had a robot coming back swim about 9.5 s (median; longest 28 to 39 s) before its first job, where it worked
+> within about half a second, its site held all the way. Crawford's ruling: "near the job".
+
+**Why.** Ahead of Gate 2a's look Crawford saw robots coming back from the sides gather in a column along the edge of
+the screen before they found a place to go, since an edge's `short` is just inside the edge at the robot's own height
+and §1.14's reach, capped at a swim over the bar, moves it little. His ruling: each picks a seeded spot on screen and
+heads there first, so there is no column; and "that should happen with buildings as well, don't just sit right where
+you came from, go somewhere."
+
+**What a viewer meets.** A robot coming back slides out from behind its cover or past the edge toward a spot of its
+own near its first job, swims on to that spot, and only then goes to work. A group coming back on one bar line fans
+out around the buildings it works at in place of lining up along an edge or a building.
+
+1. **The draw** (`stageCues.ts`). The cue that sends an `'offstage'` Undocking robot its slide out also draws two
+   fractions, `x` then `y`, each in [0, 1), from `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`, a key of its
+   own, so §1.14's `wait` and `reach` do not move. They join the spread: `spread = { wait, reach, to: { x, y } }`.
+   The loop draws nothing. The missed cue, a robot called back mid-leave and adopt have no `to` and no stop-off.
+2. **The spot** (`siteAndSpot.ts`'s `stopOff(robot, site, sites, to)`, pure, shared by the loop and the sim). A centre
+   in the site's row, near the site's park (its centre, `site.park`): `x` from `park.x − SLIDE_OUT_STOP_REACH` to
+   `park.x + SLIDE_OUT_STOP_REACH`, kept between `SLIDE_OUT_STOP_MARGIN` and `WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN`;
+   `y` from `park.y − SLIDE_OUT_STOP_REACH` to `park.y + SLIDE_OUT_STOP_REACH`, kept at least
+   `SLIDE_OUT_STOP_MARGIN` from the top and no lower than the lowest park among the world's sites in that row (the
+   robot's own site's park among them), so the spot is never lower than where work happens. `to.x` and `to.y` are how
+   far along each range. Returned as a robot position (`positionForCentre`). It is not checked against cover: a robot
+   may pass behind a building on its way, as a swim does. *(Amended 2026-12-29: it was the whole world between the
+   margins.)*
+3. **The slide** (`workLoop.ts`'s `slideOut`). The slide's line runs toward the stop-off in place of the site's park:
+   `rest = slideRest(spot, stopOff, reach, run)` (§1.14 step 3, its cap unchanged). With no `to`, the park, as before.
+4. **On from the slide** (`setOff`). Active at the slide's end, or at the `'active'` seam after it, the robot swims
+   from `rest` to the stop-off, `'transit'`, in the site's row (no row switch: the stop-off is in the site's row), its
+   job held all the way if it came out to a ready site; at the stop-off it goes on as from `rest` before: to its held
+   site (`transit`), or headed for the nearest park (`toPark`). No stop and no bob at the stop-off. It is kept in the
+   loop's run state beside `headedFor`, taken as the swim to it starts (its arrival carries the site on), and dropped
+   by `standStill` (going home), by adopt and by stop.
+5. **The sim** (`lifecycleSim.ts`) does the same, so its numbers (late jobs, stints) count the swim to the stop-off.
+
+**Constants** (tuned at the gate): `SLIDE_OUT_STOP_MARGIN` 100 (scene units); `SLIDE_OUT_STOP_REACH` 300 (scene units,
+added 2026-12-29: a swim of at most about 3.5 s from the stop-off back to its park at `SWIM_SPEED`; tuned at Gate 3).
+
+**Boundaries.** The slide's timing, wait, power-up and silence are §1.14's, unchanged; only its line's far end and the
+leg after it change. The stop-off's swim is an ordinary `swim-${robotId}` leg in the `'world'` scope.
+
+**The gate** (adds to §1.14's, at Gate 2a's look). A group coming back from one side does not form a column at the
+edge, and one coming out of buildings does not sit beside them; each robot heads somewhere of its own and then to work.
+
+### 1.17 A way out of its own: the leave's band spot (amended 2026-12-28)
+
+**Why.** Ahead of Gate 2a's look Crawford saw robots leaving by the edge gather in a column at the side of the screen,
+since the edge's `hidden` is just past the nearer side at the robot's own height, so a group leaving from one part of
+the world makes for one strip of the edge. His ruling: a robot leaving by the edge first swims to a seeded spot in the
+outer 200 units of the world, then leaves by the edge nearest that spot. His answers the same day: the edge's leaves
+only (a robot hiding behind a building still does); it may leave by the left, right or top edge, never the bottom; the
+band is 200 scene units, the same on every screen ("if the outer 200px means the entire world such as on phones so be
+it").
+
+**What a viewer meets.** A robot going home powers down as before. When the nearer edge beats the nearest building, it
+swims, dark, to a spot of its own near the left, right or top of the world, anywhere along the band, and from there out
+past the edge nearest that spot. A group leaving by the edge spreads out over the band and leaves by different places,
+some up and out of the water, in place of lining up along one side.
+
+1. **The draw** (`stageCues.ts`). The cue that sends a Docked robot home also draws two fractions, `along` then `depth`,
+   each in [0, 1), from `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`, a key of its own, so the pause and the
+   other way do not move. It passes them as `goHome(robotId, seconds, pause, otherWay, to)`, `to = { along, depth }`.
+   The loop draws nothing. Adopt's going home at once (§1.13 step 9) has no `to`, and leaves by the edge as before.
+2. **The spot** (`siteAndSpot.ts`'s `bandSpot(robot, row, sites, to)`, pure, shared by the loop and the sim). The band
+   is three strips `LEAVE_BAND` deep: the left (`x` from 0 to `LEAVE_BAND`), the top (`y` from 0 to `LEAVE_BAND`,
+   between the two side strips) and the right. The side strips run from the top down to `bottom`, the lowest park
+   among the world's sites in the robot's row, as the stop-off's do (§1.16 step 2), so the spot is never lower than
+   where work happens; there is no bottom strip. `along` walks the band's length, `2 × bottom + WORLD_WIDTH − 2 ×
+   LEAVE_BAND`, up the left strip from `bottom`, across the top, and down the right; `depth` is how far in from that
+   strip's edge, `depth × LEAVE_BAND`. The point is the robot's centre, returned as a robot position
+   (`positionForCentre`). It is not checked against cover, as no swim is. On a phone the band covers what the screen
+   shows of the world, or all of it; so be it.
+3. **The way out** (`cover.ts`'s `nearestExit(box, from)`, pure). The nearest of the left, right and top edges from
+   `from`: the left and right as `nearestEdge`'s `hidden` (the box wholly past the side at `from`'s height), the top
+   the box wholly above `y = 0` at `from`'s `x`; the run to each is the straight distance from `from`. Ties go left,
+   then right, then top. `.ocean-scene` clips the stage at its own box, so a robot past the top is gone as one past a
+   side is. `findHideSpot` is unchanged: its edge is still the nearer side, and it is that edge's run that cover is
+   weighed against (§1.3).
+4. **The swim off** (`workLoop.ts`'s `swimOff`). The search is as before. When it gives cover, as before. When it gives
+   the edge and the robot's going home has a `to`, the robot swims from where it is to its band spot, then on from it
+   to `nearestExit(box, spot)`, both `'leaving'`, in its own row (no row switch), with no stop and no bob at the spot;
+   at the second swim's end, `endHome` at that `hidden`. The edge is never held, as before. With no `to`, straight to
+   the edge's `hidden`, as before. A robot called back during either swim stops where it is (§1.13 step 6, unchanged).
+5. **The sim** (`lifecycleSim.ts`) does the same, so its numbers (seconds from silence to hidden, robots in view at the
+   next song) count both swims; its most-on-one-spot counts the way out's `hidden`.
+
+**Constant** (one name, tuned at the gate): `LEAVE_BAND` 200 (scene units).
+
+**Boundaries.** The leave's pause, power-down and silence are §1.13's, unchanged; only the edge's swim changes. Both
+swims are ordinary `swim-${robotId}` legs in the `'world'` scope. Cover's leaves, the other way and the slide out do not
+change.
+
+**The cost to watch.** The spot is anywhere along the band, so a robot near one side may cross the world to the other:
+about 1,700 units, some 14 seconds at `SWIM_SPEED` (120), where the edge's leave was a few seconds. The sim's
+seconds from silence to hidden and its robots still in view at the next song (Gate 2's numbers) grow; the task that
+builds the sim re-runs `npm run sketch:out-of-sight` and reports them beside Gate 2's.
+
+**The gate** (adds to §1.16's, at Gate 2a's look). A group leaving by the edge does not form a column at the side; each
+swims to a spot of its own along the band and leaves by the edge nearest it, some by the top. `LEAVE_BAND` is tuned
+here.
+
 ---
 
 ## 2. Target File Structure
@@ -629,7 +889,10 @@ src/animation/
 └── stationRipple.ts              # DELETED
 src/components/
 ├── stations/                     # DELETED
-├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; comments
+├── robot/RobotBody.tsx, robot/Robot.tsx, robot/gem/RobotGem.tsx   # the halo goes; the glow (§1.15); comments
+├── robot/gem/usePowerMotion.ts   # §1.13 step 4; the glow's flicker (§1.15 step 3)
+├── robot/gem/useNoteLights.ts    # NEW (§1.15 step 4): the Top's four lights flash with the robot's notes, in ping-pong
+│                                 #   (replaces Task 27c's useGlowPulse.ts, DELETED; the glow is steady)
 ├── robot/gem/haloWaves.ts, haloWavesMotion.ts, useHaloMotion.ts, haloRipple.ts   # DELETED
 └── panels/screen/worldView/OceanScene.tsx, OceanScene.css, sceneStack.ts      # the stations' layers and slot go
 src/board/boardWorld.ts           # the fade's renames only
@@ -920,3 +1183,144 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
 - **Q4. Undocking with nowhere to go.** A robot whose first site is not ready at its cue emerges toward the nearest
   site's park and decides there (§1.6). Recommended as written; the alternative, emerging next to where it hid, would
   send it back across the world in view.
+
+---
+
+## 8. As built
+
+Written 2026-12-29 (Task 38), at `b8df9429`. Built in three slices, one commit a task: cover (PR #719), the moves (PR
+#720), and what goes, the words, the sim and the docs (`feature/robots-out-of-sight-cleanup`, not yet merged). Every
+run, mutant and review is in [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); this section is the summary. The system docs
+describe the code as built: [ROBOT_LIFECYCLE.md](../ROBOT_LIFECYCLE.md#out-of-sight-roadmap-107),
+[ANIMATION_SYSTEM.md](../ANIMATION_SYSTEM.md#out-of-sight-and-back), [BUILDING_DESIGN.md](../BUILDING_DESIGN.md),
+[ROBOT_DESIGN.md](../ROBOT_DESIGN.md) and [AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md).
+
+### 8.1 What the gates answered
+
+- **Checkpoint B** (2026-12-26). Watching a large company leave at once, Crawford found the slide on the last bar "too
+  unnatural". The leave was ruled again as §1.13, and spread out by §1.14.
+- **Gate 1, a first look** (2026-12-27, at `d64962af`): "I'm happy with everything I'm seeing so far". Nothing moved.
+  Whether a company leaving together fades or plays out left this work for the Mix stage of
+  [plan.md](../todo/plan.md) ("a better place to work on company unison fades than here"); until then it is §1.13's
+  seeded coin per bar line. The Mix stage's own line for it is on `docs/mix-unison-fades`, not yet merged.
+- **Gate 2, the numbers** (2026-12-27, at `f9695f50`): "I'll accept it." Nothing moved. He then asked for the glow
+  (§1.15).
+- **Gate 2a, the glow's look** (2026-12-28, at `cca8f112`): "ok i'm giving my visual approval for the current gate."
+  Ahead of it he had the glow made larger and darker, its pulse replaced by the note lights (§1.15 step 4), and the
+  stop-off and the band spot added (§1.16, §1.17).
+- **Checkpoint C** (2026-12-29): the stop-off drawn "near the job", not anywhere in the world (§1.16, Task 33d).
+- **Gate 3, his eye** (2026-12-29, at `31a1a58f`): "Gate 3 passed, I'm happy with the look." Two changes were asked for
+  and built before the pass: the desk avatar's note cloud in its notes' colours (Task 33f) and four note lights in
+  ping-pong (Task 33g). `EDGE_PREFERENCE` stays 0.5. The record does not say which worlds, tempos or screens he watched
+  (§5.4 asks for three kinds of world, about 40 and 160 BPM, desktop and a portrait phone).
+
+### 8.2 The constants as shipped
+
+All in `src/constants/index.ts`.
+
+| What | Constants |
+|---|---|
+| Cover (§1.3) | `COVER_CELL` 4, `COVER_STEP` 8, **`EDGE_PREFERENCE` 0.5** |
+| The exit's fade (§1.13) | `EXIT_FADE_ODDS` 0.5, `EXIT_FADE_MIN_STEPS` 8, `EXIT_FADE_RECOVER_SECONDS` 0.5 |
+| Going home and power (§1.13) | `GO_HOME_PAUSE_MAX_SECONDS` 2, `POWER_DOWN_SECONDS` 1, `POWER_UP_SECONDS` 1 |
+| The spread (§1.14) | `SLIDE_OUT_WAIT_SHARE` 0.5, `SLIDE_OUT_REACH_MAX` 0.6, `LEAVE_OTHER_WAY_ODDS` 0.3, `LEAVE_OTHER_WAY_REACH` 2 |
+| The stop-off and the band (§1.16, §1.17) | `SLIDE_OUT_STOP_MARGIN` 100, `SLIDE_OUT_STOP_REACH` 300, `LEAVE_BAND` 200 |
+| The glow (§1.15) | `GLOW_BLUR` 4.5, `GLOW_SPREAD` 2.5, `GLOW_OPACITY` 0.64, `GLOW_RECOLOUR_SECONDS` 0.6, `GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12 |
+| The note lights (§1.15 step 4) | `NOTE_LIGHT_COUNT` 4, `NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_FLOOR` 0.5, `NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70 |
+
+Only three moved from the first cuts written above: the glow's blur (3), spread (1.5) and opacity (0.8), tuned by his
+eye ahead of Gate 2a. Blur 4.5 with spread 2.5 is the most the gem canvas's sides hold without clipping.
+
+### 8.3 The sim beside the baseline
+
+`npm run sketch:out-of-sight`: 121 placed worlds, ten minutes each. The baseline is `main` with the stations (Task 1).
+The shipped rows are Task 33d's, re-run unchanged at Checkpoint C.
+
+| BPM | Baseline: exits, late, wait at the door (median, p90, longest) | Shipped: leaves, silence to hidden (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|---|
+| 20 | 548, 0, 16.8 / 21.1 / 23.2 s | 694, 8.8 / 15.5 / 26.9 s | 0 | 16 | 0 | 14.7 % | 1 |
+| 110 | 2250, 0, 17.7 / 21.2 / 23.5 s | 2380, 7.7 / 13.7 / 26.1 s | 1035 | 927 | 0 | 12.4 % | 1 |
+| 200 | 1965, 0, 18.8 / 21.4 / 23.5 s | 2183, 6.5 / 12.4 / 23.9 s | 777 | 676 | 0 | 12.2 % | 1 |
+
+The two sets of seconds count different things: a robot's wait at the station's door before its exit, and a silent
+robot's time in view after its music. Late robots are zero by construction (§1.13), so §7.2 Q3's bar no longer
+measures anything. The robots in view at the next song are ones that song does not need, silent and on their way out.
+Gate 2 read the rows before the stop-off and the band spot (medians 8.3, 7.4 and 6.1 s; longest 21.3, 18.3 and 17.3 s);
+the band spot is what lengthened the longest.
+
+### 8.4 Where the build departs from this spec
+
+Changes Crawford ruled are written into §1 where they apply, each with its date: leaving after the music (§1.13, Tasks
+24g to 24n), the spread (§1.14, Tasks 24o to 24r), the glow and the note lights (§1.15, Tasks 27a to 27k, 33e and 33g),
+the stop-off (§1.16, Tasks 27l to 27n and 33d) and the band spot (§1.17, Tasks 27o to 27q). The deadline that §1.4 and
+§1.5 describe was built (Tasks 12 to 17d) and deleted (Task 24n). What follows is not in §1.
+
+**Where the code lives** (§2)
+- `src/systems/siteAndSpot.ts` (new) holds the site choice, the spot search and the points a robot swims by
+  (`slideRest`, Task 24p; `stopOff`, Task 27l; `bandSpot`, Task 27o), shared by the loop and the sim (Task 25). It was
+  split out of `workLoop.ts` as `recallDecision.ts` (Task 24a) and renamed when the deadline went (Task 24n).
+- The seeded draws of the leave, the slide out and the exit's fade are all in `stageCues.ts`: `goHomePause`,
+  `leavesOtherWay`, `leaveTo`, `slideOutSpread` and the exit's roll (Tasks 24j, 24o, 24r, 27l, 27o). The first sites'
+  draw is spawn's, the site choice's is the loop's and the flicker's is `usePowerMotion.ts`'s.
+- `workSites.ts` holds `eligibleWorkSites`, `parkOf` and the robot rows, shared with spawn (Tasks 22, 24d).
+- `rowCovers` builds both rows' masks at once (Task 7b).
+
+**Leaving and coming back**
+- A robot landing Docked keeps its `dockingHoldUntilMeasure` until its Undocking turn; it used to be cleared. The cue
+  needs the bar line to time the leave and key its draws (Task 24j1). §3 said the docking machine was untouched.
+- The exit is rolled once, on the first tick that sees the last bar. A Solo lifted later in that bar starts no fade
+  (Task 24j).
+- The stage cues cancel a recorded fade for any soloed robot, whatever its docking. Before, a robot soloed at home after
+  an exit that faded played on a bus held at 0. `cancelExitFade` writes no ramp to a target of 0 (`96f3e8d8`,
+  outside the plan).
+- An Undocking robot adopted dark powers up at once, not timed to end on its entrance (Task 24m).
+- A lone spawn's Active robot starts `'waiting'`; only a whole roster is placed at first sites (Task 22).
+- A row with no work site takes `LEAVE_BAND` as the bottom of its band (Task 27o).
+
+**The glow and the note lights**
+- A power-down flickers the glow at the level it stands at, so a robot already dark is not lit up to flicker (Task
+  27b).
+- To let the facets darken without a render, a world body draws a flat underlay in the face colour under each bevelled
+  part (Task 24h).
+- The desk avatar's note cloud wears each note's colour, by the lights' wheel; `noteColor` and its complement
+  constants are deleted (Task 33f). §1.15 gives note colours to the lights alone.
+
+**What went besides §1.9's list:** `gemMidLitFace`, whose one caller was a station (found in Task 32,
+`b265387b`).
+
+**CLAUDE.md** differs from §1.12's and §1.15's proposals in three places, by his approval: a robot powers down *to* the
+battery dim's deepest look and up *from* it; it is "powered up by the entrance"; and the note cloud is named before the
+note lights. The ROBOT_DESIGN line also names the glow and the note lights (Task 37).
+
+**Tests.** `svgElementSolid.test.tsx`, not `.ts`, and it tests points, not cells (Task 3). §5.1's leaving cases went
+with §1.4; §1.13 to §1.17 have their own.
+
+### 8.5 §5.5, line by line
+
+- [x] **§5.1 green.** The thirteen test files for §5.1 and `siteAndSpot.ts`, run at `b8df9429`: 1,794 passed, 1
+  skipped (the report behind `LIFECYCLE_SIM_REPORT`).
+- [ ] **§5.2 clean.** Type check and lint are clean with this task. The full suite and the build were last clean at
+  Checkpoint C (`3aac32f6`: 407 files, 17,786 passed, 1 skipped, and the known `onTaskUpdate` worker timeout, backlog
+  66). Both are run again at the plan's last checkpoint, since code has changed since.
+- [x] **§5.3 run and recorded.** The sim: §8.3. In the browser: Crawford's look with `?debug`, all five points passed
+  (Checkpoint B2, 2026-12-27, at `00a660a0`), before the stations were deleted and before §1.15 to §1.17.
+- [x] **§5.4 passed, its answers recorded.** §8.1.
+- [x] **The docs of §1.12 updated, with his approved CLAUDE.md wording.** Tasks 34 to 37.
+- [ ] **Roadmap 107 archived with its plan.md line.** After the merge, at his word. Both are marked built.
+
+### 8.6 Found and left as it is
+
+- **Looks with no answer of their own on record,** each waiting on him or taken as covered by Gate 3: a dense world
+  without its stations (Task 28), the avatar, a card and a selected robot at rest (Task 30), and the words on a robot's
+  screen and a roster tile (Task 33).
+- **Not measured:** a trace of a whole group's entrance (the searches alone are timed: worst 69 ms at 4× CPU
+  throttle, Task 24b), and the underlays' cost on their own (Task 24h). Every trace was headless desktop Chrome, none
+  on a phone.
+- **The costs that were measured** at 160 BPM, in a 10 s trace: the glow took about 0.7 s of GPU raster (Gate 2a,
+  before Task 27i stopped the flashes redrawing it, so it may cost less now). The first two note lights' style recalc
+  fell from 1.42 to 0.42 s (Task 27h) and the GPU's share from 3.39 to about 2.9 s (Task 27i). The third and fourth
+  lights take about 0.14 s of the main thread (Gate 3).
+- **Note lights often overlap.** At twice the size, 67 % of bodies have at least two note lights whose halos overlap
+  (64 to 79 % by body width), and in 5 % two bright cores do; the closest pair found is 2.3 canvas units apart, which
+  reads as one light (60,000 seeded bodies, measured at the last checkpoint's review, 2026-12-29). He passed the look
+  with it. A least distance in `genLights`, or a smaller `NOTE_LIGHT_SCALE`, would part them.

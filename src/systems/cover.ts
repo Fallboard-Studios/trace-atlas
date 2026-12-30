@@ -178,7 +178,7 @@ let nothingSolid: RowCover | undefined;
 
 /**
  * A locale's mask for one robot row, from its placed actors and its ground. Both rows are built on the first ask for
- * either and cached per placed `actors` array (as `getStations` caches): a re-placed world builds anew. An unknown
+ * either and cached per placed `actors` array: a re-placed world builds anew. An unknown
  * locale has nothing solid in it.
  */
 export function getRowCover(localeId: string, row: CoverRow): RowCover {
@@ -372,6 +372,23 @@ function nearestEdge(box: Box, from: Vec2): { spot: HideSpot; distance: number }
   const shortRun = Math.abs(edge.short - edge.hidden);
   const short = shortRun < distance ? { x: edge.short, y: from.y } : { ...from };
   return { spot: { kind: 'edge', hidden: { x: edge.hidden, y: from.y }, short }, distance };
+}
+
+/**
+ * The way out from a leave's band spot (spec §1.17 step 3): the `hidden` of the nearest of the left, right and top
+ * edges from `from`, never the bottom. The left and right as nearestEdge's (the box wholly past the side at `from`'s
+ * height), the top the box wholly above y = 0 at `from`'s x; the run to each is the straight distance from `from`. Ties
+ * go left, then right, then top. Pure.
+ */
+export function nearestExit(box: Box, from: Vec2): Vec2 {
+  const ways = [
+    { hidden: { x: -box.x1, y: from.y }, run: Math.abs(from.x + box.x1) },
+    { hidden: { x: WORLD_WIDTH - box.x0, y: from.y }, run: Math.abs(WORLD_WIDTH - box.x0 - from.x) },
+    { hidden: { x: from.x, y: -box.y1 }, run: Math.abs(from.y + box.y1) },
+  ];
+  let best = ways[0];
+  for (const way of ways) if (way.run < best.run) best = way;
+  return best.hidden;
 }
 
 /**

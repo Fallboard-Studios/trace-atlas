@@ -1,7 +1,7 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 
 import type { Robot } from '../../types/Robot';
 import {
@@ -14,19 +14,17 @@ import {
 } from './robotVisualHelpers';
 import { useUIStore } from '../../stores/uiStore';
 import { useLocaleStore } from '../../stores/localeStore';
-import { registerArcDecorator, deleteArcDecorator } from '../../animation/robotMotionRegistry';
 import { useActiveLocaleId } from '../../utils/localeHelpers';
-import { RobotGem, type RobotGemOrbiters, type RobotGemHalo } from './gem/RobotGem';
+import { RobotGem, type RobotGemOrbiters, type RobotGemGlow } from './gem/RobotGem';
 import { useOrbiterMotion } from './gem/useOrbiterMotion';
-import { useHaloMotion } from './gem/useHaloMotion';
 import { usePowerMotion } from './gem/usePowerMotion';
+import { useNoteLights } from './gem/useNoteLights';
 import { getRobotGem } from './gem/polygon';
 import { gemPalette } from './gem/gemPalette';
 import { batteryFacetContrast } from './gem/gemShading';
 import { orbiterDials } from './gem/orbiterDials';
 import { orbiterPlan } from './gem/orbiterMotion';
 import { useNoteCloud } from './notes/useNoteCloud';
-import { noteColor } from './notes/noteRows';
 
 // ========================================
 // TYPES
@@ -67,14 +65,9 @@ const FALLBACK_IDENTITY = '#78cce2';
  * intensity, each Mid's lit level, and scale — computed in the memo below, which nothing
  * non-audio may enter (backlog item 22: the once/sec daylight tick must not recompute it).
  *
- * Phase 41 (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.5) adds the halo. Every boundary line is one fixed width
- * (gemLines.ts, backlog 85), so there is no line memo and nothing flickers on an edit. The halo's only input is its colour — the company colour
- * (the one non-audio visual input, read with a narrow selector so a company rename never re-renders
- * the body), else the identity colour — and nothing audio sizes it. `useHaloMotion`'s `decorateArc`
- * is registered (world only) for the work loop's station exit/entry arcs (Phase 43), its only
- * caller (the density-driven orbiter attach/detach hop stopped decorating on 2026-10-06), so the
- * halo's waves show only as a robot exits or enters a station. On cards (no `motion`) the orbiter hook
- * is disabled — `enabled: false` returns before touching GSAP — and the halo never renders at all.
+ * Every boundary line is one fixed width (gemLines.ts, backlog 85), so there is no line memo and nothing flickers on
+ * an edit. The halo waves Phase 41 added for the station arcs went with the stations (roadmap 107 Task 30). On cards
+ * (no `motion`) the orbiter hook is disabled — `enabled: false` returns before touching GSAP.
  */
 export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignoreScale, motion }: RobotBodyProps) {
   // Day/night from the active locale's local time (0..24, written once a second by
@@ -114,7 +107,7 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   // Seeded layout — a Map hit after the first render of this seed, outside both memos.
   const plan = orbiterPlan(robot.gemSeed);
 
-  // Company colour — the halo's one non-audio input (spec Assumption 2). The selector returns a
+  // Company colour — the one non-audio visual input, which the glow and the note cloud read. The selector returns a
   // single string, so only a colour change of *this* robot's company re-renders the body.
   const localeId = useActiveLocaleId();
   const companyColor = useLocaleStore((s) => s.locales[localeId]?.companies?.find((c) => c.id === robot.companyId)?.color);
@@ -131,34 +124,8 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
     motion: motion !== undefined,
   };
 
-  // The halo's waves wear the company colour, else the robot's identity colour; the gradient id is per
-  // rendered instance (the world and the avatar show one robot at once).
-  const halo: RobotGemHalo = {
-    color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY),
-    gradientId: `halo-${motion ?? 'card'}-${robot.id}`,
-  };
-
   const gemRef = useRef<SVGGElement>(null);
   const motionEnabled = motion !== undefined;
-
-  // 2026-10-06 (Crawford): the orbiter attach/detach hop below is density-driven (every hop today
-  // traces to rhythmicDensity via orbiterDials().count), and the halo's waves are reserved for the
-  // station exit/entry arcs instead — so its `decorateArc` is not wired into useOrbiterMotion.
-  // Phase 43 (spec §1.8): in the world context it is registered in robotMotionRegistry for the
-  // work loop, which calls it on those arcs.
-  const { decorateArc } = useHaloMotion({
-    root: gemRef,
-    robotId: robot.id,
-    context: motion ?? 'world',
-    dimOpacity,
-  });
-  // A layout effect: the parent Robot's mount (useGSAP, also layout) hands the robot to the work
-  // loop, which can play an exit arc at once and reads this decorator then (Phase 43 Task 23).
-  useLayoutEffect(() => {
-    if (motion !== 'world') return;
-    registerArcDecorator(robot.id, decorateArc);
-    return () => deleteArcDecorator(robot.id, decorateArc);
-  }, [motion, robot.id, decorateArc]);
 
   useOrbiterMotion({
     root: gemRef,
@@ -176,9 +143,18 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
   const powered = motion === 'world';
   usePowerMotion({ root: gemRef, robotId: robot.id, context: motion ?? 'world', dimOpacity, enabled: powered });
 
+  // The glow (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15), world only: a soft light around the fixed body's outline in its
+  // company's colour, else its identity colour. Identity, not audio; the battery dim reaches it as it does the lights.
+  const glow: RobotGemGlow | undefined = powered
+    ? { color: companyColor ?? (robot.identityColor || FALLBACK_IDENTITY), dim: dimOpacity, filterId: `glow-${robot.id}` }
+    : undefined;
+  // The note lights (§1.15 step 4), world only: the Top's four lights flash with the robot's own notes, in ping-pong,
+  // fed by note events. The glow stays steady.
+  useNoteLights({ root: gemRef, robotId: robot.id, enabled: powered });
+
   // The note cloud (docs/specs/ROBOT_NOTE_CLOUD.md §1.3–§1.8), on the desk avatar alone: never in the world (§8.4,
-  // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Its colour is the
-  // company's, else the identity hue's complement. It places every note at the peak strength (the hook's), and its
+  // Crawford 2026-11-13: it makes no sense there, by the lore or to the eye) and never on a card. Each bar takes its
+  // note's colour, as the note lights do (the hook's). It places every note at the peak strength (the hook's), and its
   // pixel is the fit its box wrote (`--note-fit-scale`), read from the inline style when a note arrives: no layout read.
   useNoteCloud({
     root: gemRef,
@@ -186,7 +162,6 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
     enabled: motion === 'avatar',
     gem,
     scale: ignoreScale ? 1 : audio.scale,
-    color: noteColor(robot.identityColor || FALLBACK_IDENTITY, companyColor),
     pxPerUnit: () => parseFloat(gemRef.current?.closest<HTMLElement>('[data-note-cloud]')?.style.getPropertyValue('--note-fit-scale') ?? ''),
   });
 
@@ -198,8 +173,8 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
       lightOpacity={lightOpacity}
       scale={ignoreScale ? 1 : audio.scale}
       orbiters={orbiters}
-      halo={halo}
       power={powered}
+      glow={glow}
     />
   );
 });

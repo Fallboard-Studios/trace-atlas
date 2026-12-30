@@ -78,7 +78,7 @@ export const DISTRICT_NAMES: DistrictName[] = [
  * clears the >= 8 bar with room to spare). This is a correction to the
  * spec's literal "one draw" text — see the plan-time note to fold into
  * docs/specs/WORLD_VIEW_DISTRICTS.md §1.1. The three-draw hash is now the
- * shared getUniformSeededVal (stations and coverage top-ups use it too).
+ * shared getUniformSeededVal (coverage top-ups use it too).
  */
 export function pickDistrict(noiseMap: NoiseFunction2D): DistrictName {
   const flattened = getUniformSeededVal(noiseMap, 'locale.district');

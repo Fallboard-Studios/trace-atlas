@@ -150,23 +150,24 @@ export function initializeLocale(localeId: string, { startSystems = true }: { st
 
 /**
  * The START half of bringing a locale online: the robot-lifecycle tick, the
- * work loop with its station fade tick, and the Audio Swells tick, each as an unconditional stop+start
+ * work loop with its stage cues tick, and the Audio Swells tick, each as an unconditional stop+start
  * pair so a repeat call (a second power-on, a retransmit) never double-starts
  * and BeatClock's post-killAll empty listener table is re-subscribed. Builds
  * nothing: the world and roster must already exist (the work loop reads the
- * world's sites and stations once at start). Called by initializeLocale when
+ * world's sites once at start). Called by initializeLocale when
  * its `startSystems` is true and by powerController.powerOnSequence() for a
  * world that was built while the tablet was off.
  */
 export function startLocaleSystems(localeId: string): void {
   stopRobotLifecycle();
   startRobotLifecycle(localeId);
-  // After the world and roster exist: the loop reads the world's sites and stations once at start,
+  // After the world and roster exist: the loop reads the world's sites once at start,
   // and adopts any robot already mounted (WorldView mounts before power-on now, so it always has).
   stopWorkLoop();
   startWorkLoop(localeId);
-  // The grid that sends a homebound robot into its station on the bar (backlog 84): with the loop, whose
-  // enterOnBar it calls, and never from inside it (the loop must not reach the engine).
+  // The stage cues, the grid that sends a robot home and cues its slide out on the bar (backlog 84, roadmap 107):
+  // with the loop, whose goHome and emergeOnBar it calls, and never from inside it (the loop must not reach the
+  // engine).
   stopStageCues();
   startStageCues(localeId);
   stopAudioSwells();
@@ -176,7 +177,7 @@ export function startLocaleSystems(localeId: string): void {
 
 /**
  * The STOP half, for a paused world that a world change replaces (docs/specs/OFF_SCREEN.md §1.2,
- * docs/tasks/OFF_SCREEN_REVIEW_FOLLOWUPS.md R1): the lifecycle tick, the work loop, its station fade tick and the swells stop, killAll
+ * docs/tasks/OFF_SCREEN_REVIEW_FOLLOWUPS.md R1): the lifecycle tick, the work loop, its stage cues tick and the swells stop, killAll
  * rewinds the transport and resets the BeatClock, and the paused span ends. Runs before the old locale is removed,
  * while it still exists, as main's power-off shutdown() did; the new world then builds held and initializeLocale
  * leaves it cold. The lifecycle stops before killAll because killAll's resetBeatClock silently drops every measure

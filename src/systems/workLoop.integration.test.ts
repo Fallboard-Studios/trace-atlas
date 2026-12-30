@@ -19,13 +19,11 @@ import { startStageCues, stopStageCues } from './stageCues';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
 import { recallLeadBars, tickRobotLifecycle } from './robotSystems';
 import { placeDistrict } from './districts';
-import { getStations } from './stations';
 import { getTimeline, killAllTimelines } from '../animation/timelineMap';
-import { registerArcDecorator, registerOrbiterWork, clearRobotMotionRegistry } from '../animation/robotMotionRegistry';
+import { registerOrbiterWork, clearRobotMotionRegistry } from '../animation/robotMotionRegistry';
 import { positionForCentre } from '../animation/jobMoves/sceneToOrbiterLocal';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import { getRobotGem } from '../components/robot/gem/polygon';
-import { chargingColorsKey } from '../components/stations/stationOccupancy';
 import { setRef, clearRefs } from '../utils/refs';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -44,9 +42,9 @@ import type { Vec2 } from '../types/Vec2';
 // Real tween values and callbacks; the global timeline is stepped by hand.
 vi.unmock('gsap');
 
-// The station fade system's grid (backlog 84 Task 12): the real system sends a robot holding at its port into its
-// station. Its '16n' repeat is captured so step() runs it at every sixteenth the simulated Transport crosses; the
-// position and the tick length are read off that Transport.
+// The stage cues' grid (backlog 84 Task 12, roadmap 107): the real tick rolls each exit, sends a Docked robot home
+// and cues a slide out. Its '16n' repeat is captured so step() runs it at every sixteenth the simulated Transport
+// crosses; the position and the tick length are read off that Transport.
 const grid = vi.hoisted(() => ({ onTick: null as ((time: number) => void) | null, seconds: 1 }));
 vi.mock('../engine/beatClock', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../engine/beatClock')>();
@@ -126,7 +124,6 @@ interface Event {
 /** What a 'offstage' landing looked like at the moment it was written. */
 interface ChargingSeen {
   hidden: boolean;
-  lit: string;
 }
 
 const get = (id: string) => useLocaleStore.getState().getRobotById(LOCALE, id)!;
@@ -142,22 +139,24 @@ interface SimulateOptions {
 }
 
 /**
- * The world with r1 (mounted, Active and in view at a station's port, so adopt sends it to a site: roadmap 107 Task 23)
- * and two body-less companions at the other port.
+ * The world with r1 (mounted, Active and in view where a station's port was, so adopt sends it to a site: roadmap 107 Task 23)
+ * and two body-less companions where the other port was.
  * Returns the stepping controls and r1's trace.
  */
 function simulate(bpm: number, { company = false, start, song, bodies }: SimulateOptions = {}) {
   useAudioStore.setState({ bpm });
   const locale = WORLD_LOCALE;
   useLocaleStore.setState({ locales: { [LOCALE]: { ...locale, id: LOCALE, name: LOCALE, actors: WORLD, robots: [] } } });
-  const [s0, s1] = getStations(LOCALE);
+  // Where the two stations' ports were in this world (roadmap 107 Task 29): r1 at the first, two companions at the other.
+  const s0 = { x: 1473, y: 359 };
+  const s1 = { x: 429, y: 550 };
   // With `company` (roadmap 94 Task 25), r1 to r3 are one company and a freelancer, r4, stays out beside them.
   const co = company ? { companyId: 'co' } : {};
   const robots = [
-    robot('r1', s0.port, { activity: 'emerging', stationId: s0.id, ...co }),
-    robot('r2', s1.port, { activity: 'emerging', stationId: s1.id, compositionSeed: 0.25, ...co }),
-    robot('r3', s1.port, { activity: 'emerging', stationId: s1.id, compositionSeed: 0.75, ...co }),
-    ...(company ? [robot('r4', s0.port, { activity: 'emerging', stationId: s0.id, compositionSeed: 0.125 })] : []),
+    robot('r1', s0, { activity: 'emerging', ...co }),
+    robot('r2', s1, { activity: 'emerging', compositionSeed: 0.25, ...co }),
+    robot('r3', s1, { activity: 'emerging', compositionSeed: 0.75, ...co }),
+    ...(company ? [robot('r4', s0, { activity: 'emerging', compositionSeed: 0.125 })] : []),
   ].map((r) => ({ ...r, ...start?.(r.id) }));
   // Every robot cast by one long section (roadmap 97) unless the case lays its own: nobody is recalled until a case
   // takes r1 out of the cast.
@@ -183,8 +182,6 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
   row.setAttribute('class', 'robot__row');
   const locals = [0, 1].map(() => row.appendChild(document.createElementNS(SVG_NS, 'g')).appendChild(document.createElementNS(SVG_NS, 'g')));
   registerOrbiterWork('r1', { lock: () => locals, unlock: () => {} });
-  const decorate = vi.fn();
-  registerArcDecorator('r1', decorate);
 
   const trace: Event[] = [];
   const charging: ChargingSeen[] = [];
@@ -196,7 +193,6 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
     if (r.activity === 'offstage' && last?.activity !== 'offstage') {
       charging.push({
         hidden: el.style.visibility === 'hidden' && Number(gsap.getProperty(el, 'opacity')) === 0,
-        lit: chargingColorsKey(useLocaleStore.getState().getLocaleById(LOCALE)!.robots, r.stationId!),
       });
     }
   };
@@ -219,7 +215,7 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
     onRobotMounted(LOCALE, id);
   }
 
-  /** One GSAP frame; the Transport moves `rate` times as far, running the station fade grid at each sixteenth it
+  /** One GSAP frame; the Transport moves `rate` times as far, running the stage cues' grid at each sixteenth it
    *  crosses and the lifecycle tick first at each measure. */
   const step = (rate = 1) => {
     gsapT += DT;
@@ -253,7 +249,7 @@ function simulate(bpm: number, { company = false, start, song, bodies }: Simulat
   /** The Transport's sixteenth count so far. */
   const sixteenths = () => sixteenth;
 
-  return { el, row, trace, charging, decorate, runUntil, activity, measureSeconds, unsubscribe, castOut, castIn, sixteenths };
+  return { el, row, trace, charging, runUntil, activity, measureSeconds, unsubscribe, castOut, castIn, sixteenths };
 }
 
 /** `wanted` appears in order (not necessarily adjacent) among the trace's activities. */
@@ -342,13 +338,8 @@ afterEach(() => {
 // TESTS
 // ========================================
 describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () => {
-  it('the fixture world has at least two stations', () => {
-    sim = simulate(110);
-    expect(getStations(LOCALE).length).toBeGreaterThanOrEqual(2);
-  });
-
   it.each([20, 110, 200])(
-    'at %i BPM: works → recalled → finishes → docks → powers down → leaves → offstage (hidden, slot lit) → undocks → slides out → works',
+    'at %i BPM: works → recalled → finishes → docks → powers down → leaves → offstage (hidden) → undocks → slides out → works',
     (bpm) => {
       sim = simulate(bpm);
       expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
@@ -367,13 +358,10 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
       const firstReturn = sim.trace.find((e) => e.activity === 'powering-down')!;
       expect(firstReturn.docking).toBe('docked');
       expect(sim.trace.find((e) => e.activity === 'leaving')!.docking).not.toBe('active');
-      // Inside: hidden, its slot lit in its colour.
-      expect(sim.charging).toEqual([{ hidden: true, lit: COLOR }]);
+      // Out of sight: hidden.
+      expect(sim.charging).toEqual([{ hidden: true }]);
       // Every job ran its full length — a recall mid-job lets it finish.
       for (const w of workStretches(sim.trace)) expect(w.length).toBeGreaterThanOrEqual(jobDuration(bpm) - 2 * DT);
-      // No halo ripple anywhere in the cycle: adopt plays no arc (roadmap 107 Task 23), and neither the slide behind
-      // cover (Task 14) nor the slide out (Tasks 18 to 21) carries one.
-      expect(sim.decorate).not.toHaveBeenCalled();
       if (bpm >= 110) {
         // A measure is shorter than a job here, so the recall lands mid-job.
         const recall = sim.trace.slice(recalledFrom).find((e) => e.docking === 'recalled')!;
@@ -420,7 +408,7 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
     'at %i BPM: recalled together from out in the world, the three dock on one bar line, then each goes home on its own, one by one (roadmap 107 Task 24j)',
     (bpm) => {
       sim = simulate(bpm, { company: true });
-      // Until the three are spread over the world: all out of the station, in at least two different activities.
+      // Until the three are spread over the world: all out in view, in at least two different activities.
       expect(
         sim.runUntil(() => {
           const acts = MEMBERS.map((id) => get(id).activity);
@@ -490,7 +478,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
   const worldKey = () => worldKeyOf(WORLD_LOCALE.coordinates);
 
   /** Every activity change of every robot from now, stamped with the Transport's sixteenth; the measure each robot
-   *  first lands in each docking state; and every station fade the fade system hands the engine. */
+   *  first lands in each docking state; and every exit fade the stage cues hand the engine. */
   function watch(s: ReturnType<typeof simulate>) {
     const changes: Record<string, { activity?: RobotActivity; sixteenth: number }[]> = Object.fromEntries(ALL.map((id) => [id, []]));
     const last: Record<string, RobotActivity | undefined> = Object.fromEntries(ALL.map((id) => [id, get(id).activity]));
@@ -537,9 +525,9 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
   // in the chorus, so nobody goes in there. THE_SINGER Task 37: the freelancer r4 is the song's main singer, out of the
   // groups and laid beside them, so the form lays the verse with company robot r1 alone out, and r4 out on the verse's
   // first bar. The chorus is laid by hand with the company out; the robots the verse does not keep go in on the chorus's
-  // last bar line, and r4 comes out of its station on the verse's.
+  // last bar line, and r4 comes out on the verse's.
   it.each([60, 200])(
-    'at %i BPM, a boundary: the chorus robots the verse drops go in, and the singer comes out of its station, on one bar line',
+    'at %i BPM, a boundary: the chorus robots the verse drops go in, and the singer comes out, on one bar line',
     (bpm) => {
       let barLine = 0;
       sim = simulate(bpm, {
@@ -595,7 +583,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
 
   // HOW_BUSY Task 14: on the form's own sections, where a group behind now comes out.
   it.each([60, 200])(
-    'at %i BPM, a group behind plays on: the freelancer stays out behind the company, which comes out of its stations on the chorus bar line',
+    'at %i BPM, a group behind plays on: the freelancer stays out behind the company, which comes out on the chorus bar line',
     (bpm) => {
       let barLine = 0;
       sim = simulate(bpm, {
@@ -629,14 +617,14 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         seen.stop();
       }
 
-      // Nobody goes in: no fade, and the freelancer is out throughout, never recalled and never in its station.
+      // Nobody goes in: no fade, and the freelancer is out throughout, never recalled and never out of sight.
       expect(seen.fades).toEqual([]);
       expect(seen.changes.r4.map((c) => c.activity)).not.toContain('offstage');
       expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
       expect(get('r4').docking).toBe('active');
       // r1 and r2 land Active on the chorus's bar line; their slides out start on the Undocking bar's first sixteenth, the
       // bar before (roadmap 107 Tasks 18 to 20), not before. r3 is out from the intro on (THE_SINGER Task 37), so it never
-      // goes into its station: it plays on through the chorus.
+      // goes out of sight: it plays on through the chorus.
       for (const id of ['r1', 'r2']) {
         expect(seen.landedOn(id, 'active' as DockingState), id).toBe(barLine);
         expect(seen.firstAt(id, 'offstage', true), id).toBe((barLine - 1) * 16);
@@ -723,10 +711,10 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
   );
 
   // HOW_BUSY Task 30 (docs/specs/HOW_BUSY.md §1.5, §1.10, §1.11): a join and a leave partway, under the live tick, the
-  // work loop and the engine's station fade. One section laid by hand from measure 1 with the freelancer in front for
+  // work loop and the engine's exit fade. One section laid by hand from measure 1 with the freelancer in front for
   // all of it, and the company behind it from bar 3 to the lead and four bars on, fading in over two bars.
   it.each([60, 200])(
-    'at %i BPM, a join and a leave partway: the company comes out of its stations on the bar its fade begins, and goes in through a fade on its last bar, the freelancer out throughout',
+    'at %i BPM, a join and a leave partway: the company comes out on the bar its fade begins, and goes in through a fade on its last bar, the freelancer out throughout',
     (bpm) => {
       const JOIN = 3;
       const LAST = JOIN + recallLeadBars(bpm) + 4;
@@ -777,7 +765,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(f.time, f.id).toBeCloseTo(LAST * sim.measureSeconds, 9);
         expect(f.time + f.seconds, f.id).toBeCloseTo((LAST + 1) * sim.measureSeconds, 9);
       }
-      // The freelancer in front: never recalled, never in its station.
+      // The freelancer in front: never recalled, never out of sight.
       expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
       expect(seen.changes.r4.map((c) => c.activity)).not.toContain('offstage');
     },
@@ -785,7 +773,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
   );
 
   // THE_CATALOGUE Task 18 (docs/specs/THE_CATALOGUE.md §1.10, §1.11): a thinning ending under the live tick, the work
-  // loop and the engine's station fade. The tick reads the dev server's pin, `end:thin`, so the world opens on the
+  // loop and the engine's exit fade. The tick reads the dev server's pin, `end:thin`, so the world opens on the
   // opener's last chorus at measure 1, the company in front and the freelancer behind, both out for all of it; in the
   // ending chorus the freelancer leaves halfway and the company plays to the song's last bar.
   it.each([60, 200])(

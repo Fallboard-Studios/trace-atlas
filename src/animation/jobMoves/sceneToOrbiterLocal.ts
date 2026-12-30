@@ -26,7 +26,7 @@ export interface OrbiterFrame {
 // CENTRE VS POSITION (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.9, correction 5)
 // ========================================
 /**
- * The scene point a robot is centred on. Station ports and site `park`s are centres;
+ * The scene point a robot is centred on. Site `park`s are centres;
  * `robot.position` is the gem canvas's top-left. `g.gem` scales about the canvas centre, so the
  * centre doesn't depend on body or layer scale and neither function takes one. This pair is the
  * only conversion between the two.

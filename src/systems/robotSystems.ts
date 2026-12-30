@@ -338,13 +338,13 @@ export function stopRobotLifecycle(): void {
  * Land on Active, which unmutes the robot by itself: the dock's mute is the docking state
  * (robotAudibility.ts's isDockMuted), never `audioMode`, which is the user's Solo/Mute/Highlight
  * and survives the landing (Crawford, 2026-11-11). Then hand the visual side (the work loop: out
- * of the station, or a turn-back) to the onLifecycleChange seam.
+ * to work, or a turn-back) to the onLifecycleChange seam.
  *
  * Voice reservation and melody registration are NOT done here — every robot
  * gets both once, at spawn (spawnSystem.ts's spawnRobot), regardless of
  * docking state. The melody stays put across dock cycles; the voice does not:
  * the Audio Load budget stands a muted robot by, releasing its voice once its
- * last note rings out, and rebuilds it when the robot leaves the station (here)
+ * last note rings out, and rebuilds it when the robot lands on Active (here)
  * or the user unmutes it, and admits it (docs/specs/DESKTOP_FULL_TIER_STANDING_COST.md G1).
  */
 export function landOnActive(localeId: string, robotId: string): void {
@@ -356,7 +356,7 @@ export function landOnActive(localeId: string, robotId: string): void {
     dockingHoldUntilMeasure: undefined,
   });
 
-  // An Active robot sounds at its regular volume: its station fade, if one is live, ramps back
+  // An Active robot sounds at its regular volume: its exit fade, if one is live, ramps back
   // (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 5, §1.5). A no-op with no fade.
   AudioEngine.cancelExitFade(robotId);
 
@@ -366,7 +366,7 @@ export function landOnActive(localeId: string, robotId: string): void {
 /**
  * Land on Docked, which mutes the robot by itself (see landOnActive's comment —
  * the docking state is the dock's mute; `audioMode` stays the user's). A robot
- * soloed in the station is still heard (Solo beats the dock). The melody is
+ * soloed while docked is still heard (Solo beats the dock). The melody is
  * untouched: a docking never changes it (roadmap 92, docs/specs/MELODY_JOURNEY.md),
  * so nothing is re-registered with AudioEngine. The hold is kept: the bar line it
  * docked on, which the stage cues time its going home from (roadmap 107 Task 24j1).

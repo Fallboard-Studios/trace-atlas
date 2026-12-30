@@ -178,7 +178,7 @@ function stopNow(): void {
 /**
  * One line of the listen's report for `measure` (spec §5.2, ruling 6; plan Task 7d): each robot of the active locale by
  * its number in the roster, 1 the first, with its `docking/activity`, then `muted` where the dock's silence holds for it
- * (isDockMuted), or else `faded` where a station fade is recorded for it (fadeHome's, or the app's system's), or else
+ * (isDockMuted), or else `faded` where an exit fade is recorded for it (fadeHome's, or the stage cues'), or else
  * `standing by` where the Audio Load Budget leaves it out of its sounding set (isRobotSounding: an empty set leaves
  * nobody out). Each is a robot the listener does not hear, and the line names the first that holds. The budget never
  * counts a robot the dock silences, so `standing by` names only one the dock lets through, and a docked robot does not
@@ -206,7 +206,7 @@ const STEPS_PER_BAR = BEATS_PER_MEASURE * 4;
 
 /**
  * The fade home (spec §1.6, §7.1 Q6; plan Tasks 7e and 7f), the listen's '16n' tick: each robot of the active locale
- * sent home (`Recalled`, with a hold), with no station fade recorded, is faded over one tick on its hold's last
+ * sent home (`Recalled`, with a hold), with no exit fade recorded, is faded over one tick on its hold's last
  * sixteenth, to the bar line after its exit, which the song form sets. The bar plays at full volume, as the app plays
  * it; only what would ring past the line is cut (Crawford's ruling, 2026-12-22: "short, at the bar line"). A robot
  * first seen past that sixteenth, still Recalled on its hold's measure or later, is faded at once over one tick: a

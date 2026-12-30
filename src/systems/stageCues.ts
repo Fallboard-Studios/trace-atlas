@@ -3,12 +3,14 @@
 // ========================================
 // The music's time reaches the robots' pictures here (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13, §1.5 step 3). A '16n'
 // tick that, for each robot:
+// - **The Solo's cancel** (§1.7: Solo beats the dock). A soloed robot with an exit fade recorded has it cancelled,
+//   whatever its docking: mid-fade while Recalled, or once Docked or Undocking after an exit that faded, whose record
+//   would hold its bus at 0. Taking the Solo off starts nothing: the exit was rolled, and the dock silences it.
 // - **The exit's roll** (§1.13 step 1). On the first tick that sees a Recalled robot's last bar (measure hold − 1) with
 //   EXIT_FADE_MIN_STEPS sixteenths or more left to the bar line (inclusive), its exit is rolled, once per bar line from
 //   the seed: under EXIT_FADE_ODDS it fades to the bar line (AudioEngine.scheduleExitFade, not for a soloed robot);
 //   otherwise it plays to the end, its last note ringing out on its own release. Every robot leaving on one bar line
-//   shares the roll. The fade is the sound's alone: nothing moves with it. A Solo mid-fade cancels it, and a Solo that
-//   comes off later in the bar starts nothing: the exit was rolled.
+//   shares the roll. The fade is the sound's alone: nothing moves with it.
 // - **Going home** (§1.13 step 3). A Docked robot still in view, not already going home, is sent home
 //   (workLoop.goHome) with the seconds until its hold's bar line is heard, its own seeded pause, and its own draw of
 //   whether it swims off the other way (§1.14 step 4). A Docked robot keeps its hold, the bar line it was due to dock on
@@ -29,6 +31,7 @@
 import Alea from 'alea';
 
 import { emergeOnBar, goHome, goingHome, type SlideSpread } from './workLoop';
+import type { LeaveTo } from './siteAndSpot';
 import { AudioEngine } from '../engine/AudioEngine';
 import { cancelSchedule, getTickSeconds, positionAt, scheduleRepeat } from '../engine/beatClock';
 import { useLocaleStore } from '../stores/localeStore';
@@ -60,8 +63,8 @@ function exitFades(localeId: string, hold: number): boolean {
 }
 
 /** A robot going home's own pause after its bar line, in seconds (spec §1.13 step 3): a group docked together leaves
- *  one by one. */
-function goHomePause(localeId: string, robotId: string, hold: number): number {
+ *  one by one. Exported so the loop sim draws the same. */
+export function goHomePause(localeId: string, robotId: string, hold: number): number {
   return Alea(`${localeId}:go-home:${robotId}:${hold}`)() * GO_HOME_PAUSE_MAX_SECONDS;
 }
 
@@ -71,12 +74,24 @@ export function leavesOtherWay(localeId: string, robotId: string, hold: number):
   return Alea(`${localeId}:leave-way:${robotId}:${hold}`)() < LEAVE_OTHER_WAY_ODDS;
 }
 
+/** A robot going home's band spot draw (spec §1.17 step 1): `along`, then `depth`, each in [0, 1), from a key of its own,
+ *  so the pause and the other way draw as before. Exported so the loop sim draws the same. */
+export function leaveTo(localeId: string, robotId: string, hold: number): LeaveTo {
+  const draw = Alea(`${localeId}:leave-to:${robotId}:${hold}`);
+  const along = draw();
+  return { along, depth: draw() };
+}
+
 /** A robot coming back's slide out spread (spec §1.14 step 1): `wait`, then `reach`, each in [0, 1), from its own key,
- *  so a group entering on one bar line starts and stops apart. Exported so the loop sim draws the same. */
+ *  so a group entering on one bar line starts and stops apart; and its stop-off's `to` (spec §1.16 step 1), `x` then
+ *  `y`, from a key of its own, so `wait` and `reach` draw as before. Exported so the loop sim draws the same. */
 export function slideOutSpread(localeId: string, robotId: string, hold: number): SlideSpread {
   const draw = Alea(`${localeId}:slide-out:${robotId}:${hold}`);
   const wait = draw();
-  return { wait, reach: draw() };
+  const reach = draw();
+  const drawTo = Alea(`${localeId}:slide-to:${robotId}:${hold}`);
+  const x = drawTo();
+  return { wait, reach, to: { x, y: drawTo() } };
 }
 
 // ========================================
@@ -93,27 +108,32 @@ function onTick(localeId: string, time: number): void {
 
   for (const robot of robots) {
     const hold = robot.dockingHoldUntilMeasure;
+    const soloed = robot.audioMode === 'solo';
+    // The Solo's cancel (spec §1.7): a soloed robot is heard whatever its docking, so a recorded fade goes, mid-fade or
+    // long over, timed at the tick (no untimed ramp inside a Transport callback).
+    if (soloed && AudioEngine.hasExitFade(robot.id)) AudioEngine.cancelExitFade(robot.id, time);
     if (robot.docking === DockingState.Recalled && hold !== undefined) {
-      // The exit's roll (spec §1.13 step 1). A Solo mid-fade: heard at its regular volume, timed at the tick (no
-      // untimed ramp inside a Transport callback). Otherwise, on the first tick of the last bar with half a measure or
-      // more left, the exit is rolled: a robot not soloed fades now if the bar line's roll says so, ending on the bar
-      // line. First seen with less left, it plays to the end.
-      const soloed = robot.audioMode === 'solo';
+      // The exit's roll (spec §1.13 step 1). On the first tick of the last bar with half a measure or more left, the
+      // exit is rolled: a robot not soloed fades now if the bar line's roll says so, ending on the bar line. First seen
+      // with less left, it plays to the end.
       const fading = AudioEngine.hasExitFade(robot.id);
-      if (fading && soloed) AudioEngine.cancelExitFade(robot.id, time);
-      else if (!fading && at.measure === hold - 1 && left >= EXIT_FADE_MIN_STEPS && rolled.get(robot.id) !== hold) {
+      if (!fading && at.measure === hold - 1 && left >= EXIT_FADE_MIN_STEPS && rolled.get(robot.id) !== hold) {
         rolled.set(robot.id, hold);
         if (!soloed && exitFades(localeId, hold)) AudioEngine.scheduleExitFade(robot.id, time, left * tick);
       }
     }
     // Going home (spec §1.13 step 3). A Docked robot keeps its hold, the bar line it was due to dock on (Task 24j1): the
-    // seconds until it is heard, 0 for a robot first seen later, and the pause its bar line draws. As heard: the tick runs a lead
+    // seconds until it is heard, 0 for a robot first seen later, and the pause, the other way and the band spot (§1.14
+    // step 4, §1.17 step 1) its bar line draws. As heard: the tick runs a lead
     // ahead of its audio, so the robot waits for its last note to leave the speakers. One with no hold (built by hand,
     // or placed Docked and shown) is timed from the bar line this tick's measure began on, so it is never left in view.
     if (robot.docking === DockingState.Docked && robot.activity !== 'offstage' && !goingHome(robot.id)) {
       const barLine = hold ?? at.measure;
       const seconds = Math.max(0, (barLine * SIXTEENTHS_PER_MEASURE - at.sixteenth) * tick + lead);
-      goHome(robot.id, seconds, goHomePause(localeId, robot.id, barLine), leavesOtherWay(localeId, robot.id, barLine));
+      goHome(
+        robot.id, seconds, goHomePause(localeId, robot.id, barLine), leavesOtherWay(localeId, robot.id, barLine),
+        leaveTo(localeId, robot.id, barLine),
+      );
     }
     // The slide out (spec §1.5 step 3, §1.6): an Undocking robot still 'offstage', or still in view going home (called
     // back, §1.13 step 6), is told the seconds until its entrance, the hold's bar line, is heard. Seen on the Undocking
@@ -140,8 +160,9 @@ export function startStageCues(localeId: string): void {
   scheduleId = scheduleRepeat('16n', (time) => onTick(localeId, time));
 }
 
-/** Stop the tick. Idempotent. A fade in flight keeps going: the engine's records go with its own teardown (killAll) or
- *  the robot's next Active landing (cancelExitFade). A robot going home goes on with the loop until stopWorkLoop. */
+/** Stop the tick. Idempotent. A fade in flight keeps going: the engine's records go with its own teardown (killAll), the
+ *  robot's next Active landing, or a Solo once the tick runs again (cancelExitFade). A robot going home goes on with the
+ *  loop until stopWorkLoop. */
 export function stopStageCues(): void {
   if (scheduleId === null) return;
   cancelSchedule(scheduleId);

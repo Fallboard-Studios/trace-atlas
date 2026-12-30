@@ -124,6 +124,9 @@ Slice B  Tasks 8, 9 (activity renames) ─ Task 10 (fade renames, stageCues)    
 
 Slice C  Task 25 (sim: leaving) ─ Task 26 (sim: coming back, the result) ─ Task 27 (harness + run) ─ GATE 2 (numbers)
               │
+         Task 27a (the glow drawn) ─ Task 27b (the flicker) ─ Task 27c (the pulse) ─ Task 27d (the note lights)
+              ─ GATE 2a (the glow's look)   (§1.15)
+              │
          Task 28 (scene) ─ Task 29 (stations deleted) ─ Task 30 (halo waves deleted) ─ Task 31 (perf scripts)
               │
          Task 32 (lone-spawn + comments sweep) ─ Task 33 (words) ─ GATE 3 (his eye, §5.4)
@@ -3298,7 +3301,7 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
 
 ### Phase 8: The sim (the numbers, before anything is deleted)
 
-- [ ] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
+- [x] **Task 25: `lifecycleSim.ts` — the loop sim leaves by the new trips**
 
   **Description:** `buildLoopWorld` returns the sites and each row's cover (`rowCovers`, pure over the actors) in
   place of the stations. `runLoopSim` starts its roster as `placeRosterAtStart` does (Active at first sites, Docked
@@ -3340,13 +3343,13 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   and store-free.
 
   **Acceptance criteria:**
-  - [ ] The sim's decisions are spec §1.4's, read from the same `recallDecision.ts` (and through it `cover.ts` and
+  - [x] The sim's decisions are spec §1.4's, read from the same `recallDecision.ts` (and through it `cover.ts` and
         `siteChoice.ts`) the loop reads, with no copy of the fit, the lazy search or the bob (spec §1.11; amended
         2026-12-25).
-  - [ ] The sim's first sites and spawn's come from one function.
-  - [ ] `lifecycleSim.ts` imports nothing from `stations.ts`.
-  - [ ] `formatDoorReport` and `runReadinessSim` still run (the `sketch:songs` harness reads them).
-  - [ ] `workLoop.test.ts`, `workLoop.integration.test.ts` and `spawnSystem.test.ts` pass unmodified.
+  - [x] The sim's first sites and spawn's come from one function.
+  - [x] `lifecycleSim.ts` imports nothing from `stations.ts`.
+  - [x] `formatDoorReport` and `runReadinessSim` still run (the `sketch:songs` harness reads them).
+  - [x] `workLoop.test.ts`, `workLoop.integration.test.ts` and `spawnSystem.test.ts` pass unmodified.
 
   **Mutants:** the sim leaving at recall; the spots not held; the trip left out of the fit; a robot counted
   `'offstage'` before its slide ends.
@@ -3361,7 +3364,31 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
 
   **Estimated scope:** M
 
-- [ ] **Task 26: `lifecycleSim.ts` — the slide out, the missed cue and the result**
+  **Done (2026-12-27):** `runLoopSim` goes home by §1.13 step 3 on the loop's own choices (`siteAndSpot.ts`, which
+  took over from `recallDecision.ts` in Task 24n: `chooseSite`, `chooseAmong`, `searchFrom`, `heldSpot`), with no copy.
+  The pause and the other way are the cue's own draws (`goHomePause`, now exported, and `leavesOtherWay`). The spot is
+  held from `'leaving'` to `'offstage'`, and each `'leaving'` event carries it. `buildLoopWorld` returns
+  `eligibleWorkSites`, `rowCovers` and `midgroundSilhouettes`, built on a new cache-free `buildTerrainProfile`.
+  `simBodies` gives each robot the gem seed, voice and spawn point spawn gives it (`generateGemSeed`, now exported).
+  The first sites come from one function, `firstPlaces` (`spawnSystem.ts`), for spawn and the sim. Coming out is a
+  placeholder until Task 26: the robot appears at its first site's park. Removed: the stations, the door (`door`,
+  `arrivals`, `memberExits`, `lateMembers`, `doorWaits`) and `STATION_ARC_SECONDS`. `chargingWhileVisible` is now
+  `offstageWhileVisible`.
+  - The robot type is narrowed to `LoopRobot` in `siteAndSpot.ts` and to `Pick`s in `workSites.ts`'s
+    `rowOfRobot`/`parkOf`.
+  - `songRun.harness.ts` drops "late members under 5 %" (zero by construction, §1.13 step 11) and keeps 0 turn-backs.
+  - `formatDoorReport` now prints turn-backs, robots offstage in view, and the longest Docked in view.
+  - Outside the Files line: `siteAndSpot.ts`, `stageCues.ts`, `terrainProfile.ts`, `workSites.ts` and the harness.
+  - The amendment's mutants each failed tests: leaving at recall (2), spots not held (5), pause left out (2),
+    offstage before the swim ends (3), and the other way not passed (1). Acceptance criterion 1 and the Mutants line
+    above predate the 2026-12-26 amendment; the amendment's text is the one built.
+  - The sim has no audio lookahead: its bar line is heard as it runs, where the cue adds `secondsUntilHeard`. Task 26's
+    seconds in view should say so.
+  - The four verification files: 628 passed, 1 skipped. `build:types` is clean; lint 0 errors, the 4 known warnings.
+  - Reviewer, twice: APPROVE, nits only. Its two test guards were added (the pause above the test tolerance, and a
+    Docked robot's spawn point against spawn).
+
+- [x] **Task 26: `lifecycleSim.ts` — the slide out, the missed cue and the result**
 
   **Description:** The sim's Undocking bar: the first site held, the spot from its park, the slide out ending at
   the entrance; a robot Active while still `'offstage'` is a missed cue ("late entrance") and emerges over half a
@@ -3393,9 +3420,9 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   that sees it counts a late entrance; `formatOutOfSightReport` has a row per tempo; two runs are deep-equal.
 
   **Acceptance criteria:**
-  - [ ] The result fields of spec §1.11.
-  - [ ] `offstageWhileVisible` stays 0 with the slide out in the run.
-  - [ ] The slide out's site and spot are chosen by one function, for the loop and the sim (amended 2026-12-25);
+  - [x] The result fields of spec §1.11.
+  - [x] `offstageWhileVisible` stays 0 with the slide out in the run.
+  - [x] The slide out's site and spot are chosen by one function, for the loop and the sim (amended 2026-12-25);
         `workLoop.test.ts` passes unmodified.
 
   **Mutants:** the edge counted as cover; a missed cue not counted; trips recorded only for cover; the most on one
@@ -3410,7 +3437,38 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
 
   **Estimated scope:** M
 
-- [ ] **Task 27: `outOfSight.harness.ts` — the sim's report, run and recorded**
+  **Done (2026-12-27):** `runLoopSim` slides out by §1.6 and §1.14: an `'offstage'` robot Undocking with a hold is cued
+  on that measure with the seconds to its hold's bar line and the cue's own spread (`slideOutSpread`). It waits its
+  share of the bar, then slides from `hidden` to `slideRest`'s point. Its site and spot are `chooseSlideOut`'s, a new
+  pure function in `siteAndSpot.ts` (which took over from `recallDecision.ts` in Task 24n) that the loop's `slideOut`
+  now calls too: a ready site by `chooseAmong`, else the nearest site's park with nothing held, then `planFromPark`.
+  The missed cue (Active while still `'offstage'`) slides out over half a bar with no spread. The placeholder
+  `appear` is gone. `LoopSimResult` adds the amendment's fields: `inViewAfterSeconds`, `inViewAtNextSong`,
+  `calledBackMidLeave`, `lateEntrances`, `edgeLeaves` and `mostOnOneSpot`. `ReadinessRow` pools them (`inViewAfter` as a
+  `Spread`, plus `leaves`), and `formatOutOfSightReport(rows)` prints a row per tempo.
+  - Acceptance criterion 1 still names §1.11; what was built is the 2026-12-26 amendment's list (§1.13 step 11): no
+    trip seconds and no late members. The trips are part of the seconds in view.
+  - `songLoopStep(start, env)` (new, shared by `runReadinessSim` and the tests) carries the song and says which
+    measure begins a song, for `inViewAtNextSong`. The robots counted there are still going home and in view.
+  - `calledBackMidLeave` counts only the cue's call back (Undocking with a hold, going home). A robot Active again
+    while going home, with no Undocking bar seen, is a turn-back but not a call back.
+  - The sim mirrors the cue: no hold, no slide out and no call back. A missed cue is counted only when something comes
+    out, so a world with no site counts none.
+  - The seconds in view are the sim's, with no audio lookahead; the field's comment and the report's say so (Task 25's
+    note).
+  - The Proof's "an Undocking bar shorter than the tick that sees it" is tested as Docked straight to Active, the bar
+    falling between two measure ticks.
+  - The longest Docked in view no longer counts a robot `'emerging'` (coming back), so the slide out does not inflate
+    it.
+  - A slide out's `'emerging'` event carries its held spot, and the test helper `sharedSpots` checks slides too.
+  - Outside the Files line: `siteAndSpot.ts` and its test (in place of `recallDecision.ts`).
+  - Mutants, each failing a test: edge counted as cover; missed cue not counted; seconds only for cover; most on one
+    spot counting held spots. Also tried: the spread ignored, and a robot's hidden spot not cleared when it slides out.
+  - The three verification files: 323 passed, 1 skipped. `build:types` is clean; lint 0 errors, the 4 known warnings.
+  - Reviewer, twice: APPROVE, nits only. From the first, the site-less missed cue was fixed test-first and two
+    comments were fixed. The second's nits are recorded above.
+
+- [x] **Task 27: `outOfSight.harness.ts` — the sim's report, run and recorded**
 
   **Description:** `scripts/sketch/outOfSight.harness.ts`, shaped as `songRun.harness.ts`: the 121-seed grid at 20,
   110 and 200 BPM with the song form stepping, printing `formatOutOfSightReport` and writing it to
@@ -3421,9 +3479,9 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   **Proof:** Read — the run's output against the baseline, at Gate 2. A harness measures; it is not a test.
 
   **Acceptance criteria:**
-  - [ ] `npm run sketch:out-of-sight` runs to its end and prints three tempo rows (spec §5.3).
-  - [ ] The rows and the baseline sit side by side in Results, with the commit they were run on.
-  - [ ] `npm run sketch:songs` still runs.
+  - [x] `npm run sketch:out-of-sight` runs to its end and prints three tempo rows (spec §5.3).
+  - [x] The rows and the baseline sit side by side in Results, with the commit they were run on.
+  - [x] `npm run sketch:songs` still runs.
 
   **Verification:** `npm run sketch:out-of-sight`; `npm run sketch:songs`.
 
@@ -3432,6 +3490,22 @@ visual pass of the gate done." No task asked for. The eight constants stay as bu
   **Files:** `scripts/sketch/outOfSight.harness.ts` (new), `package.json`, `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** S
+
+  **Done (2026-12-27):** `scripts/sketch/outOfSight.harness.ts`, shaped as `songRun.harness.ts`: the 121 placed worlds,
+  `runReadinessSim` with the shipped cooldown at 20, 110 and 200 BPM for ten minutes, the song step carried. It prints
+  `formatOutOfSightReport` and writes it, less its timings, to `scripts/sketch/out/out-of-sight.md`. `package.json`
+  gains `"sketch:out-of-sight"`. The rows are in **Results: the sim**, beside Task 1's baseline.
+  - The columns are §1.13 step 11's (the amendment to §5.3), as `formatOutOfSightReport` prints them. There are no
+    late members, door wait or trip seconds.
+  - The cover's build time is `rowCovers` (both rows, no cache) timed alone for each of the 121 worlds, given as a
+    median and a longest, not one world's alone.
+  - The sketch config runs the file once per project (node and jsdom). Both runs printed the same rows.
+  - `npm run sketch:songs` ran to its end, 2 of 2 passed. Its `formatDoorReport` rows give offstage visible as 0 at
+    every tempo. Its turn-backs (12, 927, 660) equal this report's called back mid-leave.
+  - For Gate 2: in view at next song is 0 at 20 BPM but 1040 at 110 and 758 at 200, against 2394 and 2202 leaves.
+  - `build:types` is clean; lint 0 errors, the 4 known warnings. Reviewer, twice: APPROVE, nits only. The quoted
+    table title in Results was corrected. A median read as the upper middle is exact at 121 worlds. Printing
+    `offstageWhileVisible` here as well was left out, since `sketch:songs` prints it.
 
 ### GATE 2: the numbers — STOP, Crawford's read
 **Amended 2026-12-26 (spec §1.13 step 11):** late members are zero by construction, so Task 1's baseline is history,
@@ -3444,9 +3518,1204 @@ anything is deleted.
 test). He also reads the missed cues, the wait at `short`, the trips and the edge share. A slack in the fit, if he
 wants one, is a new task here (spec §3 "Ask first"), before anything is deleted.
 
+**Passed (2026-12-27), at `f9695f50`:** Crawford accepted Task 27's numbers as they stand: "I'll accept it." No task
+asked for; the pause, the power-down and the edge preference stay as built. What he read against: the robots in view
+at the next song (0 at 20 BPM, 1040 at 110, 758 at 200) are robots the new song does not need, silent and still on
+their way out. At 110 and 200 BPM the break (`gapBars`: 2 bars, 4.4 s; 4 bars, 4.8 s) is shorter than the median
+leave (7.4 s, 6.1 s); at 20 BPM it is 24 s, past the longest leave (21.3 s). Robots the new song needs are called back
+in the break (the called back mid-leave column) and are not counted.
+
+### Phase 8a: The glow (ruled 2026-12-27, spec §1.15)
+
+At Gate 2 Crawford asked for a little glow behind each robot in its company's colour, flickering a few times as the
+robot powers up and down. His answers: build it now, before the stations go; a freelancer glows in its identity
+colour; only the glow flickers; the world body only. Spec §1.15 is the rule. The order: the light drawn and coloured,
+then the flicker in the power handle, then the pulse with the robot's own notes (asked for at Task 27a, step 4),
+then his look.
+
+- [x] **Task 27a: `RobotGem.tsx`, `RobotBody.tsx` — the glow drawn, in its company's colour**
+
+  **Description:** Spec §1.15 steps 1 and 2. `RobotGem` takes an optional `glow` (`{ color, gradientId }`) and, given
+  one, draws `g.gem__glow` as the first child of `g.gem`: a `<radialGradient>` (the colour at `GLOW_OPACITY` at the
+  centre to transparent at the edge, its stops' colour as a style with a `GLOW_RECOLOUR_SECONDS` transition) and a
+  circle at the canvas centre, radius `GLOW_RADIUS_SHARE × GEM_CANVAS_H`, filled by it. The group's opacity is the
+  battery dim times `var(--gem-glow-power, 1)`. `RobotBody` passes `glow` for the world body only (`motion ===
+  'world'`): the company's colour, else `identityColor`, else the fallback, and a gradient id per robot. No SVG filter.
+  `GLOW_OPACITY`, `GLOW_RADIUS_SHARE` and `GLOW_RECOLOUR_SECONDS` join `constants/index.ts`.
+
+  **Amended 2026-12-27 (Crawford, mid-task, after looking at a circle and three ellipses: "bright immediately around
+  the robot and very quickly fade to nothing", following the robot's contour; exact contour, fixed body only; spec
+  §1.15 steps 1 and 2):** no gradient. `glow` is `{ color, dim }` (`dim` the battery dim its group multiplies). The
+  group holds `GLOW_LAYERS` paths, each the outlines of the backing, both Mids and the Top in canvas coordinates (no
+  orbiter), round joins, no fill; layer `i` of `n` is `2 × GLOW_REACH × i / n` wide at stroke opacity
+  `GLOW_LAYER_OPACITY`. The group carries the colour as its `stroke` style with a `GLOW_RECOLOUR_SECONDS` transition.
+  `GLOW_LAYERS`, `GLOW_REACH` and `GLOW_LAYER_OPACITY` replace `GLOW_OPACITY` and `GLOW_RADIUS_SHARE`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/RobotGem.test.tsx`: with `glow`, `g.gem__glow` is the first child of `g.gem`, before
+    the backing; its layers trace the four fixed parts' outlines and no orbiter's, widening to `2 × GLOW_REACH`;
+    the group carries the colour; without `glow`, none; no `filter` and no gradient anywhere in the glow.
+  - `src/components/robot/RobotBody.test.tsx`: a company member's
+    world body glows in the company's colour; a freelancer's in its `identityColor`; the avatar and a card draw no
+    glow; a low battery lowers the glow's opacity; a robot moved to another company re-renders with the new colour.
+
+  **Acceptance criteria:**
+  - [x] The glow sits behind the body and only in the world.
+  - [x] Nothing about the body's geometry, colour or dials changes (the existing RobotGem and RobotBody tests pass
+        unmodified).
+
+  **Mutants:** the glow drawn after the backing; the identity colour used for a company member; the glow drawn in the
+  avatar; the battery dim left out of its opacity.
+
+  **Verification:** `npx vitest run src/components/robot`
+
+  **Dependencies:** Task 27 (order only).
+
+  **Files:** `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`,
+  `src/components/robot/gem/usePowerMotion.ts` (`POWER_GLOW_VAR`, the name the glow reads, ahead of Task 27b),
+  `docs/specs/ROBOTS_OUT_OF_SIGHT.md` (§1.15 steps 1 and 2, the ruling)
+
+  **Estimated scope:** S
+
+  **Done (2026-12-27):** the world body glows around its own contour. `RobotGem`'s `glow` (`{ color, dim }`) draws
+  `g.gem__glow` first in `g.gem`: `GLOW_LAYERS` (4) paths, each the outlines of the backing, both Mids and the Top in
+  canvas coordinates, round-joined and unfilled, widest first, layer `i` of `n` `2 × GLOW_REACH × i / n` wide
+  (`GLOW_REACH` 4 canvas units) at stroke opacity `GLOW_LAYER_OPACITY` (0.3). The group carries the colour as its
+  `stroke` style with a `GLOW_RECOLOUR_SECONDS` (0.6) transition, and its opacity is
+  `calc(dim * var(--gem-glow-power, 1))`. `RobotBody` passes it for `motion === 'world'` alone: the company's colour,
+  else `identityColor`, else the fallback.
+  - Ruled mid-task, after Crawford looked at it in the dev server: a radial-gradient circle (radius 0.75 of the
+    canvas height) reached far past the body; three ellipses (a car underglow under the body, then around it) were
+    too faint or too wide. His words: "bright immediately around the robot and very quickly fade to nothing", "the glow
+    matches the contour of the robot"; exact contour, fixed body only. Spec §1.15 steps 1 and 2 and the first cuts say
+    so; Gate 2a tunes seven constants.
+  - At the edge, where all four layers overlap, the glow stacks to about 0.76; 1, 2 and 3 units out it is about 0.66,
+    0.51 and 0.3; at 4 it is gone. One path a layer, so two parts' strokes outside the body never double.
+  - No gradient is left, so every existing RobotGem and RobotBody test passes unmodified (the first build's radial
+    gradient had needed one narrowed; it went back as it was).
+  - `POWER_GLOW_VAR` (`--gem-glow-power`) joins `usePowerMotion.ts` now, the name the group reads; Task 27b writes it.
+  - Mutants, each caught: the glow after the backing; the identity colour for a company member; the glow in the avatar;
+    the battery dim left out; an orbiter in the outline.
+  - **Revised after that commit (2026-12-27, his look):** the strokes "look like an outline, not a glow"; ten layers
+    over 8 units were "still banded"; he ruled "try the blur" (spec §1.15 step 1). The glow is now one path of the same
+    outline, filled and stroked `2 × GLOW_SPREAD` (1.5) wide at `GLOW_OPACITY` (0.8), blurred by its own `<filter>`
+    (`glow-${robot.id}`, `glow.filterId`) holding one `feGaussianBlur` of `GLOW_BLUR` (3), its region the whole canvas
+    in user space (a test holds the body plus the spread and three blur widths inside it). The group carries the
+    colour as its `fill` and `stroke` styles, both easing. It is the gem's one filter: the no-filter rule stands for
+    everything else, and Gate 2a's `perf:trace` A/B decides its raster cost. `GLOW_BLUR`, `GLOW_SPREAD` and
+    `GLOW_OPACITY` replace the layer constants. The existing tests still pass unmodified (theirs draw no glow).
+
+- [x] **Task 27b: `usePowerMotion.ts` — the glow flickers out and on**
+
+  **Description:** Spec §1.15 step 3. A pure, exported `glowFlicker(robotId, direction, seconds)` gives the glow's
+  keyframes for a power window: up to `GLOW_FLICKERS` dips, each to a seeded low under `GLOW_FLICKER_LOW` and back,
+  drawn from `Alea(\`${robotId}:glow-flicker:${direction}\`)`, then the last step to the target at `seconds`; never
+  more than three dips in any one second, none shorter than `GLOW_FLICKER_MIN_SECONDS`, none at all in a window too
+  short for one. The power handle writes a third level, `--gem-glow-power` (`POWER_GLOW_VAR`), on the root in the same
+  `power-${robotId}` timeline: `down` and `up` run the flicker beside the body's tween; under reduced motion the glow
+  tweens with the body, no dips; `set` writes it at once. `GLOW_FLICKERS`, `GLOW_FLICKER_LOW` and
+  `GLOW_FLICKER_MIN_SECONDS` join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/usePowerMotion.test.tsx`, `glowFlicker`: three dips in a 1 s window; fewer in a short
+    one and none under `GLOW_FLICKER_MIN_SECONDS`; no one-second span holds more than three; it ends on the target at
+    exactly `seconds`; every low is under `GLOW_FLICKER_LOW`; the same robot and direction deep-equal, two robots
+    apart, down and up apart.
+  - The hook, real GSAP: `down(1)` writes `--gem-glow-power` dipping and rising before it ends at 0 at 1 s, while the
+    two body levels fall smoothly as before; `up` mirrors it to 1; reduced motion never rises on the way down; `set`
+    writes the glow at once; a `down` over an `up` mid-flicker starts from where the glow stands; the avatar and cards
+    register nothing, as before.
+
+  **Acceptance criteria:**
+  - [x] Only the glow flickers; the body's power-down and power-up are unchanged (the existing cases pass unmodified).
+  - [x] Each robot has its own flicker, and the same robot flickers the same way each time.
+
+  **Mutants:** the dips drawn with `Math.random`; the last step left before `seconds`; reduced motion ignored; four
+  dips in one second; the flicker written on the body's light level.
+
+  **Verification:** `npx vitest run src/components/robot src/systems/workLoop.test.ts`
+
+  **Dependencies:** Task 27a.
+
+  **Files:** `src/components/robot/gem/usePowerMotion.ts`, `src/components/robot/gem/usePowerMotion.test.tsx`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-27):** the glow flickers out and on; the body does not. `glowFlicker(robotId, direction, seconds)`
+  cuts the window into n + 1 equal slots, n up to `GLOW_FLICKERS` (3) with each slot at least
+  `GLOW_FLICKER_MIN_SECONDS` (0.12) long, and more than three only when the slots are half a second or longer, so no
+  second holds more than three; none in a window too short (a plain step to the target). A power-down stands lit
+  through the first n slots, one dip in each (lit, a seeded low under `GLOW_FLICKER_LOW` (0.3), lit), and goes out over
+  the last; a power-up is its mirror in time, on over the first slot, then the dips. Each dip's length (at most 0.8 of
+  its slot), place and depth come from `alea(\`${robotId}:glow-flicker:${direction}\`)`; the window's start is left
+  out, so the first step eases from where the glow stands. The handle writes `--gem-glow-power` beside the two body
+  levels in the same `power-${robotId}` timeline: the body's tween is as it was, the glow's steps run one after
+  another; under reduced motion the glow tweens with the body; `set` writes it at once.
+  - Found at review: a power-down over a dark or dim glow lit it to full in a few milliseconds before flickering it.
+    A power-down now flickers at the glow's level as it stands (its keyframes scaled by it), so a robot already dark
+    stays dark; a lit robot is unchanged. Not in spec §1.15 step 3's words; Gate 2a should know.
+  - The first build had `GLOW_FLICKER_LOW` 0.35 and `GLOW_FLICKER_MIN_SECONDS` 0.08; the review held them to the
+    spec's first cuts, 0.3 and 0.12.
+  - Mutants, each caught: the dips drawn with `Math.random`; the last step before `seconds`; reduced motion ignored;
+    four dips in one second; the flicker written on the body's light level.
+
+- [x] **Task 27c: `useGlowPulse.ts` — the glow swells with the robot's own notes**
+
+  **Description:** Spec §1.15 step 4 (ruled 2026-12-27: its own notes, not the song's beat). A new hook
+  `useGlowPulse({ root, robotId, enabled })`, called by `RobotBody` for the world body alone, subscribes with
+  `onRobotNote(robotId, …)` and, for each note, plays on one GSAP timeline, `glow-pulse-${robotId}` in `timelineMap`'s
+  `'world'` scope: at `event.lead` the root's `--gem-glow-pulse` (`GLOW_PULSE_VAR`) rises from where it stands to 1
+  over `GLOW_PULSE_RISE_SECONDS`, then eases to `GLOW_PULSE_FLOOR` over `GLOW_PULSE_FALL_SECONDS`. A note mid-swell
+  replaces the rest of the last one and rises from the level as it stands. On mount it writes the floor; under reduced
+  motion it writes 1 and does not subscribe; unmount unsubscribes and kills the timeline. `RobotGem`'s glow group
+  opacity becomes `calc(dim * var(--gem-glow-power, 1) * var(--gem-glow-pulse, 1))`. The hook calls no engine,
+  schedules nothing and reads no transport. `GLOW_PULSE_FLOOR`, `GLOW_PULSE_RISE_SECONDS` and `GLOW_PULSE_FALL_SECONDS`
+  join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/useGlowPulse.test.tsx`, real GSAP: mounting writes the floor; a note emitted
+    (`emitRobotNote`) with `lead` L leaves the level at the floor until L, at 1 by L + rise, and back at the floor by
+    L + rise + fall, never above 1 or below the floor; a second note emitted mid-fall rises from the level it finds
+    (no drop to the floor first); another robot's note moves nothing; reduced motion writes 1 and never listens
+    (`hasRobotNoteListener` false); disabled does nothing; unmount unsubscribes and leaves no `glow-pulse-` timeline;
+    the world's power-off pause holds the level where it is.
+  - `src/components/robot/gem/RobotGem.test.tsx`: the glow group's opacity multiplies the dim, the power level and the
+    pulse level.
+  - `src/components/robot/RobotBody.test.tsx`: the world body listens to its robot's notes; the avatar and a card do
+    not.
+
+  **Acceptance criteria:**
+  - [x] Only the glow's strength follows the notes; its colour and shape, and the body's geometry, colour and dials,
+        are untouched (the existing tests pass unmodified).
+  - [x] A swell never pops: each note rises from where the level stands.
+  - [x] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
+
+  **Mutants:** the swell started from the floor instead of where it stands; the note's `lead` ignored (the swell at
+  the announcement); reduced motion ignored; the avatar listening; the pulse written on the power level; the timeline
+  left alive on unmount.
+
+  **Verification:** `npx vitest run src/components/robot src/engine/noteEvents.test.ts`
+
+  **Dependencies:** Task 27b (both write the glow's opacity; the order keeps one edit each).
+
+  **Files:** `src/components/robot/gem/useGlowPulse.ts` (new), `src/components/robot/gem/useGlowPulse.test.tsx` (new),
+  `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-27):** the world body's glow swells with its robot's own notes. `useGlowPulse({ root, robotId,
+  enabled })`, called by `RobotBody` for `motion === 'world'` alone, listens with `onRobotNote` and writes
+  `--gem-glow-pulse` (`GLOW_PULSE_VAR`) on `g.gem`: the floor on mount; for each note, from where the level stands at
+  the note's `lead` up to 1 over `GLOW_PULSE_RISE_SECONDS` (0.08, sine out), then back to `GLOW_PULSE_FLOOR` (0.6) over
+  `GLOW_PULSE_FALL_SECONDS` (0.9, sine in-out). `RobotGem`'s glow opacity is
+  `calc(dim * var(--gem-glow-power, 1) * var(--gem-glow-pulse, 1))`. Under reduced motion it writes 1 and does not
+  listen; unmount unsubscribes and kills `glow-pulse-${robotId}` (`'world'` scope, so a power-off pauses it).
+  - Built differently from the Description's "a note mid-swell replaces the rest of the last one": a note is told of
+    before it sounds (by the lead, about 0.15 to 0.25 s, more with the note cloud's preview), and a busy part has
+    several told of and not yet sounding, so replacing at the announcement would cut each swell before it began. A
+    note takes over when it lands, as spec §1.15 step 4's "a note that lands mid-swell" says: the hook keeps the swell
+    under way and the notes still to land (runtime only), a pure `pulseLevelAt` gives the level at any moment, and each
+    note rebuilds the one timeline, a clock from now to the last swell's end that writes that level. A test holds a
+    note told of before the last one lands from cancelling it.
+  - Two existing tests changed: the glow's opacity string (RobotGem, RobotBody), and the note-cloud case "a world body
+    draws no cloud" no longer asserts the world body has no note listener (it listens now, for the glow); it still
+    places no note.
+  - For Gate 2a: every world robot now listens, so the engine builds note events for the whole fleet, and each swell
+    writes a CSS variable every frame over a blurred group; the `perf:trace` A/B with and without the pulse should run
+    with busy parts. No test checks the level is continuous across a resume after a power-off (the logic rebases from
+    the level as it stands).
+  - Mutants, each caught: the swell from the floor; the `lead` ignored; reduced motion ignored; the avatar listening;
+    the pulse written on the power level; the timeline left alive on unmount.
+  - **Superseded by Task 27d (ruled 2026-12-27, his look):** "the flash is too slow, so on faster notes we lose it";
+    ruled "use the robot's own lights, and make the glow steady" (spec §1.15 step 4 amended). The pulse's machinery
+    (the notes still to land, a note taking over when it lands) moves to the note lights; the glow's pulse goes.
+
+- [x] **Task 27d: `useNoteLights.ts` — the robot's own two lights flash with its notes, taking turns; the glow steady**
+
+  **Description:** Spec §1.15 step 4 as amended 2026-12-27. `useGlowPulse.ts` and its test become `useNoteLights.ts`
+  and `useNoteLights.test.tsx` (`git mv`, so the history follows): `useNoteLights({ root, robotId, enabled })`,
+  called by `RobotBody` for the world body alone as the pulse was, listens with `onRobotNote` and hands the notes to
+  the two lights in turn, the first note told of to the left, the next to the right. Each side keeps its own state
+  (its swell under way, its notes still to land) and its level is worked out by the same pure function as the pulse's
+  (renamed for a light, `flashLevelAt`), with `NOTE_LIGHT_RISE_SECONDS`, `NOTE_LIGHT_FALL_SECONDS` and
+  `NOTE_LIGHT_FLOOR`; each note rebuilds the robot's one timeline, `note-lights-${robotId}` in the `'world'` scope, a
+  clock from now to the later side's rest that writes both sides' levels, `--gem-note-light-left` and
+  `--gem-note-light-right` (`NOTE_LIGHT_LEFT_VAR`, `NOTE_LIGHT_RIGHT_VAR`), on the root. Mount writes the floor on both;
+  reduced motion writes 1 on both and does not listen; unmount unsubscribes and kills the timeline.
+  `RobotGem`'s `BevelledPart`, given `power`, wraps each light's circles in an inner `g.gem__note-light` whose opacity
+  is its side's property (fallback 1), the side found by x: the light with the smaller x is left (a tie: the first
+  in `part.lights` is left). The light's own group keeps `opacity={lightOpacity}`; cards and the avatar draw no inner
+  group. The glow's group opacity goes back to `calc(dim * var(--gem-glow-power, 1))`. `GLOW_PULSE_VAR` and the three
+  `GLOW_PULSE_*` constants go; `NOTE_LIGHT_FLOOR` (0.5), `NOTE_LIGHT_RISE_SECONDS` (0.03) and `NOTE_LIGHT_FALL_SECONDS`
+  (0.15) join `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/useNoteLights.test.tsx`, real GSAP (the pulse's cases carried over to one side, then):
+    mounting writes the floor on both sides; notes take turns, left, right, left (three notes told of together, each
+    side's level read at each note's lead + rise); a note on one side leaves the other side's level alone; a second
+    note on the same side, landing mid-fall, rises from the level it finds; a note told of before its side's last
+    note lands does not cancel that flash; two notes 0.09 s apart (sixteenths at 160 BPM) each reach 1 on their own
+    light and each light is back under its floor + 0.1 before its next note lands (the fast part shows every note);
+    reduced motion writes 1 on both and never listens; disabled writes nothing; unmount unsubscribes and leaves no
+    `note-lights-` timeline; the world's pause holds both levels; nothing is written on the glow's power level.
+  - `src/components/robot/gem/RobotGem.test.tsx`: a power body's two lights each hold one `g.gem__note-light` reading
+    the left or right property, the left being the light with the smaller x; a body without `power` holds none; the
+    glow group's opacity is the battery dim times the power level alone.
+  - `src/components/robot/RobotBody.test.tsx`: the world body listens and writes the floor on both sides; the avatar
+    and a card write neither; the glow's opacity string is back to the dim times the power level.
+
+  **Acceptance criteria:**
+  - [x] The glow is steady: no note moves it (spec §1.15 step 4).
+  - [x] A flash multiplies the lights' dial and never sets it: the light's own opacity is `lightOpacity` as before,
+        and the existing light tests pass unmodified.
+  - [x] Each light shows every other note, and a flash never pops: each note rises from where its light stands.
+  - [x] Audio flows to the picture only: the hook subscribes to note events and nothing else of the engine.
+
+  **Mutants:** every note on the left light (no turns); the sides found by index, not by x; the flash from the floor
+  instead of where it stands; the `lead` ignored; the flash written on the light's own opacity (the dial); reduced
+  motion ignored; the glow still pulsing; the timeline left alive on unmount.
+
+  **Verification:** `npx vitest run src/components/robot src/engine/noteEvents.test.ts`
+
+  **Dependencies:** Task 27c.
+
+  **Files:** `src/components/robot/gem/useGlowPulse.ts` → `useNoteLights.ts`, `useGlowPulse.test.tsx` →
+  `useNoteLights.test.tsx`, `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-27):** the world body's two lights flash with its robot's own notes, taking turns, and the glow is
+  steady. `useNoteLights({ root, robotId, enabled })`, called by `RobotBody` for `motion === 'world'` alone, listens
+  with `onRobotNote` and hands each note told of to the next light in turn, left first. Each side keeps its own flash
+  under way and notes still to land (runtime only); the pure `flashLevelAt` (the pulse's logic, renamed) gives a light's
+  level, and each note rebuilds the one `note-lights-${robotId}` timeline (`'world'` scope), a clock from now to the
+  later side's rest that writes `--gem-note-light-left` and `--gem-note-light-right` (`NOTE_LIGHT_LEFT_VAR`,
+  `NOTE_LIGHT_RIGHT_VAR`). A flash rises from where its light stands to 1 over `NOTE_LIGHT_RISE_SECONDS` (0.03, sine out)
+  and eases to `NOTE_LIGHT_FLOOR` (0.5) over `NOTE_LIGHT_FALL_SECONDS` (0.15, sine in-out). Mount writes the floor on
+  both; reduced motion writes 1 on both and does not listen; unmount unsubscribes and kills the timeline. `RobotGem`'s
+  `BevelledPart`, given `power`, wraps each light's circles in `g.gem__note-light` reading its side's property (the
+  smaller x is left, a tie the first in `part.lights`); the light's own group keeps `opacity={lightOpacity}`. The glow's
+  opacity is `calc(dim * var(--gem-glow-power, 1))` again; `GLOW_PULSE_VAR` and the `GLOW_PULSE_*` constants are gone.
+  - Moved with `git mv`, but git records no rename: both files changed past its default 50% similarity (two sides and
+    new names; the test file reads as a rename only at `-M30%`), so `git log --follow` stops at this commit; Task 27c's
+    commit, 7208547d, holds their history.
+  - Existing tests changed: the glow's opacity string (RobotGem, RobotBody), the RobotBody world-body listener case
+    (now the note lights' floor on both sides), and the note-cloud case's title ("listens for its note lights alone").
+    The light tests are unmodified.
+  - Mutants, each caught: every note on the left; the sides by index; the flash from the floor; the `lead` ignored;
+    the flash written on the light's own group (the dial); reduced motion ignored; the glow still pulsing; the timeline
+    left alive on unmount.
+
+### Phase 8b: The review's follow-ups (the review of Tasks 25 to 27d, 2026-12-27: CHANGES NEEDED)
+
+The review, done in a fresh session, read Tasks 25, 26, 27, 27a, 27b, 27c and 27d, and the two glow tune commits
+(49980293, e2189a05), as one diff: `757b5454..75b79385`, checked out clean at `75b79385`. It ran
+`npm run build:types` (clean), `npm run lint` (0 errors, the 4 known `react-refresh` warnings) and the tasks' named
+test files:
+- `src/systems/lifecycleSim.test.ts`, `workLoop.test.ts`, `workLoop.integration.test.ts`, `spawnSystem.test.ts`,
+  `siteAndSpot.test.ts`, `src/components/robot` and `src/engine/noteEvents.test.ts`;
+- 36 files: 1,687 passed, 1 skipped, 1 failed, plus the known `onTaskUpdate` worker timeout (backlog 66).
+
+It found one thing required: a sim test that times out when the suite runs in parallel (Task 27e), so Gate 2a's first
+box would fail on it. Of its three Considers:
+- Two are costs Gate 2a's `perf:trace` box did not measure, and that box is amended below:
+  - the note lights' listener runs inside the audio scheduling callback for every note of every world robot;
+  - a flash may re-raster the blurred glow over the light.
+- The third is `sketch:songs`' turn-back line, which reports a miss on every run now that Gate 2 accepted the call
+  backs (Task 27f).
+
+Of the nits:
+- `chooseSlideOut`'s copy of `nearestSite` is Task 27g.
+- Two nits are left:
+  - the "a few worlds" test (line 1519) overlaps the placed-worlds test; its door-report row is the only new check;
+  - the file sizes are as at Checkpoint B2 (`lifecycleSim.ts` 1,314 lines, its test 1,578, `workLoop.ts` 1,143).
+    Phase 9 deletes from all three.
+
+Recorded, no task:
+- With the note cloud's preview on, world robots are told of notes one step early, so a note the voice cap later
+  refuses still flashes, as the avatar's cloud already shows it.
+- The sim's call back stands a robot `'emerging'` at once (`giveUpHome`), where the app's `emergeOnBar` powers it up
+  over its seconds. The seconds in view after a call back may read slightly short.
+
+The seams the review checked hold:
+- `chooseSlideOut` is the one choice for the loop and the sim.
+- `firstPlaces` is the one function for spawn and the sim.
+- `goHomePause`, `leavesOtherWay` and `slideOutSpread` are the cue's own draws.
+- The sim's cue mirrors `stageCues.ts`.
+- Nothing of the glow's pulse is left.
+- Only the Top has lights.
+- The measure tick's cost is unchanged.
+
+Security: nothing on this axis. Not checked: the full suite, `npm run build`, the dev server, `perf:trace`, the review's
+own mutation runs, `sketch:out-of-sight` and `sketch:songs`.
+
+- [x] **Task 27e: `lifecycleSim.test.ts` — the full-grid test on the shipped cooldown; the five-candidate report
+  behind `LIFECYCLE_SIM_REPORT`**
+
+  **Description:** The test "over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots offstage while
+  visible" (line 1512) runs `runReadinessSim` over 121 worlds × 5 cooldown candidates × 3 tempos × 600 s. Since Tasks
+  25 and 26 every leave and every slide out searches real cover:
+  - Alone, the test takes 117.7 s against its 120 s timeout.
+  - In the review's 36-file run it timed out.
+  - `npm test` runs more workers still.
+
+  It checks only `offstageWhileVisible === 0`, which the sim holds by construction:
+  - every write of `'offstage'` sets `visible = false`;
+  - the slide out sets `visible = true` before `'emerging'`;
+  - the placed-worlds test (line 1348) checks the same number on real worlds.
+
+  The candidates matter only to the readiness report it prints under `LIFECYCLE_SIM_REPORT`, so the change is:
+  - The test runs the shipped cooldown alone (`candidates: COOLDOWN_CANDIDATES.slice(0, 1)`, the
+    `COOLDOWN_PER_SITE/MIN/MAX` row), about a fifth of the work. Its title and what it checks stay.
+  - The five-candidate readiness report moves into the `it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)` test (line
+    1531). That test then runs every candidate and prints the door report from the shipped candidate's rows (filtered
+    by its label), then `formatReadinessReport` over all the rows and seeds. Its 600 s timeout holds.
+
+  **Crawford's ruling (2026-12-28): "narrow it, keep the test".** Cutting it was the other choice, since the
+  placed-worlds test and `sketch:songs` carry the same number. He chose to keep it as a full-world check, narrowed.
+
+  **Proof:** No new test: it narrows a test's work, not what it checks. The review's 36-file run passes.
+
+  **Acceptance criteria:**
+  - [x] The full-grid test asserts what it did, over the shipped cooldown, well inside its timeout in a parallel run.
+  - [x] `LIFECYCLE_SIM_REPORT=1` still prints the five-candidate readiness report and the door report.
+  - [x] The review's 36-file run (Verification) passes with no timeout.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/spawnSystem.test.ts src/systems/siteAndSpot.test.ts
+  src/components/robot src/engine/noteEvents.test.ts`, then the report test once with `LIFECYCLE_SIM_REPORT` set.
+
+  **Dependencies:** Task 27d.
+
+  **Files:** `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-28):** the full-grid test runs `runReadinessSim` over `COOLDOWN_CANDIDATES.slice(0, 1)` and checks
+  `offstageWhileVisible === 0` on every row, as before; its title is unchanged and it prints nothing. The
+  `LIFECYCLE_SIM_REPORT` test runs every candidate and prints the door report from the shipped candidate's rows
+  (filtered by `COOLDOWN_CANDIDATES[0].label`), then `formatReadinessReport` over all the rows and, again, their seeds.
+  The 36-file Verification run: 36 files, 1,688 passed, 1 skipped, the full-grid test 31.7 s (it timed out in the
+  review's run), plus the known `onTaskUpdate` worker timeout (backlog 66). The report run: 128.9 s inside its 600 s;
+  the door report reads 12, 927 and 660 turn-backs at 20, 110 and 200 BPM, the review's numbers, and the readiness
+  report has all five candidates' rows and worst-seeds tables. The reviewer's title nit is left: the task keeps the
+  title, and the report is still printed with `LIFECYCLE_SIM_REPORT`.
+
+- [x] **Task 27f: `songRun.harness.ts` — turn-backs read, not a criterion**
+
+  **Description:** `sketch:songs` prints "0 turn-backs at each loop tempo (THE_CATALOGUE §5.5)" as MET or MISSED,
+  FLAGGED (line 106). Since spec §1.13 a robot going home is called back if the new song needs it. Gate 2 accepted
+  those call backs (2026-12-27). So the line reads MISSED, FLAGGED at every run (the review's numbers: 12 at 20 BPM,
+  927 at 110, 660 at 200), and a real miss would be lost beside it.
+
+  The change:
+  - The line leaves the criteria.
+  - Turn-backs stay in the report as a reading, the door table's column. The criteria list keeps the chorus and the
+    break.
+  - The header comment (lines 14 to 19) says turn-backs are read, not met, since Gate 2 (roadmap 107).
+  - No spec text changes.
+
+  **Proof:** No test: a sketch script's printed criteria (CLAUDE.md, no RED test for a task with no behaviour). Its
+  proof is a run of `npm run sketch:songs`: no turn-back criterion, and the door table still carries the column.
+
+  **Acceptance criteria:**
+  - [x] `sketch:songs` prints no MET or MISSED for turn-backs; the count is still in its door table.
+  - [x] The header comment matches what it prints.
+
+  **Verification:** `npm run sketch:songs`; `npm run build:types`; `npm run lint`.
+
+  **Dependencies:** Task 27e.
+
+  **Files:** `scripts/sketch/songRun.harness.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-28):** the per-tempo "0 turn-backs" line is gone from the criteria; the criteria list keeps the
+  opener's chorus and the break's first bars, then the songs over 7 minutes. The header comment says the door table's
+  turn-backs are a reading, since a robot going home is called back when the new song needs it (spec §1.13), as Gate 2
+  accepted; the "late members under 5 %" clause went with it. The `sketch:songs` run (69 s): the door table reads 12,
+  927 and 660 turn-backs at 20, 110 and 200 BPM, the review's numbers, and no criterion names them; the break's
+  criterion MET; the opener's chorus MISSED as before (25 BPM 134 s, 40 BPM 84 s, 80 and 160 BPM 84 s), unchanged by
+  this task; plus the known `onTaskUpdate` worker timeout (backlog 66). `build:types` clean, lint 0 errors (the 4
+  known warnings). The reviewer's blank-lines nit (lines 62-63) is outside the diff and left.
+
+- [x] **Task 27g: `siteAndSpot.ts` — one nearest park, for the slide out and the loop**
+
+  **Description:** `chooseSlideOut` (`siteAndSpot.ts:208`) falls back to the park nearest the robot's centre with
+  `nearest(robotCentre(robot, getRobotGem(robot.gemSeed)), ground.sites.values())`. That is `workLoop.ts`'s
+  `nearestSite` (line 858) written again, and `nearestSite` still has one caller (line 741).
+
+  The change:
+  - One function, exported from `siteAndSpot.ts` beside `chooseSlideOut`, takes the sites and a `LoopRobot` and
+    returns the nearest park, or `null` when there are none.
+  - `chooseSlideOut` and `workLoop.ts`'s caller use it, and `nearestSite` goes.
+  - No behaviour changes.
+
+  **Proof:** No new test: it moves code, not behaviour. The existing slide-out tests (`siteAndSpot.test.ts`,
+  `workLoop.test.ts`) and the sim's pass.
+
+  **Acceptance criteria:**
+  - [x] One nearest-park function in source; `nearestSite` gone.
+  - [x] The Verification files pass unmodified.
+
+  **Verification:** `npx vitest run src/systems/siteAndSpot.test.ts src/systems/workLoop.test.ts
+  src/systems/workLoop.integration.test.ts src/systems/lifecycleSim.test.ts`; `npm run build:types`; `npm run lint`.
+
+  **Dependencies:** Task 27f.
+
+  **Files:** `src/systems/siteAndSpot.ts`, `src/systems/workLoop.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-28):** `nearestPark(sites, robot)` is exported from `siteAndSpot.ts` beside `chooseSlideOut`: `nearest`
+  over the sites from the robot's centre, null with no site. `chooseSlideOut`'s fallback and `workLoop.ts`'s `sendOut`
+  (with `loop.sites.values()`) call it; `nearestSite` is gone, and with it `workLoop.ts`'s imports of `nearest` and
+  `robotCentre`. The four Verification files, unmodified: 347 passed, 1 skipped (the full-grid test 25.0 s).
+  `build:types` clean, lint 0 errors (the 4 known warnings). The reviewer approved with no findings.
+
+### GATE 2a: the glow's look — STOP, Crawford's eye
+- [x] `npm test` and `npm run build` pass.
+  - Run 2026-12-28 at 164c9a12: `npm test` 415 files, 17,952 passed, 1 skipped, exit 0, plus three `onTaskUpdate`
+    worker timeouts (backlog 66; a smoke run of the perf script shared the machine for part of it). `npm run build`
+    clean (the known chunk-size warning).
+- [x] Claude runs `npm run perf:trace` on a dense world with the glow and without it (the glow's group removed for the
+      A/B), and with the note lights and without them, with busy parts playing (every world robot now listens, so
+      the engine builds note events for the whole fleet), and reports the raster times here.
+  - **Amended 2026-12-27 (the review of Tasks 25 to 27d, Considers 1 and 2):**
+    - Raster alone would not show the note lights' cost. Their listener runs synchronously inside `triggerWithCap`,
+      in Tone's scheduling callback. For each note of each world robot it does two `rebase` calls, a sort, a new GSAP
+      timeline and a kill of the old one: about 160 a second for 12 robots at sixteenths at 200 BPM. So the note
+      lights' A/B also reports long tasks and audio underruns (the `?debug` HUD's count), against Tone's 100 ms
+      lookahead.
+    - A flash changes a light's opacity inside the same mover layer as the blurred glow, so it may re-raster the blur
+      over the light: the cost spec §1.15 step 4 gave for dropping the pulse. The A/B with and without the note
+      lights is read for that, and the result is said here.
+  - **Run 2026-12-28 at 164c9a12 (machine idle, his word).** Headless Chrome, 1707 × 890 at 1.5 (his desktop's full
+    screen), production builds served side by side; Kryndara (`kr1nd4ra` @ 12,68, its own 89 BPM) linked at 40 and
+    160 BPM through `s=` (the bpm minted on the dev server), `?debug`. Each run: power on, 20 s, then a 10 s trace
+    (`perf:trace`) and the HUD's underrun count before and after. Glow off = `.gem__glow { display: none }` injected
+    into the stock build (all 12 hidden, checked); note lights off = a throwaway build with `useNoteLights`'s
+    `enabled` false (reverted, never committed). Scripts and traces in the session scratchpad, not the repo.
+
+    | 10 s window | main busy | of it style recalc | GPU main (raster) | long tasks > 50 ms | underruns in window |
+    |---|---|---|---|---|---|
+    | 160 stock | 5.88 s | 1.42 s | 3.40 s | one, 134 ms | 0 |
+    | 160 stock (again) | 5.83 s | 1.44 s | 3.38 s | one, 131 ms | 0 |
+    | 160 glow off | 5.74 s | 1.42 s | 2.68 s | one, 131 ms | 0 |
+    | 160 note lights off | 4.69 s | 0.40 s | 2.96 s | one, 141 ms | 1 (21 ms) |
+    | 40 stock | 4.34 s | 0.62 s | 2.84 s | none | 2 (43 ms) |
+    | 40 stock (again) | 3.45 s | 0.47 s | 2.28 s | none | 0 |
+    | 40 glow off | 3.44 s | 0.48 s | 1.86 s | none | 0 |
+    | 40 note lights off | 3.25 s | 0.23 s | 2.14 s | none | 0 |
+
+    Read:
+    - The 160 control repeats within 1 %; the first 40 stock run was the noisy one (its main and GPU both above
+      every other 40 row), so the 40 reads are against the second.
+    - **The glow** costs raster, not the main thread: GPU main −0.71 s in 10 s at 160 (−21 %), −0.42 s at 40
+      (−18 %). The main thread is unchanged.
+    - **The note lights** cost the main thread through style recalc, not their listener's JS: recalc 1.42 → 0.40 s
+      at 160 (main −1.2 s, about 12 % of the thread), 0.47 → 0.23 s at 40; `FunctionCall` moves 2.03 → 1.95 s. Each
+      flash writes a custom property on the gem's root, which restyles its subtree.
+    - **A flash re-rasters the glow**, as the review feared, in part: GPU main −0.43 s at 160 (−13 %), −0.14 s at 40
+      (−6 %) with the lights off.
+    - **Against Tone's lookahead:** no long task from either. The one long task (131–141 ms, about 22 s after power
+      on) is in all four 160 runs, lights and glow or not, so it is not theirs. Underruns 0–2 in every window, the
+      lights-off build no better; audio clock ×0.98–1.02, fps 58–63.
+    - Caveat: headless Chrome does not reproduce his laptop's full-screen raster load (2026-10-16), so these are
+      the variants against each other, not his machine's numbers.
+- [x] His look (spec §1.15): in a dense world on desktop at about 40 and 160 BPM, the glow is little, steady and in the
+      company's colour; the flicker reads as a light catching and dying, not a strobe; the body's power-down and the
+      glow's flicker sit together; a selected company's halo over the glow is not too much; a robot moved to another
+      company re-colours without a pop; the note lights show every note at both tempos, the two taking turns,
+      without reading as a strobe, and the lights at rest look right at the floor. The ten constants are tuned here.
+      Anything he asks for is a new task here, before Phase 9.
+  - Added 2026-12-28 (Phase 8d, spec §1.16): a group coming back from a side does not form a column at the edge, and
+    one coming out of buildings does not sit beside them; each heads to a stop-off of its own, then to work.
+    `SLIDE_OUT_STOP_MARGIN` is tuned here.
+  - Added 2026-12-28 (Phase 8e, spec §1.17): a group leaving by the edge does not form a column at the side; each swims
+    to a spot of its own along the band and leaves by the edge nearest it, some by the top. `LEAVE_BAND` is tuned here.
+  - Tuned 2026-12-27 (ahead of the gate, his look): "make the glow 20% larger and 20% darker": `GLOW_BLUR` 3 → 3.6
+    and `GLOW_SPREAD` 1.5 → 1.8 (the reach × 1.2; the spread plus three blur widths, 12.6 units, still fits the
+    canvas's spare 16, as the filter-region test holds), `GLOW_OPACITY` 0.8 → 0.64 (the colour kept: it is identity).
+  - Then "blur 5 and spread 2.5": 2.5 + 3 × 5 = 17.5 overran the sides on the widest bodies (over 5000 seeds the canvas
+    leaves at least 22 above and below but only 16 at the sides; the fit test's two seeds were not among the widest).
+    Offered a faint cut-off at the edge (about 2.5% of the blur's peak); he ruled "make the sides fit": `GLOW_BLUR` 4.5,
+    `GLOW_SPREAD` 2.5, 16 exactly; the never-clipped rule (spec §1.15 step 1) stands. The fit test now holds seed
+    21286285, the least room at the sides (16.003); blur 5 fails it.
+
+**Passed (2026-12-28), at `cca8f112`:** Crawford: "ok i'm giving my visual approval for the current gate." No task
+asked for. The constants stay as they stand: `GLOW_BLUR` 4.5, `GLOW_SPREAD` 2.5, `GLOW_OPACITY` 0.64,
+`GLOW_RECOLOUR_SECONDS` 0.6, `GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12,
+`NOTE_LIGHT_FLOOR` 0.5, `NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15, `SLIDE_OUT_STOP_MARGIN` 100,
+`LEAVE_BAND` 200. Next: Phase 9, Task 28.
+
+- [x] **Task 27h: `useNoteLights.ts`, `RobotGem.tsx` — a flash written on its light, not on the root**
+
+  **Description:** Asked for by Crawford 2026-12-28, from Gate 2a's perf A/B. Each flash frame writes
+  `--gem-note-light-left` or `--gem-note-light-right` on the gem's root (`g.gem`). A custom property inherits, so the
+  write restyles the whole body's subtree. The A/B measured `Document::recalcStyle` at 1.42 s in 10 s at 160 BPM with
+  the lights and 0.40 s without, about 12 % of the main thread. The listener's own JS barely moved (`FunctionCall`
+  2.03 → 1.95 s).
+
+  The change writes each light's level on its own inner group, as an opacity, which does not inherit:
+  - `RobotGem`'s `BevelledPart`, given `power`, draws each light's inner `g.gem__note-light` with a `data-note-light`
+    of `left` or `right` (the side found by x, as now). It has no `style` and no opacity of its own, so it reads 1
+    until the hook writes it, the same as the property's fallback 1 today. React never writes the group's opacity,
+    so a re-render does not undo a write.
+  - `useNoteLights` writes each side's level as `style.opacity` on that side's `g.gem__note-light` under the root. It
+    finds the group once, and finds it again when the one it holds is no longer connected (a re-render that redraws
+    the Top's lights). A side with no group writes nothing. The floor on mount, 1 under reduced motion, the timeline,
+    the turns and the flash's shape are unchanged.
+  - `NOTE_LIGHT_LEFT_VAR` and `NOTE_LIGHT_RIGHT_VAR` go. The root carries no note-light property.
+  - Spec §1.15 step 4's "How it reaches the lights" paragraph is amended in the same commit: each light's level is the
+    opacity of its inner group, written by the hook, in place of a property on the root. The rest of the paragraph
+    stands: the light's own group keeps its dial opacity (`lightOpacity`), group opacities multiply, so the flash
+    multiplies the dial and never sets it, and cards and the avatar draw no inner group.
+
+  Whether the glow's re-raster under a flash also drops (GPU main −13 % at 160 BPM with the lights off) is not
+  claimed. The group's opacity still changes inside the mover layer that holds the blurred glow. The re-run says.
+
+  **Proof:** RED test —
+  - `src/components/robot/gem/useNoteLights.test.tsx`: its reads move from the root's property to the side's
+    group's `style.opacity`, with every case kept (turns, the flash from where it stands, the `lead`, two sixteenths
+    at 160 BPM, reduced motion, disabled, unmount, the pause). New cases:
+    - the root's style carries no `--gem-note-light-` property after mount and after a flash;
+    - the light's own group (`g.gem__light`) keeps the `opacity` attribute it was given, never `style.opacity`;
+    - a re-render that replaces the Top's light groups is written on the new groups at the next frame, not the old.
+  - `src/components/robot/gem/RobotGem.test.tsx`: a power body's two lights each hold one `g.gem__note-light` with
+    `data-note-light` `left` or `right` (the smaller x is left; a tie, the first in `part.lights`). Neither has a
+    `style` or an `opacity`. A body without `power` holds none.
+  - `src/components/robot/RobotBody.test.tsx`: the world body's two note-light groups read the floor; the avatar and
+    a card hold no note-light group.
+
+  **Acceptance criteria:**
+  - [x] No flash writes on the root: a flash restyles its own group only.
+  - [x] Every behaviour of Task 27d holds: turns, no pop, the `lead`, the floor at rest, reduced motion, the pause,
+        the flash multiplying the dial. Its cases pass with their reads moved, and the light tests are unmodified.
+  - [x] A re-render that redraws the lights does not strand the flash on detached groups.
+  - [x] Gate 2a's note-lights A/B, re-run on Kryndara at 160 BPM against a build with the lights off (the same
+        recipe, recorded at the gate), shows the style recalc gap closed or nearly. The GPU reading is reported as
+        found.
+
+  **Mutants:** the level still written on the root; written on `g.gem__light` (the dial); the sides swapped; the
+  group held after a re-render (no reconnect check); the group drawn with an `opacity` or `style` of its own (React
+  overwriting the write on re-render).
+
+  **Verification:** `npx vitest run src/components/robot src/engine/noteEvents.test.ts`; `npm run build:types`;
+  `npm run lint`; then the A/B: `npm run build`, a throwaway lights-off build, both served, `perf:trace` on 10 s
+  windows at 160 BPM with the stock build run twice, the machine idle.
+
+  **Dependencies:** Task 27g.
+
+  **Files:** `src/components/robot/gem/useNoteLights.ts`, `src/components/robot/gem/useNoteLights.test.tsx`,
+  `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/RobotBody.test.tsx`, `docs/specs/ROBOTS_OUT_OF_SIGHT.md`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-28):** each flash is written as `style.opacity` on its side's `g.gem__note-light`, which `RobotGem`
+  marks `data-note-light` (`NOTE_LIGHT_ATTR`) `left` or `right` (the side by x, as before), with no opacity or style of
+  its own. `useNoteLights` finds each side's group once under the root and again when the one it holds is no longer
+  connected, then forgets what it last wrote, so a redrawn group is written even at an unchanged level. Reduced
+  motion writes 1 on both groups. `NOTE_LIGHT_LEFT_VAR` and `NOTE_LIGHT_RIGHT_VAR` are gone. Spec §1.15 step 4's "How
+  it reaches the lights" is amended.
+  - Existing tests changed: `useNoteLights.test.tsx`'s reads moved from the root's properties to the side's group
+    (every case kept; the harness now draws the two light groups, right first, so a side is found by its mark, not by
+    order); `RobotGem.test.tsx`'s two side tests read the mark, not the `var()` string; `RobotBody.test.tsx`'s
+    world-body case reads the groups, and the avatar and a card hold none. The light tests are unmodified.
+  - New cases: nothing on the root after mount or a flash; the light's own group keeps its `opacity` attribute and is
+    never written; a re-render that redraws the lights is written on the new groups, the floor included.
+  - Mutants, each caught: still written on the root; written on `g.gem__light`; the sides swapped; no reconnect
+    check; the inner group drawn with a style of its own. Plus one of mine: the last value not forgotten on a reconnect
+    (the redrawn group left at 1).
+  - Verification: `src/components/robot` and `noteEvents.test.ts`, 31 files, 1,036 passed; `build:types` clean; lint
+    0 errors (the 4 known warnings).
+  - The A/B, re-run on Kryndara at 160 BPM with Gate 2a's recipe, machine idle, the served bundle checked for the new
+    mark:
+
+    | 10 s window, 160 BPM | main busy | of it style recalc | GPU main | long tasks > 50 ms | underruns |
+    |---|---|---|---|---|---|
+    | stock, before (Gate 2a) | 5.88 s, 5.83 s | 1.42 s, 1.44 s | 3.40 s, 3.38 s | one, ~130 ms | 0 |
+    | stock, Task 27h | 4.82 s, 4.94 s | 0.42 s, 0.42 s | 3.34 s, 3.48 s | one, 134 / 141 ms | 0 |
+    | note lights off | 4.68 s | 0.40 s | 2.99 s | one, 145 ms | 0 |
+
+    The style recalc gap is closed (0.42 s against 0.40 s off), and the main thread is within 0.2 s of the lights-off
+    build. The GPU reading is unchanged: a flash still re-rasters in the mover layer with the blurred glow, about
+    0.4 s in 10 s (12 %) over the lights-off build, as before. The ~135 ms long task about 22 s after power on is in
+    every run, lights or not.
+  - Reviewer: APPROVE, no must fix. Two nits: the line wraps in the spec and the hook's header, fixed; a body turning
+    `power` on without the hook re-running would show its lights at 1 until a note, which cannot happen since
+    `RobotBody` ties `enabled` to the same `powered`.
+
+- [x] **Task 27i: the glow's re-raster under a flash — measured, then fixed if it pays** (verification open: the
+      dev-server look, at Gate 2a box 3)
+
+  **Description:** Asked for by Crawford 2026-12-28, from Task 27h's A/B. With the note lights on, GPU main runs
+  about 0.4 s in 10 s (12 %) over a build with them off at 160 BPM (3.34 s and 3.48 s against 2.99 s). Task 27h's
+  restyle fix did not move it.
+
+  Why it happens:
+  - Each robot is one compositor layer, its mover `div` (`will-change: transform`, OceanScene.css `.mover`). It holds
+    one `svg`, then the robot's group, `.robot__row` (the back row's scale), `g.gem` (the body-scale dial), and
+    inside that the blurred glow (`g.gem__glow`, the gem's one `feGaussianBlur`) and the Top's two note lights.
+  - A flash changes a light group's opacity, so Chrome re-rasters the tiles under the light. The glow's blur covers
+    those tiles, so the blur runs again on every flash frame.
+
+  This task is a spike first, since nothing yet shows which fix works in Chrome. A layer change is an animation
+  architecture question (CLAUDE.md), so it stops for his ruling before any code.
+
+  **Step 1, the spike (no product change).** Measure each candidate by injecting it into the stock build with Gate
+  2a's recipe: `measure.mjs`'s CSS argument, or a `Runtime.evaluate` of a DOM rearrangement. Kryndara at 160 BPM, 10 s
+  windows, machine idle, stock run twice, a lights-off build as the floor. For each candidate, record GPU main,
+  main busy, `Paint`, the compositor layer count (`LayerTree` or `perf:idle`'s raster-by-layer table), underruns, and
+  a look at a screenshot that the glow and lights still draw. The candidates, cheapest first:
+  - **A. The lights on their own layers:** `.gem__note-light { will-change: opacity }`. If Chrome composites an SVG
+    child's opacity, a flash rasters nothing; if it does not, the rule does nothing.
+  - **B. The glow on its own layer:** `.gem__glow { will-change: transform }`. If Chrome gives an SVG child a layer of
+    its own, the blur is rastered once and a flash re-rasters the body's tiles without it.
+  - **C. The glow in an `svg` of its own:** a sibling `svg` under the body's, inside the same mover, with
+    `will-change: transform` of its own. The spike builds it with a DOM rearrangement: the glow group moved out, and
+    the robot's group transforms copied once. As a product change it is the costly one:
+    - the glow `svg` must carry the back row's scale and the body-scale dial, kept in step, with no pop when either
+      moves (the Visual Mapping guardrail);
+    - a layer switch's dissolve copy (`createCopy`, a `<use>` of the robot's group) would no longer draw the glow;
+    - it adds one layer a robot.
+
+  **Step 2: stop.** Record the spike's table in this task and stop at Crawford's ruling. He picks a candidate (or
+  none: the cost stays, recorded). Then:
+  - **A or B** is a CSS rule in `OceanScene.css`, scoped to `.mover--robot` so only world bodies take it (the gem has
+    no stylesheet of its own), with a comment that says why. Proof: no RED test (CSS only,
+    CLAUDE.md); the A/B re-run with the rule shipped, and a look in the dev server (the glow, the flicker, the lights
+    and the selected company's halo unchanged).
+  - **C** is written as its own task, with RED tests, before it is built.
+
+  **Proof:** Step 1 is a measurement, recorded here with its table. No test.
+
+  **Acceptance criteria:**
+  - [x] Each candidate measured against the same stock runs and the lights-off floor, its GPU main, main busy, layer
+        count and underruns recorded, and its look checked on a screenshot.
+  - [x] A candidate that draws wrong (the glow clipped, missing or over the body; a light missing) is recorded as
+        failing, whatever it saves.
+  - [x] Crawford's ruling recorded; A or B shipped and re-measured, or C written as a task, or the cost recorded as
+        kept.
+
+  **Verification:** the spike's runs (Gate 2a's recipe); if A or B ships, `npm run build:types`, `npm run lint`, the
+  A/B re-run and the dev-server look.
+
+  **Dependencies:** Task 27h.
+
+  **Files:** the spike: this file only (its scripts are scratch). A or B: `src/components/panels/screen/worldView/
+  OceanScene.css` and this file.
+
+  **Estimated scope:** S (the spike); C would be M, as its own task.
+
+  **Spike (2026-12-28, at 6ea21eea):** Gate 2a's recipe. Headless Chrome, 1707 × 890 at 1.5, Kryndara at 160 BPM
+  (`s=1.q1ZKUrIyNDOoBQA`), `?debug`, power on, 20 s, the candidate injected, 3 s, the layer count (`LayerTree`), then
+  a 10 s trace. The stock build is HEAD's; the floor is Task 27h's lights-off build (it carries the `data-note-light`
+  mark, `enabled` false). A and B are `measure.mjs`'s CSS argument, scoped to `.mover--robot`. C is a DOM script:
+  each world robot's `g.gem__glow` moved into a new `svg` prepended to its mover (`position: absolute`,
+  `z-index: -1`, `will-change: transform`), its group given the glow parent's screen matrix against the new `svg`'s.
+  After each window, close-ups at 4× of the three robots nearest the centre. Scripts, traces and shots are in the
+  session scratchpad, not the repo.
+
+  | 10 s window, 160 BPM | GPU main | main busy | `Paint` | `PaintArtifactCompositor::Update` | style recalc | layers | underruns in window | look |
+  |---|---|---|---|---|---|---|---|---|
+  | stock | 3.88 s | 5.32 s | 0.47 s | 0.87 s | 0.45 s | 47 | 18 | — |
+  | stock (again) | 3.80 s | 5.18 s | 0.49 s | 0.87 s | 0.43 s | 47 | 35 | — |
+  | note lights off (floor) | 3.18 s | 5.03 s | 0.46 s | 0.83 s | 0.43 s | 47 | 10 | — |
+  | A, `.gem__note-light { will-change: opacity }` | 3.22 s | 5.11 s | 0.47 s | 0.89 s | 0.40 s | 62 | 21 | as stock |
+  | B, `.gem__glow { will-change: transform }` | 3.06 s | 5.36 s | 0.51 s | 0.95 s | 0.42 s | 61 | 30 | as stock |
+  | C, the glow in its own `svg` | 3.08 s | 5.37 s | 0.50 s | 0.93 s | 0.41 s | 61 | 38 | **fails** |
+  | C (again, the matrix fixed) | 3.00 s | 5.26 s | 0.49 s | 0.90 s | 0.43 s | 61 | 23 | **fails** |
+
+  Read:
+  - The stock pair repeats within 2 % (GPU main 3.88 s, 3.80 s) and sits about 0.66 s over the floor: Task 27h's gap
+    (0.4 s) again, a little wider on a busier machine.
+  - **A** brings GPU main to the floor (3.22 s against 3.18 s) and leaves the main thread as stock (5.11 s, inside the
+    stock pair). Chrome does composite an SVG child's `will-change: opacity`: 15 more layers. The close-ups show the
+    glow and both lights as stock, a light caught mid-flash at 0.8.
+  - **B** goes a little under the floor (3.06 s), but the main thread pays about 0.1 s of compositor update for its
+    14 new layers (`PaintArtifactCompositor::Update` 0.95 s against 0.87 s). The look is as stock.
+  - **C** fails the look. Its glow draws as a wide haze, several times the stock glow's reach, behind and around the
+    body. The geometry is not the cause: a probe read each moved glow path's screen box as identical to stock's on
+    every robot sampled. The cause was not found, because C as a product change was the costly one anyway (the
+    scale dials kept in step, the dissolve copy, a layer a robot). Its GPU reading (3.00–3.08 s) is about B's.
+  - **Underruns do not separate the candidates.** Every window had them, the floor included (10 to 38), with the
+    audio clock at ×0.76–0.91 after the window, against Gate 2a's 0–2 and ×0.98–1.02 on 2026-12-28 morning. The
+    machine is busier now than then; the main-thread and GPU columns are read against each other, not against
+    Gate 2a's.
+  - The one ~140 ms long task, about 1.7 s into each trace (about 25 s after power on), is in every run, the floor
+    included, as at Gate 2a.
+  - **Claude's recommendation: A.** It closes the gap with no main-thread cost, as one CSS rule. The cost is a small
+    layer per light. B costs main-thread time to save GPU time below what the lights cost. A does not cover the
+    power flicker's re-raster, which is rare (power on and off only).
+
+  **Ruled (Crawford, 2026-12-28):** "Ship the note lights' will-change opacity rule": candidate A.
+
+  **Done (2026-12-28):** `OceanScene.css` gives `.mover--robot .gem__note-light` `will-change: opacity`, with a comment
+  that says why, after `.mover__svg`. World bodies only; cards and the avatar draw no note-light group. No test (CSS
+  only, CLAUDE.md).
+  - Verification: `build:types` clean; lint 0 errors (the 4 known warnings); `npm run build` clean, the served CSS
+    checked for the rule.
+  - The A/B, re-run on the shipped build with the spike's recipe. The control is the same build with the rule
+    cancelled by injected CSS (`will-change: auto !important`); the floor is the lights-off build. The machine was
+    quiet this time (underruns 0–1 a window, clock ×0.95–1.01):
+
+    | 10 s window, 160 BPM | GPU main | main busy | `PaintArtifactCompositor::Update` | layers | underruns |
+    |---|---|---|---|---|---|
+    | shipped (the rule) | 2.88 s | 4.95 s | 0.85 s | 62 | 1 (21 ms) |
+    | shipped (again) | 2.91 s | 5.02 s | 0.87 s | 62 | 0 |
+    | the rule cancelled | 3.39 s | 4.83 s | 0.79 s | 47 | 0 |
+    | note lights off (floor) | 2.98 s | 4.79 s | 0.80 s | 47 | 0 |
+
+    GPU main falls 0.5 s in 10 s (−15 %) to the floor or a little under it. The main thread reads 0.1–0.2 s over the
+    cancelled run, about 0.07 s of it compositor update for the 15 new layers, inside the spike's spread between
+    stock runs (0.14 s). The ~135 ms long task about 25 s after power on is in every run, as before.
+  - The look: the shipped build's 4× close-ups show the glow and both lights as the stock build's, a light caught
+    mid-flash. **The dev-server look waits for Gate 2a's box 3** (his look): the flicker and a selected company's
+    halo over the glow, which that box names, plus one glance at a layer switch, since the dissolve copy (`createCopy`,
+    a `<use>` of the robot's group) may give its copied lights the same layers while it runs.
+  - Reviewer, first run: APPROVE, no must fix. Three nits: the dev-server look not yet done (said above); the
+    dissolve copy not covered by the re-run (added to the look); `npm test` not run (not asked for a CSS-only task).
+  - Reviewer, second run: CHANGES NEEDED, one must fix: the first run's line above read as written before any
+    review. It was the first run's real verdict, so it is relabelled, not removed. Two nits, both acted on: the
+    open look named at the tick; the CSS comment no longer quotes a measurement (the numbers stay here). Committed
+    on Crawford's word, with no third run.
+
+### Phase 8c: The review's follow-ups (the review of Tasks 25 to 27i, 2026-12-28: APPROVE)
+
+The review, done in a fresh session, read Tasks 25 to 27i since Checkpoint B2 (`757b5454..c20f0bc6`), Tasks 25 to 27d
+for their seams only (they had their own review, Phase 8b). It ran `npm run build:types` (clean), `npm run lint` (0
+errors, the 4 known `react-refresh` warnings) and the tasks' named test files: 36 files, 1,691 passed, 1 skipped, 0
+failed, plus the known `onTaskUpdate` worker timeout (backlog 66). Nothing required. Crawford asked for the Considers
+and the reasonable nits to be taken care of (2026-12-28):
+- Consider 1: the docs task has fallen behind. Task 35's amendment still says the glow has "its gradient" (a blur
+  since Task 27a was revised) and names neither the note lights, nor how a flash reaches them (Task 27h), nor the
+  layer rule (Task 27i). Spec §1.15 step 4 does not record the rule either, so a later change to the lights' markup
+  could lose it with nothing to show it (Task 27j).
+- Consider 2: the rule is scoped to `.mover--robot`. A layer switch's dissolve copy is a `.mover--dissolve` drawing
+  the robot through a `<use>`, and a descendant selector likely does not reach into the `<use>` shadow tree. If so,
+  the copy's lights still flash and re-raster the copy's blurred glow, for the fade, or for a back-to-front copy until
+  the swim arrives (Task 27k). The FYI that the rule added 15 layers, not 24 for 12 robots, is read there too.
+- Nit: `useNoteLights.ts`'s header line 12 runs past the wrap width (Task 27j).
+- Nit left: the full-grid test and the "a few worlds" test check the same number; Phase 9's deletions are the place.
+
+Seams the review checked and found sound: only the Top has lights, so the hook's query never lands on a Mid;
+`RobotBody` passes one `powered` flag to `power`, `useNoteLights` and `usePowerMotion`, and `RobotGem` has no key, so
+no path redraws the light groups at rest; `nearestPark` behaves exactly as the two copies it replaced; the door table
+still prints turn-backs; the audio path's per-note work is unchanged by Task 27h. The power tween still writes three
+properties on the root (`usePowerMotion.ts`), a restyle of the whole body on power-down and power-up only, as Task
+27i's spike noted. Security: nothing on this axis.
+
+- [x] **Task 27j: the layer rule and the note lights written down — spec §1.15 step 4, Task 35, the hook's header**
+
+  **Description:**
+  - Spec §1.15 step 4's "How it reaches the lights" gains the layer rule: on a world body each note-light group is a
+    compositor layer of its own (`.mover--robot .gem__note-light { will-change: opacity }`, `OceanScene.css`), so a
+    flash is a compositor opacity and does not re-raster the mover's layer and the blurred glow in it (Task 27i). The
+    rule depends on the group the hook writes; a change to the lights' markup keeps both.
+  - Task 35's amendment for ROBOT_DESIGN: the glow's blur (`GLOW_BLUR`, `GLOW_SPREAD`, `GLOW_OPACITY`, the gem's one
+    filter) in place of "its gradient"; the note lights (the Top's two lights taking turns with the robot's own notes,
+    the flash written as the opacity of each light's `data-note-light` group, multiplying the dial); and the layer
+    rule with why.
+  - `useNoteLights.ts`'s header: line 12 rewrapped to the file's width. Comment only.
+
+  **Proof:** No test: docs and a comment (CLAUDE.md). A read of the three against the source.
+
+  **Acceptance criteria:**
+  - [x] Spec §1.15 step 4 names the layer rule, its selector and why; every name checks against the source.
+  - [x] Task 35's amendment says blur, not gradient, and names the note lights and the layer rule.
+  - [x] The hook's header fits its width; nothing else in the file changes.
+
+  **Verification:** a read; `npm run lint`.
+
+  **Dependencies:** Task 27i.
+
+  **Files:** `docs/specs/ROBOTS_OUT_OF_SIGHT.md`, `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`,
+  `src/components/robot/gem/useNoteLights.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-28):** spec §1.15 step 4's "How it reaches the lights" ends with the layer rule, its selector, its
+  file and why, and that the rule needs the group the hook writes. Task 35 gains a second amendment under the first:
+  the blur (`GLOW_SPREAD`, `GLOW_BLUR`, `GLOW_OPACITY`, the one `feGaussianBlur`, checked against `RobotGem.tsx`), the
+  note lights and the layer rule. The first amendment's "gradient" is left as written, since the second corrects it.
+  `useNoteLights.ts`'s line 12 is rewrapped, comment only. `npm run lint` 0 errors (the 4 known warnings).
+
+- [x] **Task 27k: the dissolve copy's lights — measured, then fixed if it pays**
+
+  **Description:** A spike first, as Task 27i, since what Chrome does with a rule inside a `<use>` shadow tree is not
+  known. A layer change is an animation architecture question (CLAUDE.md), so it stops for his ruling before any code.
+
+  **Step 1, the spike (no product change).** Gate 2a's recipe (Task 27i's `measure.mjs`): Kryndara at 160 BPM, the
+  shipped build. A DOM script adds a dissolve copy for several world robots, built as `createCopy` builds one (a
+  `.mover--dissolve` in `.ocean-scene__dissolve`, an `svg.mover__svg` holding a `<use href="#world-robot-…">`),
+  placed over its robot. Record, against the same build without copies:
+  - the compositor layer count, so whether the copies' lights get layers of their own;
+  - GPU main and main busy over a 10 s window;
+  - and, if the copies' lights get no layers, the same with one candidate rule that might reach them (an unscoped
+    `.gem__note-light { will-change: opacity }`, or one scoped to the dissolve layer), with a screenshot that the
+    copy, its glow and its lights draw as the robot's.
+  - Also why the rule added 15 layers to Kryndara, not 24: which world bodies' lights have none (offstage ones, or
+    others), read from the layer tree.
+
+  **Step 2: stop.** Record the table here and stop at Crawford's ruling: a rule shipped and re-measured, or the cost
+  recorded as kept (a copy lives for one fade, or until a back-to-front swim arrives).
+
+  **Proof:** Step 1 is a measurement, recorded here. No test. A rule shipped is CSS only (no RED test, CLAUDE.md): the
+  re-run and a look are its proof.
+
+  **Acceptance criteria:**
+  - [x] The copies' layer count and GPU main recorded against the same build without copies.
+  - [x] Why 15 layers, not 24, said.
+  - [x] Crawford's ruling recorded, and carried out.
+
+  **Verification:** the spike's runs; if a rule ships, `npm run build:types`, `npm run lint`, `npm run build`, the
+  re-run and the dev-server look at Gate 2a box 3.
+
+  **Dependencies:** Task 27j.
+
+  **Files:** the spike: this file only (its scripts are scratch). A rule: `OceanScene.css` and this file.
+
+  **Estimated scope:** S
+
+  **Spike (2026-12-28, at ebcbd121):** Gate 2a's recipe with Task 27i's `measure.mjs`, its layer count extended to name
+  each layer's node (`DOM.describeNode`). Headless Chrome, 1707 × 890 at 1.5, Kryndara at 160 BPM
+  (`s=1.q1ZKUrIyNDOoBQA`), `?debug`, the shipped build served from the scratchpad; power on, 20 s, the DOM script, 3 s,
+  the layer count, then a 10 s trace. The DOM script adds one dissolve copy for each of the 12 world robots, built as
+  `createCopy` builds one and placed with its robot's mover transform once (so the copies stay put as the robots
+  swim on). 12 copies at once is far more than a layer switch makes (one robot's), so the copies' rows are read
+  against each other, not against the no-copies row. Scripts, traces and shots are in the session scratchpad.
+
+  | 10 s window, 160 BPM | layers | note-light layers | GPU main | main busy | underruns in window |
+  |---|---|---|---|---|---|
+  | shipped, no copies | 62 | 14 | 2.96 s | 5.54 s | 1 |
+  | 12 copies | 75 | 14 | 5.08 s | 6.66 s | 14 |
+  | 12 copies (again) | 75 | 14 | 5.10 s | 6.66 s | 11 |
+  | 12 copies, `.gem__note-light { will-change: opacity }` unscoped | 100 | 14 + 24 in the copies | 4.44 s | 6.85 s | 12 |
+  | the same (again) | 100 | 14 + 24 in the copies | 4.50 s | 6.90 s | 24 |
+
+  Read:
+  - **The copies' lights get no layers under the shipped rule**, as the review thought: the 12 copies add 12 mover
+    layers (and a sheet's) and no light layer. `.mover--robot .gem__note-light` does not reach into a `<use>` shadow
+    tree.
+  - **An unscoped rule does reach them:** 24 more layers, on nodes DevTools cannot describe (the `<use>` clones), 2 a
+    copy. GPU main falls 0.6 s in 10 s with 12 copies (5.08 and 5.10 s to 4.44 and 4.50 s, −12 %); the main thread
+    pays 0.2 s, about 0.08 s of it `PaintArtifactCompositor::Update` for 24 more layers. For one copy that is 2 layers.
+  - The full screenshot shows each copy drawn as its robot is, glow and lights, with the rule on.
+  - **Why 15 layers, not 24 (Task 27i's count):** 5 of Kryndara's 12 robots were offstage, their movers
+    `visibility: hidden` and opacity 0, and a hidden element is not composited. The 7 in view have 2 light layers
+    each, 14. The 15th of Task 27i's 47 → 62 is not identified: this run's 62 matches, but Task 27i's 47 was never
+    broken down by node.
+  - **Scope:** only `RobotBody` passes `power` to `RobotGem`, and only for the world body (`motion === 'world'`), and
+    only a power body draws a `g.gem__note-light`. So an unscoped rule reaches the world bodies and their copies and
+    nothing else: the `.mover--robot` scope adds nothing but the miss.
+  - Underruns rose with 12 copies in every run, rule or not (11 to 24), and do not separate the rule.
+  - **Claude's recommendation:** drop the scope: `.gem__note-light { will-change: opacity }` in `OceanScene.css`, the
+    comment saying the markup is the scope (only the world body draws the group) and that this reaches a layer
+    switch's copy. A copy then holds 2 layers more while it lives. The other choice is to keep the cost: a copy lives
+    for one fade, or until a back-to-front swim arrives.
+
+  **Ruled (Crawford, 2026-12-28):** "yes, drop the scope and re-measure".
+
+  **Done (2026-12-28):** `OceanScene.css`'s rule is `.gem__note-light { will-change: opacity }`; its comment says the
+  markup is the scope (only the world body draws the group) and that unscoped it reaches the dissolve copy's `<use>`
+  clones (Task 27k). Spec §1.15 step 4 and Task 35's second amendment name the unscoped selector. No test (CSS only,
+  CLAUDE.md).
+  - Verification: `build:types` clean; lint 0 errors (the 4 known warnings); the build checked for the unscoped rule
+    in the served CSS.
+  - The re-measure: the spike's recipe, the new build (port 4378) against the scoped build (4377), served side by
+    side, one window at a time. The machine was much busier than at the spike (underruns 66 to 502 a window, against
+    1 to 24 then) and got busier through the first five runs, the control last, so a sixth and seventh ran the pair
+    the other way round, the control first:
+
+    | 10 s window, 160 BPM, in run order | layers | GPU main | main busy | `PaintArtifactCompositor::Update` |
+    |---|---|---|---|---|
+    | unscoped, no copies | 62 | 3.49 s | 6.48 s | — |
+    | unscoped, 12 copies | 100 | 6.20 s | 8.42 s | 1.61 s |
+    | unscoped, 12 copies (again) | 100 | 6.31 s | 8.35 s | 1.61 s |
+    | scoped, 12 copies | 75 | 7.35 s | 8.29 s | 1.54 s |
+    | scoped, no copies | 62 | 3.89 s | 6.55 s | — |
+    | scoped, 12 copies (control first) | 75 | 7.19 s | 8.26 s | 1.54 s |
+    | unscoped, 12 copies | 100 | 6.08 s | 8.11 s | 1.57 s |
+
+    Read:
+    - With copies, the unscoped rule takes GPU main from 7.19–7.35 s to 6.08–6.31 s in 10 s (about −1.1 s, −15 %),
+      in both orders. The main thread is within ±0.15 s of the control; compositor update is +0.03 to +0.07 s for the
+      copies' 25 more layers.
+    - Without copies the layer count is 62 for both builds: the world bodies' layers are unchanged, so the 0.4 s GPU
+      gap between the two no-copies rows is the machine's drift, not the rule.
+    - With copies, the 25 more layers are split by DevTools between `circle` nodes and nodes it cannot describe (the
+      `<use>` clones) differently from the spike's runs (20 and 19 here, 15 and 24 then); the total, 100, is the same.
+    - A close-up of a robot overlapped by its copy shows the glow and the lights on both.
+    - Underruns are the busy machine's in every row, not a reading of the rule.
+  - The dev-server look stays with Gate 2a's box 3, which already names a glance at a layer switch.
+
+### Phase 8d: Somewhere to go (ruled 2026-12-28, spec §1.16)
+
+Ahead of Gate 2a's look Crawford saw robots coming back from the sides gather in a column along the edge before they
+found a place to go. His ruling: each picks a seeded spot on screen and heads there first; and the same for robots
+coming out of buildings ("don't just sit right where you came from, go somewhere"). Spec §1.16 is the rule. The order:
+the draw and the spot (pure), then the loop, then the sim. Gate 2a's look covers it.
+
+- [x] **Task 27l: `stageCues.ts`, `siteAndSpot.ts` — the stop-off's draw and its spot**
+
+  **Description:** Spec §1.16 steps 1 and 2. `slideOutSpread` gains `to: { x, y }`, two fractions from
+  `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`; `wait` and `reach` are unchanged. `SlideSpread` gains an optional
+  `to`. A pure `stopOff(robot, site, sites, to)` in `siteAndSpot.ts` gives the robot position whose centre is `x` of the
+  way across the world between the margins and `y` of the way from the top margin down to the lowest park among
+  `sites` in the site's row. `SLIDE_OUT_STOP_MARGIN` (100) joins `constants/index.ts`.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: the spread's `to` is its key's two draws; `wait` and `reach` are unchanged.
+  - `src/systems/siteAndSpot.test.ts`: `to` (0, 0) is the top-left margin, (1, 1) the far margin at the lowest park in
+    the site's row; a site in the other row is not counted; a lone site's park sets the bottom.
+
+  **Acceptance criteria:**
+  - [x] The loop draws nothing; `wait` and `reach` draw as before.
+  - [x] The spot is never lower than the lowest park in its row and never inside the margins.
+
+  **Mutants:** the lowest park taken over both rows; the margin left off one side; `to` drawn from the slide-out key.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/siteAndSpot.test.ts`
+
+  **Dependencies:** Task 27k.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/siteAndSpot.ts`,
+  `src/systems/siteAndSpot.test.ts`, `src/systems/workLoop.ts` (the type), `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-28):** `slideOutSpread` draws `to: { x, y }` from `Alea(\`${localeId}:slide-to:${robotId}:${hold}\`)`
+  after `wait` and `reach`, whose key is untouched. `SlideSpread` has an optional `to`; nothing in the loop reads it
+  yet. `siteAndSpot.ts` exports a pure `stopOff(robot, site, sites, to)`; `SLIDE_OUT_STOP_MARGIN` (100) is in
+  `constants/index.ts`. The cue tests' `spreadOf` helper now carries `to` (written out in the test, not imported), and
+  a new case pins its key and that `wait` and `reach` draw as before. New `stopOff` cases: (0, 0) at the top-left
+  margin, (1, 1) at the far margin and the front row's lowest park with a lower back park left out, a back site
+  counting the back row only, a lone site's park as the bottom. Mutants: the lowest park over both rows (1 failed),
+  the right margin left off (3), `to` drawn from the slide-out key (10); each was put back. Ran:
+  `stageCues.test.ts`, `siteAndSpot.test.ts`, `workLoop.test.ts`, `lifecycleSim.test.ts`, 415 passed, 1 skipped;
+  `build:types` clean; lint on the touched files clean.
+
+- [x] **Task 27m: `workLoop.ts` — the slide aims at the stop-off, and the robot swims through it**
+
+  **Description:** Spec §1.16 steps 3 and 4. With a `to`, `slideOut` works out the stop-off and slides toward it
+  (`slideRest` toward the stop-off, not the park), keeping it in a `stopOffs` map beside `headedFor`. `setOff` swims to
+  the stop-off first (`'transit'`, the site's row), then on as before. `standStill`, adopt and stop drop it. No `to`
+  (the missed cue): as before.
+
+  **Proof:** RED test — `src/systems/workLoop.test.ts`: the slide ends on the line toward the stop-off; Active at its
+  end, the robot swims to the stop-off and then to its site's park, its job held throughout; with no ready site, the
+  stop-off then the nearest park; still Undocking at the slide's end, it waits at `rest` and the `'active'` seam sends
+  it via the stop-off; going home during the swim to the stop-off stands it still and drops it; the missed cue has no
+  stop-off.
+
+  **Acceptance criteria:**
+  - [x] Every slide out with a `to` passes through its stop-off before its first job.
+  - [x] The slide's timing and the power-up are unchanged.
+
+  **Mutants:** the slide aimed at the park still; the stop-off skipped when the robot is Active at the slide's end.
+  (The stop-off kept after `standStill` was struck: an equivalent mutant, see the Done line.)
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/stageCues.test.ts`
+
+  **Dependencies:** Task 27l.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** M
+
+  **Done (2026-12-28):** The run keeps `stopOffs` beside `headedFor`. `slideOut` works out the stop-off from the
+  cue's `to` (`stopOff` over the run's sites), aims `slideRest` at it in place of the park, and sets or clears the
+  entry on every slide out, so the missed cue (no `to`) has none. `setOff`, the one path out of a slide (its end, or
+  the `'active'` seam through `sendOut`), swims to the stop-off first (`'transit'`, `legTo` in the site's row, what it
+  holds kept), then calls itself again from there and goes on as before. `standStill` and adopt drop the entry. New
+  `workLoop.test.ts` cases, in a one-site world with a `to` across the world from the park: the slide ends on the line
+  toward the stop-off; Active at its end, a swim to the stop-off with its job held, then to the park, then work; still
+  Undocking, it waits at `rest` and `'active'` sends it by the stop-off; with no ready site, the stop-off then the
+  park, holding nothing; sent home on the way to the stop-off, it stands and powers down (this one passed before the
+  change: it pins that the new leg is an ordinary swim that going home kills). The Task 24p tests, with no `to`, still
+  pass unchanged: the slide and the swim aim at the park. Mutants: the slide aimed at the park (3 failed), the
+  stop-off dropped at the slide's end when Active (1); each was put back. The plan's third mutant (the stop-off kept
+  after `standStill`) cannot fail a test: every slide out sets or clears the entry and only `setOff` reads it, so a
+  stale one is never read; the drops in `standStill` and adopt are tidiness. Ran: `workLoop.test.ts`,
+  `workLoop.integration.test.ts`, `stageCues.test.ts`, 352 passed; `build:types` clean; lint on the touched files
+  clean.
+
+- [x] **Task 27n: `lifecycleSim.ts` — the sim swims through the stop-off**
+
+  **Description:** Spec §1.16 step 5. The sim's `slideOut` reads the spread's `to` (from `slideOutSpread`, as the cue
+  does), aims its slide at the stop-off, and its `setOff` swims there first, then on as before.
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: a robot coming back passes through its stop-off before its
+  first job; the missed cue's has none.
+
+  **Acceptance criteria:**
+  - [x] The sim and the loop take the same path out.
+
+  **Mutants:** the sim's slide aimed at the park; the stop-off swim left out.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** Task 27m.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-28):** The sim's `comingTo` carries `via`. Its `slideOut` works out the stop-off from the spread's
+  `to` (`stopOff` over the world's sites), aims `slideRest` at it, and keeps it; `setOff` with a `via` clears it and
+  swims there (`'transit'`, `legTo` in the site's row), and the transit's arrival, still `comingTo`, sets off again,
+  on as before. The missed cue's spread has no `to`. The slide-out tests now expect the new path, since the trace's
+  only events are activity changes and both legs are `'transit'`: the slide comes to rest on the line toward the
+  stop-off (checked to differ from the park's), and the first job starts after the swim rest → stop-off → park, for a
+  robot Active at the slide's end and one set off later; the missed cue's job starts after the straight swim from
+  `short`. Mutants: the slide aimed at the park (2 failed), the stop-off swim left out (2); each was put back. The
+  sim's recorded numbers (Task 27's report, Gate 2) predate the stop-off; it lengthens each first trip, which they
+  do not show. Ran: `npx vitest run src/systems`, 45 files, 3,355 passed, 1 skipped, plus the known `onTaskUpdate`
+  worker timeout (backlog 66); `build:types` clean; `npm run lint` 0 errors, the 4 known warnings.
+
+### Phase 8e: A way out of its own (ruled 2026-12-28, spec §1.17)
+
+Ahead of Gate 2a's look Crawford saw robots leaving by the edge gather in a column at the side of the screen. His
+ruling: a robot leaving by the edge first swims to a seeded spot in the outer 200 units of the world, then leaves by
+the edge nearest it; the edge's leaves only, by the left, right or top, the band in scene units. Spec §1.17 is the
+rule. The order: the draw, the spot and the way out (pure), then the loop, then the sim. Gate 2a's look covers it.
+
+- [x] **Task 27o: `stageCues.ts`, `siteAndSpot.ts`, `cover.ts` — the band spot's draw, the spot and the way out**
+
+  **Description:** Spec §1.17 steps 1 to 3. A `leaveTo(localeId, robotId, hold)` in `stageCues.ts`, exported for the
+  sim, draws `{ along, depth }` from `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`. A pure
+  `bandSpot(robot, row, sites, to)` in `siteAndSpot.ts` walks the band (up the left strip from the lowest park in the
+  row, across the top, down the right) and gives the robot position at that centre. A pure `nearestExit(box, from)` in
+  `cover.ts` gives the `hidden` of the nearest of the left, right and top edges. `LEAVE_BAND` (200) joins
+  `constants/index.ts`. Nothing calls them yet.
+
+  **Proof:** RED test —
+  - `src/systems/stageCues.test.ts`: `leaveTo` is its key's two draws, and `goHomePause` and `leavesOtherWay` are
+    unchanged.
+  - `src/systems/siteAndSpot.test.ts`: `along` 0 is the left strip at the row's lowest park; the walk's turn points
+    reach the top-left and top-right corners of the top strip; `along` near 1 is the right strip near the bottom;
+    `depth` 0 is on the edge and near 1 nearly `LEAVE_BAND` in; a site in the other row is not counted.
+  - `src/systems/cover.test.ts`: a point near the left, the right and the top each leaves by that edge, its `hidden`
+    the box wholly past it; a tie goes left, then right, then top.
+
+  **Acceptance criteria:**
+  - [x] The spot's centre is never more than `LEAVE_BAND` in from the left, right or top, and never lower than the
+        lowest park in its row.
+  - [x] The way out is never the bottom.
+
+  **Mutants:** the walk's top strip left out (side strips only); the bottom taken over both rows; the top left out of
+  `nearestExit`; `leaveTo` drawn from the leave-way key.
+
+  **Verification:** `npx vitest run src/systems/stageCues.test.ts src/systems/siteAndSpot.test.ts
+  src/systems/cover.test.ts`
+
+  **Dependencies:** Task 27n.
+
+  **Files:** `src/systems/stageCues.ts`, `src/systems/stageCues.test.ts`, `src/systems/siteAndSpot.ts`,
+  `src/systems/siteAndSpot.test.ts`, `src/systems/cover.ts`, `src/systems/cover.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-28):** `stageCues.ts` exports `leaveTo`, `{ along, depth }` from
+  `Alea(\`${localeId}:leave-to:${robotId}:${hold}\`)`; the `LeaveTo` type lives in `siteAndSpot.ts`, imported as a type
+  only. `siteAndSpot.ts` exports a pure `bandSpot(robot, row, sites, to)`; a row with no site takes `LEAVE_BAND` as its
+  bottom (not in the spec's words: nothing else gives one). `cover.ts` exports a pure `nearestExit(box, from)`.
+  `LEAVE_BAND` (200) is in `constants/index.ts`. Nothing calls them yet. New cases: the draw's key, two robots and two
+  holds apart, the pause and the other way unchanged; the band's start, each strip past its turn, its far end, a back
+  row's bottom, 200 draws inside the band; each of the three exits, the bottom never, a corner both ways, the three
+  ties. Mutants: the top strip left out (1 failed), the bottom over both rows (6), the top left out of `nearestExit`
+  (2), `leaveTo` drawn from the leave-way key (1); each was put back. Ran: `stageCues.test.ts`, `siteAndSpot.test.ts`,
+  `cover.test.ts`, `workLoop.test.ts`, `lifecycleSim.test.ts`, 493 passed, 1 skipped; `build:types` clean; lint on the
+  touched files clean.
+
+- [x] **Task 27p: `workLoop.ts`, `stageCues.ts` — the edge's leave swims by its band spot**
+
+  **Description:** Spec §1.17 steps 1 and 4. `goHome` takes a fifth argument, `to`, kept on `Homeward`; the cue passes
+  `leaveTo`. `swimOff`: when the search gives the edge and there is a `to`, swim to `bandSpot`, then to
+  `nearestExit(box, spot)`, both `'leaving'`, then `endHome` at that `hidden`. Cover, and the edge with no `to` (adopt's
+  `homeNow`), as before.
+
+  **Proof:** RED test —
+  - `src/systems/workLoop.test.ts`: a robot whose search gives the edge swims to its band spot, then out past the edge
+    nearest it (a spot in the top strip leaves by the top), ending `'offstage'` there; one whose search gives cover
+    swims straight to it as before; with no `to`, straight to the edge's `hidden`; called back during the swim to the
+    band spot, it stops where it is.
+  - `src/systems/stageCues.test.ts`: the cue's `goHome` call carries `leaveTo`'s draw.
+
+  **Acceptance criteria:**
+  - [x] Every edge leave with a `to` passes through its band spot.
+  - [x] The pause, power-down and cover's leaves are unchanged.
+
+  **Mutants:** the band spot swum to on a cover leave too; the second swim aimed at the search's edge `hidden` in place
+  of `nearestExit`'s; the cue's `to` left off.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts src/systems/workLoop.integration.test.ts
+  src/systems/stageCues.test.ts`
+
+  **Dependencies:** Task 27o.
+
+  **Files:** `src/systems/workLoop.ts`, `src/systems/workLoop.test.ts`, `src/systems/stageCues.ts`,
+  `src/systems/stageCues.test.ts`
+
+  **Estimated scope:** M
+
+  **Done (2026-12-28):** `goHome(robotId, seconds, pause, otherWay, to)`; `Homeward.to` keeps it; adopt's `homeNow`
+  has none. `swimOff`: the search, the hold and `'leaving'` as before; on the edge with a `to`, `swimTo` the band spot
+  (`bandSpot` over the run's sites), then from there `swimTo` `nearestExit(found.box, spot)`, then `endHome` at it.
+  The cue passes `leaveTo(localeId, robot.id, barLine)`. New `workLoop.test.ts` cases: an edge start swims to its band
+  spot (left strip) and then past the left, `'leaving'` and shown between, `'offstage'` and hidden at the end, the edge
+  not held; a top-strip spot leaves by the top at its own x; a cover start with a `to` swims straight to cover; no `to`,
+  the edge straight; called back on the way to the band spot, it stops where it is (the last three passed before the
+  change: they pin what does not move). The cue tests' eight `goHome` assertions carry `toOf`, written out from the key.
+  Mutants: the band spot on a cover leave too (1 failed), the second swim at the search's edge `hidden` (2), the cue's
+  `to` left off (8); each was put back. Ran: `workLoop.test.ts`, `workLoop.integration.test.ts`, `stageCues.test.ts`,
+  `lifecycleSim.test.ts`, 434 passed, 1 skipped; `build:types` clean; lint on the touched files clean.
+
+- [x] **Task 27q: `lifecycleSim.ts` — the sim leaves by the band spot**
+
+  **Description:** Spec §1.17 step 5. The sim's `goHome` takes `leaveTo`'s draw, as the cue does; its `swimOff`, on the
+  edge, swims to the band spot and then to `nearestExit`, and `endHome` counts the way out's `hidden` for the
+  most-on-one-spot. Then re-run `npm run sketch:out-of-sight` and record its rows beside Gate 2's in Results (the
+  seconds from silence to hidden and the robots in view at the next song are expected to grow; spec §1.17's cost).
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: a robot leaving by the edge passes through its band spot
+  before it is hidden, and is hidden past the edge nearest that spot; a robot leaving by cover is as before.
+
+  **Acceptance criteria:**
+  - [x] The sim and the loop take the same way out.
+  - [x] The re-run's rows are recorded, Gate 2's beside them, with no number re-tuned to match.
+
+  **Mutants:** the band spot swim left out; the most-on-one-spot counted at the search's edge `hidden`.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`; `npm run sketch:out-of-sight`
+
+  **Dependencies:** Task 27p.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`, this file's Results
+
+  **Estimated scope:** S
+
+  **Done (2026-12-28):** The sim's `Homeward` carries `to`; the cue passes `leaveTo`. Its `swimOff`, on the edge, swims
+  to `bandSpot` (over the world's sites) with the way out (`nearestExit(found.box, spot)`) as the leg's second swim
+  (`then`), and the `'leaving'` end lands into it before `endHome`. `endHome` counts the most-on-one-spot where the last
+  swim ended, the robot's position, which for cover is its spot's `hidden` as before. The edge test now expects the
+  band path (offstage at the way out, after both swims); the cover test also pins its single swim; a new case: two
+  robots leaving by the edge from one place hide apart, `mostOnOneSpot` 1. Mutants: the band spot swim left out (2
+  failed), the most-on-one-spot at the search's `hidden` (1); each was put back. Ran: `npx vitest run src/systems`,
+  45 files, 3,377 passed, 1 skipped, plus the known `onTaskUpdate` worker timeout (backlog 66); `build:types` clean;
+  `npm run lint` 0 errors, the 4 known warnings. `npm run sketch:out-of-sight` twice, rows in Results: the sim with the
+  band spot (Task 27q).
+
 ### Phase 9: What goes
 
-- [ ] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
+- [x] **Task 28: `OceanScene.tsx`, `sceneStack.ts` — the stations leave the scene**
 
   **Description:** `OceanScene.tsx` drops its three station groups (`#station-l4-layer`, `#station-l3-layer`,
   `#station-front-layer`), the `stations` sheet and its `getStations` memo; `'stations'` leaves `SCENE_SLOTS`, and
@@ -3460,8 +4729,8 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
   station drawn, the robots in front of and behind the same buildings as before.
 
   **Acceptance criteria:**
-  - [ ] Nothing of a station is rendered (spec §1.9).
-  - [ ] `OceanScene.clicks.test.tsx` passes (the rendered pointer-events are unchanged for what is left).
+  - [x] Nothing of a station is rendered (spec §1.9).
+  - [x] `OceanScene.clicks.test.tsx` passes (the rendered pointer-events are unchanged for what is left).
 
   **Mutants:** one station group left in a sheet; the slot left in `SCENE_SLOTS` (an empty layer).
 
@@ -3475,7 +4744,17 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
 
   **Estimated scope:** M
 
-- [ ] **Task 29: `stations.ts`, `src/components/stations/`, `stationRipple.ts` — deleted**
+  **Done (2026-12-28):** `OceanScene.tsx` draws three sheets (`back`, `mid`, `front`): the three station groups, the
+  `stations` sheet, the `getStations` memo and both imports are gone; tint A now closes `back` and tint D opens
+  `front`. `SCENE_SLOTS` and `scene-markup-lib.mjs`'s `SCENE_SLOT_NAMES` are the eight slots; `OceanScene.css` drops
+  the `stations` rule, the slots after it renumbered 5 to 8. Both scene tests drop the `ChargingStation` mock; a new
+  test finds no `[data-station-id]`, no `stations` slot and no station group; the sheet counts read 3, the stack chain
+  loses L4, L3 and the front fragment; the L4/L3 interleave and fragment-placement tests went with what they pinned.
+  Mutants: a station front group left in `front` (2 failed), `'stations'` left in `SCENE_SLOTS` (2 failed); each was
+  put back. Ran: the Verification command, 17 files, 345 passed; `build:types` clean; `npm run lint` 0 errors, the 4
+  known warnings. The Look (a dense world, no station, robots by the same buildings) waits for Crawford.
+
+- [x] **Task 29: `stations.ts`, `src/components/stations/`, `stationRipple.ts` — deleted**
 
   **Description:** Delete `src/systems/stations.ts` and its test, `src/components/stations/` (`ChargingStation`,
   `stationGem`, `stationOccupancy`, `stationPaint` and their tests), `src/animation/stationRipple.ts` and its test,
@@ -3487,8 +4766,8 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
   **Proof:** Read — a deletion; `npm run build:types` proves no reader is left. No test.
 
   **Acceptance criteria:**
-  - [ ] None of the files, the field or the constants exists; nothing imports them.
-  - [ ] No other seeded draw moves: a world's actors and robots are the same before and after (every station draw
+  - [x] None of the files, the field or the constants exists; nothing imports them.
+  - [x] No other seeded draw moves: a world's actors and robots are the same before and after (every station draw
         was its own named key, spec §1.1) — checked by the existing spawn and placement tests passing unmodified.
 
   **Verification:** `npm run build:types`; `npm test`.
@@ -3501,7 +4780,18 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
 
   **Estimated scope:** M (deletions)
 
-- [ ] **Task 30: the halo waves — deleted**
+  **Done (2026-12-28):** Deleted `stations.ts`, `src/components/stations/` (four modules, three tests),
+  `stationRipple.ts` and the tests of both; `Robot.stationId` and the thirteen constants are gone. The station
+  fixtures went: `workLoop.test.ts` puts its offstage robot at `OFFSTAGE` (the old first port; the cases pass at
+  another point too), `workLoop.integration.test.ts` writes the two old ports in by hand (logged from `getStations`
+  before the delete) and its `charging` record loses `lit`; both lose their "at least two stations" test.
+  `spawnSystem.test.ts`'s only edits are its `stationId` checks (one test, one assertion), which no longer type-check;
+  no placement or draw assertion changed. `lifecycleSim.test.ts` named no station. Left for later tasks: the halo
+  files' comments (Task 30), `idle-paint.mjs`'s selectors (Task 31), `cover.ts`'s "as `getStations` caches"
+  (Task 32). Ran: `build:types` clean; `npm run lint` 0 errors, the 4 known warnings; `npm test` 409 of 410 files,
+  1 failed among the known `onTaskUpdate` worker timeouts (backlog 66), then a re-run with 0 failed.
+
+- [x] **Task 30: the halo waves — deleted**
 
   **Description:** Delete `haloWaves.ts`, `haloWavesMotion.ts`, `useHaloMotion.ts`, `haloRipple.ts` and their tests
   (`src/components/robot/gem/`); `RobotGem.tsx`'s `HaloLayer`, its `halo` prop and `RobotGemHalo`; `RobotBody.tsx`'s
@@ -3510,13 +4800,16 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
   `deleteArcDecorator`). Their tests' halo cases go. The selection glow (`--halo` on `Robot.tsx`, `OceanScene.css`)
   is a different thing and stays. The job decor files' "as haloWaves.ts" comments are reworded.
 
+  **Amended 2026-12-27 (spec §1.15):** the glow (Tasks 27a, 27b) stays: `RobotGem`'s `glow` prop and `g.gem__glow`,
+  and `RobotBody`'s company-colour selector, which the glow and the note cloud read. Only the halo's own pieces go.
+
   **Proof:** Read — a deletion. Then a Look: a robot in the world, the avatar and a card look as they did at rest
   (the halo layer drew nothing at rest), and a selected robot still wears its glow.
 
   **Acceptance criteria:**
-  - [ ] None of the four modules exists; `RobotGem` takes no `halo` (spec §1.9).
-  - [ ] The orbiter work registry (`registerOrbiterWork` and its pair) is untouched and its tests pass.
-  - [ ] The selection glow still shows.
+  - [x] None of the four modules exists; `RobotGem` takes no `halo` (spec §1.9).
+  - [x] The orbiter work registry (`registerOrbiterWork` and its pair) is untouched and its tests pass.
+  - [x] The selection glow still shows.
 
   **Verification:** `npm run build:types`; `npx vitest run src/components/robot src/animation`.
 
@@ -3529,7 +4822,23 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
 
   **Estimated scope:** M (deletions)
 
-- [ ] **Task 31: `idle-paint.mjs` — the perf harness drops the stations**
+  **Done (2026-12-28):** Deleted `haloWaves.ts`, `haloWavesMotion.ts`, `useHaloMotion.ts`, `haloRipple.ts` and the
+  tests of three; `RobotGem` loses `HaloLayer`, the `halo` prop and `RobotGemHalo`; `RobotBody` loses the halo
+  object, the `useHaloMotion` call and the decorator's registration, and keeps the company-colour selector (the glow
+  and the note cloud read it). The registry is two maps: its exports test lists seven names, and the independence
+  case now deletes a power handle. Tests: `RobotGem.test.tsx`'s halo cases became two (nothing between the backing
+  and mid--left, in motion mode and on a card), the DOM order drops `defs` and `waves`, the palette case loses its
+  `url(#` exemption; `RobotBody.test.tsx`'s halo colour, markup and decorator cases became one (no context draws
+  waves or starts a `halo-` timeline). Files outside the Files line, each forced by the deletion:
+  `sceneToOrbiterLocal.test.tsx`, `useOrbiterMotion.test.tsx`, `useOrbiterMotion.size.test.tsx` and
+  `usePowerMotion.test.tsx` drop the `halo` prop; `workLoop.test.ts` and `workLoop.integration.test.ts` drop their
+  arc-decorator spies and the never-called checks on them; `RobotScreen.test.tsx`'s avatar case read the
+  `halo-avatar` id, and now reads the `orbiters-avatar-r1` timeline key (a mutant giving the avatar
+  `motion="world"` failed it; put back). `timelineMap.ts` still says "station arcs" (Task 32). Ran: the Verification
+  command plus the workLoop and RobotScreen tests, 58 files, 2,269 passed; `build:types` clean; `npm run lint` 0
+  errors, the 4 known warnings. The Look (world, avatar and card at rest; a selected robot's glow) waits for Crawford.
+
+- [x] **Task 31: `idle-paint.mjs` — the perf harness drops the stations**
 
   **Description:** `scripts/perf/idle-paint.mjs` loses its `no-stations` variant and the station counts and layer
   selectors in its stack line (the three station groups no longer exist).
@@ -3538,8 +4847,8 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
   `docs/PERFORMANCE.md` runs it) that completes and prints its stack line with no station count.
 
   **Acceptance criteria:**
-  - [ ] The harness names no station (spec §1.9).
-  - [ ] The idle-paint run completes on the new build.
+  - [x] The harness names no station (spec §1.9).
+  - [x] The idle-paint run completes on the new build.
 
   **Verification:** One idle-paint run, its stack line copied into the commit message.
 
@@ -3549,7 +4858,15 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
 
   **Estimated scope:** XS
 
-- [ ] **Task 32: comments and names that still speak of a station**
+  **Done (2026-12-28):** `idle-paint.mjs` loses the `no-stations` ablation, the station count and the L4, L3 and
+  front station-layer counts; the stack line keeps the two robot rows and the visible count. `scene-markup-lib.mjs`'s
+  slot list had already lost `'stations'` (Task 28). Ran: `npm run build`, `vite preview` on :4173, then
+  `npm run perf:idle -- --only stock` (the idle harness; `npm run perf` is the tile-switch profiler), exit 0:
+  "Robots stack: elements front row 1033; back row 220 (2 robots); 12 robots visible". `build:types` clean;
+  `npm run lint` 0 errors, the 4 known warnings. Left: `docs/PERFORMANCE.md`'s station columns (Task 36) and
+  ANIMATION_SYSTEM's and BUILDING_DESIGN's station layers (Task 35).
+
+- [x] **Task 32: comments and names that still speak of a station**
 
   **Description:** A sweep of `src/` and `scripts/` for "station", "port", "berth", "dock" and "charging" in
   comments and test titles that describe behaviour that is gone (`robotSystems.ts`'s seam comments,
@@ -3560,8 +4877,8 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
   **Proof:** Read — comments only. No test.
 
   **Acceptance criteria:**
-  - [ ] No comment in `src/` describes a station, a port or a charging robot as something that exists.
-  - [ ] No identifier changes.
+  - [x] No comment in `src/` describes a station, a port or a charging robot as something that exists.
+  - [x] No identifier changes.
 
   **Verification:** `npm run build:types`, `npm run lint`.
 
@@ -3571,9 +4888,20 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
 
   **Estimated scope:** S
 
+  **Done (2026-12-28):** 36 files, comments, JSDoc and test titles only; the sweep reached past the Files line (the
+  screen tests' titles, `OceanScene.css`, `refs.ts`, `timelineMap.ts`, `cover.ts`, `districts.ts`, `Robot.ts`,
+  `worldTransition.ts`, the work loop's tests), as the Description's sweep asks. "Station fade" reads "exit fade"
+  throughout; "in the station" reads "docked" or "out of sight"; `EXIT_FADE_MIN_STEPS`'s and
+  `EXIT_FADE_RECOVER_SECONDS`'s comments describe the exit's roll and the slide; `secondsUntilHeard`'s names the stage
+  cues. `audioBudgetSystem.ts` needed nothing. Left as they are: past-tense notes ("went with the stations"), spec
+  file names (`PLAY_UNTIL_IN_THE_STATION.md`), absence checks (`station-r1`, `[data-station-id]`), identifiers
+  (`ChargingSeen`, `charging`, the `'station-front-1'` test key) and `probe.ts`'s copy (Task 33). Found: nothing calls
+  `gemMidLitFace` now; deleted on Crawford's say-so (2026-12-28), a commit of its own. `build:types` clean; `npm run lint` 0 errors, the 4
+  known warnings. Reviewer: APPROVE twice; its nits (a long comment line, the deck camera's let-go wording) fixed.
+
 ### Phase 10: The words
 
-- [ ] **Task 33: `probe.ts` — the placeholder words**
+- [x] **Task 33: `probe.ts` — the placeholder words**
 
   **Description:** `src/content/copy/probe.ts` by spec §1.10's table: `probe.status.docking`'s field "Shift" /
   "SHIFT STATE"; `docked` "Off shift" / "OFF SHIFT"; `undocking` "Clocking on" / "SHIFT START"; activity `offstage`
@@ -3590,9 +4918,9 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
   no new test; the existing config test is updated to the new words.
 
   **Acceptance criteria:**
-  - [ ] Every row of spec §1.10's table (§7.2 Q1).
-  - [ ] `active`, `recalled`, `transit`, `working`, `waiting` unchanged.
-  - [ ] `src/content/content.test.ts` and `npm run lint`'s content rule pass.
+  - [x] Every row of spec §1.10's table (§7.2 Q1).
+  - [x] `active`, `recalled`, `transit`, `working`, `waiting` unchanged.
+  - [x] `src/content/content.test.ts` and `npm run lint`'s content rule pass.
 
   **Verification:** `npx vitest run src/content src/data/robotSelectionConfig.test.ts
   src/components/panels/screen/screens`; the Look.
@@ -3605,10 +4933,427 @@ wants one, is a new task here (spec §3 "Ask first"), before anything is deleted
 
   **Estimated scope:** S
 
+  **Done (2026-12-28):** `probe.ts` by §1.10's table as amended: the field Shift / SHIFT STATE; `docked` Off shift /
+  OFF SHIFT; `undocking` Clocking on / SHIFT START; `offstage` Out of sight / OUT OF SIGHT; `emerging` Heading out /
+  ENTERING SECTOR; `leaving` Heading off / LEAVING SECTOR; the band's example comment follows. The config test moved
+  first (RED, 2 failed) and now pins the field's words, both words of `docked` and `undocking`, and all seven
+  activities' human and lore words in order (seven distinct). No screen test quoted a changed word. Verification: 13
+  files, 1,059 passed; the nearby company, debug, console, header, world-view and data tests 46 files, 1,495 passed.
+  `build:types` clean; `npm run lint` 0 errors, the 4 known warnings. Reviewer: APPROVE twice; its nit (the field
+  label unpinned) fixed; `content.test.ts`'s `fill()` example still passes 'Docked' / 'Charging' as its own inputs,
+  left (off the Files line). Its Look waits for him.
+
+### Phase 10a: The review's follow-ups (Checkpoint C's review of Tasks 25 to 33, 2026-12-28: APPROVE)
+
+The review, done in a fresh session at `3c3c0879`, read Tasks 25 to 33 since Checkpoint B2 (`757b5454..3c3c0879`),
+Tasks 25 to 27i for their seams only (Phase 8c reviewed them). It ran `npm run build:types` (clean), `npm run lint` (0
+errors, the 4 known `react-refresh` warnings) and the tasks' test folders plus `src/engine`: 178 files, 10,308 passed,
+1 skipped, 2 failed, both STACK_TRACE_ERROR timeouts under load (`AudioEngine.test.ts`, `songMap.test.ts`), which pass
+alone (646 of 646). Nothing required. Crawford asked for the Considers and the nits worth doing to be taken care of
+(2026-12-28):
+- Consider 1: the stop-off's cost to a robot's first job is unmeasured. `chooseSlideOut` picks the site first and
+  finds cover from its park, so a robot comes out near its site; the stop-off is drawn over the whole world (spec
+  §1.16 step 2), so it may cross the world and back, its site held, before it works: up to about 2 × 1,700 / 120 ≈
+  28 s in the front row. The spec allows it, but Task 27n's Done line says the sim's numbers do not show it, and Task
+  27q re-ran only the leaves (Task 33a).
+- Consider 2: Checkpoint C's second box said the re-run's rows match Gate 2's, but Tasks 27n and 27q moved them on
+  purpose. Fixed with this record: the box now reads against Task 27q's band spot rows.
+- Nit: the loop's stop-off tests run in a one-site world, so which sites the loop hands `stopOff` (and `bandSpot`) is
+  not pinned in the loop (Task 33b).
+- Nit: the full-grid sim test and the "a few worlds" one check the same number (Phase 8c's nit left); the second is
+  the only check of `formatDoorReport`'s table (Task 33c).
+- FYI left: the sim's most-on-one-spot now keys on the exact end position, so an edge leave's band exit is practically
+  never shared; the number is right, it now reads cover only.
+
+Seams the review checked and found sound: the sim's `standStill` clears `comingTo` and the loop's `standStill` and
+adopt drop `stopOffs`, so a robot sent home on the way to its stop-off leaves nothing stale; the band leave's second
+swim starts in the first's callback, reading the robot afresh, and a call back kills the `swim-` key; `nearestExit`'s
+top uses `nearestEdge`'s box offsets; nothing reads `stationId`; Task 32's non-comment lines are test titles, the
+deleted field and the deleted slot; the halo deletion left no dead import. The measure tick is untouched, the cue tick
+adds one `Alea` a leave and a slide, and the audio path changed in comments only. Security: nothing on this axis.
+
+- [x] **Task 33a: the stop-off's cost to the first job — measured**
+
+  **Description:** A measurement, no product change. A scratch harness runs the loop sim as `runReadinessSim` runs it
+  (the 121 placed worlds, the shipped cooldown, 20, 110 and 200 BPM, ten minutes) with `trace`, and reads from the
+  activity events, per tempo: the seconds from a robot setting off from its slide (its first activity after
+  `'emerging'`) to its first `'working'` (median, p90, longest), the stints that go home before they work, and the share
+  of time out on shift spent working. Run on `5d8f70e0` (the sim before the stop-off, Task 27m's loop) and on this
+  commit (the stop-off and the band spot), the same harness copied into each. Record the table here and stop for
+  Crawford's ruling: kept as built, or the stop-off drawn nearer the site (a spec change, §1.16).
+
+  **Proof:** No test: a measurement, recorded here. Its scripts are scratch.
+
+  **Acceptance criteria:**
+  - [x] Both runs recorded per tempo, from the same harness, with no constant changed.
+  - [x] Crawford's ruling recorded.
+
+  **Verification:** the two runs.
+
+  **Dependencies:** none.
+
+  **Files:** this file only.
+
+  **Estimated scope:** S
+
+  **Measured (2026-12-28, at `1410dba9`):** the scratch harness (session scratchpad, `zzFirstJob.harness.ts`) copied into
+  `scripts/sketch/` of each tree and run with `npx vitest run --config vitest.sketch.config.ts`, one run at a time. A
+  third run on `4bb4cfe1` (the sim with the stop-off, not yet the band spot) separates the two. "Set off" is a robot's
+  first activity after `'emerging'`; the seconds run to its first `'working'`. No constant changed.
+
+  | BPM | Run | Slide outs | Set off → first work, s (median, p90, longest) | Home before work | Working share of time out |
+  |---|---|---|---|---|---|
+  | 20 | before the stop-off (`5d8f70e0`) | 1389 | 0.4, 2.6, 8.1 | 0 | 79.4 % |
+  | 20 | stop-off (`4bb4cfe1`) | 1389 | 9.6, 19.0, 28.5 | 0 | 77.7 % |
+  | 20 | stop-off and band spot (`1410dba9`) | 1389 | 9.4, 18.8, 28.5 | 0 | 77.8 % |
+  | 110 | before the stop-off | 3408 | 0.5, 3.3, 14.2 | 0 | 75.6 % |
+  | 110 | stop-off | 3422 | 9.5, 21.1, 33.7 | 0 | 72.4 % |
+  | 110 | stop-off and band spot | 3433 | 9.6, 20.9, 31.1 | 0 | 72.2 % |
+  | 200 | before the stop-off | 3291 | 0.7, 3.7, 14.1 | 0 | 67.4 % |
+  | 200 | stop-off | 3285 | 9.9, 21.6, 39.0 | 0 | 64.7 % |
+  | 200 | stop-off and band spot | 3290 | 9.9, 21.5, 39.0 | 0 | 64.7 % |
+
+  Read:
+  - The stop-off is the whole of it; the band spot moves nothing here (its rows are within 0.2 s and 0.2 points).
+  - A robot coming back now swims for about 9.5 s (median) before its first job, where it worked within about half a
+    second; one in ten takes 19 to 22 s, the longest 28 to 39 s. The review's estimate of up to about 28 s in the front
+    row was short of the longest.
+  - Of all time out, working falls 1.6 points at 20 BPM, 3.2 at 110 and 2.7 at 200; the swims take it.
+  - No robot was sent home between its slide out and its first job, at any tempo. The harness does see robots sent home
+    while not working (155, 897 and 1,015 at the three tempos on `1410dba9`), so the zero is not a harness miss: a
+    robot comes out for longer than its longest swim.
+  - The cost is what the spec ruled (§1.16 step 4, "its job held all the way"); the numbers say how much.
+
+  **Stop: Crawford's ruling.** Kept as built (the spread across the screen is what §1.16 asked for, and Gate 3 judges
+  how it reads), or the stop-off drawn nearer the robot's site (a spec change to §1.16 step 2, then a task).
+
+  **Ruled (Crawford, 2026-12-29):** "near the job". Spec §1.16 step 2 is amended: the stop-off lies within
+  `SLIDE_OUT_STOP_REACH` (300 scene units, Claude's starting value, tuned at Gate 3) of its site's park, inside the
+  margins and no lower than the row's lowest park. Built as Task 33d.
+
+- [x] **Task 33d: `siteAndSpot.ts` — the stop-off near the job**
+
+  **Description:** Spec §1.16 step 2 as amended 2026-12-29. `stopOff(robot, site, sites, to)` keeps its signature: its
+  centre's `x` runs from `park.x − SLIDE_OUT_STOP_REACH` to `park.x + SLIDE_OUT_STOP_REACH` (the site's park centre),
+  kept between `SLIDE_OUT_STOP_MARGIN` and `WORLD_WIDTH − SLIDE_OUT_STOP_MARGIN`; its `y` from `park.y −
+  SLIDE_OUT_STOP_REACH` to `park.y + SLIDE_OUT_STOP_REACH`, kept at least `SLIDE_OUT_STOP_MARGIN` from the top and no
+  lower than the lowest park among `sites` in the site's row. `SLIDE_OUT_STOP_REACH` (300) joins
+  `constants/index.ts`. The loop and the sim call `stopOff` as before and change nothing. Then the scratch harness of
+  Task 33a re-run on the new commit, its rows recorded here beside Task 33a's.
+
+  **Proof:** RED test — `src/systems/siteAndSpot.test.ts`: `to` (0, 0) and (1, 1) are the park's centre less and plus
+  the reach on each axis for a site well inside the world; a site near the left keeps the margin; a site near the top
+  keeps the top margin; a lower park in the row lets `y` reach `park.y + reach` and no lower park keeps it at
+  `park.y`; a site in the other row is not counted; the spot is never more than the reach from the park on either axis.
+  The loop's and the sim's stop-off tests read `stopOff` itself and should pass unchanged.
+
+  **Acceptance criteria:**
+  - [x] The stop-off's centre is within `SLIDE_OUT_STOP_REACH` of its site's park on each axis, inside the margins, and
+        never lower than the row's lowest park.
+  - [x] The loop and the sim are unchanged; their tests pass.
+  - [x] The re-run's set off → first work recorded beside Task 33a's rows.
+
+  **Mutants:** the reach left off one side (`park.x` in place of `park.x − reach`); the side margin clamp left off; the
+  lowest park left out of `y`'s bottom (`park.y + reach` alone).
+
+  **Verification:** `npx vitest run src/systems/siteAndSpot.test.ts src/systems/workLoop.test.ts
+  src/systems/lifecycleSim.test.ts src/systems/stageCues.test.ts`; the harness run.
+
+  **Dependencies:** Task 33a's ruling.
+
+  **Files:** `src/systems/siteAndSpot.ts`, `src/systems/siteAndSpot.test.ts`, `src/constants/index.ts`, this file
+
+  **Estimated scope:** S
+
+  **Done (2026-12-29):** `stopOff` keeps its signature; its centre's ranges are `park.x ± SLIDE_OUT_STOP_REACH` inside
+  the side margins and `park.y ± SLIDE_OUT_STOP_REACH` inside the top margin and no lower than the row's lowest park.
+  `SLIDE_OUT_STOP_REACH` (300) is in `constants/index.ts`. The `stopOff` describe is rewritten for the new rule (RED, 8
+  failed on the missing constant): both corners of the reach, a lone site's own park as the bottom, a lower park
+  nearer than the reach as the bottom, the other row left out both ways, both side margins, the top margin, and a
+  spread of 100 draws all within the reach of the park. The loop's, the sim's and the cue's tests pass unchanged (434
+  passed, 1 skipped, with `workLoop.integration.test.ts`); Task 33b's case still tells the two bottoms apart. One
+  comment in `workLoop.test.ts` (off the Files line) said the stop-off lay "across the world from the park"; it now
+  says what its `to` does. Mutants: the reach left off the left side (6 failed), the left margin clamp left off (1),
+  the row's lowest park left out of the bottom (4); each was put back. `build:types` clean; lint on the four files
+  clean. (`prettier --check` flags `siteAndSpot.ts` and its test, as it did before this task; not reformatted.)
+
+  Task 33a's harness on this commit:
+
+  | BPM | Run | Slide outs | Set off → first work, s (median, p90, longest) | Home before work | Working share of time out |
+  |---|---|---|---|---|---|
+  | 20 | before the stop-off (`5d8f70e0`) | 1389 | 0.4, 2.6, 8.1 | 0 | 79.4 % |
+  | 20 | anywhere (`1410dba9`) | 1389 | 9.4, 18.8, 28.5 | 0 | 77.8 % |
+  | 20 | near the job (this task) | 1389 | 3.6, 5.7, 13.1 | 0 | 78.8 % |
+  | 110 | before the stop-off | 3408 | 0.5, 3.3, 14.2 | 0 | 75.6 % |
+  | 110 | anywhere | 3433 | 9.6, 20.9, 31.1 | 0 | 72.2 % |
+  | 110 | near the job | 3405 | 3.6, 6.0, 14.9 | 0 | 74.6 % |
+  | 200 | before the stop-off | 3291 | 0.7, 3.7, 14.1 | 0 | 67.4 % |
+  | 200 | anywhere | 3290 | 9.9, 21.5, 39.0 | 0 | 64.7 % |
+  | 200 | near the job | 3280 | 3.9, 6.5, 15.4 | 0 | 66.6 % |
+
+  Near the job, a robot coming back swims about 3.6 to 3.9 s (median) before its first job, a third of the time it
+  took with the spot anywhere; the longest is 13 to 15 s, about what it was before the stop-off. Working is within 0.6
+  to 1.0 points of before. `npm run sketch:out-of-sight` re-run too, its rows in Results (the sim with the stop-off near
+  the job), since the change moves the leaves' numbers that Checkpoint C's sketch box reads against.
+
+- [x] **Task 33b: `workLoop.test.ts` — the loop hands the stop-off and the band spot every site in the row**
+
+  **Description:** Two loop cases in a world with two sites in the front row, the other's park lower than the robot's
+  site's: the slide's stop-off comes to rest on the line toward `stopOff` over both sites (its bottom the lower park),
+  and an edge leave's first swim ends at `bandSpot` over both sites. Tests only.
+
+  **Proof:** Tests that pass on the code as it is; each is shown to pin the loop by a mutant that hands the one site
+  alone (`[site]` for `stopOff`, the robot's site for `bandSpot`), which must fail it.
+
+  **Acceptance criteria:**
+  - [x] Both cases fail with the loop handing one site, and pass as built.
+
+  **Mutants:** `stopOff` over `[site]` in `slideOut`; `bandSpot` over the robot's site alone in `swimOff`.
+
+  **Verification:** `npx vitest run src/systems/workLoop.test.ts`
+
+  **Dependencies:** none.
+
+  **Files:** `src/systems/workLoop.test.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-28):** The band spot needed no case: `bandSpot` handed no sites in `swimOff` already fails Task 27p's
+  edge case (1 failed), since those cases run in the whole fixture world. The robot going home holds no site, so "its
+  site alone" is not a mutant there; no sites is. One new case in the stop-off's describe: a front world of `siteIn`'s
+  site and a front site whose park is more than 20 units lower; r2, standing by the lower park, takes that site and is
+  left working, so r1 comes out toward the upper one (both guarded); the stop-off for `to` (0.5, 0.95) over both sites
+  is checked to differ from the one over r1's site alone, and r1 swims to it. Two tries that left the choice to the
+  loop's draw went the other way: from where `offstage` hides r1, near the bottom, the draw took the lower site, so the
+  robot is steered. Mutant: `stopOff` over `[site]` (1 failed: the stop-off 54 units higher); put back. Ran:
+  `workLoop.test.ts`, 245 passed; `build:types` clean; lint on the file clean.
+
+- [x] **Task 33c: `lifecycleSim.test.ts` — the door report's table on a row, not a second sim run**
+
+  **Description:** The "a few worlds at 110 BPM" test runs the sim again for what the full-grid test already checks
+  (nobody offstage in view); its one check of its own is `formatDoorReport`'s table. It becomes a `formatDoorReport`
+  case on a written row (`readinessRow`, as `formatOutOfSightReport`'s case does), with no sim run.
+
+  **Proof:** The new case, shown to pin the table by a mutant in `formatDoorReport` (a column dropped), which must fail.
+
+  **Acceptance criteria:**
+  - [x] No test runs the sim only to check that nobody is offstage in view twice.
+  - [x] `formatDoorReport`'s table is still pinned.
+
+  **Mutants:** `formatDoorReport`'s longest-Docked-visible column dropped.
+
+  **Verification:** `npx vitest run src/systems/lifecycleSim.test.ts`
+
+  **Dependencies:** none.
+
+  **Files:** `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** XS
+
+  **Done (2026-12-28):** The "a few worlds at 110 BPM" test is gone. A `formatDoorReport` describe beside
+  `formatOutOfSightReport`'s prints two written rows (`readinessRow`), the first with values off the defaults (3
+  turn-backs, 1 offstage visible, 4.26 s shown as 4.3 s) so a column read from the wrong field shows. Mutant: the
+  longest-Docked-visible column dropped (1 failed); put back. Ran: `lifecycleSim.test.ts`, 75 passed, 1 skipped (the
+  report behind `LIFECYCLE_SIM_REPORT`); `build:types` clean; lint on the file clean.
+
 ### Checkpoint C: what goes
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] `npm run sketch:out-of-sight` re-run on this commit; the rows match Gate 2's (the deletions moved no number).
-- [ ] `/checkpoint-review` of Tasks 25 to 33 in a fresh session.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. **Done (2026-12-29), at `3aac32f6`:**
+      `build:types` clean; lint 0 errors, the same 4 `react-refresh/only-export-components` warnings; `build` clean
+      (the standing chunk-size and dynamic-import notes). `npm test`: 407 files, 17,786 passed, 1 skipped, 0 failed, in
+      334 s; exit 1 from one unhandled error, the known `onTaskUpdate` worker timeout (backlog 66).
+- [x] `npm run sketch:out-of-sight` re-run on this commit; the rows match Task 33d's (Results: the sim with the stop-off
+      near the job). **Amended 2026-12-28 (Checkpoint C's review, Consider 2):** it said Gate 2's, which Tasks 27n and
+      27q moved on purpose. **Amended 2026-12-29:** Task 33d moved them again (the stop-off near the job). **Done
+      (2026-12-29), at `3aac32f6`:** every row of the three tempos matches Task 33d's; its two tests passed; a world's
+      cover took 0.007 s to build (median), the longest 0.027 to 0.028 s.
+- [x] `/checkpoint-review` of Tasks 25 to 33 in a fresh session. **Done (2026-12-28), at `3c3c0879`
+      (`757b5454..3c3c0879`):** APPROVE, nothing required. Phase 10a's tasks come before this checkpoint's other boxes.
+
+### Phase 10b: The note lights in the note's colour (ruled 2026-12-29, spec §1.15 step 4)
+
+Crawford, after Checkpoint C: "the lights that now flash in time - can we have the color of the light match the note
+being played, and make the light twice as large." Nothing in the app gave a note a colour; he ruled the colour wheel
+by fifths (the twelve pitch classes round the wheel in fifths, so one key's notes keep one stretch of it). Spec §1.15
+step 4 amended. Gate 3 looks at it with the rest.
+
+- [x] **Task 33e: `useNoteLights.ts`, `RobotGem.tsx` — each light in its note's colour, twice the size**
+
+  **Description:** A pure `noteLightColour(note)` (in `useNoteLights.ts`): the pitch class (`pitchClassOf`, exported
+  from `noteCloudModel.ts`, the one parser) laid round the wheel in fifths, hue (pc × 7 mod 12) × 30, as
+  `hsl(hue, NOTE_LIGHT_SATURATION%, NOTE_LIGHT_LIGHTNESS%)`; null for a note it cannot read. The hook carries each
+  pending note's colour with its start, and its timeline writes a side's colour as that inner group's `style.fill`
+  when the note lands (once a change, as the level is written); a light at rest keeps its last colour; a null colour
+  leaves it. On a power body `RobotGem` gives each inner group `fill={palette.light}` (the colour before any note) and
+  its circles no fill, at `NOTE_LIGHT_SCALE` × the halo and core radii; cards and the avatar are as they were.
+  `.gem__note-light` in `OceanScene.css` gains `transition: fill 0.03s` (`NOTE_LIGHT_RISE_SECONDS`).
+
+  **Acceptance criteria:**
+  - [x] C, G, D, F sit at hues 0, 30, 60, 330; C♯ and D♭ are one colour; the octave changes nothing; `X9` is null.
+  - [x] A note's light takes its colour when the note lands, not when told of; the other light's colour is untouched.
+  - [x] At rest a light keeps its last note's colour; an unreadable note leaves the colour as it stands.
+  - [x] Before any note the inner groups write no fill; under reduced motion none is written.
+  - [x] A power body's note-light circles carry no fill and are twice the plain radii; the group's fill attribute is
+        the palette's light; a body without power draws its lights as before.
+
+  **Mutants:** the fifths step 7 → 1; the colour written when told of (at the note's arrival, not its lead); the
+  scale dropped on the power body.
+
+  **Verification:** `npx vitest run src/components/robot/gem/useNoteLights.test.tsx src/components/robot/gem/RobotGem.test.tsx src/components/robot/RobotBody.test.tsx src/components/robot/notes`;
+  `npm run build:types`; `npm run lint`.
+
+  **Look (Gate 3):** the lights' colours, the size against the Top, the colour change on fast parts.
+
+  **Dependencies:** none.
+
+  **Files:** `src/components/robot/gem/useNoteLights.ts`, `src/components/robot/gem/useNoteLights.test.tsx`,
+  `src/components/robot/gem/RobotGem.tsx`, `src/components/robot/gem/RobotGem.test.tsx`,
+  `src/components/robot/notes/noteCloudModel.ts`, `src/constants/index.ts`,
+  `src/components/panels/screen/worldView/OceanScene.css`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-29):** As described. The hook's state carries a colour beside each level (`PendingNote`,
+  `LightFlash.colour`, `NoteLightState.colour`), folded through `flashBy` and `rebase` as the level is; a note with
+  no colour keeps the one before. New cases: four on `noteLightColour`, five in the hook (no colour before a note, the
+  colour at landing and not before, taking turns, kept at rest and past an unreadable note, none under reduced motion;
+  the first and last pass on the code before, as guards), one in `RobotGem.test.tsx`. Mutants: fifths step 7 → 1 (1
+  failed), the colour written when told of (1 failed), the scale dropped (1 failed); put back. Ran: the Verification
+  files, 281 passed; `src/components/robot` and `worldView`, 1,240 passed; `build:types` clean; lint clean. Reviewer
+  APPROVE, nits left: a redrawn group at rest shows the palette light until the next note (as its level already
+  does); dropping `?? before` is untested outside a redraw mid-flash; ROBOT_DESIGN.md and CLAUDE.md's Visual Mapping
+  guardrail do not name the note lights yet (Tasks 35 and 37); a colour change repaints the light's layer, where a
+  flash was compositor-only, and the halo is now 4× the area: Gate 3 watches its cost.
+
+### Phase 10c: The note cloud in the note's colour (ruled 2026-12-29, at Gate 3)
+
+Crawford, at Gate 3, of the note cloud by the desk avatar: "i think its color comes from the company it's in, but
+instead i'd rather each note to get the color it would get with the new colored lights." Today every bar wears one
+colour (`noteColor`: the company's, else the identity hue's complement), passed to `useNoteCloud` as `color` and read
+when a bar is placed. Each bar takes its own note's colour instead, the one the note lights give it (Task 33e).
+**Ruled the same day:** the old colour goes with it: `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` are
+deleted, and an unreadable note keeps the colour of the bar before it (as a light keeps its colour past one).
+
+- [x] **Task 33f: `useNoteCloud.ts` — each bar in its note's colour; `noteColor` deleted**
+
+  **Description:** When a bar is placed, `useNoteCloud` sets its `backgroundColor` to `noteLightColour(event.note)`
+  (imported from `useNoteLights.ts`: the one colour by fifths, `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS`),
+  so a bar's colour belongs to its note and never changes once placed. A note `noteLightColour` cannot read (null)
+  takes the colour of the last bar placed; before any readable note it takes `NOTE_HOT_COLOR`, the cloud's own colour,
+  so no new constant. The hook's `color` option and its ref go; `RobotBody.tsx` stops passing it, and its note-cloud
+  comment says the bars take their notes' colours. Deleted: `noteColor` in `noteRows.ts` (with its
+  `hexToHsl`/`hslToString` import if nothing else there uses it), its `noteRows.test.ts` describe block (four cases),
+  `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` in `src/constants/index.ts`. `RobotBody.test.tsx`'s two colour cases (the
+  freelancer complement, the company colour) are rewritten to the note's colour: a freelancer's `C4` and a company
+  member's `C4` both land in `noteLightColour('C4')`. `useNoteCloud.test.tsx`'s `color` harness prop goes; its cases
+  that change `color` to show a placed bar keeps its colour become "a placed bar keeps its note's colour". The hot
+  overlay is unchanged.
+
+  **Acceptance criteria:**
+  - [x] A `C4` bar and a `G4` bar placed one after the other wear hue 0 and hue 30 (`noteLightColour`'s strings), in
+        the order they were placed.
+  - [x] A company member's bar and a freelancer's bar for the same note wear the same colour, the note's.
+  - [x] A note that does not parse (`X9`) after a `G4` wears the `G4`'s colour; as the first note it wears
+        `NOTE_HOT_COLOR`.
+  - [x] A placed bar's colour never changes as later notes arrive.
+  - [x] `noteColor`, `NOTE_COMPLEMENT_S` and `NOTE_COMPLEMENT_L` no longer exist; `useNoteCloud` takes no `color`.
+
+  **Mutants:** the bar given one fixed colour for every note; the fallback dropped (an unreadable note's bar given no
+  colour); the last colour not carried (an unreadable note after a `G4` given `NOTE_HOT_COLOR`).
+
+  **Verification:** `npx vitest run src/components/robot/notes src/components/robot/RobotBody.test.tsx src/components/robot/gem/useNoteLights.test.tsx`;
+  `npm run build:types`; `npm run lint`.
+
+  **Look (Gate 3):** the desk avatar's cloud: bars in their notes' colours, matching the world's lights for the same
+  robot; readable against the panel; the hot overlay still reads as "now".
+
+  **Dependencies:** Task 33e.
+
+  **Files:** `src/components/robot/notes/useNoteCloud.ts`, `src/components/robot/notes/useNoteCloud.test.tsx`,
+  `src/components/robot/notes/noteRows.ts`, `src/components/robot/notes/noteRows.test.ts`,
+  `src/components/robot/RobotBody.tsx`, `src/components/robot/RobotBody.test.tsx`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+  **Done (2026-12-29):** As described. The hook keeps `lastColour` in its listener's effect, starting at
+  `NOTE_HOT_COLOR`, and sets each new bar's `backgroundColor` to `noteLightColour(event.note) ?? lastColour` once; the
+  re-size comment's "a colour edit" line is now "any other re-render". New cases: four in `useNoteCloud.test.tsx`
+  (C4 then G4 in their own colours, X9 after G4, X9 first, a placed bar unchanged past four more notes); rewritten: the
+  Task 13 C4 case (its note's colour), the colour-change case ("a placed bar keeps its note's colour through a
+  re-render and later notes"), the Task 24 colour-edit case (a re-render that changes only the pixel starts no fade),
+  and `RobotBody.test.tsx`'s two (a freelancer's and a company member's C4 both in `noteLightColour('C4')`); the four
+  `noteColor` cases deleted with it. Mutants: one fixed colour (4 failed), the fallback dropped (2 failed), the last
+  colour not carried (1 failed); put back. Ran: the Verification files, 231 passed; `build:types` clean; lint clean
+  (the four old `react-refresh` warnings in `Scenery.tsx` and `gemShape.tsx`). Reviewer APPROVE twice; nits: a retitle
+  taken (the pixel-only re-render); left: the colour resets with the effect (the bars clear with it, so it is "before
+  any readable note"), and the Task 13 keep-its-colour case overlaps the new never-changes case. ROBOT_DESIGN.md's
+  note-cloud colour line waits for Task 35.
+
+### Phase 10d: Four note lights, in ping-pong (ruled 2026-12-29, at Gate 3)
+
+Crawford, at Gate 3: "let's increase the number of lights on the robots to four". Asked the order and the size, he
+ruled ping-pong (0, 1, 2, 3, 2, 1, 0, …, from the left) and the 2× size kept, to be tuned at the look. Spec §1.15
+step 4 amended ("Four lights, in ping-pong"), with the CLAUDE.md wording it proposes.
+
+- [x] **Task 33g: `polygon.ts`, `RobotGem.tsx`, `useNoteLights.ts` — four lights on the Top, flashing in ping-pong**
+
+  **Description:** `NOTE_LIGHT_COUNT` (4) in `src/constants/index.ts`. `genLights(R, inner, count)` lists every set
+  of `count` inner vertices with no two neighbours round the outline (ring distance 2 or more), draws one with
+  `pick`, and pulls each `LIGHT_PULL` toward the vertex mean; the Top's spec asks `lights: NOTE_LIGHT_COUNT`.
+  `gem.fixture.json` is re-pinned from the new generator (the Top is drawn last, so only the Top can change).
+  `RobotGem`'s `lightSides` becomes `lightOrder`: each light's number from the left (by x, then the smaller y, then
+  the list's order), written as `data-note-light` `0` to `count − 1` on a power body. `useNoteLights` keeps one
+  slot and one `NoteLightState` per light in arrays of `NOTE_LIGHT_COUNT`, finds each group by its number, and hands
+  the k-th note told of to `pingPongLight(k, NOTE_LIGHT_COUNT)`, a pure helper: the place in a 0 … n − 1 … 1 cycle of
+  length 2(n − 1) (0 when n is 1). On mount and under reduced motion it writes every light, as it wrote both. The
+  header comments in both files and `NOTE_LIGHT_ATTR`'s doc say four and numbered, not left and right.
+
+  **Acceptance criteria:**
+  - [x] Every seeded gem's Top has four lights and no other part has any; no two of the four sit on neighbouring
+        inner vertices, and each is inside the face.
+  - [x] `pingPongLight` gives 0, 1, 2, 3, 2, 1, 0, 1 for k = 0 … 7 at n = 4; 0, 1, 0, 1 at n = 2; 0 at n = 1.
+  - [x] A power body's four note-light groups are numbered `0` to `3` in order of x, whatever the list's order; a tie
+        in x goes to the smaller y.
+  - [x] Eight notes told of in a row land on lights 0, 1, 2, 3, 2, 1, 0, 1 (each its light's flash and colour, the
+        others untouched by that note).
+  - [x] On mount all four rest at the floor; under reduced motion all four read 1.
+  - [x] Cards and the avatar draw four lights at the plain size, with no note-light group.
+
+  **Mutants:** the cycle as a wrap (0, 1, 2, 3, 0, …) in place of ping-pong; the neighbour rule dropped (any four
+  vertices); the numbering by list order in place of x.
+
+  **Verification:** `npx vitest run src/components/robot/gem src/components/robot/RobotBody.test.tsx src/components/robot/notes`;
+  `npm run build:types`; `npm run lint`.
+
+  **Look (Gate 3):** four lights on the Top, the ping-pong at about 40 and 160 BPM, crowding at 2× (`NOTE_LIGHT_SCALE`
+  is tuned here); cards and the avatar with four. Claude runs `npm run perf:trace` at 160 BPM beside it, against the
+  build before this task (four compositor layers a robot where there were two).
+
+  **Dependencies:** Task 33e.
+
+  **Files:** `src/components/robot/gem/polygon.ts`, `src/components/robot/gem/robotGem.test.ts`,
+  `src/components/robot/gem/gem.fixture.json`, `src/components/robot/gem/RobotGem.tsx`,
+  `src/components/robot/gem/RobotGem.test.tsx`, `src/components/robot/gem/useNoteLights.ts`,
+  `src/components/robot/gem/useNoteLights.test.tsx`, `src/components/robot/RobotBody.test.tsx`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** M
+
+  **Done (2026-12-29):** As described. `genLights` lists the spread sets with `spreadIndexSets` (steps of two, and the
+  last and first at least two apart across the join) and `makePart` draws the part again if it gets fewer lights than
+  asked; for seed 20261004 only `top.lights` moved in `gem.fixture.json` (+10/−2), the outline and every other part
+  the same. `RobotGem`'s `lightOrder` numbers the lights; the hook keeps arrays of `NOTE_LIGHT_COUNT` and a `told`
+  counter for `pingPongLight`. Tests: the two geometry cases in `robotGem.test.ts` now check four, pairwise; in
+  `RobotGem.test.tsx` the left/right cases became numbering by x over three list orders, a tie in x going to the
+  smaller y, and the seeded gem's four numbered once each; `useNoteLights.test.tsx` draws four groups out of order,
+  the turns case is the eight-note ping-pong, the same-light and told-before cases use light 2, the sixteenths case
+  checks each light's next note in the cycle, and two `pingPongLight` cases are new; `RobotBody.test.tsx` rests all
+  four at the floor. Mutants: the wrap (5 failed), the neighbour rule dropped (2 failed; the wrap-join check alone
+  dropped, 2 failed), the numbering by list order (2 failed); put back. Ran: the Verification files, 464 passed;
+  `src/components/robot` and `worldView`, 1,243 passed; `build:types` clean; lint clean (the four old warnings).
+  Reviewer APPROVE twice; nits taken: stale "two lights" comments in `src/constants/index.ts`, `polygon.ts` and
+  `RobotBody.tsx` (a comment only, outside the Files line), the pause case's title and names, two rewrapped comments,
+  a `NOTE_LIGHT_COUNT` for a literal 4, and the `expect(NOTE_LIGHT_COUNT).toBe(4)` lines dropped (a constant against
+  itself). Its Look and `perf:trace` wait for Gate 3; ROBOT_DESIGN.md waits for Task 35.
 
 ### GATE 3: Crawford's eye — STOP (spec §5.4)
 He watches a song ending and a song start in a dense world, a habitat world and a construction world, at about 40
@@ -3618,14 +5363,59 @@ and 160 BPM, on desktop and on a portrait phone, and judges:
 - twelve robots leaving at a song's end: a shift ending, not a scramble; robots diving to the bottom third;
 - the edge's share: `EDGE_PREFERENCE` is tuned here;
 - the slide out: in view when first heard; nothing pops;
-- the words read as placeholders, not as a station.
+- the words read as placeholders, not as a station;
+- the note lights (Task 33e): each in its note's colour, by fifths, twice the size; `NOTE_LIGHT_SCALE`,
+  `NOTE_LIGHT_SATURATION` and `NOTE_LIGHT_LIGHTNESS` are tuned here. Claude runs `npm run perf:trace` at 160 BPM
+  beside the look (a colour change repaints the light's layer, where Task 27i's flash was compositor-only).
+  **Run 2026-12-29 at `78fb37c3` (machine quiet, his word):** Gate 2a's method (headless Chrome, 1707 × 890 at 1.5,
+  Kryndara at 160 BPM, `s=1.q1ZKUrIyNDOoBQA`, `?debug`; power on, 20 s, then a 10 s trace). Production builds of this
+  commit and of the code before Task 33e (its five source files from `36ee3ccb`), served side by side, three runs
+  each, taking turns. Seconds of the 10 s window, mean of three (range):
+
+  | build | main busy | style recalc | PaintArtifactCompositor | GPU main (raster) | raster workers | long tasks > 50 ms |
+  |---|---|---|---|---|---|---|
+  | Task 33e | 4.34 (4.32–4.36) | 0.42 (0.41–0.42) | 0.82 | 2.49 (2.43–2.54) | 1.05 | one, 131–138 ms |
+  | before | 4.30 (4.29–4.31) | 0.38 (0.37–0.38) | 0.83 | 2.54 (2.50–2.57) | 1.07 | one, 130–137 ms |
+
+  Read: the colour costs about 0.04 s of style recalc in 10 s (under 1 % of the main thread); raster is unchanged
+  (GPU main within the runs' spread, a hair lower), so the 2× halo and the fill change do not show. The one long task,
+  about 22 s after power-on, is in every run of both builds (Gate 2a's). Underruns in the windows 0–3, no pattern (new
+  1, 0, 0; before 0, 0, 3); fps 59–62. The close-up screenshots show the new build's lights coloured and twice the
+  size. Caveat as at Gate 2a: headless, so the builds against each other, not his laptop's numbers.
+- the note cloud by the desk avatar (Task 33f, ruled at this gate): each bar in its note's colour, as the lights.
+- four note lights in ping-pong (Task 33g, ruled at this gate): crowding at 2×, the turn across and back; Claude runs
+  `npm run perf:trace` beside it.
+  **Run 2026-12-29 at `8026f841` (machine quiet, his word):** the method of the run above (headless Chrome, 1707 × 890
+  at 1.5, Kryndara at 160 BPM, `s=1.q1ZKUrIyNDOoBQA`, `?debug`; power on, 20 s, then a 10 s trace). Production builds
+  of this commit and of the code before Task 33g (its six source files from `d85b5d89`), served side by side, three
+  runs each, taking turns. The runs show each build: 48 note-light groups (4 × 12) against 24; compositor layers 75
+  against 61 (14 more, not 24: the movers out of sight are hidden, as at Task 27k). Seconds of the 10 s window, mean
+  of three (range):
+
+  | build | main busy | style recalc | PaintArtifactCompositor | compositor thread | GPU main (raster) | raster workers | long tasks > 50 ms |
+  |---|---|---|---|---|---|---|---|
+  | Task 33g | 4.40 (4.37–4.43) | 0.42 | 0.84 (0.83–0.85) | 1.33 | 2.50 (2.50) | 1.06 | one, 124–135 ms |
+  | before | 4.26 (4.24–4.28) | 0.41 | 0.78 (0.77–0.78) | 1.20 | 2.52 (2.49–2.56) | 1.06 | one, 129–132 ms |
+
+  Read: the four lights cost about 0.14 s of the main thread in 10 s (about 1.4 %), most of it the layer tree
+  (PaintArtifactCompositor +0.06 s) with the compositor thread +0.13 s, as two more layers a robot would; style recalc,
+  raster and the raster workers are unchanged, and the ranges do not overlap only where the layers are counted. The
+  one long task, about 1.6 s into the window, is in every run of both builds (as above). Underruns in the windows: new
+  1, 0, 0; before 0, 0, 0; fps 59–61. The close-ups show four lights on the Top; on a narrow Top the lower two sit
+  close, their halos near touching at 2× (for the look). Caveat as above: headless, the builds against each other.
 
 His answers are recorded in this file. A changed constant or ease (§7.1 A7) is a new task written here, built and
 looked at again before the docs.
 
+**Passed (2026-12-29), at `31a1a58f`:** Crawford: "Gate 3 passed, I'm happy with the look." His answers at this gate
+were two changes, each written and built before the pass: the desk avatar's note cloud in its notes' colours (Task
+33f) and four note lights in ping-pong (Task 33g). No further task asked for. The constants stay as they stand:
+`EDGE_PREFERENCE` 0.5, `NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70,
+`NOTE_LIGHT_COUNT` 4. Next: Phase 11, Task 34.
+
 ### Phase 11: Docs
 
-- [ ] **Task 34: `docs/ROBOT_LIFECYCLE.md` — the activity machine, rewritten**
+- [x] **Task 34: `docs/ROBOT_LIFECYCLE.md` — the activity machine, rewritten**
 
   **Description:** The sections Charging Stations, Recall, Turn-back, Roster Creation, Audibility, Mounts and
   Headless Sims (spec §1.12) are rewritten to the shipped behaviour: the activity values, working until it's time,
@@ -3636,8 +5426,8 @@ looked at again before the docs.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] The doc names no station; every function, constant and activity it names exists in the source as written.
-  - [ ] All 82 of today's "station" lines are gone or reworded.
+  - [x] The doc names no station; every function, constant and activity it names exists in the source as written.
+  - [x] All 82 of today's "station" lines are gone or reworded.
 
   **Verification:** Manual review against `workLoop.ts`, `stageCues.ts`, `cover.ts`, `spawnSystem.ts`,
   `robotAudibility.ts`.
@@ -3648,17 +5438,51 @@ looked at again before the docs.
 
   **Estimated scope:** M (docs only)
 
-- [ ] **Task 35: `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`**
+  **Done (2026-12-29):** The Charging Stations and Turn-back sections became "Out of Sight" (the stage cues, cover,
+  Recall, going home, coming back, called back); the activity machine, the seam, the work loop, the sims, Roster
+  Creation, Audibility, Mounts, Known gaps and Testing Notes follow the source. Where this Description says "working
+  until it's time" and "the slide in on the last bar", spec §1.13 replaced both, and the doc follows §1.13. "station"
+  is left only in the file names of three links to old specs and plans; names missing from the source are only in
+  passages marked as history. The old finding that a robot's last notes are heard in the break after a tempo drag is
+  dropped: by the code the dock is silent and a robot recalled late still docks on its bar line (read, not listened
+  to). Review: approved with five nits, then one must fix in older text of Mounts (it said nothing calls
+  `AudioEngine.killAll()`; `tearDownPausedWorld` does) and a nit; both corrected, with no third review (Crawford's
+  yes). Left: `Robot.ts`'s comment on `activity` says an Active robot spawns `'emerging'`; the code writes
+  `'waiting'`. No test (docs only). Ran: `build:types` clean; lint clean (the four old warnings).
+
+- [x] **Task 35: `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`**
 
   **Description:** ANIMATION_SYSTEM: the station arc and ripple sections become the slide (`slide-${robotId}`, its
   eases, `'world'` scope), the scene stack loses `stations`, the camera's let-go rule. BUILDING_DESIGN: station
   placement goes; a section on the cover a robot hides behind (the two rows' tables, what counts as solid, the
   mask, `findHideSpot`, `COVER_CELL`, `COVER_STEP`, `EDGE_PREFERENCE`). ROBOT_DESIGN: the halo section goes.
 
+  **Amended 2026-12-27 (spec §1.15):** ROBOT_DESIGN gains a section on the glow: the light behind the world body in its
+  company's colour (its identity colour for a freelancer), its gradient and opacity, the flicker in the power handle
+  (`glowFlicker`, the three-a-second cap, reduced motion), and the constants as tuned at Gate 2a.
+
+  **Amended 2026-12-28 (Task 27j, the review of Tasks 25 to 27i):** the glow is a blur, not a gradient: the body's
+  outline filled and stroked `GLOW_SPREAD` past its edge, blurred by `GLOW_BLUR` (the gem's one `feGaussianBlur`), at
+  `GLOW_OPACITY`. The section also covers the note lights (spec §1.15 step 4): the Top's two lights flash with the
+  robot's own notes, taking turns, each flash written by `useNoteLights` as the opacity of that light's inner
+  `g.gem__note-light` group (marked `data-note-light`, `left` or `right`), multiplying the lights' dial and never
+  setting it; and the layer rule, `.gem__note-light { will-change: opacity }` in `OceanScene.css`, with why: on its
+  own layer a flash does not re-raster the mover's layer and the blurred glow in it (Tasks 27h and 27i), and unscoped
+  it reaches a layer switch's dissolve copy too (Task 27k).
+
+  **Amended 2026-12-29 (Task 33f):** ROBOT_DESIGN's note-cloud colour line (`noteColor`, the company's colour or the
+  complement at `NOTE_COMPLEMENT_S` / `NOTE_COMPLEMENT_L`) is rewritten: each bar wears its note's colour,
+  `noteLightColour`, the note lights' wheel by fifths; an unreadable note keeps the last bar's colour, `NOTE_HOT_COLOR`
+  before any.
+
+  **Amended 2026-12-29 (Task 33g):** the Top has four lights (`NOTE_LIGHT_COUNT`), no two on neighbouring inner
+  vertices, in every render context; the note lights' section says four, numbered from the left (`data-note-light`
+  `0` to `3`), flashing in ping-pong (`pingPongLight`), where it said two taking turns left and right.
+
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] None of the three names a station or the halo waves; every name is checked against the source.
+  - [x] None of the three names a station or the halo waves; every name is checked against the source.
 
   **Verification:** Manual review against `cover.ts`, `svgElementSolid.ts`, `sceneStack.ts`, `deckCamera.ts`,
   `RobotGem.tsx`.
@@ -3669,7 +5493,19 @@ looked at again before the docs.
 
   **Estimated scope:** M (docs only)
 
-- [ ] **Task 36: `docs/AUDIO_SYSTEM.md` and the eight other docs that name a station**
+  **Done (2026-12-29):** ANIMATION_SYSTEM's station arcs became "Out of sight and back" (the slide out, going home,
+  reduced motion); its key table, the power handle, the three sheets and the camera's let-go rule follow the source.
+  BUILDING_DESIGN lost its station sections and gained "Cover". ROBOT_DESIGN gained "The glow" and "The note lights",
+  and its halo section went. "station" is left only in the file name of a link to an old spec, "halo" only as the note
+  light's own circle. Review: approved with four nits, then approved again with three; six corrected, with no third
+  review. The seventh is left for Task 36: `docs/AUDIO_SYSTEM.md:297` links to `ANIMATION_SYSTEM.md#station-arcs`, now
+  `#out-of-sight-and-back`. Left, all older text or comments: ANIMATION_SYSTEM still says a docs test pins the job
+  decorations' numbers (removed 2026-10-23) and that `RobotBody` undims its note cloud through `robotAttention` (only
+  `FollowedRobotMarker` uses it); `workLoop.ts`'s header says no leg reaches the switch where the robot is, but
+  `toPark` can; `OceanScene.css` still says two note lights. No test (docs only). Ran: `build:types` clean; lint
+  clean (the four old warnings).
+
+- [x] **Task 36: `docs/AUDIO_SYSTEM.md` and the eight other docs that name a station**
 
   **Description:** AUDIO_SYSTEM: the budget paragraph (the key's bit, the dock's silence over `'offstage'` and
   `'emerging'`) and the fade under its new names. Then each "station" line in LISTENING_BOARD (3), MELODY_SYSTEM
@@ -3680,9 +5516,9 @@ looked at again before the docs.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No live doc in `docs/*.md` describes a station as existing (archived specs and task files are history and
+  - [x] No live doc in `docs/*.md` describes a station as existing (archived specs and task files are history and
         are not touched).
-  - [ ] The fade's names in the docs are the shipped ones.
+  - [x] The fade's names in the docs are the shipped ones.
 
   **Verification:** Manual review; a search of `docs/*.md` for "station" returns only lines that say it is gone.
 
@@ -3690,11 +5526,35 @@ looked at again before the docs.
 
   **Files:** `docs/AUDIO_SYSTEM.md`, `docs/LISTENING_BOARD.md`, `docs/MELODY_SYSTEM.md`, `docs/PERFORMANCE.md`,
   `docs/POLYPHONY_GUIDE.md`, `docs/PROCEDURAL_GENERATION.md`, `docs/SESSION_STORAGE.md`, `docs/SONG_SYSTEM.md`,
-  `docs/CONSOLE_THEMING.md`
+  `docs/CONSOLE_THEMING.md`; and `docs/COMPANIES.md` (found by the review)
 
   **Estimated scope:** M (docs only)
 
-- [ ] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**
+  **Done (2026-12-29):** each line changed, by its line now:
+  - AUDIO_SYSTEM: 291 (the budget's key has no activity bit; the dock's silence reads the docking alone), 295 (who
+    stands by), 297 to 304 ("The station fade" is "The exit fade", rolled by the stage cues, under its shipped names),
+    374, 442, 714, 724, 727, 729, 743 to 745.
+  - LISTENING_BOARD: 29, and 124 to 135 (what Gate 1 taught, as history, and what the board does now).
+  - MELODY_SYSTEM: 364 to 366, 540 to 542. POLYPHONY_GUIDE: 27. SESSION_STORAGE: 23 (`stationId` out).
+  - PERFORMANCE: history labels at 1122 (Robot Jobs J2, for J3 and J4 too), 1442, 1628 and 2838, and in lines 1890 and
+    2072. No measured number changed.
+  - PROCEDURAL_GENERATION: 9, 82 (`stations.ts` retired), 83 (new: `stageCues.ts`'s draws), 229.
+  - SONG_SYSTEM: 4, 552, 565 to 568, 582, 583, 768, 769, 781, 904, 909, 916 to 919, 949 to 951, 1148, 1149, 1381, 1407
+    to 1409 (the old loop sim numbers labelled history), 1484 to 1487, 1644.
+  - COMPANIES: 289 to 291 (it said "ports", so a search for "station" missed it).
+  - CONSOLE_THEMING: nothing; its two hits are the word "stationary".
+
+  Left: a robot soloed once it has docked, after an exit that faded, plays on a bus held at 0 until it is next Active,
+  since the stage cues cancel a fade only while it is Recalled (read from the code, not listened to; AUDIO_SYSTEM
+  records it, and it is older than roadmap 107). **Fixed since (2026-12-29):** the stage cues cancel a recorded fade for
+  any soloed robot, whatever its docking, so its bus comes back up on the next sixteenth (AUDIO_SYSTEM and
+  ROBOT_LIFECYCLE say so; tests in `stageCues.test.ts` and `AudioEngine.floor.test.ts`). With it,
+  `cancelExitFade` writes no ramp to a target of 0, so a robot soloed late in the break after a master fade, or landing
+  Active on the next song's first bar, is not pulled back to 0 (the second is older than this fix).
+  Links from these docs to specs since archived are still broken, as before. Review: three must fixes and three nits, all corrected, then approved with none. No test (docs only). Ran: `build:types` clean; lint
+  clean (the four old warnings).
+
+- [x] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**
 
   **Description:** The three lines of spec §1.12's table (ANIMATION_SYSTEM, BUILDING_DESIGN, ROBOT_LIFECYCLE), as
   proposed there. Crawford approves or changes the wording before the commit (ruled 2026-12-24: "update CLAUDE.md";
@@ -3706,10 +5566,18 @@ looked at again before the docs.
   wording. Task 24h builds the power-down first: his ruling ("Battery dim, full", 2026-12-26) allows it, and the
   guardrail's wording follows here.
 
+  **Amended 2026-12-27 (spec §1.15):** the guardrail's change also names the glow, with the wording proposed in spec
+  §1.15, after the power-down sentence. Tasks 27a and 27b build it first, at his request; the wording follows here.
+  Since Task 27c (the pulse, §1.15 step 4) the glow is the fourth overlay fed by note events, and the proposed wording
+  says so; he approves it here. **Amended again 2026-12-27 (Task 27d):** the glow is steady and the fourth overlay is
+  the note lights (the Top's two lights flashing with the robot's own notes, a flash multiplying the lights' dial and
+  never setting it); spec §1.15's proposed wording says so.
+
   **Proof:** Read — Crawford's, of the three lines.
 
   **Acceptance criteria:**
-  - [ ] The three lines are his approved wording; no other line of CLAUDE.md changes.
+  - [x] The three lines are his approved wording; no other line of CLAUDE.md changes. (Five lines in the end: the
+        three, the guardrail as amended, and the ROBOT_DESIGN line at his word.)
 
   **Verification:** His word on the diff.
 
@@ -3719,7 +5587,15 @@ looked at again before the docs.
 
   **Estimated scope:** XS
 
-- [ ] **Task 38: the spec's "As built", roadmap 107's status**
+  **Done (2026-12-29):** Crawford approved the wording. It departs from the spec's proposals in three places: a robot
+  powers down **to** the battery dim's deepest look and powers up **from** it (§1.12 had it wearing that look while
+  powering up); it is "powered up by the entrance" (§1.12: "powering up on the entrance"), since it is fully lit as its
+  first note is heard; and the note lights come after the note cloud, so the third overlay is named before the fourth.
+  At his word the ROBOT_DESIGN reference line, which §1.12 left alone, also names the glow and the note lights. Review:
+  approved with three nits, before the ROBOT_DESIGN words were added; not run again after them. No test (docs only).
+  Ran: `build:types` clean; lint clean (the four old warnings).
+
+- [x] **Task 38: the spec's "As built", roadmap 107's status**
 
   **Description:** `docs/specs/ROBOTS_OUT_OF_SIGHT.md` gains an "As built" section: the three gates' answers, the
   sim's rows beside the baseline, each departure from the spec named with its task, the tuned `EDGE_PREFERENCE`.
@@ -3729,7 +5605,8 @@ looked at again before the docs.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Spec §5.5's "Done when" is met and each line of it is answered in "As built".
+  - [x] Spec §5.5's "Done when" is met and each line of it is answered in "As built". (Every line is answered; two stay
+        open there: §5.2's full suite and build, which Checkpoint: Complete runs, and the archive, after the merge.)
 
   **Verification:** Manual review.
 
@@ -3740,12 +5617,76 @@ looked at again before the docs.
 
   **Estimated scope:** S (docs only)
 
+  **Done (2026-12-29):** the spec gains §8, "As built" (the gates' answers, the constants, the sim beside the baseline,
+  the departures by task, §5.5 line by line, what was left), and its status header says built. Roadmap 107 and plan.md
+  are marked built, the last slice unmerged; 107's "What it is" now describes what shipped. `EDGE_PREFERENCE` stays 0.5.
+  Flagged in §8 for the last checkpoint: Gate 3's record does not say which worlds, tempos or screens were watched, and
+  the Looks of Tasks 28, 30 and 33 have no answer of their own. Gate 1's Mix line for plan.md's Stage 17 is on
+  `docs/mix-unison-fades`, unmerged, so it is pointed to, not written twice. Review: changes needed (a false line on
+  where seeds are drawn; the Mix line), then approved with four nits; all corrected, with no third review. No test (docs
+  only). Ran: the thirteen test files for spec §5.1 and `siteAndSpot.ts`, 1,794 passed, 1 skipped; `build:types` clean;
+  lint clean (the four old warnings).
+
+### Phase 11a: The review's follow-ups (the last checkpoint's review of Tasks 33a to 38, 2026-12-29: APPROVE)
+
+The review, done in a fresh session at `b76cf8a9`, read Tasks 33a to 38 and the solo-after-fade fix `96f3e8d8`
+(`3c3c0879..b76cf8a9`): 33a to 33g too, since Checkpoint C's review stopped at `3c3c0879`. It ran `npm run build:types`
+(clean), `npm run lint` (0 errors, the 4 known `react-refresh` warnings) and 62 test files: 2,821 passed, 1 skipped, 0
+failed, exit 1 from two `onTaskUpdate` worker timeouts (backlog 66). Nothing required. Crawford asked for the Considers
+and the nits to be fixed (2026-12-29):
+- Consider 1: CLAUDE.md's ANIMATION_SYSTEM line says four static sheets; three since Task 28 (Task 38a).
+- Consider 2: two note lights' halos overlap on 67 % of bodies and their cores on 5 %, where the spec's §8.6 said "near
+  touching" on a narrow Top. The figures are recorded there; the lights stay as he passed them (Task 38a).
+- Consider 3: stale lines in ANIMATION_SYSTEM.md (a docs test since removed; `RobotBody` undimming its cloud),
+  AUDIO_SYSTEM.md (`writeFloorLifts`, now `writeBusLifts`), and comments in `OceanScene.css`, `workLoop.ts` and
+  `Robot.ts` (Task 38a).
+- Nits: two more stale comments in `Robot.ts` (Task 38a); the colour ease's 0.03 s written by hand in the CSS, each
+  light's flash worked out twice a frame, and two note-cloud tests that check nearly the same thing (Task 38b).
+
+Seams the review checked and found sound: `cancelExitFade` writing no ramp to a target of 0, since the next song's rise
+writes every bus with no fade recorded; the four lights' numbering, hook and dissolve copy, and no seed in 60,000 failing
+to generate; the stop-off's range, which can't invert, since a park keeps the same 100-unit margin; one colour function
+for the lights and the cloud; ROBOT_LIFECYCLE.md's adopt, seam and sim tables. The measure tick is untouched; the cue
+tick adds one map lookup a soloed robot. Security: nothing on this axis. Not checked: the full suite, the build, the
+sketch runs and the traces; anything in a browser or by ear, the Solo fix included; the tasks' mutants.
+
+- [x] **Task 38a: the stale docs and comments**
+
+  **Description:** Considers 1 to 3 and the two `Robot.ts` nits above. Words only.
+
+  **Proof:** Read — human review. No test file.
+
+  **Done (2026-12-29):** each line as listed above; §8.6's list of out-of-date comments is gone, all three fixed.
+
+- [x] **Task 38b: the colour ease reads its constant; one read of a light a frame; one note-cloud test, not two**
+
+  **Description:** The note-light group's `fill` transition moves from `OceanScene.css` to the group's own style in
+  `RobotGem.tsx`, from `NOTE_LIGHT_RISE_SECONDS`, as the glow's reads its constant. `useNoteLights`' `lightAt` gives a
+  light's level and colour from one read (it replaces `flashLevelAt` and `flashColourAt`, and `rebase` uses it). The
+  Task 13 "keeps its note's colour" case goes, its re-render folded into Task 33f's "never changes" case.
+
+  **Proof:** RED test in `RobotGem.test.tsx`: the group's transition is `fill`, `NOTE_LIGHT_RISE_SECONDS` long. The
+  `lightAt` change is a refactor, held by `useNoteLights.test.tsx` as it stands.
+
+  **Done (2026-12-29):** as described; spec §1.15 step 4 says where the ease lives. RED first: the new case failed on
+  an empty transition. A guard beside it holds that a re-render keeps the level and colour the hook wrote. Two mutants
+  killed: the group's style dropped (1 failure in `RobotGem.test.tsx`), and `lightAt` giving the colour from the wrong
+  read (3 in `useNoteLights.test.tsx`). `src/components/robot` and `worldView`'s tests: 1,244 passed. Not looked at in
+  a browser.
+
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. **Done (2026-12-29), at `a0e3425f`,
+      with one exception, `npm test`'s exit code:** 407 test files, 17,816 passed, 1 skipped, 0 failed, but exit 1. A
+      rerun in two shards of 4 workers passed every test too: one shard exited 0, the other 1, from one `onTaskUpdate`
+      worker timeout (backlog 66). The full run's own error was cut off, so the same cause is likely, not seen.
+      `build:types` clean; lint 0 errors (the four old warnings); the build passes, with Vite's chunk-size and
+      dynamic-import warnings.
 - [ ] Spec §5.1's tests green; §5.3's runs recorded; §5.4 passed and recorded.
 - [ ] Docs reflect the shipped code — every documented name spot-checked against source.
 - [ ] Any look not done in this session is flagged here, never silently skipped.
-- [ ] `/checkpoint-review` of Tasks 34 to 38 in a fresh session; then Crawford's PR.
+- [ ] `/checkpoint-review` of Tasks 34 to 38 in a fresh session; then Crawford's PR. **The review is done (2026-12-29),
+      at `b76cf8a9` (`3c3c0879..b76cf8a9`):** APPROVE, nothing required; its follow-ups are Phase 11a, built. The PR is
+      still to come.
 
 ## Risks and Mitigations
 
@@ -4017,4 +5958,71 @@ What open water changes, run 1 at 1×:
 
 ### Results: the sim (Task 27)
 
-_Not yet run._
+Run 2026-12-27 on `feature/robots-out-of-sight-cleanup`, `src/` at 238f68f2 (Task 26) with only the harness added.
+`npm run sketch:out-of-sight`, the table "The loop sim on the song step: the leaves (121 placed worlds, 10 minutes,
+20, 110, 200 BPM)" from `formatOutOfSightReport`, copied from `scripts/sketch/out/out-of-sight.md`. The seconds are
+the sim's, with no audio lookahead. The shipped site cooldown, as in the baseline:
+
+| BPM | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|
+| 20 | 8.3, 13.3, 21.3 | 0 | 12 | 0 | 15.8 % (111 of 703) | 1 |
+| 110 | 7.4, 12.1, 18.3 | 1040 | 927 | 0 | 13.7 % (327 of 2394) | 2 |
+| 200 | 6.1, 10.0, 17.3 | 758 | 660 | 0 | 13.8 % (303 of 2202) | 2 |
+
+A world's cover (`rowCovers`, both rows) took 0.008 to 0.009 s to build, median of the 121; the longest was 0.030 to
+0.032 s (two runs, one per sketch project).
+
+Beside Task 1's baseline (the door model, `main` at de4ee2bf), per tempo:
+
+| BPM | Baseline: member exits, late, door wait (median, p90, longest) | Now: leaves, in view after silence (median, p90, longest) |
+|---|---|---|
+| 20 | 548, 0 late, 16.8 s, 21.1 s, 23.2 s | 703, 8.3 s, 13.3 s, 21.3 s |
+| 110 | 2250, 0 late, 17.7 s, 21.2 s, 23.5 s | 2394, 7.4 s, 12.1 s, 18.3 s |
+| 200 | 1965, 0 late, 18.8 s, 21.4 s, 23.5 s | 2202, 6.1 s, 10.0 s, 17.3 s |
+
+The two columns count different things: the baseline's door wait was a member's time at the door before its exit; now
+a robot leaves after its music, and the seconds are from its silence to hidden. Late members are zero by construction
+(spec §1.13), so the baseline is history, not the bar (Gate 2 as amended).
+
+### Results: the sim with the band spot (Task 27q)
+
+Run 2026-12-28 on `feature/robots-out-of-sight-cleanup`, the same `npm run sketch:out-of-sight` table. Two runs, so the
+band spot's share shows apart from the stop-off's (Phase 8d, which also came after Gate 2): **stop-off only** is
+`src/` at 4bb4cfe1 (Task 27p: the loop has the band spot, the sim does not yet); **band spot** adds Task 27q's sim.
+Gate 2's rows (238f68f2) are repeated for reference. No constant was changed.
+
+| BPM | Run | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|---|
+| 20 | Gate 2 | 8.3, 13.3, 21.3 | 0 | 12 | 0 | 15.8 % (111 of 703) | 1 |
+| 20 | stop-off only | 8.3, 13.2, 19.6 | 0 | 7 | 0 | 15.1 % (107 of 710) | 1 |
+| 20 | band spot | 8.9, 15.6, 28.2 | 1 | 9 | 0 | 13.8 % (96 of 695) | 1 |
+| 110 | Gate 2 | 7.4, 12.1, 18.3 | 1040 | 927 | 0 | 13.7 % (327 of 2394) | 2 |
+| 110 | stop-off only | 7.2, 11.6, 19.8 | 1010 | 920 | 0 | 12.4 % (298 of 2397) | 2 |
+| 110 | band spot | 7.6, 13.4, 26.3 | 1036 | 919 | 0 | 12.2 % (292 of 2391) | 2 |
+| 200 | Gate 2 | 6.1, 10.0, 17.3 | 758 | 660 | 0 | 13.8 % (303 of 2202) | 2 |
+| 200 | stop-off only | 6.1, 10.3, 16.6 | 725 | 660 | 0 | 12.1 % (268 of 2209) | 2 |
+| 200 | band spot | 6.5, 12.1, 24.4 | 754 | 665 | 0 | 12.5 % (274 of 2198) | 2 |
+
+Against stop-off only, the band spot adds 0.4 to 0.6 s to the median, 1.8 to 2.4 s to the p90 and 6.5 to 8.6 s to
+the longest (a robot crossing the world to the far side's band, as spec §1.17's cost said), and 1, 26 and 29 more
+robots in view at the next song at 20, 110 and 200 BPM. Only the edge's leaves (about one in eight) change; the rest
+moves only through the run's draws. Both runs ended with the known `onTaskUpdate` worker timeout (backlog 66), the
+harness's two tests passed.
+
+### Results: the sim with the stop-off near the job (Task 33d)
+
+Run 2026-12-29 on `feature/robots-out-of-sight-cleanup` with Task 33d's change, the same `npm run sketch:out-of-sight`
+table (one run; its two tests passed). Task 27q's band spot rows repeated for reference. No other constant was changed.
+
+| BPM | Run | In view after silence, s (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|---|
+| 20 | band spot (Task 27q) | 8.9, 15.6, 28.2 | 1 | 9 | 0 | 13.8 % (96 of 695) | 1 |
+| 20 | stop-off near the job | 8.8, 15.5, 26.9 | 0 | 16 | 0 | 14.7 % (102 of 694) | 1 |
+| 110 | band spot | 7.6, 13.4, 26.3 | 1036 | 919 | 0 | 12.2 % (292 of 2391) | 2 |
+| 110 | stop-off near the job | 7.7, 13.7, 26.1 | 1035 | 927 | 0 | 12.4 % (294 of 2380) | 1 |
+| 200 | band spot | 6.5, 12.1, 24.4 | 754 | 665 | 0 | 12.5 % (274 of 2198) | 2 |
+| 200 | stop-off near the job | 6.5, 12.4, 23.9 | 777 | 676 | 0 | 12.2 % (267 of 2183) | 1 |
+
+The leaves barely move (medians within 0.1 s, the longest within 1.3 s): the stop-off is on the way out, not the way
+home, so it reaches these numbers only through where robots stand when the music sends them home. A world's cover
+took 0.011 s to build (median), the longest 0.036 to 0.040 s.

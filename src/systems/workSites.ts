@@ -192,10 +192,10 @@ export function eligibleWorkSites(actors: readonly Actor[], { backHosts }: { bac
 export const layerOf = (site: WorkSite): RobotLayer => (site.depth === 'background' ? 'background' : 'foreground');
 
 /** The robot row a robot is drawn in (OceanScene), unset meaning the front. */
-export const rowOfRobot = (robot: Robot): RobotLayer => robot.layer ?? 'foreground';
+export const rowOfRobot = (robot: Pick<Robot, 'layer'>): RobotLayer => robot.layer ?? 'foreground';
 
 /** A robot row's scale: the back row is drawn BACK_LAYER_SCALE smaller. */
 export const rowScale = (layer: RobotLayer) => (layer === 'background' ? BACK_LAYER_SCALE : 1);
 
 /** The robot's park at `site`: the robot position that centres it on the site's park. */
-export const parkOf = (robot: Robot, site: WorkSite): Vec2 => positionForCentre(site.park, getRobotGem(robot.gemSeed));
+export const parkOf = (robot: Pick<Robot, 'gemSeed'>, site: WorkSite): Vec2 => positionForCentre(site.park, getRobotGem(robot.gemSeed));

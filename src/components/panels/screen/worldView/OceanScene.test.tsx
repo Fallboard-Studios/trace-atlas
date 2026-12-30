@@ -34,12 +34,6 @@ vi.mock('@/components/actors/scenery/Scenery', () => ({
   Scenery: (props: { actor: Actor }) => <g data-scenery-mock={props.actor.id} data-row={props.actor.config?.row} />,
   default: (props: { actor: Actor }) => <g data-scenery-mock={props.actor.id} data-row={props.actor.config?.row} />,
 }));
-// A marker per station fragment, so the interleave tests read document order without the gem.
-vi.mock('@/components/stations/ChargingStation', () => ({
-  ChargingStation: (props: { station: { id: string }; fragment: string }) => (
-    <g data-station-mock={props.station.id} data-fragment={props.fragment} />
-  ),
-}));
 // The Deck camera's followed-robot marker, as a stub that records the locale it was handed.
 vi.mock('./FollowedRobotMarker', () => ({
   FollowedRobotMarker: (props: { localeId: string }) => (
@@ -101,7 +95,6 @@ import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '@/stores/attenuationS
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '@/stores/localeStore';
 import { useUIStore } from '@/stores/uiStore';
 import { RECIPES } from '@/systems/districtRecipes';
-import { getStations } from '@/systems/stations';
 import { ActorType } from '@/types/Actor';
 import type { Actor } from '@/types/Actor';
 import type { Robot as RobotType } from '@/types/Robot';
@@ -413,15 +406,16 @@ describe('OceanScene', () => {
     // every robot is a mover, a stage child of its own. Task 18 (spec §1.6): so is every bubble
     // stream, and the bubbles sheet goes with them — so the stage holds five sheets, the dissolve
     // div, and the movers. Task 19 (spec §1.7): so is the marker, the last sheet to go — the stage
-    // holds four static sheets, the dissolve div, and nothing but movers besides.
-    it('renders four sheets and the dissolve div as the stage\'s children in back → mid → stations → dissolve → front order, the movers among them', () => {
+    // holds four static sheets, the dissolve div, and nothing but movers besides. Roadmap 107 Task 28
+    // (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.9): the stations sheet went with the stations — three.
+    it('renders three sheets and the dissolve div as the stage\'s children in back → mid → dissolve → front order, the movers among them', () => {
       const { container } = render(<OceanScene />);
       const stage = container.querySelector('.ocean-scene__stage')!;
       const sheets = Array.from(stage.querySelectorAll(':scope > svg.ocean-scene__sheet'));
-      expect(sheets.map((l) => l.getAttribute('data-scene-slot'))).toEqual(['back', 'mid', 'stations', 'front']);
+      expect(sheets.map((l) => l.getAttribute('data-scene-slot'))).toEqual(['back', 'mid', 'front']);
       const notMovers = Array.from(stage.children).filter((c) => !c.classList.contains('mover'));
       expect(notMovers.map((l) => l.getAttribute('data-scene-slot'))).toEqual(
-        ['back', 'mid', 'stations', 'dissolve', 'front'],
+        ['back', 'mid', 'dissolve', 'front'],
       );
       expect(stage.querySelectorAll(':scope > .mover--robot')).toHaveLength(1); // the fixture's r1
     });
@@ -447,7 +441,7 @@ describe('OceanScene', () => {
       bubbleLayerMock.mockImplementation(() => null);
     });
 
-    it('puts the bubble strips between the mid sheet and the stations sheet in the stage\'s document order', () => {
+    it('puts the bubble strips between the mid sheet and the dissolve div in the stage\'s document order', () => {
       bubbleLayerMock.mockImplementation(bubbleStrips(2));
       const { container } = render(<OceanScene />);
       const stage = container.querySelector('.ocean-scene__stage')!;
@@ -455,7 +449,7 @@ describe('OceanScene', () => {
         .map((c) => c.getAttribute('data-scene-slot'))
         .filter((s) => s !== 'robots' && s !== 'robots-back');
       expect(order.indexOf('mid')).toBeLessThan(order.indexOf('bubbles'));
-      expect(order.lastIndexOf('bubbles')).toBeLessThan(order.indexOf('stations'));
+      expect(order.lastIndexOf('bubbles')).toBeLessThan(order.indexOf('dissolve'));
       bubbleLayerMock.mockImplementation(() => null);
     });
 
@@ -500,7 +494,7 @@ describe('OceanScene', () => {
     it('every sheet is the stage\'s own size: the world viewBox and no preserveAspectRatio (the stage does the fit)', () => {
       const { container } = render(<OceanScene />);
       const sheets = container.querySelectorAll('svg.ocean-scene__sheet');
-      expect(sheets).toHaveLength(4);
+      expect(sheets).toHaveLength(3);
       for (const sheet of sheets) {
         expect(sheet.getAttribute('viewBox')).toBe('0 0 1920 1080');
         expect(sheet.hasAttribute('preserveAspectRatio')).toBe(false);
@@ -562,10 +556,10 @@ describe('OceanScene', () => {
 
     // Roadmap 53 Task 19: every mover is its own small layer now, so no sheet moves and none is
     // promoted: a `moving` modifier no longer exists for a sheet to wear.
-    it('marks no sheet as moving: the robots, bubbles and marker are movers, and the four sheets are all static', () => {
+    it('marks no sheet as moving: the robots, bubbles and marker are movers, and the three sheets are all static', () => {
       const { container } = render(<OceanScene />);
       expect(container.querySelectorAll('.ocean-scene__sheet--moving')).toHaveLength(0);
-      for (const name of ['back', 'mid', 'stations', 'front']) {
+      for (const name of ['back', 'mid', 'front']) {
         const sheet = container.querySelector(`svg[data-scene-slot="${name}"]`)!;
         expect(sheet.getAttribute('class')).toBe('ocean-scene__sheet');
       }
@@ -575,7 +569,7 @@ describe('OceanScene', () => {
     it('gives no layer a click-taking modifier — clicks are .robot\'s alone (spec §1.10)', () => {
       const { container } = render(<OceanScene />);
       const sheets = container.querySelectorAll('svg.ocean-scene__sheet');
-      expect(sheets).toHaveLength(4);
+      expect(sheets).toHaveLength(3);
       for (const layer of sheets) {
         expect(layer.classList.contains('ocean-scene__sheet--robots')).toBe(false);
       }
@@ -666,14 +660,12 @@ describe('OceanScene', () => {
         }
       });
 
-      // Task 11: the stations' L4 plates close the back sheet, after tint A, so a plate is hazed by
-      // the tints that follow it exactly as it was when it sat in the back robot row's sheet.
-      it('A is the top of back but for the stations\' L4 plates, over the background buildings and their pipe bridges', () => {
+      // Roadmap 107 Task 28: the stations' L4 plates that closed the back sheet are gone.
+      it('A is the top of back, over the background buildings and their pipe bridges', () => {
         const { container } = render(<OceanScene />);
         const children = drawn(container, 'back');
-        expect(children.at(-1)!.id).toBe('station-l4-layer');
-        expect(children.at(-2)!.getAttribute('data-depth-tint')).toBe('A');
-        expect(children.findIndex((el) => el.id === 'factory-background-layer')).toBeLessThan(children.length - 2);
+        expect(children.at(-1)!.getAttribute('data-depth-tint')).toBe('A');
+        expect(children.findIndex((el) => el.id === 'factory-background-layer')).toBeLessThan(children.length - 1);
       });
 
       it('B is the bottom of mid; C sits over the midground and its pipe bridges, under the ground line', () => {
@@ -691,14 +683,12 @@ describe('OceanScene', () => {
         expect(c).toBe(ground - 1);
       });
 
-      // Task 11: the stations' front fragments open the front sheet, so tint D still lies over them
-      // as it did when they sat at the end of the front robot row's sheet.
-      it('D is under the foreground buildings and over the stations\' front fragment', () => {
+      // Roadmap 107 Task 28: the stations' front fragments that opened the front sheet are gone.
+      it('D is the bottom of front, under the foreground buildings', () => {
         const { container } = render(<OceanScene />);
         const children = drawn(container, 'front');
-        expect(children[0].id).toBe('station-front-layer');
-        expect(children[1].getAttribute('data-depth-tint')).toBe('D');
-        expect(children.findIndex((el) => el.id === 'factory-foreground-layer')).toBeGreaterThan(1);
+        expect(children[0].getAttribute('data-depth-tint')).toBe('D');
+        expect(children.findIndex((el) => el.id === 'factory-foreground-layer')).toBeGreaterThan(0);
       });
 
       // One readout of the haze each row sits under, read off the rendered DOM: the layers stack in
@@ -970,51 +960,24 @@ describe('OceanScene', () => {
     });
   });
 
-  // Charging stations (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6, Phase 43 Task 20): three
-  // fragments per station interleaved with the robots, back to front L4 · (exiting robots) · L3 ·
-  // robots · L2 + halo + L1. Exits use the slot between L4 and L3 until J4's back row lands.
-  describe('charging stations (Phase 43 Task 20)', () => {
-    // Phase 53 Task 11 (spec §1.2, §1.8): the three fragments are static content, so none of them
-    // lives in a moving robot sheet any more. Back to front, L4 closes the back sheet (after tint A),
-    // L3 has the stations sheet between the bubbles and the front robots, and the front fragment
-    // opens the front sheet (before tint D). Only the station ripple, one second per arc, ever
-    // animates one, and it repaints a static sheet for that second.
-    it("renders every station's fragments in static sheets: L4 closing back, L3 in stations, the front fragment opening front", () => {
+  // The stack around the robot rows (Phase 43 J4, Phase 53). Roadmap 107 Task 28
+  // (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.9): the charging stations, their three fragments and their
+  // sheet are gone; a robot out of sight is hidden, not docked in a building.
+  describe('the robot rows\' stack', () => {
+    it('draws nothing of a station: no station element, no stations sheet, no station group', () => {
       useLocaleStore.setState({
         locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots: [makeRobot({ id: 'r1' })], actors: [] } },
       });
-      const stations = getStations(DEFAULT_LOCALE_ID);
-      expect(stations.length).toBeGreaterThanOrEqual(2);
       const { container } = render(<OceanScene />);
-      const layer = (name: string) => container.querySelector(`svg[data-scene-slot="${name}"]`)!;
-      for (const [name, id, fragment] of [
-        ['back', 'station-l4-layer', 'l4'],
-        ['stations', 'station-l3-layer', 'l3'],
-        ['front', 'station-front-layer', 'front'],
-      ] as const) {
-        const markers = Array.from(layer(name).querySelectorAll(`:scope > #${id} > g[data-station-mock]`));
-        expect(markers.map((m) => m.getAttribute('data-station-mock')), `${fragment} in ${name}`).toEqual(
-          stations.map((s) => s.id),
-        );
-        for (const m of markers) expect(m.getAttribute('data-fragment')).toBe(fragment);
-        expect(container.querySelectorAll(`#${id}`), id).toHaveLength(1);
-      }
+      expect(container.querySelectorAll('[data-station-id]')).toHaveLength(0);
+      expect(container.querySelector('[data-scene-slot="stations"]')).toBeNull();
+      expect(container.querySelectorAll('#station-l4-layer, #station-l3-layer, #station-front-layer')).toHaveLength(0);
     });
 
-    it('opens the stations sheet with the L3 group alone, and the sheet draws nothing else', () => {
-      const { container } = render(<OceanScene />);
-      const sheet = container.querySelector('svg[data-scene-slot="stations"]')!;
-      expect(Array.from(sheet.children).map((c) => c.id)).toEqual(['station-l3-layer']);
-    });
-
-    // Spec §1.8: "The z-order is today's exactly: L4 · back robots · midground · bubbles · L3 · front
-    // robots · copies · front fragment · tint D · foreground." A thing's place in the stack is its
-    // sheet's slot first (the stylesheet's z-index follows SCENE_SLOTS, checked in the CSS test) and
-    // its document order inside the sheet second.
+    // A thing's place in the stack is its sheet's slot first (the stylesheet's z-index follows
+    // SCENE_SLOTS) and its document order inside the sheet second.
     describe('the stack, back to front', () => {
-      // The chain opens on the background buildings and tint A: before this phase L4 sat in a sheet
-      // above all of `back`, so a plate lay over tint A, not under it.
-      it('is background, tint A, L4, back robots, midground, bubbles, L3, front robots, copies, front fragment, tint D, foreground', () => {
+      it('is background, tint A, back robots, midground, bubbles, front robots, copies, tint D, foreground', () => {
         bubbleLayerMock.mockImplementation(bubbleStrips(1));
         useLocaleStore.setState({
           locales: {
@@ -1029,14 +992,11 @@ describe('OceanScene', () => {
         const chain: Array<[string, Element]> = [
           ['background', q('#factory-background-layer')],
           ['tint A', q('rect[data-depth-tint="A"]')],
-          ['L4', q('#station-l4-layer')],
           ['back robots', q(BACK_ROBOT)],
           ['midground', q('#factory-midground-layer')],
           ['bubbles', q('.mover--bubbles')],
-          ['L3', q('#station-l3-layer')],
           ['front robots', q(FRONT_ROBOT)],
           ['copies', q('[data-scene-slot="dissolve"]')],
-          ['front fragment', q('#station-front-layer')],
           ['tint D', q('rect[data-depth-tint="D"]')],
           ['foreground', q('#factory-foreground-layer')],
         ];
@@ -1048,19 +1008,9 @@ describe('OceanScene', () => {
       });
     });
 
-    it('a back-row robot draws over L4 and under L3', () => {
-      useLocaleStore.setState({
-        locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots: [makeRobot({ id: 'r1', layer: 'background' })], actors: [] } },
-      });
-      const { container } = render(<OceanScene />);
-      const robotEl = container.querySelector('[data-robot-mock="r1"]')!;
-      expect(under(container.querySelector('#station-l4-layer')!, robotEl)).toBe(true);
-      expect(under(robotEl, container.querySelector('#station-l3-layer')!)).toBe(true);
-    });
-
     // Phase 43 Task 34 (spec §1.10), reshaped by Phase 53 Task 12 (spec §1.2, §1.5): the layer-switch
     // dissolve's copies go in a div of their own in the `dissolve` slot — over the front robots and
-    // under the station's front fragment. The work loop fills it imperatively, so React renders it
+    // under the front sheet. The work loop fills it imperatively, so React renders it
     // empty and registers it for getRef.
     it('renders an empty dissolve div between the robots and the front sheet and registers it as robot-dissolve-layer', () => {
       useLocaleStore.setState({
@@ -1072,7 +1022,7 @@ describe('OceanScene', () => {
       expect(layer).not.toBeNull();
       expect(layer!.children).toHaveLength(0);
       expect(layer!.nextElementSibling).toBe(stage.querySelector('svg[data-scene-slot="front"]'));
-      // Everything before it is the stack below: the stations sheet, then the front robot movers.
+      // Everything before it is the stack below, the front robot movers last.
       const front = stage.querySelector(':scope > .mover--robot[data-scene-slot="robots"]');
       expect(front!.compareDocumentPosition(layer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(getRef('robot-dissolve-layer')).toBe(layer);
@@ -1110,22 +1060,6 @@ describe('OceanScene', () => {
         useLocaleStore.getState().addRobot(DEFAULT_LOCALE_ID, makeRobot({ id: 'r9' }));
       });
       expect(container.querySelector('[data-scene-slot="dissolve"]')!.firstChild).toBe(copy);
-    });
-
-    it('draws each fragment in its own sheet only: l4 in back, l3 in stations, front in front, none in a moving sheet', () => {
-      const { container } = render(<OceanScene />);
-      const fragmentsIn = (name: string) =>
-        Array.from(container.querySelectorAll(`svg[data-scene-slot="${name}"] g[data-station-mock]`)).map((m) =>
-          m.getAttribute('data-fragment'),
-        );
-      expect(new Set(fragmentsIn('back'))).toEqual(new Set(['l4']));
-      expect(new Set(fragmentsIn('stations'))).toEqual(new Set(['l3']));
-      expect(new Set(fragmentsIn('front'))).toEqual(new Set(['front']));
-      for (const name of ['robots-back', 'mid', 'robots']) {
-        expect(fragmentsIn(name), name).toEqual([]);
-      }
-      expect(container.querySelectorAll('.mover g[data-station-mock]')).toHaveLength(0);
-      expect(fragmentsIn('back').length).toBeGreaterThan(0);
     });
   });
 

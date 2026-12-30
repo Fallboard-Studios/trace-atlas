@@ -141,11 +141,11 @@ describe('MetaBox — the world line (NavStatusBlock’s telemetry, moved verbat
   });
 
   // The dock mutes on its own, not through audioMode, and a Solo beats it (Crawford, 2026-11-11).
-  it('counts a robot in the station as not audible, unless it is soloed', () => {
+  it('counts a docked robot as not audible, unless it is soloed', () => {
     const setRobots = (robots: Robot[]) => useLocaleStore.setState((s) => ({
       locales: { ...s.locales, [DEFAULT_LOCALE_ID]: { ...s.locales[DEFAULT_LOCALE_ID], robots } },
     }));
-    const docked = { docking: DockingState.Docked, activity: 'offstage' as const }; // in its station (backlog 84)
+    const docked = { docking: DockingState.Docked, activity: 'offstage' as const }; // home, out of sight (roadmap 107)
     setRobots([makeRobot('r1', docked), makeRobot('r2', { docking: DockingState.Active })]);
     useAudioStore.setState({ soundingRobotIds: ['r1', 'r2'] });
     render(<MetaBox />);

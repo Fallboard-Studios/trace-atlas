@@ -434,39 +434,6 @@ export const WORLD_MARGIN = 100;
 export const PARK_CLEARANCE = 70;
 
 /**
- * Charging stations per world (stations.ts, docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6): 2–3,
- * seeded. The minimum times STATION_CAPACITY must hold the whole roster at load.
- */
-export const STATION_COUNT_MIN = 2;
-export const STATION_COUNT_MAX = 3;
-/** Robots one station holds — six slot lights. */
-export const STATION_CAPACITY = 6;
-/** Every pair of station centres is at least this far apart (scene units). */
-export const STATION_MIN_SPACING = 480;
-/** Where a station centre may sit: clear of the edges, above the midground roofs. */
-export const STATION_X_RANGE: readonly [number, number] = [240, 1680];
-export const STATION_Y_RANGE: readonly [number, number] = [220, 560];
-/**
- * The station's box, centred on its centre, which must overlap no host's bounds. 200 × 200 from
- * the station sketch (Task 0a, 2026-10-07; was a 160 × 120 placeholder). The gem's back layer
- * fills 0.95 of its half short side (components/stations/stationGem.ts).
- */
-export const STATION_BOX_W = 200;
-export const STATION_BOX_H = 200;
-/**
- * Drawn shapes per station, all three fragments plus the halo and ripple circles — the measured
- * ceiling of components/stations/stationPaint.ts (Phase 43 Task 20). The spec's 16 predates the
- * station design: Task 0a's four layers can't share paths (robots draw between them), and each
- * lit slot is its stored robot's own colour. Crawford chose facet shading by overlay (one light +
- * one dark path per layer, so a lit slot costs one path, not three), 2026-10-07: 19 empty, 25 at
- * five or six stored. A stored robot is hidden (~30 shapes out of the raster), so each lit slot
- * is a net saving; Task 26's idle-paint gate judges the rest.
- */
-export const STATION_SHAPE_BUDGET = 25;
-/** The station's static halo and its ripple ring, scene units (Task 0a verdict: 60, was 52). */
-export const STATION_HALO_RADIUS = 60;
-
-/**
  * A work site's rest after a robot leaves it, in seconds: siteCooldown(n) = clamp(n ×
  * COOLDOWN_PER_SITE, COOLDOWN_MIN, COOLDOWN_MAX) for n eligible sites (siteChoice.ts, spec §1.7).
  * More buildings, longer rest, so work spreads; few buildings, short rest, so robots don't starve.
@@ -483,31 +450,20 @@ export const COOLDOWN_MAX = 30;
 /** A waiting robot's one finite bob before it asks for a site again, in seconds (spec §1.7). */
 export const WAIT_RETRY_SECONDS = 2;
 
-/** A station enter or exit arc — scale + autoAlpha at the port, the ripple's one whole cycle — in
- *  seconds (spec §1.6/§1.7). 1.0 from the station sketch (Task 0a; was 0.9), landed at Task 20. */
-export const STATION_ARC_SECONDS = 1;
-
-/** How long a cancelled station fade takes to bring a robot's bus back to its regular volume, in seconds: a turn-back
- *  or an exit (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long enough to be a ramp, short enough
- *  that a robot swimming off is at full volume before it has left the port. The gate hears it. */
+/** How long a cancelled exit fade takes to bring a robot's bus back to its regular volume, in seconds: a Solo, a
+ *  turn-back or the robot's next Active landing (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5, assumption A2). Long
+ *  enough to be a ramp, short enough that a robot back on stage is at full volume almost at once. The gate hears it. */
 export const EXIT_FADE_RECOVER_SECONDS = 0.5;
 
-/** The fewest sixteenths left to the bar line for a homebound robot's station fade to start at once, inclusive: half
- *  a measure (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.2 step 3, assumption A3). With fewer left the robot holds at
- *  its port, still playing, and the bar-line tick starts it over the whole measure. The gate's to move. */
+/** The fewest sixteenths left to the bar line, inclusive, for a Recalled robot's exit to be rolled on its last bar:
+ *  half a measure (docs/specs/PLAY_UNTIL_IN_THE_STATION.md assumption A3; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13
+ *  step 1, stageCues.ts). The missed cue's slide out lasts as long (workLoop.ts). The gate's to move. */
 export const EXIT_FADE_MIN_STEPS = 8;
 
 /** The odds that an exit fades over its last bar rather than playing to the end, rolled once per bar line from the seed
  *  (stageCues.ts; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 1): robots leaving together fade or play out together.
  *  Tuned at Gate 1. */
 export const EXIT_FADE_ODDS = 0.5;
-
-/** A robot's scale at the station port, where it vanishes on entry and appears on exit (spec §1.6,
- *  the station sketch's 0.15 — superseding §1.7's first-draft 0.4). */
-export const STATION_PORT_SCALE = 0.15;
-
-/** A station arc under reduced motion: an opacity fade in place, no scale, no ripple (spec §1.6). */
-export const STATION_REDUCED_ARC_SECONDS = 0.3;
 
 /**
  * Job time (spec §1.9): jobDuration(bpm) runs from JOB_BASE_MAX_SECONDS at 20 BPM to
@@ -583,9 +539,6 @@ export const NOTE_NOW = 0.225;
 /** The layers' mask (§1.4): clear at the left edge, rising to full strength at NOTE_DIM_FROM of the width, where a
  *  sounded note fades out on its way off the roll. */
 export const NOTE_DIM_FROM = 0.3;
-/** A freelancer's notes wear its identity hue's complement at this saturation and lightness (§1.3). */
-export const NOTE_COMPLEMENT_S = 100;
-export const NOTE_COMPLEMENT_L = 70;
 /** How far ahead of its sound a note is known when it comes from the trigger (§1.4): about a fifth of a second (the
  *  transport's lookahead, MIN_LEAD and the output's latency). Every note has this lead before any preview. */
 export const NOTE_KNOWN_AHEAD_SECONDS = 0.2;
@@ -747,6 +700,46 @@ export const SWIM_SPEED = 120;
 export const POWER_DOWN_SECONDS = 1;
 export const POWER_UP_SECONDS = 1;
 
+/** The glow around a world body (RobotGem's `g.gem__glow`; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 steps 1 and 2), the
+ *  fixed body's own outline, filled, stroked and blurred behind it: the Gaussian blur's standard deviation and how far
+ *  the stroke pushes the shape past the body's edge before the blur, both in gem canvas units (the canvas leaves at
+ *  least 22 to spare above and below the body and 16 at the sides, so the spread plus three blur widths may be 16 at
+ *  most, or the blur is clipped); the shape's opacity; and the seconds its colour eases over when the robot's company
+ *  or the company's colour changes. Tuned at Gate 2a (2026-12-27, Crawford): "20% larger and 20% darker" (the opacity
+ *  0.8 → 0.64), then blur 4.5 and spread 2.5, which fill the sides' 16 exactly. */
+export const GLOW_BLUR = 4.5;
+export const GLOW_SPREAD = 2.5;
+export const GLOW_OPACITY = 0.64;
+export const GLOW_RECOLOUR_SECONDS = 0.6;
+
+/** The glow's flicker as a robot powers down or up (usePowerMotion's `glowFlicker`; docs/specs/ROBOTS_OUT_OF_SIGHT.md
+ *  §1.15 step 3): the most dips a power window holds (never more than three in any one second, WCAG 2.3.1); the level
+ *  every dip's seeded low stays under (the glow's power, 1 lit); and the shortest a dip may be, in seconds, so a short
+ *  window holds fewer dips and one too short for a dip holds none. Tuned at Gate 2a. */
+export const GLOW_FLICKERS = 3;
+export const GLOW_FLICKER_LOW = 0.3;
+export const GLOW_FLICKER_MIN_SECONDS = 0.12;
+
+/** The note lights: the Top's four lights flash with the robot's own notes, in ping-pong (useNoteLights;
+ *  docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.15 step 4): the level a light rests at between its notes (the flash's share of
+ *  the light, which multiplies the lights' dial; 1 at a note's peak); the seconds a flash takes to rise to 1 from where
+ *  its light stands, once the note leaves the speakers; and the seconds it then takes to ease back to the floor. A
+ *  light's nearest two notes are two notes apart, so rise plus fall (0.18 s) fits sixteenths at 160 BPM (0.19 s).
+ *  Tuned at Gate 2a. */
+export const NOTE_LIGHT_FLOOR = 0.5;
+export const NOTE_LIGHT_RISE_SECONDS = 0.03;
+export const NOTE_LIGHT_FALL_SECONDS = 0.15;
+
+/** The note lights' colour and size (§1.15 step 4, amended 2026-12-29): each light wears its note's colour, the pitch
+ *  classes laid round the colour wheel in fifths at this saturation and lightness (percent), and on the world body the
+ *  lights are drawn this many times the size of a card's or the avatar's, halo and core both. Tuned at Gate 3. */
+export const NOTE_LIGHT_SCALE = 2;
+/** How many lights the Top is seeded with (§1.15 step 4, amended 2026-12-29, Task 33g): no two on neighbouring inner
+ *  vertices; on the world body they flash with the robot's notes in ping-pong, numbered from the left. */
+export const NOTE_LIGHT_COUNT = 4;
+export const NOTE_LIGHT_SATURATION = 100;
+export const NOTE_LIGHT_LIGHTNESS = 70;
+
 /** The longest seeded pause a robot going home takes, in seconds, after the later of its hold's bar line as heard and
  *  its job's end, before it powers down (workLoop.goHome; docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13 step 3): a group
  *  leaving together leaves one by one. Tuned at Gate 1. */
@@ -754,9 +747,21 @@ export const GO_HOME_PAUSE_MAX_SECONDS = 2;
 
 /** The slide out's spread (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14): the most of its bar a robot coming back waits,
  *  hidden, before it slides (its `wait` draw times this share of the seconds to its entrance), and the most of the way
- *  from just clear of its cover toward its first site's park it slides (its `reach` draw times this). Tuned at Gate 1. */
+ *  from just clear of its cover toward its stop-off (spec §1.16), or its first site's park with none, it slides (its
+ *  `reach` draw times this). Tuned at Gate 1. */
 export const SLIDE_OUT_WAIT_SHARE = 0.5;
 export const SLIDE_OUT_REACH_MAX = 0.6;
+/** How far a slide out's stop-off keeps from the world's sides and top, in scene units (siteAndSpot.ts's stopOff,
+ *  spec §1.16): its centre lies this far inside them, and no lower than the lowest park in its row. Tuned at Gate 2a. */
+export const SLIDE_OUT_STOP_MARGIN = 100;
+/** How near its site's park a slide out's stop-off lies, in scene units (siteAndSpot.ts's stopOff, spec §1.16 step 2 as
+ *  amended 2026-12-29): its centre is within this of the park on each axis, so the swim on to the park is at most about
+ *  3.5 s at SWIM_SPEED. Tuned at Gate 3. */
+export const SLIDE_OUT_STOP_REACH = 300;
+/** How deep the band a robot leaving by the edge first swims to is, in scene units (siteAndSpot.ts's bandSpot,
+ *  docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.17): its centre lies within this of the world's left, right or top, no lower
+ *  than the lowest park in its row. The same on every screen. Tuned at Gate 2a. */
+export const LEAVE_BAND = 200;
 /** The leave's other way (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.14 step 4): the odds a leaving robot's cue sends it to
  *  cover the other way from the nearest (stageCues.ts), and how far it looks for it, as a multiple of the nearest
  *  cover's distance (cover.ts's findHideSpot). Tuned at Gate 1. */
