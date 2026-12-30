@@ -758,25 +758,16 @@ Moved to
 
 ## 107. Robots Out of Sight: The Charging Stations Go, a Robot Leaves Behind Cover or by the Edge
 
-**Raised 2026-12-22 ([the idea](../ideas/robots-out-of-sight.md)), interviewed 2026-12-24 (`interview-me`), intent at
-[docs/intent/robots-out-of-sight.md](../intent/robots-out-of-sight.md); its open questions ruled the same day. Spec
-written and approved the same day: [docs/specs/ROBOTS_OUT_OF_SIGHT.md](../specs/ROBOTS_OUT_OF_SIGHT.md). Built
-2026-12-24 to 2026-12-29 by [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md), all its gates passed; PRs #719 (cover) and #720
-(the moves) are merged, the last slice (`feature/robots-out-of-sight-cleanup`) is not yet.** Ahead of the audio
-overhaul's Stage 10 in [plan.md](plan.md) (Crawford, 2026-12-24).
-
-**What it is.** The charging stations are removed. A robot going home plays to its last bar line, finishes its job,
-pauses, powers down and swims, dark and silent, behind something in its own row that hides its whole body, or past the
-edge of the world. It comes back by sliding out silently in the bar before its entrance, its lights full on its first
-note, then swims by a spot near its first job and goes to work. Nothing shrinks, fades out or ripples. Each world robot also gained a steady
-glow in its company's colour and four note lights that flash with its own notes. The robot screen's station and dock
-words are placeholders until UI Phase B. What moved from the first idea, and why, is in
-[the spec's As built](../specs/ROBOTS_OUT_OF_SIGHT.md#8-as-built).
+**Done — merged via PRs #719 (`feature/robots-out-of-sight-cover`), #720 (`feature/robots-out-of-sight`) and #721
+(`feature/robots-out-of-sight-cleanup`, 2026-12-29); all its gates passed. Moved to
+[the archive](archive/roadmap-archive.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge).**
 
 ### Open
 
-- **The merge** of the last slice (Crawford's PR); then this entry goes to the archive with plan.md's line, at his word.
-- **Whether a company leaving together fades or plays out** is the Mix stage's; a seeded coin per bar line decides until
-  then. Its line in [plan.md](plan.md)'s Stage 17 is on `docs/mix-unison-fades`, which is to merge before this entry is
-  archived.
+- **Whether a company leaving together fades or plays out** is the Mix stage's ([plan.md](plan.md), Stage 17); a seeded
+  coin per bar line decides until then.
+- **The words** on the robot screen (`Out of sight`, `Shift` and the rest of the spec's
+  [§1.10](../specs/ROBOTS_OUT_OF_SIGHT.md)) are placeholders until UI Phase B.
+- **Looks with no answer of their own on record,** and what was not measured (no trace on a phone):
+  [the spec's §8.6](../specs/ROBOTS_OUT_OF_SIGHT.md#86-found-and-left-as-it-is).
 

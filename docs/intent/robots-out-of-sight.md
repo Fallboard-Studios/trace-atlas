@@ -6,6 +6,9 @@ It goes ahead of the audio overhaul's Stage 10 ([plan.md](../todo/plan.md), Craw
 number [107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge)
 (his ruling on the intent's open questions, 2026-12-24).
 
+**Shipped and archived, 2026-12-29** (PRs #719, #720 and #721). Where the build moved from this intent, the spec's
+[§8, "As built"](../specs/ROBOTS_OUT_OF_SIGHT.md#8-as-built), says so.
+
 Where a line is Claude's and not something Crawford ruled on, it says so. Claims about today's behaviour were read
 against `main` at PR #716 on 2026-12-24. The idea file's measured figures (121 worlds, swim times, overlaps) are quoted
 from it and were not re-run.
