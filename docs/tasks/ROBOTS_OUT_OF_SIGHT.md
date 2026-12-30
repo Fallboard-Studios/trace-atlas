@@ -5554,7 +5554,7 @@ were two changes, each written and built before the pass: the desk avatar's note
   Links from these docs to specs since archived are still broken, as before. Review: three must fixes and three nits, all corrected, then approved with none. No test (docs only). Ran: `build:types` clean; lint
   clean (the four old warnings).
 
-- [ ] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**
+- [x] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**
 
   **Description:** The three lines of spec §1.12's table (ANIMATION_SYSTEM, BUILDING_DESIGN, ROBOT_LIFECYCLE), as
   proposed there. Crawford approves or changes the wording before the commit (ruled 2026-12-24: "update CLAUDE.md";
@@ -5576,7 +5576,8 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Proof:** Read — Crawford's, of the three lines.
 
   **Acceptance criteria:**
-  - [ ] The three lines are his approved wording; no other line of CLAUDE.md changes.
+  - [x] The three lines are his approved wording; no other line of CLAUDE.md changes. (Five lines in the end: the
+        three, the guardrail as amended, and the ROBOT_DESIGN line at his word.)
 
   **Verification:** His word on the diff.
 
@@ -5585,6 +5586,14 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Files:** `CLAUDE.md`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-29):** Crawford approved the wording. It departs from the spec's proposals in three places: a robot
+  powers down **to** the battery dim's deepest look and powers up **from** it (§1.12 had it wearing that look while
+  powering up); it is "powered up by the entrance" (§1.12: "powering up on the entrance"), since it is fully lit as its
+  first note is heard; and the note lights come after the note cloud, so the third overlay is named before the fourth.
+  At his word the ROBOT_DESIGN reference line, which §1.12 left alone, also names the glow and the note lights. Review:
+  approved with three nits, before the ROBOT_DESIGN words were added; not run again after them. No test (docs only).
+  Ran: `build:types` clean; lint clean (the four old warnings).
 
 - [ ] **Task 38: the spec's "As built", roadmap 107's status**
 
