@@ -399,6 +399,40 @@ describe("stageCues — the exit's roll (roadmap 107 Task 24j, spec §1.13 step 
       expect(cancel).toHaveBeenCalledTimes(1);
     });
 
+    // Solo beats the dock (spec §1.7): a robot soloed once its faded exit is over is heard, so the record goes then too.
+    it.each([
+      ['Docked', DockingState.Docked],
+      ['Undocking', DockingState.Undocking],
+    ] as const)('a Solo on a %s robot whose exit faded cancels the fade on the next tick, once, timed at the tick', (_name, docking) => {
+      setRoster([recalled('r1', FADES), recalled('r2', FADES)]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      tickIn(FADES - 1, 1);
+      for (const id of ['r1', 'r2']) update(id, { docking, activity: 'offstage' });
+      tickIn(FADES, 1);
+      expect(cancel).not.toHaveBeenCalled();
+      update('r1', { audioMode: 'solo' });
+      const at = tickIn(FADES, 2);
+      tickIn(FADES, 3);
+      expect(cancel.mock.calls).toEqual([['r1', at]]); // r2, not soloed, keeps its fade
+      expect(fades).toEqual(new Set(['r2']));
+    });
+
+    it('a Solo cancels a recorded fade on a docked robot that has no hold', () => {
+      fades.add('r1');
+      setRoster([makeRobot('r1', { audioMode: 'solo' })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      const at = tickIn(FADES, 1);
+      expect(cancel.mock.calls).toEqual([['r1', at]]);
+    });
+
+    it.each(['none', 'mute', 'highlight'] as const)('a docked robot on %s keeps its fade', (audioMode) => {
+      fades.add('r1');
+      setRoster([makeRobot('r1', { audioMode })]);
+      startStageCues(DEFAULT_LOCALE_ID);
+      for (let step = 1; step <= SIXTEENTHS; step++) tickIn(FADES, step);
+      expect(cancel).not.toHaveBeenCalled();
+    });
+
     it('each bar line is rolled afresh: a robot recalled again to a later hold rolls that hold', () => {
       setRoster([recalled('r1', PLAYS)]);
       startStageCues(DEFAULT_LOCALE_ID);

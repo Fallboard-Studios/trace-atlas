@@ -462,15 +462,17 @@ building belongs to it and nothing is assigned: each trip finds its own spot.
 
 [`stageCues.ts`](../src/systems/stageCues.ts) is a `'16n'` repeat (`startStageCues` / `stopStageCues`,
 beside the work loop). It is a Transport callback, so it may call both the engine and the loop; the loop
-never calls the engine and reads no Transport time. On each sixteenth it does three things:
+never calls the engine and reads no Transport time. On each sixteenth it first cancels the exit fade of any
+soloed robot that has one recorded (`AudioEngine.cancelExitFade`), whatever its docking: mid-fade while
+`Recalled`, or once it is home, where the record would hold its bus at 0. Solo beats the dock (rule 6), and
+taking the Solo off starts no second fade. Then it does three things:
 
 1. **The exit's roll**, for a `Recalled` robot on its hold's last bar (measure hold − 1). On the first
    tick that sees that bar with `EXIT_FADE_MIN_STEPS` (8, half a bar, inclusive) or more sixteenths left,
    the exit is rolled: `` Alea(`${localeId}:exit-fade:${hold}`) `` under `EXIT_FADE_ODDS` (0.5) fades the
    robot's bus to 0 on the bar line (`AudioEngine.scheduleExitFade`). Otherwise it plays to the end and
    its last note rings out. The key is the bar line's, so robots leaving together all fade or all play
-   out. A soloed robot gets no fade, and a Solo mid-fade cancels it (`AudioEngine.cancelExitFade`). The
-   fade is the sound's alone: nothing moves with it.
+   out. A soloed robot gets no fade. The fade is the sound's alone: nothing moves with it.
 2. **Going home**, for a `Docked` robot not `'offstage'` and not already going home (`goingHome`): it
    calls `goHome` once, with the seconds until its hold's bar line is heard and the leave's draws.
 3. **The slide out**, for an `Undocking` robot that is `'offstage'`, or still in view and going home: it

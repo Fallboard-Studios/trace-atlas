@@ -1964,7 +1964,7 @@ export const AudioEngine = {
    * A Recalled robot's exit fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5; docs/specs/ROBOTS_OUT_OF_SIGHT.md
    * §1.13 step 1): its bus ramps to silence from `time` over `seconds`, and `busGainTarget` keeps it at 0 once the fade
    * has run its course, so a later Volume or Highlight write, or a voice rebuilt before its next entrance, stays
-   * silent. A robot with no voice is recorded only.
+   * silent, until a Solo or that entrance cancels it (`cancelExitFade`). A robot with no voice is recorded only.
    */
   scheduleExitFade(robotId: string, time: number, seconds: number): void {
     exitFades.set(robotId, { start: time, end: time + seconds });
@@ -1979,10 +1979,12 @@ export const AudioEngine = {
 
   /**
    * The exit fade is off (§1.5): the record goes and the bus ramps back to its target over
-   * `EXIT_FADE_RECOVER_SECONDS`, from `time` (a Transport tick's, the stage cues' Solo cancel) or else from
-   * `Tone.now()`, named rather than left out: both callers run inside Transport callbacks, where an untimed ramp is
-   * what Tone warns about, and `landOnActive`'s measure tick stays on "now" by decision (robotSystems.ts). A no-op with
-   * no fade recorded, so every `Active` landing may call it.
+   * `EXIT_FADE_RECOVER_SECONDS`, from `time` (a Transport tick's: the stage cues' Solo cancel, whatever the robot's
+   * docking) or else from `Tone.now()`, named rather than left out: both callers run inside Transport callbacks, where
+   * an untimed ramp is what Tone warns about, and `landOnActive`'s measure tick stays on "now" by decision
+   * (robotSystems.ts). A target of 0 (the break after a master fade, or a Volume of 0) gets no ramp: the bus is at 0 or
+   * on the fade's way there, and a ramp still running as the next song starts would pull the bus back down after the
+   * share's rise, a point that cancels no ramp (`writeBusLifts`). A no-op with no fade recorded, so every `Active` landing may call it.
    */
   cancelExitFade(robotId: string, time?: number): void {
     if (!exitFades.delete(robotId)) return;
@@ -1990,6 +1992,7 @@ export const AudioEngine = {
     if (!entry) return;
     try {
       const target = busGainTarget(robotId, entry.masterVolume);
+      if (target === 0) return;
       rampOver(entry.busGain.gain as unknown as RampableParam, target, EXIT_FADE_RECOVER_SECONDS, time ?? Tone.now());
     } catch (err) {
       devWarn('[AudioEngine] cancelExitFade failed', err);
@@ -1999,8 +2002,8 @@ export const AudioEngine = {
   /**
    * Whether an exit fade is recorded for the robot: set by `scheduleExitFade` (voice or none), kept through
    * `'offstage'` and a released voice, gone at `cancelExitFade` and `killAll`. The stage cues (stageCues.ts) read it
-   * as "this exit's fade has started": every Active landing cancels, so no record outlives an exit into the next
-   * entrance.
+   * as "this exit's fade has started", and as a fade for a Solo to cancel: every Active landing cancels, so no record
+   * outlives an exit into the next entrance.
    */
   hasExitFade(robotId: string): boolean {
     return exitFades.has(robotId);

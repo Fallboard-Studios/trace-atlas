@@ -5546,8 +5546,12 @@ were two changes, each written and built before the pass: the desk avatar's note
 
   Left: a robot soloed once it has docked, after an exit that faded, plays on a bus held at 0 until it is next Active,
   since the stage cues cancel a fade only while it is Recalled (read from the code, not listened to; AUDIO_SYSTEM
-  records it, and it is older than roadmap 107). Links from these docs to specs since archived are still broken, as
-  before. Review: three must fixes and three nits, all corrected, then approved with none. No test (docs only). Ran: `build:types` clean; lint
+  records it, and it is older than roadmap 107). **Fixed since (2026-12-29):** the stage cues cancel a recorded fade for
+  any soloed robot, whatever its docking, so its bus comes back up on the next sixteenth (AUDIO_SYSTEM and
+  ROBOT_LIFECYCLE say so; tests in `stageCues.test.ts` and `AudioEngine.floor.test.ts`). With it,
+  `cancelExitFade` writes no ramp to a target of 0, so a robot soloed late in the break after a master fade, or landing
+  Active on the next song's first bar, is not pulled back to 0 (the second is older than this fix).
+  Links from these docs to specs since archived are still broken, as before. Review: three must fixes and three nits, all corrected, then approved with none. No test (docs only). Ran: `build:types` clean; lint
   clean (the four old warnings).
 
 - [ ] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**

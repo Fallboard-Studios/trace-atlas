@@ -3,12 +3,14 @@
 // ========================================
 // The music's time reaches the robots' pictures here (docs/specs/ROBOTS_OUT_OF_SIGHT.md §1.13, §1.5 step 3). A '16n'
 // tick that, for each robot:
+// - **The Solo's cancel** (§1.7: Solo beats the dock). A soloed robot with an exit fade recorded has it cancelled,
+//   whatever its docking: mid-fade while Recalled, or once Docked or Undocking after an exit that faded, whose record
+//   would hold its bus at 0. Taking the Solo off starts nothing: the exit was rolled, and the dock silences it.
 // - **The exit's roll** (§1.13 step 1). On the first tick that sees a Recalled robot's last bar (measure hold − 1) with
 //   EXIT_FADE_MIN_STEPS sixteenths or more left to the bar line (inclusive), its exit is rolled, once per bar line from
 //   the seed: under EXIT_FADE_ODDS it fades to the bar line (AudioEngine.scheduleExitFade, not for a soloed robot);
 //   otherwise it plays to the end, its last note ringing out on its own release. Every robot leaving on one bar line
-//   shares the roll. The fade is the sound's alone: nothing moves with it. A Solo mid-fade cancels it, and a Solo that
-//   comes off later in the bar starts nothing: the exit was rolled.
+//   shares the roll. The fade is the sound's alone: nothing moves with it.
 // - **Going home** (§1.13 step 3). A Docked robot still in view, not already going home, is sent home
 //   (workLoop.goHome) with the seconds until its hold's bar line is heard, its own seeded pause, and its own draw of
 //   whether it swims off the other way (§1.14 step 4). A Docked robot keeps its hold, the bar line it was due to dock on
@@ -106,15 +108,16 @@ function onTick(localeId: string, time: number): void {
 
   for (const robot of robots) {
     const hold = robot.dockingHoldUntilMeasure;
+    const soloed = robot.audioMode === 'solo';
+    // The Solo's cancel (spec §1.7): a soloed robot is heard whatever its docking, so a recorded fade goes, mid-fade or
+    // long over, timed at the tick (no untimed ramp inside a Transport callback).
+    if (soloed && AudioEngine.hasExitFade(robot.id)) AudioEngine.cancelExitFade(robot.id, time);
     if (robot.docking === DockingState.Recalled && hold !== undefined) {
-      // The exit's roll (spec §1.13 step 1). A Solo mid-fade: heard at its regular volume, timed at the tick (no
-      // untimed ramp inside a Transport callback). Otherwise, on the first tick of the last bar with half a measure or
-      // more left, the exit is rolled: a robot not soloed fades now if the bar line's roll says so, ending on the bar
-      // line. First seen with less left, it plays to the end.
-      const soloed = robot.audioMode === 'solo';
+      // The exit's roll (spec §1.13 step 1). On the first tick of the last bar with half a measure or more left, the
+      // exit is rolled: a robot not soloed fades now if the bar line's roll says so, ending on the bar line. First seen
+      // with less left, it plays to the end.
       const fading = AudioEngine.hasExitFade(robot.id);
-      if (fading && soloed) AudioEngine.cancelExitFade(robot.id, time);
-      else if (!fading && at.measure === hold - 1 && left >= EXIT_FADE_MIN_STEPS && rolled.get(robot.id) !== hold) {
+      if (!fading && at.measure === hold - 1 && left >= EXIT_FADE_MIN_STEPS && rolled.get(robot.id) !== hold) {
         rolled.set(robot.id, hold);
         if (!soloed && exitFades(localeId, hold)) AudioEngine.scheduleExitFade(robot.id, time, left * tick);
       }
@@ -157,8 +160,9 @@ export function startStageCues(localeId: string): void {
   scheduleId = scheduleRepeat('16n', (time) => onTick(localeId, time));
 }
 
-/** Stop the tick. Idempotent. A fade in flight keeps going: the engine's records go with its own teardown (killAll) or
- *  the robot's next Active landing (cancelExitFade). A robot going home goes on with the loop until stopWorkLoop. */
+/** Stop the tick. Idempotent. A fade in flight keeps going: the engine's records go with its own teardown (killAll), the
+ *  robot's next Active landing, or a Solo once the tick runs again (cancelExitFade). A robot going home goes on with the
+ *  loop until stopWorkLoop. */
 export function stopStageCues(): void {
   if (scheduleId === null) return;
   cancelSchedule(scheduleId);
