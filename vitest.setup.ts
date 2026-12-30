@@ -1,4 +1,12 @@
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
+
+// Hand the event loop one turn after every test (backlog 108). Vitest awaits synchronous tests on microtasks alone, so
+// a file of them never reads its messages: the main process's answer to a progress report waits unread, and once 60 s
+// have gone the report's timer fires first, as an unhandled 'Timeout calling "onTaskUpdate"' and exit code 1 with every
+// test passing. The turn lets the answer in. It can't help inside a test: keep any one test well under 60 s in a full
+// run, splitting it (`it.each`) if it nears that. The real setImmediate, taken before a test can fake it.
+const realSetImmediate = setImmediate;
+afterEach(() => new Promise<void>((done) => { realSetImmediate(done); }));
 
 // randomCoordinate() (src/utils/seedUtils.ts) drives useLocaleStore's default
 // locale coordinates (localeStore.ts) so a real page load lands somewhere

@@ -855,9 +855,10 @@ describe('songOf (spec §1.6, the setlist)', () => {
   // A setlist of four deals one shape twice, and a slot that draws alike to an earlier one draws again. A match is
   // about one in 350 of those, too rare for the grid to hold one, so this reads 5,000 more keys. Each key builds a whole
   // setlist, tunes included (THE_PITCH_WALK §1.6): about 34 s alone, so the limit leaves room for a full run's load,
-  // which about doubles it (raised from 60 s, Checkpoint A of docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md).
-  it('never has two songs of a setlist alike, over 5,000 keys beyond the grid', () => {
-    for (let i = 0; i < 5000; i += 1) {
+  // which about doubles it (raised from 60 s, Checkpoint A of docs/tasks/AUDIO_OVERHAUL_LISTENING_BOARD.md). A thousand
+  // keys a test, not all in one: that came near the 60 s a worker may go without yielding (vitest.setup.ts, backlog 108).
+  it.each([0, 1000, 2000, 3000, 4000])('never has two songs of a setlist alike, over 5,000 keys beyond the grid: the thousand from %i', (from) => {
+    for (let i = from; i < from + 1000; i += 1) {
       const key = `setlist-probe:${i}`;
       const slots = slotsOf(key).map((s) => JSON.stringify(s));
       expect(new Set(slots).size, key).toBe(slots.length);

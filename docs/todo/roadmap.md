@@ -768,6 +768,6 @@ Moved to
   coin per bar line decides until then.
 - **The words** on the robot screen (`Out of sight`, `Shift` and the rest of the spec's
   [§1.10](../specs/ROBOTS_OUT_OF_SIGHT.md)) are placeholders until UI Phase B.
-- **Looks with no answer of their own on record,** and what was not measured (no trace on a phone):
+- **What was not measured** (no trace on a phone, a whole group's entrance):
   [the spec's §8.6](../specs/ROBOTS_OUT_OF_SIGHT.md#86-found-and-left-as-it-is).
 

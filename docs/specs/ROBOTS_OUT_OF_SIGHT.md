@@ -1310,9 +1310,9 @@ with §1.4; §1.13 to §1.17 have their own.
 
 ### 8.6 Found and left as it is
 
-- **Looks with no answer of their own on record,** each waiting on him or taken as covered by Gate 3: a dense world
-  without its stations (Task 28), the avatar, a card and a selected robot at rest (Task 30), and the words on a robot's
-  screen and a roster tile (Task 33).
+- **The last three Looks, done by Crawford after the merge (2026-12-29), no change asked for:** a dense world without its
+  stations (Task 28), the avatar, a card and a selected robot at rest (Task 30), and the words on a robot's screen and a
+  roster tile (Task 33).
 - **Not measured:** a trace of a whole group's entrance (the searches alone are timed: worst 69 ms at 4× CPU
   throttle, Task 24b), and the underlays' cost on their own (Task 24h). Every trace was headless desktop Chrome, none
   on a phone.

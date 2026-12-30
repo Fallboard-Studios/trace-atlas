@@ -1657,6 +1657,9 @@ ahead of roadmap 58.
 
 ## 66. Tests: the Full Run's Unhandled "Timeout calling onTaskUpdate"
 
+**Corrected 2026-12-29 by [108](#108-tests-timeout-calling-ontaskupdate-is-back-and-npm-test-exits-1):** the cause given
+here, a main process that falls behind, is most likely wrong. It was files of tests that never yield.
+
 **Closed** 2026-11-10 (on `main`; `f3b4ea1c` caps `maxWorkers` at 8 in `vitest.config.ts`, after the output cleanup
 `2f86e9ee` and `e08c3875`). Not a test that never yields: no case in the suite runs longer than 19 s against the
 60 s RPC timeout. A temporary tracer in Vitest's worker (applied to `node_modules`, run once, reverted) named the file,
@@ -2642,3 +2645,35 @@ flags). The live cross-check was a scratch script and is not in the repo.
    his word (2026-11-30): it waits for that listen.
 
 Not yet placed in plan.md.
+
+## 108. Tests: "Timeout calling onTaskUpdate" Is Back, and `npm test` Exits 1
+
+**Closed** 2026-12-29 (on `fix/backlog-108-ontaskupdate`). The main process was not behind: the workers were not
+listening. Vitest awaits synchronous tests on microtasks alone, so a file of them holds its thread from the first to the
+last, and the answer to a progress report waits unread. When the file yields at last, Node runs its due timers before it
+reads messages, so the report's 60 s timer fires with the answer already there. Measured with a temporary setup file
+that logs each file's longest time without a yield, over eight heavy files: three went past 60 s (`lifecycleSim` 107 s,
+`songForm` 69 s, `workLoop` 68 s) and the run raised three errors. 66 had looked at single tests, none over 19 s, and
+not at tests end to end.
+
+The fix: `vitest.setup.ts` gives the event loop one turn after every test. It can't help inside a test, so the two
+nearest the limit were split with their coverage kept: the readiness sim is one test a tempo, the 5,000-key setlist
+check a thousand keys each. The same eight files then ran clean, the longest stretch 30 s, and a full `npm test` exited
+0 (407 files, 17,822 passed, 1 skipped). The cap stays at 8 for another reason: at 16, nine tests or hooks ran past
+their time limits, and one test ran past 60 s, most likely what raised the error once more. Figures: [PERFORMANCE.md](../../PERFORMANCE.md), "The
+worker cap". The original request follows.
+
+Backlog [66](#66-tests-the-full-runs-unhandled-timeout-calling-ontaskupdate) closed this on
+2026-11-10 by capping `maxWorkers` at 8. It no longer holds. On 2026-12-29, at `a0e3425f` (407 files, 17,816 passed, 1
+skipped, 0 failed):
+
+- The full run at 8 workers exited 1 with every test passing. Its own error line was cut off, so the cause is likely
+  this, not seen.
+- A rerun as two shards at once, 4 workers each, passed every test too. The first exited 0; the second exited 1 on one
+  `[vitest-worker]: Timeout calling "onTaskUpdate"`. So fewer workers a process did not cure it, though the machine
+  still ran 8 in all.
+
+It matters because a failing exit code no longer means a failing test: each full run has to be read by hand, and a CI
+gate on it would be red. Not investigated. 66's record has the tracer that names the file and the moment, and
+[PERFORMANCE.md](../../PERFORMANCE.md)'s "The worker cap" has the re-measuring recipe. Done when a full run exits 0. Not
+yet placed in plan.md.

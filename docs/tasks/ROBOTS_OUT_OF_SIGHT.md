@@ -5689,9 +5689,9 @@ sketch runs and the traces; anything in a browser or by ear, the Solo fix includ
       merge), by a script:** 545 distinct names in the code spans that 107 added to CLAUDE.md, eight system docs and the
       spec's §8, looked for in `src/`, `scripts/` and the file list. 16 were not found: commit ids, branch names, and
       names the text itself says are gone. It checks that a name exists, not that what is said of it is true.
-- [x] Any look not done in this session is flagged here, never silently skipped. **Flagged, not done:** a dense world
-      without its stations (Task 28), the avatar, a card and a selected robot at rest (Task 30), and the words (Task
-      33) have no answer of their own on record (the spec's §8.6).
+- [x] Any look not done in this session is flagged here, never silently skipped. **Flagged here, then done by
+      Crawford after the merge (2026-12-29), no change asked for:** a dense world without its stations (Task 28), the
+      avatar, a card and a selected robot at rest (Task 30), and the words (Task 33).
 - [x] `/checkpoint-review` of Tasks 34 to 38 in a fresh session; then Crawford's PR. **The review is done (2026-12-29),
       at `b76cf8a9` (`3c3c0879..b76cf8a9`):** APPROVE, nothing required; its follow-ups are Phase 11a, built. Merged as
       PR #721 (2026-12-29).
