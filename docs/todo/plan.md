@@ -25,11 +25,9 @@ on 2026-12-17, and Stage 7, the pitch walk (roadmap
 [105](archive/roadmap-archive.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)),
 on 2026-12-21, and Stage 9, the listening board (roadmap
 [106](archive/roadmap-archive.md#106-the-listening-board-one-section-played-eight-ways-marked-keep-bin-or-love-and-exported)),
-on 2026-12-24. Ahead of Stage 10 (Crawford, 2026-12-24): the charging stations go, and a robot leaves by
-hiding behind something nearby or going off the edge of the world
-(roadmap [107](roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
-[the intent](../intent/robots-out-of-sight.md); no stage number), built by 2026-12-29, its last slice not yet merged.
-Stage 10 is next after that merge. Stages 1 to 9 keep their numbers; the stages after the
+on 2026-12-24, and, put in ahead of Stage 10 with no stage number, robots out of sight (roadmap
+[107](archive/roadmap-archive.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge)),
+on 2026-12-29. Stage 10 is next. Stages 1 to 9 keep their numbers; the stages after the
 revamp moved down one on 2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, again on
 2026-12-17, when the pitch walk went in after that, and down eight on 2026-12-20, when the audio overhaul went in
 ahead of the Deck line.
@@ -99,6 +97,9 @@ alongside and is in before Stage 15.
   listen** — whether bass robots vanish on a small speaker; Crawford's ear.
 - Backlog [80](backlog.md#80-audio-notes-too-short-to-hear-the-instrument--more-guardrails) **Notes too short to hear
   the instrument** — waits on Crawford's second listen.
+- No number yet. **Company unison fades** — whether a group leaving on one bar line fades out together or plays out,
+  chosen by the music, not by roadmap 107's seeded coin per bar line (`EXIT_FADE_ODDS` 0.5 in `stageCues.ts`). Moved
+  here from 107's Gate 1 (2026-12-27).
 
 Stages 1 to 7, 10 to 15 and 17 change what a seed plays, so they land before the preset links.
 

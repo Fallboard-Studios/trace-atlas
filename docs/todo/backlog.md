@@ -29,7 +29,7 @@ never reused or renumbered when an item moves.
 **Numbering (Crawford, 2026-11-02): one counter across the three todo files.** From 58 on, a new roadmap phase or
 backlog item takes the next number after the highest in *either* file, so a number names one item wherever it is
 written (roadmap 58 and 59, backlog 60–63 were the first). The earlier overlap (roadmap and backlog each run from 1
-into the 50s) stays as it is: nothing is renumbered. The next free number is 108.
+into the 50s) stays as it is: nothing is renumbered. The next free number is 109.
 
 ## Open items
 
@@ -472,3 +472,20 @@ landing on the outro's last bar line as it should.
 Only a tempo change reaches it: the forecast is wrong by the bar line (the plan's Risks), here put right with a second
 trip out rather than a turn-back. At a steady tempo no measure inside a song has nobody out (spec §5.5, tested).
 Crawford, 2026-12-03: he gets to it if it persists as a problem. Not yet placed in plan.md.
+
+### 108. Tests: "Timeout calling onTaskUpdate" Is Back, and `npm test` Exits 1
+
+Backlog [66](archive/backlog-archive.md#66-tests-the-full-runs-unhandled-timeout-calling-ontaskupdate) closed this on
+2026-11-10 by capping `maxWorkers` at 8. It no longer holds. On 2026-12-29, at `a0e3425f` (407 files, 17,816 passed, 1
+skipped, 0 failed):
+
+- The full run at 8 workers exited 1 with every test passing. Its own error line was cut off, so the cause is likely
+  this, not seen.
+- A rerun as two shards at once, 4 workers each, passed every test too. The first exited 0; the second exited 1 on one
+  `[vitest-worker]: Timeout calling "onTaskUpdate"`. So fewer workers a process did not cure it, though the machine
+  still ran 8 in all.
+
+It matters because a failing exit code no longer means a failing test: each full run has to be read by hand, and a CI
+gate on it would be red. Not investigated. 66's record has the tracer that names the file and the moment, and
+[PERFORMANCE.md](../PERFORMANCE.md)'s "The worker cap" has the re-measuring recipe. Done when a full run exits 0. Not
+yet placed in plan.md.

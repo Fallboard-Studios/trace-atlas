@@ -4268,3 +4268,26 @@ modules ([the spec's §0](../../specs/AUDIO_OVERHAUL_LISTENING_BOARD.md#0-scope-
   singer A is (ruling 13). The app's mix is unchanged.
 - Two rounds for Hymn: round 1 centred on Hymn, wide; round 2 from his Gate 2 words (fewer steps), no export having
   been made. Hymn's record in `TUNE_STYLES` is unchanged.
+
+## 107. Robots Out of Sight: The Charging Stations Go, a Robot Leaves Behind Cover or by the Edge
+
+**Merged via PRs #719 (`feature/robots-out-of-sight-cover`), #720 (`feature/robots-out-of-sight`) and #721
+(`feature/robots-out-of-sight-cleanup`, 2026-12-29); archived 2026-12-29.** All its gates passed
+([the spec's As built](../../specs/ROBOTS_OUT_OF_SIGHT.md#8-as-built) has their answers, the constants, the sim's
+numbers and every departure), and the last checkpoint's review approved. The text below is the record as it stood before
+the last merge. What is still open is on the live stub.
+
+**Raised 2026-12-22 ([the idea](../../ideas/robots-out-of-sight.md)), interviewed 2026-12-24 (`interview-me`), intent at
+[docs/intent/robots-out-of-sight.md](../../intent/robots-out-of-sight.md); its open questions ruled the same day. Spec
+written and approved the same day: [docs/specs/ROBOTS_OUT_OF_SIGHT.md](../../specs/ROBOTS_OUT_OF_SIGHT.md). Built
+2026-12-24 to 2026-12-29 by [the plan](../../tasks/ROBOTS_OUT_OF_SIGHT.md), all its gates passed; PRs #719 (cover) and
+#720 (the moves) are merged, the last slice (`feature/robots-out-of-sight-cleanup`) is not yet.** Ahead of the audio
+overhaul's Stage 10 in [plan.md](../plan.md) (Crawford, 2026-12-24).
+
+**What it is.** The charging stations are removed. A robot going home plays to its last bar line, finishes its job,
+pauses, powers down and swims, dark and silent, behind something in its own row that hides its whole body, or past the
+edge of the world. It comes back by sliding out silently in the bar before its entrance, its lights full on its first
+note, then swims by a spot near its first job and goes to work. Nothing shrinks, fades out or ripples. Each world robot
+also gained a steady glow in its company's colour and four note lights that flash with its own notes. The robot
+screen's station and dock words are placeholders until UI Phase B. What moved from the first idea, and why, is in
+[the spec's As built](../../specs/ROBOTS_OUT_OF_SIGHT.md#8-as-built).

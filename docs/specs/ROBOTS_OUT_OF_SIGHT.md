@@ -16,8 +16,8 @@ and the restate; its five open questions ruled the same day) and [the idea file]
 Roadmap [107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
 ahead of the audio overhaul's Stage 10 in [plan.md](../todo/plan.md). **Approved by Crawford 2026-12-24, with every
 recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing.**
-**Built 2026-12-24 to 2026-12-29** by [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); all its gates passed, the last slice
-not yet merged. [§8, "As built"](#8-as-built) records the gates' answers, the numbers and every departure.
+**Built 2026-12-24 to 2026-12-29** by [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); all its gates passed, and it is
+merged (PRs #719, #720 and #721) and archived. [§8, "As built"](#8-as-built) records the gates' answers, the numbers and every departure.
 **Amended 2026-12-26 at Checkpoint B (§1.13, Crawford's rulings): a robot leaves after the music, not on its last bar.**
 It sings its last note, finishes its job, powers down and swims behind cover or past the edge. §1.13 replaces the
 leaving half of §1.2, §1.4, §1.5 steps 1 and 2, the dock's silence in §1.7, and §1.8's moment; each says so at its top.
@@ -1189,7 +1189,7 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
 ## 8. As built
 
 Written 2026-12-29 (Task 38), at `b8df9429`. Built in three slices, one commit a task: cover (PR #719), the moves (PR
-#720), and what goes, the words, the sim and the docs (`feature/robots-out-of-sight-cleanup`, not yet merged). Every
+#720), and what goes, the words, the sim and the docs (PR #721). Every
 run, mutant and review is in [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); this section is the summary. The system docs
 describe the code as built: [ROBOT_LIFECYCLE.md](../ROBOT_LIFECYCLE.md#out-of-sight-roadmap-107),
 [ANIMATION_SYSTEM.md](../ANIMATION_SYSTEM.md#out-of-sight-and-back), [BUILDING_DESIGN.md](../BUILDING_DESIGN.md),
@@ -1202,7 +1202,7 @@ describe the code as built: [ROBOT_LIFECYCLE.md](../ROBOT_LIFECYCLE.md#out-of-si
 - **Gate 1, a first look** (2026-12-27, at `d64962af`): "I'm happy with everything I'm seeing so far". Nothing moved.
   Whether a company leaving together fades or plays out left this work for the Mix stage of
   [plan.md](../todo/plan.md) ("a better place to work on company unison fades than here"); until then it is §1.13's
-  seeded coin per bar line. The Mix stage's own line for it is on `docs/mix-unison-fades`, not yet merged.
+  seeded coin per bar line. The Mix stage has its own line for it.
 - **Gate 2, the numbers** (2026-12-27, at `f9695f50`): "I'll accept it." Nothing moved. He then asked for the glow
   (§1.15).
 - **Gate 2a, the glow's look** (2026-12-28, at `cca8f112`): "ok i'm giving my visual approval for the current gate."
@@ -1299,14 +1299,14 @@ with §1.4; §1.13 to §1.17 have their own.
 
 - [x] **§5.1 green.** The thirteen test files for §5.1 and `siteAndSpot.ts`, run at `b8df9429`: 1,794 passed, 1
   skipped (the report behind `LIFECYCLE_SIM_REPORT`).
-- [ ] **§5.2 clean.** Type check and lint are clean with this task. The full suite and the build were last clean at
-  Checkpoint C (`3aac32f6`: 407 files, 17,786 passed, 1 skipped, and the known `onTaskUpdate` worker timeout, backlog
-  66). Both are run again at the plan's last checkpoint, since code has changed since.
+- [x] **§5.2 clean, but for `npm test`'s exit code.** Run at the plan's last checkpoint (2026-12-29, `a0e3425f`): type
+  check, lint and build clean; 407 files, 17,816 passed, 1 skipped, 0 failed, and exit 1, most likely from the
+  `onTaskUpdate` worker timeout (backlog 108).
 - [x] **§5.3 run and recorded.** The sim: §8.3. In the browser: Crawford's look with `?debug`, all five points passed
   (Checkpoint B2, 2026-12-27, at `00a660a0`), before the stations were deleted and before §1.15 to §1.17.
 - [x] **§5.4 passed, its answers recorded.** §8.1.
 - [x] **The docs of §1.12 updated, with his approved CLAUDE.md wording.** Tasks 34 to 37.
-- [ ] **Roadmap 107 archived with its plan.md line.** After the merge, at his word. Both are marked built.
+- [x] **Roadmap 107 archived with its plan.md line.** 2026-12-29, after the merge (PR #721).
 
 ### 8.6 Found and left as it is
 
