@@ -14,6 +14,22 @@ drawing one through its theme, so tunes stop sounding alike?
   development and swells in later phases.
 - He will point at reference tunes rather than describe melodies; traits are measured, notes never copied.
 
+## From the listening board's first round (Crawford, 2026-12-23)
+
+- On Hymn's round 1 (phase 2's board, Kryndara's song 1) the one tune he did not like was the verse's candidate 2:
+  "the unsyncopated quarter notes that just did steps ... it's almost ONLY walks on down beats, and that is boring."
+  He named no other. Walks are not the trouble: "i don't mind walks".
+- What that tune drew (read from the board's own code): `walk` with `short-short-long` in both A and B, so every note
+  starts on a beat, and move odds that step about 73% of the time. Chorus candidates 2 and 7 also draw `walk`, beside
+  a rhythm with off-beat eighths.
+- **His ruling: a rule for this phase, not the board now. An idea's two cells include at least one with a note off
+  the beat.** Hymn's on-beat-only cells are `walk`, `long-short-short` and `short-short-long`; pairing any two of them
+  makes a tune with nothing off the beat. A round file cannot say this (it can only replace the cell list), so it is
+  tune-maker code.
+- Claude's lean, not ruled: the rule is per style, beside "each style lists the cells it may draw" below (Groove needs
+  more than one off-beat cell, Drift may waive it), and the sweep counts it. Whether Hymn takes it, which would change
+  the tunes worlds sing today, is for the interview.
+
 ## What the code says (verified 2026-12-20)
 
 Why tunes sound alike (`TUNE_CELLS`, `writeBody`, `TUNE_FORMS`):
