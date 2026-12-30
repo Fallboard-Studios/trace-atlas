@@ -5450,7 +5450,7 @@ were two changes, each written and built before the pass: the desk avatar's note
   yes). Left: `Robot.ts`'s comment on `activity` says an Active robot spawns `'emerging'`; the code writes
   `'waiting'`. No test (docs only). Ran: `build:types` clean; lint clean (the four old warnings).
 
-- [ ] **Task 35: `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`**
+- [x] **Task 35: `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`**
 
   **Description:** ANIMATION_SYSTEM: the station arc and ripple sections become the slide (`slide-${robotId}`, its
   eases, `'world'` scope), the scene stack loses `stations`, the camera's let-go rule. BUILDING_DESIGN: station
@@ -5482,7 +5482,7 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] None of the three names a station or the halo waves; every name is checked against the source.
+  - [x] None of the three names a station or the halo waves; every name is checked against the source.
 
   **Verification:** Manual review against `cover.ts`, `svgElementSolid.ts`, `sceneStack.ts`, `deckCamera.ts`,
   `RobotGem.tsx`.
@@ -5492,6 +5492,18 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Files:** `docs/ANIMATION_SYSTEM.md`, `docs/BUILDING_DESIGN.md`, `docs/ROBOT_DESIGN.md`
 
   **Estimated scope:** M (docs only)
+
+  **Done (2026-12-29):** ANIMATION_SYSTEM's station arcs became "Out of sight and back" (the slide out, going home,
+  reduced motion); its key table, the power handle, the three sheets and the camera's let-go rule follow the source.
+  BUILDING_DESIGN lost its station sections and gained "Cover". ROBOT_DESIGN gained "The glow" and "The note lights",
+  and its halo section went. "station" is left only in the file name of a link to an old spec, "halo" only as the note
+  light's own circle. Review: approved with four nits, then approved again with three; six corrected, with no third
+  review. The seventh is left for Task 36: `docs/AUDIO_SYSTEM.md:297` links to `ANIMATION_SYSTEM.md#station-arcs`, now
+  `#out-of-sight-and-back`. Left, all older text or comments: ANIMATION_SYSTEM still says a docs test pins the job
+  decorations' numbers (removed 2026-10-23) and that `RobotBody` undims its note cloud through `robotAttention` (only
+  `FollowedRobotMarker` uses it); `workLoop.ts`'s header says no leg reaches the switch where the robot is, but
+  `toPark` can; `OceanScene.css` still says two note lights. No test (docs only). Ran: `build:types` clean; lint
+  clean (the four old warnings).
 
 - [ ] **Task 36: `docs/AUDIO_SYSTEM.md` and the eight other docs that name a station**
 

@@ -290,7 +290,7 @@ lives in `src/components/actors/material/`.
   its colour, not its weight. Which family gets which is in "World gem treatment" under Scenery families.
 - **Left alone.** Windows, belt courses (inset by the ring, otherwise unchanged), lamps, portholes,
   indicator lights and labels; boulders, beacon heads, pylon heads (`GemShape` keeps its own 2 px
-  outline) and the charging stations; the wreck's deck rail and keel strip; the dome's hatch plate; the
+  outline); the wreck's deck rail and keel strip; the dome's hatch plate; the
   floodlight's bar, beam and pool; vent plumes and mouth glow. Placement, silhouettes, ground-lock
   geometry and work sites do not move.
 - **Facades sit inside the ring.** The window clip and the facade zones shrink by the ring margin per
@@ -751,28 +751,6 @@ It stops when the rule holds or the list runs out.
 - A list that can't satisfy the rule fails `jobCoverage.test.ts`, so a short list gets fixed in
   data, never at runtime.
 
-### Stations avoid hosts
-
-Charging stations (`src/systems/stations.ts`, spec §1.6) are placed clear of every host's `bounds`
-at **every** depth (`hostObstacles`), background included. That way, turning
-`BACK_HOSTS_ENABLED` on (J4) or off can't move a station. Stations don't avoid midground
-silhouettes, but none overlaps one: a station's back plate is in the back robot row, so one that
-did would have midground drawn through it. `stations.test.ts` guards it (0 of 284 over the grid).
-
-### Station fragments and their sheets
-
-`ChargingStation` draws each station as three fragments, interleaved with the robot rows
-(spec §1.6), and `OceanScene.tsx` puts each in the static sheet that gives the right z-order
-(roadmap Phase 53, spec §1.8): `#station-l4-layer`, the back plate, is the last child of the `back`
-sheet (over tint A, under the back robot row); `#station-l3-layer`, the middle fragment, is the
-whole of the `stations` sheet (over the bubbles, under the front robots); `#station-front-layer`,
-the halo and the ripple, is the first child of the `front` sheet (over the front robots and the
-dissolve copies, under tint D). All three are static: no sheet carries anything that moves, and the
-only animation in a fragment is the station ripple, one second per arc, which repaints the `front`
-sheet while it plays. The z-order, back to front, is L4 · back robots · midground · bubbles · L3 ·
-front robots · dissolve copies · front fragment · tint D · foreground
-([ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#scene-stack--the-stage-the-sheets-and-the-movers)).
-
 ### Midground silhouettes (`src/systems/midgroundSilhouettes.ts`)
 
 `getMidgroundSilhouettes(localeId)` returns a box for everything solid drawn between the two robot
@@ -784,8 +762,64 @@ Each box is measured from the renderer's own JSX by `src/utils/svgElementExtent.
 the renderer's own layout function (`pipeBridgeLayout.ts`, which `PipeBridges` draws from), never
 from a copy of its maths. `midgroundSilhouettes.test.tsx` checks over the 121-seed grid that every
 box holds every drawn shape and is tight to it. A renderer change that adds a solid shape must keep
-that test green. The box is `STATION_BOX_W` × `STATION_BOX_H`
-(200 × 200), the size of Crawford's station design (spec §1.6).
+that test green.
+
+### Cover: what a robot hides behind (`src/systems/cover.ts`)
+
+A robot going home hides behind a building or past the edge of the world, and later comes back out
+from a hiding spot found the same way (roadmap 107, [spec](specs/ROBOTS_OUT_OF_SIGHT.md) §1.3). No building is set aside for it: any solid shape
+big enough to cover the robot's whole box will do. When it goes and comes is in
+[ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#out-of-sight-roadmap-107), and how it moves in
+[ANIMATION_SYSTEM.md](ANIMATION_SYSTEM.md#out-of-sight-and-back).
+
+**What counts depends on the robot's row**, since only what is drawn in front of a robot can hide it
+(`rowCovers`):
+
+| Robot row | Solid in front of it |
+|---|---|
+| front (`'foreground'`) | the foreground factories, scenery and pipe bridges |
+| back (`'background'`) | all of those, the midground factories, scenery and pipe bridges, and everything at or under the ground line |
+
+**What is solid** is what is drawn opaque and filled, by its shape, not its bounding box. A factory's body is
+the rect `factoryGeometry(actor).box`. Its rooftop greeble and every scenery family are read from the
+renderer's own JSX by `src/utils/svgElementSolid.ts`, and a bridge's bar and post from `pipeBridgeLayout.ts`.
+Not solid:
+
+- a stroke, or a shape with no fill, and the gaps in an open frame, so a crane's box is mostly air;
+- anything drawn with `opacity` or `fill-opacity` under 1, its own or a group's;
+- light and water (`SILHOUETTE_DECORATION`: vent plumes, floodlight beams and pools).
+
+This is where cover and the midground silhouettes differ: a silhouette is a box a robot must stay clear of,
+cover is a shape it must fit inside. Both read a depth through the same `drawnAtDepth`. `svgElementSolid`
+throws on an element it can't fill (a curve command, a transform other than `rotate`), so a renderer that needs
+one must teach it first.
+
+**The mask.** Each row is a grid of `COVER_CELL` (4-unit) cells, 480 × 270, a cell solid when its centre is
+inside a solid shape. It is kept as a summed-area table, so "is this box all solid" (`isAllSolid`) is four
+reads. A box that leaves the world is never all solid. `getRowCover(localeId, row)` builds both rows on the
+first ask and caches them per placed `actors` array; they are never stored in state.
+
+**The search.** `findHideSpot(cover, box, from, taken, otherWay)` is pure. `box` is the robot's drawn box at its body and
+row scale; `from` is where the search starts, the robot itself for a leave and its first site's park for a slide
+out; `taken` is the boxes other robots hold in that row.
+
+1. **Cover** (`nearestCover`): the nearest position where the box is all solid and overlaps nothing in `taken`, on
+   a `COVER_STEP` (8-unit) grid, ring by ring outward from `from`.
+2. **The edge**: the nearer of the left and right edges at the height of `from`, the box wholly past it. Any
+   number of robots may use it.
+3. **The choice**: the edge when there is no cover, or when the run to it is under `EDGE_PREFERENCE` (0.5) times
+   the distance to cover. So the cover search stops at the edge's run ÷ `EDGE_PREFERENCE`: nothing farther can
+   win, which bounds its cost.
+4. **`otherWay`**: when cover wins, the nearest cover on the opposite side from the nearest, within
+   `LEAVE_OTHER_WAY_REACH` (2) times its distance, if there is any. A leaving robot's cue draws it, so a group
+   does not all make for one building.
+
+It answers `hidden`, where the robot is out of sight, and `short`, the first position on the line back toward
+`from` where its box touches nothing solid; for the edge, the box just inside it. The slide out uses `short`;
+a robot leaving swims straight to `hidden`. A robot that leaves by the edge from a band spot takes
+`nearestExit` instead: the nearest of the left, right and top edges, never the bottom.
+
+`cover.test.ts` checks the masks against the renderers' shapes over the 121-seed grid.
 
 ---
 
