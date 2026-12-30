@@ -15,7 +15,9 @@
 and the restate; its five open questions ruled the same day) and [the idea file](../ideas/robots-out-of-sight.md).
 Roadmap [107](../todo/roadmap.md#107-robots-out-of-sight-the-charging-stations-go-a-robot-leaves-behind-cover-or-by-the-edge),
 ahead of the audio overhaul's Stage 10 in [plan.md](../todo/plan.md). **Approved by Crawford 2026-12-24, with every
-recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing. No plan yet.**
+recommendation of §7.2 taken ("Approved, go with your recommendations") and the §7.1 defaults standing.**
+**Built 2026-12-24 to 2026-12-29** by [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); all its gates passed, the last slice
+not yet merged. [§8, "As built"](#8-as-built) records the gates' answers, the numbers and every departure.
 **Amended 2026-12-26 at Checkpoint B (§1.13, Crawford's rulings): a robot leaves after the music, not on its last bar.**
 It sings its last note, finishes its job, powers down and swims behind cover or past the edge. §1.13 replaces the
 leaving half of §1.2, §1.4, §1.5 steps 1 and 2, the dock's silence in §1.7, and §1.8's moment; each says so at its top.
@@ -1181,3 +1183,145 @@ at about 40 and 160 BPM, on desktop and on a portrait phone. He judges:
 - **Q4. Undocking with nowhere to go.** A robot whose first site is not ready at its cue emerges toward the nearest
   site's park and decides there (§1.6). Recommended as written; the alternative, emerging next to where it hid, would
   send it back across the world in view.
+
+---
+
+## 8. As built
+
+Written 2026-12-29 (Task 38), at `b8df9429`. Built in three slices, one commit a task: cover (PR #719), the moves (PR
+#720), and what goes, the words, the sim and the docs (`feature/robots-out-of-sight-cleanup`, not yet merged). Every
+run, mutant and review is in [the plan](../tasks/ROBOTS_OUT_OF_SIGHT.md); this section is the summary. The system docs
+describe the code as built: [ROBOT_LIFECYCLE.md](../ROBOT_LIFECYCLE.md#out-of-sight-roadmap-107),
+[ANIMATION_SYSTEM.md](../ANIMATION_SYSTEM.md#out-of-sight-and-back), [BUILDING_DESIGN.md](../BUILDING_DESIGN.md),
+[ROBOT_DESIGN.md](../ROBOT_DESIGN.md) and [AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md).
+
+### 8.1 What the gates answered
+
+- **Checkpoint B** (2026-12-26). Watching a large company leave at once, Crawford found the slide on the last bar "too
+  unnatural". The leave was ruled again as §1.13, and spread out by §1.14.
+- **Gate 1, a first look** (2026-12-27, at `d64962af`): "I'm happy with everything I'm seeing so far". Nothing moved.
+  Whether a company leaving together fades or plays out left this work for the Mix stage of
+  [plan.md](../todo/plan.md) ("a better place to work on company unison fades than here"); until then it is §1.13's
+  seeded coin per bar line. The Mix stage's own line for it is on `docs/mix-unison-fades`, not yet merged.
+- **Gate 2, the numbers** (2026-12-27, at `f9695f50`): "I'll accept it." Nothing moved. He then asked for the glow
+  (§1.15).
+- **Gate 2a, the glow's look** (2026-12-28, at `cca8f112`): "ok i'm giving my visual approval for the current gate."
+  Ahead of it he had the glow made larger and darker, its pulse replaced by the note lights (§1.15 step 4), and the
+  stop-off and the band spot added (§1.16, §1.17).
+- **Checkpoint C** (2026-12-29): the stop-off drawn "near the job", not anywhere in the world (§1.16, Task 33d).
+- **Gate 3, his eye** (2026-12-29, at `31a1a58f`): "Gate 3 passed, I'm happy with the look." Two changes were asked for
+  and built before the pass: the desk avatar's note cloud in its notes' colours (Task 33f) and four note lights in
+  ping-pong (Task 33g). `EDGE_PREFERENCE` stays 0.5. The record does not say which worlds, tempos or screens he watched
+  (§5.4 asks for three kinds of world, about 40 and 160 BPM, desktop and a portrait phone).
+
+### 8.2 The constants as shipped
+
+All in `src/constants/index.ts`.
+
+| What | Constants |
+|---|---|
+| Cover (§1.3) | `COVER_CELL` 4, `COVER_STEP` 8, **`EDGE_PREFERENCE` 0.5** |
+| The exit's fade (§1.13) | `EXIT_FADE_ODDS` 0.5, `EXIT_FADE_MIN_STEPS` 8, `EXIT_FADE_RECOVER_SECONDS` 0.5 |
+| Going home and power (§1.13) | `GO_HOME_PAUSE_MAX_SECONDS` 2, `POWER_DOWN_SECONDS` 1, `POWER_UP_SECONDS` 1 |
+| The spread (§1.14) | `SLIDE_OUT_WAIT_SHARE` 0.5, `SLIDE_OUT_REACH_MAX` 0.6, `LEAVE_OTHER_WAY_ODDS` 0.3, `LEAVE_OTHER_WAY_REACH` 2 |
+| The stop-off and the band (§1.16, §1.17) | `SLIDE_OUT_STOP_MARGIN` 100, `SLIDE_OUT_STOP_REACH` 300, `LEAVE_BAND` 200 |
+| The glow (§1.15) | `GLOW_BLUR` 4.5, `GLOW_SPREAD` 2.5, `GLOW_OPACITY` 0.64, `GLOW_RECOLOUR_SECONDS` 0.6, `GLOW_FLICKERS` 3, `GLOW_FLICKER_LOW` 0.3, `GLOW_FLICKER_MIN_SECONDS` 0.12 |
+| The note lights (§1.15 step 4) | `NOTE_LIGHT_COUNT` 4, `NOTE_LIGHT_SCALE` 2, `NOTE_LIGHT_FLOOR` 0.5, `NOTE_LIGHT_RISE_SECONDS` 0.03, `NOTE_LIGHT_FALL_SECONDS` 0.15, `NOTE_LIGHT_SATURATION` 100, `NOTE_LIGHT_LIGHTNESS` 70 |
+
+Only three moved from the first cuts written above: the glow's blur (3), spread (1.5) and opacity (0.8), tuned by his
+eye ahead of Gate 2a. Blur 4.5 with spread 2.5 is the most the gem canvas's sides hold without clipping.
+
+### 8.3 The sim beside the baseline
+
+`npm run sketch:out-of-sight`: 121 placed worlds, ten minutes each. The baseline is `main` with the stations (Task 1).
+The shipped rows are Task 33d's, re-run unchanged at Checkpoint C.
+
+| BPM | Baseline: exits, late, wait at the door (median, p90, longest) | Shipped: leaves, silence to hidden (median, p90, longest) | In view at next song | Called back mid-leave | Missed cues | Edge share | Most on one spot |
+|---|---|---|---|---|---|---|---|
+| 20 | 548, 0, 16.8 / 21.1 / 23.2 s | 694, 8.8 / 15.5 / 26.9 s | 0 | 16 | 0 | 14.7 % | 1 |
+| 110 | 2250, 0, 17.7 / 21.2 / 23.5 s | 2380, 7.7 / 13.7 / 26.1 s | 1035 | 927 | 0 | 12.4 % | 1 |
+| 200 | 1965, 0, 18.8 / 21.4 / 23.5 s | 2183, 6.5 / 12.4 / 23.9 s | 777 | 676 | 0 | 12.2 % | 1 |
+
+The two sets of seconds count different things: a robot's wait at the station's door before its exit, and a silent
+robot's time in view after its music. Late robots are zero by construction (§1.13), so §7.2 Q3's bar no longer
+measures anything. The robots in view at the next song are ones that song does not need, silent and on their way out.
+Gate 2 read the rows before the stop-off and the band spot (medians 8.3, 7.4 and 6.1 s; longest 21.3, 18.3 and 17.3 s);
+the band spot is what lengthened the longest.
+
+### 8.4 Where the build departs from this spec
+
+Changes Crawford ruled are written into §1 where they apply, each with its date: leaving after the music (§1.13, Tasks
+24g to 24n), the spread (§1.14, Tasks 24o to 24r), the glow and the note lights (§1.15, Tasks 27a to 27k, 33e and 33g),
+the stop-off (§1.16, Tasks 27l to 27n and 33d) and the band spot (§1.17, Tasks 27o to 27q). The deadline that §1.4 and
+§1.5 describe was built (Tasks 12 to 17d) and deleted (Task 24n). What follows is not in §1.
+
+**Where the code lives** (§2)
+- `src/systems/siteAndSpot.ts` (new) holds the site choice, the spot search and the points a robot swims by
+  (`slideRest`, Task 24p; `stopOff`, Task 27l; `bandSpot`, Task 27o), shared by the loop and the sim (Task 25). It was
+  split out of `workLoop.ts` as `recallDecision.ts` (Task 24a) and renamed when the deadline went (Task 24n).
+- The seeded draws of the leave, the slide out and the exit's fade are all in `stageCues.ts`: `goHomePause`,
+  `leavesOtherWay`, `leaveTo`, `slideOutSpread` and the exit's roll (Tasks 24j, 24o, 24r, 27l, 27o). The first sites'
+  draw is spawn's, the site choice's is the loop's and the flicker's is `usePowerMotion.ts`'s.
+- `workSites.ts` holds `eligibleWorkSites`, `parkOf` and the robot rows, shared with spawn (Tasks 22, 24d).
+- `rowCovers` builds both rows' masks at once (Task 7b).
+
+**Leaving and coming back**
+- A robot landing Docked keeps its `dockingHoldUntilMeasure` until its Undocking turn; it used to be cleared. The cue
+  needs the bar line to time the leave and key its draws (Task 24j1). §3 said the docking machine was untouched.
+- The exit is rolled once, on the first tick that sees the last bar. A Solo lifted later in that bar starts no fade
+  (Task 24j).
+- The stage cues cancel a recorded fade for any soloed robot, whatever its docking. Before, a robot soloed at home after
+  an exit that faded played on a bus held at 0. `cancelExitFade` writes no ramp to a target of 0 (`96f3e8d8`,
+  outside the plan).
+- An Undocking robot adopted dark powers up at once, not timed to end on its entrance (Task 24m).
+- A lone spawn's Active robot starts `'waiting'`; only a whole roster is placed at first sites (Task 22).
+- A row with no work site takes `LEAVE_BAND` as the bottom of its band (Task 27o).
+
+**The glow and the note lights**
+- A power-down flickers the glow at the level it stands at, so a robot already dark is not lit up to flicker (Task
+  27b).
+- To let the facets darken without a render, a world body draws a flat underlay in the face colour under each bevelled
+  part (Task 24h).
+- The desk avatar's note cloud wears each note's colour, by the lights' wheel; `noteColor` and its complement
+  constants are deleted (Task 33f). §1.15 gives note colours to the lights alone.
+
+**What went besides §1.9's list:** `gemMidLitFace`, whose one caller was a station (found in Task 32,
+`b265387b`).
+
+**CLAUDE.md** differs from §1.12's and §1.15's proposals in three places, by his approval: a robot powers down *to* the
+battery dim's deepest look and up *from* it; it is "powered up by the entrance"; and the note cloud is named before the
+note lights. The ROBOT_DESIGN line also names the glow and the note lights (Task 37).
+
+**Tests.** `svgElementSolid.test.tsx`, not `.ts`, and it tests points, not cells (Task 3). §5.1's leaving cases went
+with §1.4; §1.13 to §1.17 have their own.
+
+### 8.5 §5.5, line by line
+
+- [x] **§5.1 green.** The thirteen test files for §5.1 and `siteAndSpot.ts`, run at `b8df9429`: 1,794 passed, 1
+  skipped (the report behind `LIFECYCLE_SIM_REPORT`).
+- [ ] **§5.2 clean.** Type check and lint are clean with this task. The full suite and the build were last clean at
+  Checkpoint C (`3aac32f6`: 407 files, 17,786 passed, 1 skipped, and the known `onTaskUpdate` worker timeout, backlog
+  66). Both are run again at the plan's last checkpoint, since code has changed since.
+- [x] **§5.3 run and recorded.** The sim: §8.3. In the browser: Crawford's look with `?debug`, all five points passed
+  (Checkpoint B2, 2026-12-27, at `00a660a0`), before the stations were deleted and before §1.15 to §1.17.
+- [x] **§5.4 passed, its answers recorded.** §8.1.
+- [x] **The docs of §1.12 updated, with his approved CLAUDE.md wording.** Tasks 34 to 37.
+- [ ] **Roadmap 107 archived with its plan.md line.** After the merge, at his word. Both are marked built.
+
+### 8.6 Found and left as it is
+
+- **Looks with no answer of their own on record,** each waiting on him or taken as covered by Gate 3: a dense world
+  without its stations (Task 28), the avatar, a card and a selected robot at rest (Task 30), and the words on a robot's
+  screen and a roster tile (Task 33).
+- **Not measured:** a trace of a whole group's entrance (the searches alone are timed: worst 69 ms at 4× CPU
+  throttle, Task 24b), and the underlays' cost on their own (Task 24h). Every trace was headless desktop Chrome, none
+  on a phone.
+- **The costs that were measured** at 160 BPM, in a 10 s trace: the glow took about 0.7 s of GPU raster (Gate 2a,
+  before Task 27i stopped the flashes redrawing it, so it may cost less now). The first two note lights' style recalc
+  fell from 1.42 to 0.42 s (Task 27h) and the GPU's share from 3.39 to about 2.9 s (Task 27i). The third and fourth
+  lights take about 0.14 s of the main thread (Gate 3).
+- **On a narrow Top the lower two note lights sit close,** their halos near touching at twice the size. He passed the
+  look with it.
+- **Comments that are out of date:** `Robot.ts` says an Active robot spawns `'emerging'` (it is `'transit'` at its
+  first site, or `'waiting'`); `OceanScene.css` says two note lights; `workLoop.ts`'s header says no leg switches rows
+  where the robot is, but `toPark` can.

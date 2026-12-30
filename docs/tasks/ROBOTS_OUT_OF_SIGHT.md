@@ -5595,7 +5595,7 @@ were two changes, each written and built before the pass: the desk avatar's note
   approved with three nits, before the ROBOT_DESIGN words were added; not run again after them. No test (docs only).
   Ran: `build:types` clean; lint clean (the four old warnings).
 
-- [ ] **Task 38: the spec's "As built", roadmap 107's status**
+- [x] **Task 38: the spec's "As built", roadmap 107's status**
 
   **Description:** `docs/specs/ROBOTS_OUT_OF_SIGHT.md` gains an "As built" section: the three gates' answers, the
   sim's rows beside the baseline, each departure from the spec named with its task, the tuned `EDGE_PREFERENCE`.
@@ -5605,7 +5605,8 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Spec §5.5's "Done when" is met and each line of it is answered in "As built".
+  - [x] Spec §5.5's "Done when" is met and each line of it is answered in "As built". (Every line is answered; two stay
+        open there: §5.2's full suite and build, which Checkpoint: Complete runs, and the archive, after the merge.)
 
   **Verification:** Manual review.
 
@@ -5615,6 +5616,16 @@ were two changes, each written and built before the pass: the desk avatar's note
   `docs/tasks/ROBOTS_OUT_OF_SIGHT.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-29):** the spec gains §8, "As built" (the gates' answers, the constants, the sim beside the baseline,
+  the departures by task, §5.5 line by line, what was left), and its status header says built. Roadmap 107 and plan.md
+  are marked built, the last slice unmerged; 107's "What it is" now describes what shipped. `EDGE_PREFERENCE` stays 0.5.
+  Flagged in §8 for the last checkpoint: Gate 3's record does not say which worlds, tempos or screens were watched, and
+  the Looks of Tasks 28, 30 and 33 have no answer of their own. Gate 1's Mix line for plan.md's Stage 17 is on
+  `docs/mix-unison-fades`, unmerged, so it is pointed to, not written twice. Review: changes needed (a false line on
+  where seeds are drawn; the Mix line), then approved with four nits; all corrected, with no third review. No test (docs
+  only). Ran: the thirteen test files for spec §5.1 and `siteAndSpot.ts`, 1,794 passed, 1 skipped; `build:types` clean;
+  lint clean (the four old warnings).
 
 ### Checkpoint: Complete
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
