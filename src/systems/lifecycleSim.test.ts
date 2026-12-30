@@ -1542,10 +1542,12 @@ describe('loop sim (Phase 43 Task 15; roadmap 107 Task 25)', () => {
       expect(b).toEqual(a);
     });
 
-    it('over the full grid at 20, 110 and 200 BPM for 10 minutes: zero robots offstage while visible (the report is printed with LIFECYCLE_SIM_REPORT)', () => {
+    // One test a tempo, not one for all three: together they came near the 60 s a worker may go without yielding
+    // (vitest.setup.ts, backlog 108).
+    it.each([...SIM_LOOP_BPMS])('over the full grid at %i BPM for 10 minutes: zero robots offstage while visible (the report is printed with LIFECYCLE_SIM_REPORT)', (bpm) => {
       const grid = SIM_SEED_COORDS.map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
-      const { rows } = runReadinessSim({ worlds: grid, candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
-      for (const r of rows) expect(r.offstageWhileVisible).toBe(0);
+      const { rows } = runReadinessSim({ worlds: grid, bpms: [bpm], candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
+      expect(rows.map((r) => [r.bpm, r.offstageWhileVisible])).toEqual([[bpm, 0]]);
     }, 120_000);
 
     it.runIf(!!process.env.LIFECYCLE_SIM_REPORT)('the door and readiness reports: the full grid, every cooldown candidate, at 20, 110 and 200 BPM for 10 minutes', () => {

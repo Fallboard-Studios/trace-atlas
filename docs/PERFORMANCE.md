@@ -2921,6 +2921,19 @@ observed edge for a busy machine. Worker time (Vitest's `tests` figure) falls wi
 less, which is why the clock barely moves. Re-measure with `--maxWorkers=<n>` on the command line, which overrides the
 config; a suite that grows heavier at the front may need the cap lowered, one that is split finer may allow it raised.
 
+**Corrected — backlog 108 (2026-12-29).** The error came back at 8 workers, and the cause above is most likely wrong: a
+worker that runs synchronous tests end to end never yields, so it never reads the main process's answer, and its 60 s
+timer fires first. Over eight heavy files, three went more than 60 s without a yield and the run raised three errors.
+`vitest.setup.ts` now yields after every test, and no one test may come near 60 s in a full run. After it:
+
+| Workers | Runs | Result | Wall-clock (s) | Worker time (s) |
+| --- | --- | --- | --- | --- |
+| 16 | 1 | 9 failures on time limits, 1 unhandled error | 318 | 2,778 |
+| 8 | 1 | clean, exit 0 | 410 | 1,641 |
+
+So the cap stays at 8, now to keep tests inside their time limits. The wall-clocks are one run each, of a suite about
+30 % larger than 66's; they are not a measure of what the yield costs.
+
 ## The audio pin at Full — backlog 67 (2026-11-10)
 
 The regression line for the audio graph's standing cost at Full, after backlog 67's cuts G1, G2a, G3 and G4
