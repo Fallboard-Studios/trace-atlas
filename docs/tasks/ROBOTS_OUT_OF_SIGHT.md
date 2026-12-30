@@ -5505,7 +5505,7 @@ were two changes, each written and built before the pass: the desk avatar's note
   `toPark` can; `OceanScene.css` still says two note lights. No test (docs only). Ran: `build:types` clean; lint
   clean (the four old warnings).
 
-- [ ] **Task 36: `docs/AUDIO_SYSTEM.md` and the eight other docs that name a station**
+- [x] **Task 36: `docs/AUDIO_SYSTEM.md` and the eight other docs that name a station**
 
   **Description:** AUDIO_SYSTEM: the budget paragraph (the key's bit, the dock's silence over `'offstage'` and
   `'emerging'`) and the fade under its new names. Then each "station" line in LISTENING_BOARD (3), MELODY_SYSTEM
@@ -5516,9 +5516,9 @@ were two changes, each written and built before the pass: the desk avatar's note
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No live doc in `docs/*.md` describes a station as existing (archived specs and task files are history and
+  - [x] No live doc in `docs/*.md` describes a station as existing (archived specs and task files are history and
         are not touched).
-  - [ ] The fade's names in the docs are the shipped ones.
+  - [x] The fade's names in the docs are the shipped ones.
 
   **Verification:** Manual review; a search of `docs/*.md` for "station" returns only lines that say it is gone.
 
@@ -5526,9 +5526,29 @@ were two changes, each written and built before the pass: the desk avatar's note
 
   **Files:** `docs/AUDIO_SYSTEM.md`, `docs/LISTENING_BOARD.md`, `docs/MELODY_SYSTEM.md`, `docs/PERFORMANCE.md`,
   `docs/POLYPHONY_GUIDE.md`, `docs/PROCEDURAL_GENERATION.md`, `docs/SESSION_STORAGE.md`, `docs/SONG_SYSTEM.md`,
-  `docs/CONSOLE_THEMING.md`
+  `docs/CONSOLE_THEMING.md`; and `docs/COMPANIES.md` (found by the review)
 
   **Estimated scope:** M (docs only)
+
+  **Done (2026-12-29):** each line changed, by its line now:
+  - AUDIO_SYSTEM: 291 (the budget's key has no activity bit; the dock's silence reads the docking alone), 295 (who
+    stands by), 297 to 304 ("The station fade" is "The exit fade", rolled by the stage cues, under its shipped names),
+    374, 442, 714, 724, 727, 729, 743 to 745.
+  - LISTENING_BOARD: 29, and 124 to 135 (what Gate 1 taught, as history, and what the board does now).
+  - MELODY_SYSTEM: 364 to 366, 540 to 542. POLYPHONY_GUIDE: 27. SESSION_STORAGE: 23 (`stationId` out).
+  - PERFORMANCE: history labels at 1122 (Robot Jobs J2, for J3 and J4 too), 1442, 1628 and 2838, and in lines 1890 and
+    2072. No measured number changed.
+  - PROCEDURAL_GENERATION: 9, 82 (`stations.ts` retired), 83 (new: `stageCues.ts`'s draws), 229.
+  - SONG_SYSTEM: 4, 552, 565 to 568, 582, 583, 768, 769, 781, 904, 909, 916 to 919, 949 to 951, 1148, 1149, 1381, 1407
+    to 1409 (the old loop sim numbers labelled history), 1484 to 1487, 1644.
+  - COMPANIES: 289 to 291 (it said "ports", so a search for "station" missed it).
+  - CONSOLE_THEMING: nothing; its two hits are the word "stationary".
+
+  Left: a robot soloed once it has docked, after an exit that faded, plays on a bus held at 0 until it is next Active,
+  since the stage cues cancel a fade only while it is Recalled (read from the code, not listened to; AUDIO_SYSTEM
+  records it, and it is older than roadmap 107). Links from these docs to specs since archived are still broken, as
+  before. Review: three must fixes and three nits, all corrected, then approved with none. No test (docs only). Ran: `build:types` clean; lint
+  clean (the four old warnings).
 
 - [ ] **Task 37: `CLAUDE.md` — three reference lines — STOP for his wording**
 

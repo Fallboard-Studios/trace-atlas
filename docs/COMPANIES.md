@@ -286,8 +286,9 @@ cast reads company membership only (`id` and `companyId`), never Mute, Solo or a
   same company on it. Which company starts is not a rule.
 - **A company comes out and goes home whole.** A section brings whole groups out, so a company's members land
   `Active` on one bar line (the section's first, or the first of their spell), are recalled on one measure (the lead
-  before the last bar of their run), swim home and wait at their ports, still playing, and their fades end on one bar
-  line.
+  before the last bar of their run), work and play on until they dock on one bar line, their last bar all faded or all
+  played to the end, and then go home one by one, silent
+  ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#going-home)).
 - **A company out in two sections in a row stays out:** the verse company plays through the verse outro, the chorus
   company through the chorus outro or the outro, and a spell that runs to a section's last bar runs on through a
   spell that starts on the next section's first. The small sections and the outro borrow their neighbour's groups.

@@ -1119,6 +1119,10 @@ show a change either way. Gate at `--throttle 1`.
 
 ## Robot Jobs J2 — the Task 26 perf gate (2026-10-08, Phase 43)
 
+> **History, before roadmap 107.** This section, J3, J4 and the Job Decorations gate below measured a world with
+> charging stations. The stations are gone, and with them their layers, the robots' halo and `idle-paint.mjs`'s
+> `no-stations` ablation and station counts. The numbers stand as measured.
+
 Gate ([docs/tasks/ROBOT_JOBS_AND_STATIONS.md](tasks/ROBOT_JOBS_AND_STATIONS.md) Task 26, spec §5.4): J2 (stations,
 the work loop, card states) idle busy and Paint within the 17.2.5 noise band of its base, with per-element
 counts for the robots layer, stations included. **Passed on the harness: no miss.** Crawford's Pixel listen
@@ -1435,6 +1439,8 @@ rework is the Checkpoint D rows.
 | Checkpoint D (B) | 999 · 947 · 893 | 41 · 41 · 41 | 353 · 349 · 361 | 1 · 2 · 0 |
 | fixed (F) | 200 · 226 · 206 | 2 · 3 · 3 | 26 · 26 · 26 | 0 · 0 · 0 |
 
+> **History, before roadmap 107:** the halo named below, its `useHaloMotion` and its tests are gone.
+
 **Checkpoint D failed this half**: 350 paints in 6 s (one per frame) and about 1 s of main-thread time in 6 s,
 on a world that is meant to be still. Attribution (the harness's invalidation list) put it on
 `ellipse.gem__halo`: about 17,000 attribute style recalcs in the window, and a `MutationObserver` over 48 s
@@ -1618,6 +1624,8 @@ was re-tuned. The Task 10 idle-busy miss (+23 % in the 6 s window, no gap over 3
 not explained. Re-measure with the `?debug` overlay if audio trouble appears on this feature.
 
 ## Job Decorations — the Task 14 perf gate (2026-10-13, Phase 52)
+
+> **History, before roadmap 107:** measured with the charging stations in the scene, which are gone.
 
 Gate ([docs/tasks/JOB_DECORATION.md](tasks/JOB_DECORATION.md) Task 14): the six job decorations (T6–T12, wired
 into the work loop by T13) idle busy and Paint within the parent's own round-to-round spread. **Missed on both
@@ -1879,7 +1887,7 @@ The area added up per frame, branch round 1: the document ≈ 0.78 screens, the 
 
 **Not the `rocker-light` pulse.** Task 16 suspected it. `--only no-rocker-pulse` on `main` leaves `screens/frame` unchanged (stock 3.12, ablated 3.14), so the document repaint is not the pulse. The branch's own ablated window reads 3.58 and cannot be used: every window after the first in a session is busier on both builds (main 2672 → 4247 ms busy), and the layer map was read before the ablation. The cause of the document repaint is unidentified.
 
-**The sheets are not the ripple.** Spec §7 Q2's fallback (per-station sheets) is for a ripple-driven paint miss; the static sheets paint 3–23 times in 6 s, so this miss is not that.
+**The sheets are not the ripple** (history: the ripple and the charging stations it played on went with roadmap 107). Spec §7 Q2's fallback (per-station sheets) is for a ripple-driven paint miss; the static sheets paint 3–23 times in 6 s, so this miss is not that.
 
 **Stopped here, not acted on** (plan Task 20: "Do not act on a miss"). The options for Crawford: (1) accept the criterion as written against the document layer, recording the phase as met on the work it targeted (≈ 2.07 → ≈ 0.16 screens/frame) with the document repaint filed as its own item; (2) find and fix the document repaint first, then re-run this gate unchanged; (3) amend the criterion to exclude the document layer from both sides. Option 3 changes the gate after seeing the result, so it should be a stated decision, not a quiet one. The Pixel listen (Task 21) is Crawford's either way and has not been run.
 
@@ -2061,7 +2069,7 @@ Plan: [tasks/PER_MOVER_REVIEW_FOLLOWUPS.md](tasks/PER_MOVER_REVIEW_FOLLOWUPS.md)
 
 The Task 20 gate above, run again unchanged after the "document repaint" it missed on was found ([tasks/DOCUMENT_REPAINT.md](tasks/DOCUMENT_REPAINT.md), Crawford's option 2: find and fix it, then re-run). **Result: all four criteria PASS.** `screens/frame` reads 0.08 × `main` against the 0.25 limit; busy time, Paint time and layer memory are below `main`'s. The original section is left as it was written; this one is the re-run.
 
-**What was found.** There is no document repaint. The unnamed painter in the Task 20 attribution table ("the document", 279–345 paints of ~350 frames, a full viewport each) is the `Paint` trace event Chrome opens on `#document` (`layerId` 0, cull rect = the viewport) once per frame that paints anything: the whole-frame paint pass, inside whose span the per-layer `Paint` events sit. On both builds every one of 179 such events in a 3 s probe wrapped other `Paint` events and none stood alone, and the document's own compositor layer (layer 9, 1280 × 900) rastered on one frame in 179 (`RasterTask` events by `tileData.layerId`). The harness charged that wrapper one viewport per frame, because its clip is exactly the viewport and it has no layer of its own; that charge was ≈ 0.99 screens/frame on `main` and ≈ 0.77 on the branch, the whole of the miss. The spec had raised this doubt before the baseline (§4 assumption 6, Task 2 spike: "a `#document` paint with a clip of the whole page") and let the metric stand because `main` read near the predicted four screens; the agreement was a coincidence of the two sheets plus the wrapper. No ablation could name it: hiding the robots, factories, stations, gradients or transitions left the paint count untouched (`static-scene` 1054 of stock 1088 paints), and only `no-scene`, which leaves nothing to paint, removed it.
+**What was found.** There is no document repaint. The unnamed painter in the Task 20 attribution table ("the document", 279–345 paints of ~350 frames, a full viewport each) is the `Paint` trace event Chrome opens on `#document` (`layerId` 0, cull rect = the viewport) once per frame that paints anything: the whole-frame paint pass, inside whose span the per-layer `Paint` events sit. On both builds every one of 179 such events in a 3 s probe wrapped other `Paint` events and none stood alone, and the document's own compositor layer (layer 9, 1280 × 900) rastered on one frame in 179 (`RasterTask` events by `tileData.layerId`). The harness charged that wrapper one viewport per frame, because its clip is exactly the viewport and it has no layer of its own; that charge was ≈ 0.99 screens/frame on `main` and ≈ 0.77 on the branch, the whole of the miss. The spec had raised this doubt before the baseline (§4 assumption 6, Task 2 spike: "a `#document` paint with a clip of the whole page") and let the metric stand because `main` read near the predicted four screens; the agreement was a coincidence of the two sheets plus the wrapper. No ablation could name it: hiding the robots, factories, stations (gone since roadmap 107), gradients or transitions left the paint count untouched (`static-scene` 1054 of stock 1088 paints), and only `no-scene`, which leaves nothing to paint, removed it.
 
 **The metric changed, so the Task 20 numbers are not the comparison.** Commit `998207a5` (`scripts/perf/paint-area-lib.mjs` `framePaintWrappers`): a `#document` `Paint` whose span contains another complete `Paint` is a frame wrapper and is left out of the sum and of the per-node table; one with nothing nested still counts, so a genuine root-layer repaint is not hidden. Each `Paint` is still **clamped** to the area of the compositor layer it drew into, as before. Every row now also reports `frame wrappers` (the count left out): 355–357 on `main`, 277–280 on the branch, in the rounds below. TDD: 11 tests, 4 mutations killed; `scripts/perf/scene-markup-lib.test.mjs` pins the harness. No product file changed.
 
@@ -2826,6 +2834,9 @@ The question backlog 40 left open, answered before the spec (§5.4). The probe s
 - Drive the page with `withChrome` (`scripts/perf/cdp-lib.mjs`) against Vite serving the scratch page from the repo root. Vite's first load may re-optimise deps and reload the page, so warm the server first.
 
 ## Steady-state review — what runs continuously, and which of it can pop (2026-10-26)
+
+> **History, before roadmap 107:** rows 4 and 8 of the table count the charging stations and the halo waves, which are
+> gone.
 
 Crawford, hearing cracks and pops on the desktop (not level distortion), asked for a review of everything that runs
 continuously while the world plays: the Transport ticks, the store writes they make, what React re-renders for them,
