@@ -49,8 +49,9 @@
 // 0 → 1; once the swim and the fade are both done `layer` is written and the (now opaque) copy
 // removed in the same call, so no frame shows one without the other. Either way `.robot__row` eases
 // to the destination row's scale (BACK_LAYER_SCALE or 1) over the second swim. A leg given no switch
-// point, with none found, switches where the robot is (since roadmap 107 Task 13 no leg reaches that:
-// a site in the other row is offered only with its point, and a leave stays in its row).
+// point, with none found, switches where the robot is: only toPark's leg can reach that (no site ready, it
+// swims to the nearest park whatever its row). A site in the other row is offered only with its point, and a leave
+// stays in its row.
 //
 // Every decision reads the robot's `docking`, so the visuals converge on the lifecycle however far
 // the Transport ran ahead (a hidden tab). The lifecycle tick (robotSystems.ts) reaches this module

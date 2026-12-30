@@ -5627,12 +5627,61 @@ were two changes, each written and built before the pass: the desk avatar's note
   only). Ran: the thirteen test files for spec §5.1 and `siteAndSpot.ts`, 1,794 passed, 1 skipped; `build:types` clean;
   lint clean (the four old warnings).
 
+### Phase 11a: The review's follow-ups (the last checkpoint's review of Tasks 33a to 38, 2026-12-29: APPROVE)
+
+The review, done in a fresh session at `b76cf8a9`, read Tasks 33a to 38 and the solo-after-fade fix `96f3e8d8`
+(`3c3c0879..b76cf8a9`): 33a to 33g too, since Checkpoint C's review stopped at `3c3c0879`. It ran `npm run build:types`
+(clean), `npm run lint` (0 errors, the 4 known `react-refresh` warnings) and 62 test files: 2,821 passed, 1 skipped, 0
+failed, exit 1 from two `onTaskUpdate` worker timeouts (backlog 66). Nothing required. Crawford asked for the Considers
+and the nits to be fixed (2026-12-29):
+- Consider 1: CLAUDE.md's ANIMATION_SYSTEM line says four static sheets; three since Task 28 (Task 38a).
+- Consider 2: two note lights' halos overlap on 67 % of bodies and their cores on 5 %, where the spec's §8.6 said "near
+  touching" on a narrow Top. The figures are recorded there; the lights stay as he passed them (Task 38a).
+- Consider 3: stale lines in ANIMATION_SYSTEM.md (a docs test since removed; `RobotBody` undimming its cloud),
+  AUDIO_SYSTEM.md (`writeFloorLifts`, now `writeBusLifts`), and comments in `OceanScene.css`, `workLoop.ts` and
+  `Robot.ts` (Task 38a).
+- Nits: two more stale comments in `Robot.ts` (Task 38a); the colour ease's 0.03 s written by hand in the CSS, each
+  light's flash worked out twice a frame, and two note-cloud tests that check nearly the same thing (Task 38b).
+
+Seams the review checked and found sound: `cancelExitFade` writing no ramp to a target of 0, since the next song's rise
+writes every bus with no fade recorded; the four lights' numbering, hook and dissolve copy, and no seed in 60,000 failing
+to generate; the stop-off's range, which can't invert, since a park keeps the same 100-unit margin; one colour function
+for the lights and the cloud; ROBOT_LIFECYCLE.md's adopt, seam and sim tables. The measure tick is untouched; the cue
+tick adds one map lookup a soloed robot. Security: nothing on this axis. Not checked: the full suite, the build, the
+sketch runs and the traces; anything in a browser or by ear, the Solo fix included; the tasks' mutants.
+
+- [x] **Task 38a: the stale docs and comments**
+
+  **Description:** Considers 1 to 3 and the two `Robot.ts` nits above. Words only.
+
+  **Proof:** Read — human review. No test file.
+
+  **Done (2026-12-29):** each line as listed above; §8.6's list of out-of-date comments is gone, all three fixed.
+
+- [x] **Task 38b: the colour ease reads its constant; one read of a light a frame; one note-cloud test, not two**
+
+  **Description:** The note-light group's `fill` transition moves from `OceanScene.css` to the group's own style in
+  `RobotGem.tsx`, from `NOTE_LIGHT_RISE_SECONDS`, as the glow's reads its constant. `useNoteLights`' `lightAt` gives a
+  light's level and colour from one read (it replaces `flashLevelAt` and `flashColourAt`, and `rebase` uses it). The
+  Task 13 "keeps its note's colour" case goes, its re-render folded into Task 33f's "never changes" case.
+
+  **Proof:** RED test in `RobotGem.test.tsx`: the group's transition is `fill`, `NOTE_LIGHT_RISE_SECONDS` long. The
+  `lightAt` change is a refactor, held by `useNoteLights.test.tsx` as it stands.
+
+  **Done (2026-12-29):** as described; spec §1.15 step 4 says where the ease lives. RED first: the new case failed on
+  an empty transition. A guard beside it holds that a re-render keeps the level and colour the hook wrote. Two mutants
+  killed: the group's style dropped (1 failure in `RobotGem.test.tsx`), and `lightAt` giving the colour from the wrong
+  read (3 in `useNoteLights.test.tsx`). `src/components/robot` and `worldView`'s tests: 1,244 passed. Not looked at in
+  a browser.
+
 ### Checkpoint: Complete
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [ ] Spec §5.1's tests green; §5.3's runs recorded; §5.4 passed and recorded.
 - [ ] Docs reflect the shipped code — every documented name spot-checked against source.
 - [ ] Any look not done in this session is flagged here, never silently skipped.
-- [ ] `/checkpoint-review` of Tasks 34 to 38 in a fresh session; then Crawford's PR.
+- [ ] `/checkpoint-review` of Tasks 34 to 38 in a fresh session; then Crawford's PR. **The review is done (2026-12-29),
+      at `b76cf8a9` (`3c3c0879..b76cf8a9`):** APPROVE, nothing required; its follow-ups are Phase 11a, built. The PR is
+      still to come.
 
 ## Risks and Mitigations
 

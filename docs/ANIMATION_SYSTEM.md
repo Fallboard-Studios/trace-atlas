@@ -280,8 +280,8 @@ the back row for free and unmounts with the robot. Idle robots carry none; reduc
 | `salvage` | [salvageDecor.ts](../src/animation/jobMoves/decor/salvageDecor.ts) `addSalvageDecor` | A gem load hung on wires between the orbiters: it grows at pick-up (`loadScale`), swings on the carry, shrinks at the drop; the wires go slack on the return (`slackWire`). | nothing | one load, two wires per orbiter |
 | `maintenance` | [maintenanceDecor.ts](../src/animation/jobMoves/decor/maintenanceDecor.ts) `addMaintenanceDecor` | On every flicker chord the orbiter throws line sparks outward (`sparkAt`) and a brief flash (`flashAt`). | same as `'all'` | `MAINT_SPARKS` (5) per orbiter and chord |
 
-The table's job keys are `JOB_MOVES`' and `DECOR_BUILDERS`'; a docs test pins that, and pins every number
-written here as `NAME` (value) against `src/constants/index.ts`. Each job's other knobs (`VENT_FADE` (0.5),
+The table's job keys are `JOB_MOVES`' and `DECOR_BUILDERS`', and every number written here as `NAME` (value) is
+`src/constants/index.ts`'s; no test checks either, so change them together. Each job's other knobs (`VENT_FADE` (0.5),
 `SURVEY_PING_LIFE` (1.4), `INSPECT_TICK_LIFE` (3), `FLUID_DROP_LAG` (0.33), `FLUID_VALVE_SIZE` (14),
 `SALVAGE_HANG` (24), `SALVAGE_SWING_DEG` (10), `MAINT_SPARK_LIFE` (1.2)) are one constant each, with the
 sketch's defaults ([job-decorations.html](sketches/job-decorations.html)).
@@ -562,7 +562,7 @@ The module is runtime-only, in the pattern of `timelineMap` and the ref registry
 - **Robot edit-return.** The module subscribes to `uiStore` and remembers the last `selectedRobotId`. When `activeHubTile` goes from set to `null` (the Deck is back), it floats straight to that robot with no cooldown wait, if the robot is one `undockedRobotIds()` lists; if not, nothing happens and the loop carries on.
 - **Company edit-return.** The same edge with `selectedCompanyId`: `pick` from that company's members on the same list, or from the whole list when it has none.
 
-**Who may call in.** Nothing else may call into the module. `WorldView` registers the scroller (`registerDeckScroller`); `src/systems/robotAttention.ts` reads the followed robot (`getFollowedRobotId`, `subscribeFollowedRobot`) for the singled-out robot (`getSingledOutRobotId`, `subscribeSingledOut`), which `FollowedRobotMarker` draws its marker on and `RobotBody` undims its note cloud for. There is no manual "jump to this robot" control and no tap-to-pan; a new trigger belongs inside the module, behind the loop's own rules.
+**Who may call in.** Nothing else may call into the module. `WorldView` registers the scroller (`registerDeckScroller`); `src/systems/robotAttention.ts` reads the followed robot (`getFollowedRobotId`, `subscribeFollowedRobot`) for the singled-out robot (`getSingledOutRobotId`, `subscribeSingledOut`), which `FollowedRobotMarker` draws its marker on. There is no manual "jump to this robot" control and no tap-to-pan; a new trigger belongs inside the module, behind the loop's own rules.
 
 ### UI and system animations
 Other systems follow the same model:

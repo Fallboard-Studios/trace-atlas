@@ -1320,8 +1320,7 @@ with §1.4; §1.13 to §1.17 have their own.
   before Task 27i stopped the flashes redrawing it, so it may cost less now). The first two note lights' style recalc
   fell from 1.42 to 0.42 s (Task 27h) and the GPU's share from 3.39 to about 2.9 s (Task 27i). The third and fourth
   lights take about 0.14 s of the main thread (Gate 3).
-- **On a narrow Top the lower two note lights sit close,** their halos near touching at twice the size. He passed the
-  look with it.
-- **Comments that are out of date:** `Robot.ts` says an Active robot spawns `'emerging'` (it is `'transit'` at its
-  first site, or `'waiting'`); `OceanScene.css` says two note lights; `workLoop.ts`'s header says no leg switches rows
-  where the robot is, but `toPark` can.
+- **Note lights often overlap.** At twice the size, 67 % of bodies have at least two note lights whose halos overlap
+  (64 to 79 % by body width), and in 5 % two bright cores do; the closest pair found is 2.3 canvas units apart, which
+  reads as one light (60,000 seeded bodies, measured at the last checkpoint's review, 2026-12-29). He passed the look
+  with it. A least distance in `genLights`, or a smaller `NOTE_LIGHT_SCALE`, would part them.
