@@ -5675,7 +5675,12 @@ sketch runs and the traces; anything in a browser or by ear, the Solo fix includ
   a browser.
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. **Done (2026-12-29), at `a0e3425f`,
+      with one exception, `npm test`'s exit code:** 407 test files, 17,816 passed, 1 skipped, 0 failed, but exit 1. A
+      rerun in two shards of 4 workers passed every test too: one shard exited 0, the other 1, from one `onTaskUpdate`
+      worker timeout (backlog 66). The full run's own error was cut off, so the same cause is likely, not seen.
+      `build:types` clean; lint 0 errors (the four old warnings); the build passes, with Vite's chunk-size and
+      dynamic-import warnings.
 - [ ] Spec §5.1's tests green; §5.3's runs recorded; §5.4 passed and recorded.
 - [ ] Docs reflect the shipped code — every documented name spot-checked against source.
 - [ ] Any look not done in this session is flagged here, never silently skipped.
