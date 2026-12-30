@@ -55,13 +55,21 @@ alongside and is in before Stage 15.
 
 ## Stage 10 — Tune styles, the first round
 
-- No number yet. **Hook, Groove and Drift** — three styles beside Hymn, and the song character each song draws by its
-  theme ([the idea](../ideas/audio-overhaul/03-tune-styles.md)).
+- Roadmap [109](roadmap.md#109-tune-styles-the-first-round-hook-groove-and-drift-beside-hymn) **Hook, Groove and
+  Drift** — three styles beside Hymn, and the song character each song draws by its theme
+  ([the idea](../ideas/audio-overhaul/03-tune-styles.md), [the intent](../intent/audio-overhaul-tune-styles.md)).
 
 ## Stage 11 — Tune styles, the second round
 
 - No number yet. **Fanfare, Chant, Cascade and Folk lilt** — the other four styles; no idea file yet. Whether it stays
   here or follows the band is open (the intent's open question 2).
+
+## After Stage 11, no stage number yet — Tune styles from Crawford's list
+
+- No number yet. **Pulse and the rest of his list** — a stage of its own (Crawford, 2026-12-29) for the kinds of tune
+  his influences ask for, minimalism first; no idea file yet. The list is in
+  [the first round's intent](../intent/audio-overhaul-tune-styles.md#out-of-scope). Its place here is Claude's: beside
+  the other tune styles, and before the harmony leans are settled.
 
 ## Stage 12 — The band
 

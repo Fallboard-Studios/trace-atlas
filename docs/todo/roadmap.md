@@ -771,3 +771,13 @@ Moved to
 - **What was not measured** (no trace on a phone, a whole group's entrance):
   [the spec's §8.6](../specs/ROBOTS_OUT_OF_SIGHT.md#86-found-and-left-as-it-is).
 
+## 109. Tune Styles, the First Round: Hook, Groove and Drift Beside Hymn
+
+**Status: interviewed 2026-12-29 ([the intent](../intent/audio-overhaul-tune-styles.md)); no spec yet, nothing built.**
+Phase 3 of the audio overhaul ([the umbrella intent](../intent/audio-overhaul.md)), Stage 10 of [plan.md](plan.md), from
+[the idea](../ideas/audio-overhaul/03-tune-styles.md).
+
+Each song draws one kind of tune, its character, on weights its theme sets: Hymn (today's), Hook, Groove or Drift. About
+one bridge in three takes another. Every idea has a note off the beat, Hymn's too and Drift's excepted. A note may ring
+across a chord change where both chords hold it. The singer's voice does not change with the character. It closes on
+Crawford telling the four apart on the listening board, then a listen in real worlds.
